@@ -2442,3 +2442,45 @@ dialog.kai-dialog::backdrop {
 }
 #game-shell.force-landscape .clash-prompt-pill { top: 66px; font-size: 10px; padding: 3px 10px; }
 #game-shell.force-landscape .status-pill { font-size: 8px; padding: 1.5px 5px; }
+
+/* === v6.0 BATCH 2A: MAP SELECTOR, ZOOM CHIP & MULTI-ALLY SQUAD HUD === */
+.hud-chip.zoom-chip {
+  min-width: 34px;
+  padding: 0 7px;
+  font-size: 10.5px;
+  font-weight: 900;
+  background: rgba(14, 116, 144, 0.88);
+  border-color: rgba(125, 211, 252, 0.72);
+  color: #e0f2fe;
+}
+.map-row { gap: 6px; margin-bottom: 8px; }
+.map-row .seg-btn { font-weight: 800; }
+.partner-hud-list { display: flex; flex-direction: column; gap: 4px; }
+.partner-hud-head.is-ko { opacity: 0.55; filter: grayscale(0.7); }
+#game-shell.has-multi-allies .partner-hud-card { width: 176px; padding: 4px 6px; gap: 3px; }
+#game-shell.has-multi-allies .partner-hud-portrait { width: 32px; height: 20px; }
+#game-shell.has-multi-allies .partner-hud-title-row { font-size: 8.5px; }
+@media (min-width: 641px) and (min-height: 501px) {
+  #game-shell.has-multi-allies .ult-comic-banner { top: 222px; }
+  #game-shell.has-multi-allies .ult-vs-badge { top: 260px; }
+}
+@media (max-width: 640px) {
+  .hud-chip.zoom-chip { min-width: 28px; padding: 0 5px; font-size: 9px; }
+  #game-shell.has-multi-allies .partner-hud-card { width: 148px; padding: 3px 4px; }
+  #game-shell.has-multi-allies .partner-hud-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
+  #game-shell.has-multi-allies .partner-hud-head { flex-direction: column; align-items: center; gap: 2px; }
+  #game-shell.has-multi-allies .partner-hud-portrait { width: 36px; height: 20px; }
+  #game-shell.has-multi-allies .partner-hud-info { width: 100%; }
+  #game-shell.has-multi-allies .partner-hud-title-row { font-size: 7px; }
+  #game-shell.has-multi-allies .ult-comic-banner { top: 234px; }
+  #game-shell.has-multi-allies .ult-vs-badge { top: 292px; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .hud-chip.zoom-chip { min-width: 28px; padding: 0 5px; font-size: 9px; }
+  #game-shell.has-multi-allies .partner-hud-card { width: 146px; padding: 3px 4px; }
+  #game-shell.has-multi-allies .partner-hud-portrait { width: 24px; height: 16px; }
+  #game-shell.has-multi-allies .partner-hud-title-row { font-size: 7.5px; }
+}
+#game-shell.force-landscape.has-multi-allies .partner-hud-card { width: 146px; padding: 3px 4px; }
+#game-shell.force-landscape.has-multi-allies .partner-hud-portrait { width: 24px; height: 16px; }
+#game-shell.force-landscape.has-multi-allies .partner-hud-title-row { font-size: 7.5px; }

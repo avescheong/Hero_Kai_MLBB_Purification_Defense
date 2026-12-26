@@ -71,6 +71,26 @@ window.KaiMLBB.BANNERS = (function () {
       tag: { en: "PHANTOM ULTIMATE", zh: "幻影終極奧義" },
       title: { en: "Amethyst Mire Nova!", zh: "紫晶幻境新星！" },
       actor: { en: "Abyssal Phantom Lord", zh: "紫晶幻影王" }
+    },
+    ironwood: {
+      side: "left",
+      imgKey: "portraitIronwood",
+      fallbackImgKey: "ironwoodTank",
+      color: "#d97706",
+      accent: "#fde047",
+      tag: { en: "VANGUARD ULTIMATE", zh: "先鋒終極奧義" },
+      title: { en: "Ancient World-Tree Bastion!", zh: "古木巨樹壁壘！" },
+      actor: { en: "Ironwood Vanguard", zh: "鐵木先鋒" }
+    },
+    sunpetal: {
+      side: "left",
+      imgKey: "portraitSunpetal",
+      fallbackImgKey: "sunpetalArcher",
+      color: "#f43f5e",
+      accent: "#fde047",
+      tag: { en: "RANGER ULTIMATE", zh: "射手終極奧義" },
+      title: { en: "Dawnstar Arrow Rain!", zh: "晨星金箭雨！" },
+      actor: { en: "Sunpetal Archer", zh: "日瓣射手" }
     }
   };
 

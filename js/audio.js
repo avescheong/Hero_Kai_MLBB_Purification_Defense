@@ -361,6 +361,14 @@ window.KaiMLBB.AUDIO = (function () {
         playTone(523.25, 880, 0.28, "sine", 0.075, 0.05);
         playTone(659.25, 1175, 0.30, "triangle", 0.06, 0.10);
         break;
+      case "ironwood_ult":
+        playTone(130.81, 65.41, 0.42, "sawtooth", 0.085);
+        playTone(196.0, 293.66, 0.36, "triangle", 0.08, 0.06);
+        playTone(392.0, 523.25, 0.44, "sine", 0.065, 0.14);
+        break;
+      case "sunpetal_ult":
+        [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98].forEach((f, i) => playTone(f, f * 1.03, 0.18, "triangle", 0.06, i * 0.045));
+        break;
     }
   }
 

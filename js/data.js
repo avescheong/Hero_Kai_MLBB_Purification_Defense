@@ -31,8 +31,148 @@ window.KaiMLBB.DATA = {
     portraitSage: "assets/webp/PORTRAIT_06_LotusSage_Ult.webp",
     portraitPhantom: "assets/webp/PORTRAIT_07_PhantomKing_Ult.webp",
     lotusSage: "assets/webp/CUSTOM_28_Lotus_Sage_Partner_4x4.webp",
+    ironwoodTank: "assets/webp/CUSTOM_29_Ironwood_Tank_4x4.webp",
+    sunpetalArcher: "assets/webp/CUSTOM_30_Sunpetal_Archer_4x4.webp",
+    portraitIronwood: "assets/webp/PORTRAIT_08_IronwoodTank_Ult.webp",
+    portraitSunpetal: "assets/webp/PORTRAIT_09_SunpetalArcher_Ult.webp",
+    valleyTL: "assets/webp/MAP_VALLEY_TL_2560x1440.webp",
+    valleyTR: "assets/webp/MAP_VALLEY_TR_2560x1440.webp",
+    valleyBL: "assets/webp/MAP_VALLEY_BL_2560x1440.webp",
+    valleyBR: "assets/webp/MAP_VALLEY_BR_2560x1440.webp",
     elemVfx: "assets/webp/CUSTOM_26_Elemental_Boss_VFX_4x4.webp",
     mapProps: "assets/webp/CUSTOM_27_Map_Interactive_Props_4x4.webp"
+  },
+
+  /* Multi-Map Arena Definitions (Map 1: 1-Lane Causeway 3840x1646, Map 2: 2-Lane Valley 5120x2880 2x2 Tiled!) */
+  MAPS: {
+    royal_causeway: {
+      id: "royal_causeway",
+      W: 3840,
+      H: 1646,
+      LANE_Y: 840,
+      lanes: [840],
+      defaultZoom: 1.0,
+      tiles: null,
+      label: { en: "Royal Causeway · 1-Lane", zh: "皇家大道 · 單路對決" },
+      minimapLabel: { en: "ROYAL CAUSEWAY · BASE ATELIER", zh: "皇家大道 · 基地法寶閣" },
+      HEART: { x: 360, y: 840, r: 74, maxHp: 7200 },
+      RIFT: { x: 3500, y: 840, r: 76, maxHp: 7200 },
+      SHOP_ZONE: { x: 910, y: 445, r: 240 },
+      COLOSSUS_PIT: { x: 1920, y: 345, r: 115 },
+      ALLIED_TOWERS: [
+        { id: "ally_inner", lane: 0, requires: "ally_outer", x: 1220, y: 840, r: 46, maxHp: 5200 },
+        { id: "ally_outer", lane: 0, requires: null, x: 1660, y: 840, r: 46, maxHp: 4200 }
+      ],
+      ENEMY_TOWERS: [
+        { id: "enemy_outer", lane: 0, requires: null, x: 2320, y: 840, r: 46, maxHp: 4200 },
+        { id: "enemy_inner", lane: 0, requires: "enemy_outer", x: 2820, y: 840, r: 46, maxHp: 5200 }
+      ],
+      BUSHES: [
+        { x: 1620, y: 635, r: 74 },
+        { x: 1620, y: 1045, r: 74 },
+        { x: 1980, y: 635, r: 74 },
+        { x: 1980, y: 1045, r: 74 },
+        { x: 2360, y: 635, r: 74 },
+        { x: 2360, y: 1045, r: 74 }
+      ],
+      NEUTRAL_CAMPS: [
+        { id: "dew_crab", row: 0, x: 1940, y: 1235, maxHp: 520, atk: 18, spd: 82, shards: 55, xp: 65, buff: "speed", dropCol: 0, name: { en: "Golden Dew Crab", zh: "金露水晶蟹" } },
+        { id: "moss_golem", row: 1, x: 1360, y: 385, maxHp: 820, atk: 28, spd: 64, shards: 70, xp: 90, buff: "vitality", dropCol: 1, name: { en: "Jade Moss Golem", zh: "翡翠青苔巨像" } },
+        { id: "mana_deer", row: 2, x: 1360, y: 1285, maxHp: 680, atk: 22, spd: 96, shards: 65, xp: 80, buff: "mana", dropCol: 2, name: { en: "Sapphire Spirit Deer", zh: "藍晶靈鹿" } },
+        { id: "chest_beetle", row: 3, x: 2480, y: 1265, maxHp: 740, atk: 16, spd: 104, shards: 110, xp: 115, buff: "jackpot", dropCol: 0, name: { en: "Treasure Chest Beetle", zh: "秘寶金甲蟲" } }
+      ],
+      SECRET_SHRINES: [
+        { id: "secret_chest", row: 0, x: 660, y: 1365, maxHp: 560, shards: 110, xp: 120, reward: "power", name: { en: "Hidden Lotus Chest", zh: "秘境金蓮寶箱" } },
+        { id: "secret_altar", row: 1, x: 1940, y: 190, maxHp: 880, shards: 135, xp: 160, reward: "crown", name: { en: "Ancient Heart-Tree Altar", zh: "古心樹秘密祭壇" } },
+        { id: "secret_vault", row: 2, x: 3040, y: 1365, maxHp: 960, shards: 165, xp: 190, reward: "vault", name: { en: "Sunken Obsidian Vault", zh: "沉沒黑曜秘庫" } }
+      ]
+    },
+    sanctuary_valley: {
+      id: "sanctuary_valley",
+      W: 5120,
+      H: 2880,
+      LANE_Y: 1440,
+      lanes: [760, 2120],
+      defaultZoom: 0.85,
+      tiles: [
+        { key: "valleyTL", x: 0, y: 0, w: 2560, h: 1440 },
+        { key: "valleyTR", x: 2560, y: 0, w: 2560, h: 1440 },
+        { key: "valleyBL", x: 0, y: 1440, w: 2560, h: 1440 },
+        { key: "valleyBR", x: 2560, y: 1440, w: 2560, h: 1440 }
+      ],
+      label: { en: "Sanctuary Valley · 2-Lane 5K", zh: "聖殿雙谷 · 雙路 5K" },
+      minimapLabel: { en: "SANCTUARY VALLEY · 2-LANE", zh: "聖殿雙谷 · 雙路戰場" },
+      HEART: { x: 460, y: 1440, r: 78, maxHp: 8400 },
+      RIFT: { x: 4660, y: 1440, r: 80, maxHp: 8400 },
+      SHOP_ZONE: { x: 860, y: 1090, r: 250 },
+      COLOSSUS_PIT: { x: 2560, y: 1440, r: 135 },
+      ALLIED_TOWERS: [
+        { id: "ally_n_inner", lane: 0, requires: "ally_n_outer", x: 1520, y: 760, r: 46, maxHp: 5200 },
+        { id: "ally_n_outer", lane: 0, requires: null, x: 2120, y: 760, r: 46, maxHp: 4200 },
+        { id: "ally_s_inner", lane: 1, requires: "ally_s_outer", x: 1520, y: 2120, r: 46, maxHp: 5200 },
+        { id: "ally_s_outer", lane: 1, requires: null, x: 2120, y: 2120, r: 46, maxHp: 4200 }
+      ],
+      ENEMY_TOWERS: [
+        { id: "enemy_n_outer", lane: 0, requires: null, x: 3000, y: 760, r: 46, maxHp: 4200 },
+        { id: "enemy_n_inner", lane: 0, requires: "enemy_n_outer", x: 3600, y: 760, r: 46, maxHp: 5200 },
+        { id: "enemy_s_outer", lane: 1, requires: null, x: 3000, y: 2120, r: 46, maxHp: 4200 },
+        { id: "enemy_s_inner", lane: 1, requires: "enemy_s_outer", x: 3600, y: 2120, r: 46, maxHp: 5200 }
+      ],
+      BUSHES: [
+        { x: 1850, y: 540, r: 76 },
+        { x: 2560, y: 520, r: 76 },
+        { x: 3270, y: 540, r: 76 },
+        { x: 1850, y: 2340, r: 76 },
+        { x: 2560, y: 2360, r: 76 },
+        { x: 3270, y: 2340, r: 76 },
+        { x: 2050, y: 1220, r: 74 },
+        { x: 2050, y: 1660, r: 74 },
+        { x: 3070, y: 1220, r: 74 },
+        { x: 3070, y: 1660, r: 74 }
+      ],
+      NEUTRAL_CAMPS: [
+        { id: "v_crab_n", row: 0, x: 1640, y: 1220, maxHp: 560, atk: 19, spd: 82, shards: 60, xp: 70, buff: "speed", dropCol: 0, name: { en: "Golden Dew Crab", zh: "金露水晶蟹" } },
+        { id: "v_deer_s", row: 2, x: 1640, y: 1660, maxHp: 720, atk: 22, spd: 96, shards: 70, xp: 85, buff: "mana", dropCol: 2, name: { en: "Sapphire Spirit Deer", zh: "藍晶靈鹿" } },
+        { id: "v_golem_n", row: 1, x: 2050, y: 350, maxHp: 880, atk: 28, spd: 64, shards: 75, xp: 95, buff: "vitality", dropCol: 1, name: { en: "Jade Moss Golem", zh: "翡翠青苔巨像" } },
+        { id: "v_beetle_s", row: 3, x: 2050, y: 2530, maxHp: 780, atk: 18, spd: 104, shards: 115, xp: 120, buff: "jackpot", dropCol: 0, name: { en: "Treasure Chest Beetle", zh: "秘寶金甲蟲" } },
+        { id: "v_golem_e", row: 1, x: 3280, y: 1220, maxHp: 900, atk: 30, spd: 66, shards: 80, xp: 100, buff: "vitality", dropCol: 1, name: { en: "Amber Moss Golem", zh: "琥珀青苔巨像" } },
+        { id: "v_crab_e", row: 0, x: 3280, y: 1660, maxHp: 620, atk: 20, spd: 86, shards: 65, xp: 75, buff: "speed", dropCol: 0, name: { en: "River Dew Crab", zh: "河谷水晶蟹" } }
+      ],
+      SECRET_SHRINES: [
+        { id: "v_chest_w", row: 0, x: 960, y: 2500, maxHp: 580, shards: 120, xp: 125, reward: "power", name: { en: "Southwest Lotus Chest", zh: "西南金蓮寶箱" } },
+        { id: "v_altar_n", row: 1, x: 2560, y: 240, maxHp: 920, shards: 145, xp: 170, reward: "crown", name: { en: "North Rapids Altar", zh: "北急流秘密祭壇" } },
+        { id: "v_vault_s", row: 2, x: 2560, y: 2640, maxHp: 960, shards: 160, xp: 185, reward: "vault", name: { en: "South Falls Vault", zh: "南瀑布秘庫" } },
+        { id: "v_chest_e", row: 0, x: 4180, y: 360, maxHp: 880, shards: 175, xp: 200, reward: "power", name: { en: "Obsidian Ridge Chest", zh: "黑曜嶺寶箱" } }
+      ]
+    }
+  },
+
+  /* Playable/AI Ally Guardian Archetypes (all 2.0H Chibi scale-locked to Hero Kai!) */
+  ALLY_ARCHETYPES: {
+    sage: {
+      key: "sage", imgKey: "lotusSage", portraitKey: "portraitSage",
+      color: "#2dd4bf", ringColor: "rgba(45, 212, 191, 0.72)",
+      name: { en: "Sage Lin", zh: "蓮竹行者·林" },
+      role: "support", lanePref: 0, range: 265,
+      hp: 1240, mp: 280, atk: 44, speed: 212,
+      spawnOffX: 165, spawnOffY: 70
+    },
+    ironwood: {
+      key: "ironwood", imgKey: "ironwoodTank", portraitKey: "portraitIronwood",
+      color: "#f59e0b", ringColor: "rgba(245, 158, 11, 0.78)",
+      name: { en: "Ironwood", zh: "鐵木先鋒" },
+      role: "tank", lanePref: 0, range: 112,
+      hp: 1620, mp: 240, atk: 40, speed: 204,
+      spawnOffX: 235, spawnOffY: -78
+    },
+    sunpetal: {
+      key: "sunpetal", imgKey: "sunpetalArcher", portraitKey: "portraitSunpetal",
+      color: "#fb7185", ringColor: "rgba(251, 113, 133, 0.78)",
+      name: { en: "Sunpetal", zh: "日瓣射手" },
+      role: "marksman", lanePref: 1, range: 390,
+      hp: 1080, mp: 260, atk: 54, speed: 226,
+      spawnOffX: 155, spawnOffY: -96
+    }
   },
 
   /* Seamless Native 21:9 2K Royal Causeway (3061x1312 -> 3840x1646, exact 2.333:1, ZERO seams!) */
@@ -123,7 +263,9 @@ window.KaiMLBB.DATA = {
     { id: "1v2_trio", label: { en: "1v2 · All 3 Rotate", zh: "1v2 三界輪替" } },
     { id: "1v3_gauntlet", label: { en: "1v3 · Triple Boss", zh: "1v3 三王降臨" } },
     { id: "2v4_squad", label: { en: "2v4 · Squad Siege", zh: "2v4 雙英守城" } },
-    { id: "2v5_legend", label: { en: "2v5 · Five Kings", zh: "2v5 五王傳說" } }
+    { id: "2v5_legend", label: { en: "2v5 · Five Kings", zh: "2v5 五王傳說" } },
+    { id: "3v5_vanguard", label: { en: "3v5 · Vanguard", zh: "3v5 鐵壁先鋒" } },
+    { id: "4v5_sanctuary", label: { en: "4v5 · Grand Alliance", zh: "4v5 聖殿聯軍" } }
   ],
 
   PARALLEL_KINGS: {
@@ -622,7 +764,18 @@ window.KaiMLBB.DATA = {
       popSilenced: "SILENCED!",
       popFrozen: "FROZEN!",
       clashTapHint: "⚡ STRIKE TO CLASH BREAK!",
-      coopBadge: "CO-OP!"
+      coopBadge: "CO-OP!",
+      mapLabel: "Map:",
+      zoomNormal: "Camera: 1.0×",
+      zoomWide: "Camera: 0.85×",
+      allyIronwood: "Ironwood",
+      allySunpetal: "Sunpetal",
+      popTaunt: "IRON TAUNT!",
+      popBarkShield: "BARK BULWARK!",
+      popArrowRain: "ARROW RAIN!",
+      annIronwoodUlt: "IRONWOOD · WORLD-TREE BASTION!",
+      annSunpetalUlt: "SUNPETAL · DAWNSTAR ARROW RAIN!",
+      laneOuterRequired: "Destroy Lane Outer Tower First!"
     },
     zh: {
       pill: "英雄凱 · 皇家蓮華大道對決",
@@ -799,7 +952,18 @@ window.KaiMLBB.DATA = {
       popSilenced: "技能沉默！",
       popFrozen: "極冰凍結！",
       clashTapHint: "⚡ 攻擊觸發破招！",
-      coopBadge: "合擊！"
+      coopBadge: "合擊！",
+      mapLabel: "地圖：",
+      zoomNormal: "鏡頭：1.0×",
+      zoomWide: "鏡頭：0.85×",
+      allyIronwood: "鐵木先鋒",
+      allySunpetal: "日瓣射手",
+      popTaunt: "鐵木嘲諷！",
+      popBarkShield: "樹皮壁壘！",
+      popArrowRain: "晨星箭雨！",
+      annIronwoodUlt: "鐵木先鋒 · 古木巨樹壁壘！",
+      annSunpetalUlt: "日瓣射手 · 晨星金箭雨！",
+      laneOuterRequired: "請先淨化此路外塔！"
     }
   }
 };

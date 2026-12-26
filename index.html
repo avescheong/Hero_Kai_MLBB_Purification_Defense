@@ -18,17 +18,7 @@
         </div>
         <span id="terrain-badge" class="terrain-badge" hidden></span>
         <div id="partner-hud-card" class="partner-hud-card" hidden>
-          <div class="partner-hud-head">
-            <span id="partner-hud-portrait" class="partner-hud-portrait" aria-hidden="true"></span>
-            <div class="partner-hud-info">
-              <div class="partner-hud-title-row">
-                <span id="partner-hud-name">Sage Lin</span>
-                <span id="partner-ult-dot" class="partner-ult-dot" title="Ult Ready"></span>
-              </div>
-              <div class="partner-bar-track"><div id="partner-hp-fill" class="partner-hp-fill"></div></div>
-              <div class="partner-bar-track partner-mp-track"><div id="partner-mp-fill" class="partner-mp-fill"></div></div>
-            </div>
-          </div>
+          <div id="partner-hud-list" class="partner-hud-list"></div>
           <div class="partner-stance-row" role="group" aria-label="Partner Tactical Stance">
             <button id="btn-stance-guard" type="button" class="stance-btn" data-stance="guard" aria-pressed="true">Guard</button>
             <button id="btn-stance-push" type="button" class="stance-btn" data-stance="push" aria-pressed="false">Push</button>
@@ -80,6 +70,7 @@
           <button id="btn-bgm-quick" type="button" class="hud-chip bgm-chip" aria-label="Toggle Ambient Sanctuary Music" aria-pressed="true" title="Sanctuary Music On/Off">♪</button>
           <button id="btn-track-quick" type="button" class="hud-chip track-chip" aria-label="Switch Music Track (Sanctuary / Arena Battle)" title="Switch Track 1 / Track 2">♫2</button>
           <button id="btn-lore" type="button" class="hud-chip">Jing Si</button>
+          <button id="btn-zoom-quick" type="button" class="hud-chip zoom-chip" aria-label="Toggle Camera Zoom (1x / 0.85x)" title="Toggle Camera Zoom (Q)">1×</button>
           <button id="btn-orient-quick" type="button" class="hud-chip orient-chip" aria-label="Switch Portrait or Landscape" title="Switch Portrait / Landscape">⟲</button>
           <button id="btn-pause" type="button" class="hud-chip">Menu</button>
         </div>
@@ -223,7 +214,8 @@
         <p id="start-sub" class="dialog-sub"></p>
       </div>
       <div id="diff-row" class="seg-row" aria-label="AI Rival Difficulty"></div>
-      <div id="mode-row" class="seg-row mode-row" aria-label="Match Mode (1v1, 1v2, or 1v3 Parallel Bug Kings)"></div>
+      <div id="map-row" class="seg-row map-row" aria-label="Arena Map"></div>
+      <div id="mode-row" class="seg-row mode-row" aria-label="Match Mode (1v1, 1v2, 1v3, 2v4, 2v5, 3v5, 4v5)"></div>
       <div id="orient-row" class="seg-row" aria-label="Screen Orientation Mode">
         <button id="orient-auto" type="button" class="seg-btn" data-orient="auto" aria-pressed="true">View: Auto</button>
         <button id="orient-portrait" type="button" class="seg-btn" data-orient="portrait" aria-pressed="false">Portrait</button>
@@ -275,6 +267,7 @@
         <button id="btn-sfx" type="button" class="btn-secondary" aria-pressed="true">Sound: On</button>
         <button id="btn-bgm" type="button" class="btn-secondary" aria-pressed="true">Music: On</button>
         <button id="btn-track-pause" type="button" class="btn-secondary">Track 2: Arena Battle</button>
+        <button id="btn-zoom-pause" type="button" class="btn-secondary">Camera: 1.0×</button>
         <button id="btn-orient-pause" type="button" class="btn-secondary">View: Auto</button>
         <button id="btn-pause-lore" type="button" class="btn-secondary">Jing Si Aphorisms</button>
       </div>

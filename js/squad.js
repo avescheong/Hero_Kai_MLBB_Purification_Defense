@@ -3,31 +3,75 @@ window.KaiMLBB = window.KaiMLBB || {};
 window.KaiMLBB.SQUAD = (function () {
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
-  function createAllyPartner(WORLD, diff) {
-    const startX = WORLD.HEART.x + 165;
-    const startY = WORLD.LANE_Y + 70;
-    return {
-      id: 88888,
+  const DEFAULT_ARCHETYPES = {
+    sage: {
+      key: "sage", imgKey: "lotusSage", portraitKey: "portraitSage",
+      color: "#2dd4bf", ringColor: "rgba(45, 212, 191, 0.72)",
       name: { en: "Sage Lin", zh: "蓮竹行者·林" },
+      role: "support", lanePref: 0, range: 265,
+      hp: 1240, mp: 280, atk: 44, speed: 212,
+      spawnOffX: 165, spawnOffY: 70
+    },
+    ironwood: {
+      key: "ironwood", imgKey: "ironwoodTank", portraitKey: "portraitIronwood",
+      color: "#f59e0b", ringColor: "rgba(245, 158, 11, 0.78)",
+      name: { en: "Ironwood", zh: "鐵木先鋒" },
+      role: "tank", lanePref: 0, range: 112,
+      hp: 1620, mp: 240, atk: 40, speed: 204,
+      spawnOffX: 235, spawnOffY: -78
+    },
+    sunpetal: {
+      key: "sunpetal", imgKey: "sunpetalArcher", portraitKey: "portraitSunpetal",
+      color: "#fb7185", ringColor: "rgba(251, 113, 133, 0.78)",
+      name: { en: "Sunpetal", zh: "日瓣射手" },
+      role: "marksman", lanePref: 1, range: 390,
+      hp: 1080, mp: 260, atk: 54, speed: 226,
+      spawnOffX: 155, spawnOffY: -96
+    }
+  };
+
+  function getArch(key) {
+    const data = window.KaiMLBB.DATA && window.KaiMLBB.DATA.ALLY_ARCHETYPES;
+    return (data && data[key]) || DEFAULT_ARCHETYPES[key] || DEFAULT_ARCHETYPES.sage;
+  }
+
+  function createAllyHero(archetypeKey, WORLD, diff, slotIndex = 0) {
+    const arch = getArch(archetypeKey);
+    const startX = clamp(WORLD.HEART.x + arch.spawnOffX, 180, WORLD.W - 220);
+    const startY = clamp(WORLD.LANE_Y + arch.spawnOffY, 180, WORLD.H - 180);
+    const scaleMult = diff && diff.id === "master" ? 1.12 : 1.0;
+    return {
+      id: 88888 - slotIndex,
+      archetypeKey: arch.key,
+      role: arch.role,
+      imgKey: arch.imgKey,
+      portraitKey: arch.portraitKey,
+      color: arch.color,
+      ringColor: arch.ringColor,
+      lanePref: arch.lanePref,
+      atkRange: arch.range,
+      name: arch.name,
       team: "ally",
       isPartner: true,
+      spawnX: startX,
+      spawnY: startY,
       x: startX,
       y: startY,
       vx: 0,
       vy: 0,
       facing: 1,
-      r: 23,
+      r: arch.role === "tank" ? 26 : 23,
       level: 1,
-      hp: 1240,
-      maxHp: 1240,
-      mp: 280,
-      maxMp: 280,
-      mpRegen: 9,
+      hp: arch.hp,
+      maxHp: arch.hp,
+      mp: arch.mp,
+      maxMp: arch.mp,
+      mpRegen: arch.role === "support" ? 9.5 : 8.2,
       shield: 0,
-      atk: 44,
-      speed: 212,
+      atk: arch.atk,
+      speed: arch.speed,
       stance: "guard", // guard | push | hunt
-      cds: { atk: 0, s1: 2.0, s2: 3.5, ult: 10.0 },
+      cds: { atk: 0, s1: 2.0 + slotIndex * 0.4, s2: 3.5 + slotIndex * 0.5, ult: 10.0 + slotIndex * 1.5 },
       attackAnimT: 0,
       castAnimT: 0,
       ultAnimT: 0,
@@ -50,47 +94,88 @@ window.KaiMLBB.SQUAD = (function () {
       freezeImmuneTimer: 0,
       reactionCd: 0,
       assists: 0,
-      animT: 0,
-      _scaleMult: diff && diff.id === "master" ? 1.12 : 1.0
+      animT: slotIndex * 0.7,
+      _scaleMult: scaleMult
     };
   }
 
-  /* Anti-Dogpile Fairness System: max 2 enemy bosses hard-dive Kai simultaneously */
+  function createAllyPartner(WORLD, diff) {
+    return createAllyHero("sage", WORLD, diff, 0);
+  }
+
+  function createAllySquad(modeId, WORLD, diff) {
+    if (modeId === "4v5_sanctuary") {
+      return [
+        createAllyHero("sage", WORLD, diff, 0),
+        createAllyHero("ironwood", WORLD, diff, 1),
+        createAllyHero("sunpetal", WORLD, diff, 2)
+      ];
+    }
+    if (modeId === "3v5_vanguard") {
+      return [
+        createAllyHero("sage", WORLD, diff, 0),
+        createAllyHero("ironwood", WORLD, diff, 1)
+      ];
+    }
+    if (modeId === "2v4_squad" || modeId === "2v5_legend") {
+      return [createAllyHero("sage", WORLD, diff, 0)];
+    }
+    return [];
+  }
+
+  /* Anti-Dogpile Fairness System: spreads enemy bosses across Kai, Ally Partners & Lanes */
   function assignEnemyEngagementSlots(S) {
     const enemies = (S.enemyHeroes || []).filter(rv => rv && rv.respawnTimer <= 0);
     if (enemies.length === 0) return;
     const kai = S.kai;
-    const partner = S.allyPartner && S.allyPartner.respawnTimer <= 0 ? S.allyPartner : null;
+    const partners = (S.allyPartners && S.allyPartners.length ? S.allyPartners : (S.allyPartner ? [S.allyPartner] : []))
+      .filter(p => p && p.respawnTimer <= 0);
 
-    if (enemies.length <= 2 && !partner) {
-      enemies.forEach(rv => { rv.engageSlot = "kai"; });
+    if (enemies.length <= 2 && partners.length === 0) {
+      enemies.forEach(rv => { rv.engageSlot = "kai"; rv.engagePartnerRef = null; });
       return;
     }
 
     const sortedByKai = enemies.slice().sort((a, b) =>
       Math.hypot(a.x - kai.x, a.y - kai.y) - Math.hypot(b.x - kai.x, b.y - kai.y)
     );
+    const maxOnKai = partners.length >= 2 ? 1 : 2;
     let kaiCount = 0;
-    let partnerCount = 0;
+    const partnerCounts = partners.map(() => 0);
     for (let i = 0; i < sortedByKai.length; i++) {
       const rv = sortedByKai[i];
-      if (kaiCount < 2) {
+      if (kaiCount < maxOnKai) {
         rv.engageSlot = "kai";
+        rv.engagePartnerRef = null;
         kaiCount++;
-      } else if (partner && partnerCount < 2) {
-        rv.engageSlot = "partner";
-        partnerCount++;
       } else {
-        rv.engageSlot = "lane";
+        // Assign to the least-pressured alive ally partner (max 2 per partner)
+        let pickIdx = -1;
+        let minC = 2;
+        for (let pi = 0; pi < partners.length; pi++) {
+          if (partnerCounts[pi] < minC) {
+            minC = partnerCounts[pi];
+            pickIdx = pi;
+          }
+        }
+        if (pickIdx !== -1) {
+          rv.engageSlot = "partner";
+          rv.engagePartnerRef = partners[pickIdx];
+          partnerCounts[pickIdx]++;
+        } else {
+          rv.engageSlot = "lane";
+          rv.engagePartnerRef = null;
+        }
       }
     }
   }
 
-  function updateAllyPartner(S, dt, api) {
-    const p = S.allyPartner;
+  function updateSingleAllyPartner(p, pIdx, S, dt, api) {
     if (!p) return;
-    const { WORLD, TERRAIN, AUDIO, t, addPopup, addShockwave, spawnParticles, showAnnouncer, showUltComicBanner, damageTarget, getEnemyTargetsInRange, cleanseStatuses } = api;
+    const { WORLD, TERRAIN, AUDIO, t, addPopup, addShockwave, spawnParticles, showAnnouncer, showUltComicBanner, damageTarget, getEnemyTargetsInRange, cleanseStatuses, applyStatus } = api;
     const k = S.kai;
+    const lanes = (WORLD.lanes && WORLD.lanes.length) ? WORLD.lanes : [WORLD.LANE_Y];
+    const allPartners = (S.allyPartners && S.allyPartners.length) ? S.allyPartners : [p];
 
     p.animT += dt;
     const chronoTick = (p.statuses && p.statuses.chrono) ? 0.7 : 1.0;
@@ -107,15 +192,15 @@ window.KaiMLBB.SQUAD = (function () {
     p.hitAnimT = Math.max(0, p.hitAnimT - dt);
     p.stealthRevealT = Math.max(0, p.stealthRevealT - dt);
 
-    // Sync level with Kai + gentle auto-scaling resilience
+    // Sync level with Kai + role-appropriate scaling
     while (p.level < k.level && p.level < 15) {
       p.level++;
-      p.maxHp += 125;
-      p.hp = Math.min(p.maxHp, p.hp + 125);
+      const hpGain = p.role === "tank" ? 165 : (p.role === "marksman" ? 105 : 125);
+      p.maxHp += hpGain;
+      p.hp = Math.min(p.maxHp, p.hp + hpGain);
       p.maxMp += 22;
       p.mp = Math.min(p.maxMp, p.mp + 22);
-      p.atk += 7;
-      if (p.level % 2 === 0) { p.maxHp += 60; p.hp += 60; }
+      p.atk += p.role === "marksman" ? 9 : 6;
     }
 
     if (p.respawnTimer > 0) {
@@ -126,9 +211,9 @@ window.KaiMLBB.SQUAD = (function () {
         p.shield = 0;
         p.statuses = {};
         p.retreating = false;
-        p.x = WORLD.HEART.x + 150;
-        p.y = WORLD.LANE_Y + 60;
-        spawnParticles(p.x, p.y, "#14b8a6", 16);
+        p.x = p.spawnX || (WORLD.HEART.x + 150);
+        p.y = p.spawnY || (WORLD.LANE_Y + 60);
+        spawnParticles(p.x, p.y, p.color || "#14b8a6", 16);
       }
       return;
     }
@@ -144,7 +229,8 @@ window.KaiMLBB.SQUAD = (function () {
       p.mp = Math.min(p.maxMp, p.mp + p.mpRegen * (p.terrainMpRegenMult || 1) * dt);
     }
 
-    if (p.hp < p.maxHp * 0.28) p.retreating = true;
+    const retreatThresh = p.role === "tank" ? 0.22 : 0.28;
+    if (p.hp < p.maxHp * retreatThresh) p.retreating = true;
     if (p.statuses && p.statuses.freeze) { p.vx = 0; p.vy = 0; return; }
     const pSilenced = Boolean(p.statuses && p.statuses.silence);
 
@@ -154,65 +240,137 @@ window.KaiMLBB.SQUAD = (function () {
       .slice()
       .sort((a, b) => Math.hypot(a.x - k.x, a.y - k.y) - Math.hypot(b.x - k.x, b.y - k.y))[0];
 
-    // S2 — Bamboo Blossom Aegis (heals + shields Kai & Sage Lin!)
-    const kaiLow = k.respawnTimer <= 0 && k.hp < k.maxHp * 0.76 && Math.hypot(k.x - p.x, k.y - p.y) < 420;
-    if (!pSilenced && p.cds.s2 <= 0 && p.mp >= 45 && (kaiLow || p.hp < p.maxHp * 0.65)) {
-      p.cds.s2 = 10.5;
-      p.mp -= 45;
-      p.castAnimT = 0.34;
-      const healAmt = Math.round(k.maxHp * 0.12);
-      const shieldAmt = 160 + p.level * 16;
-      if (k.respawnTimer <= 0) {
-        k.hp = Math.min(k.maxHp, k.hp + healAmt);
-        k.shield = Math.max(k.shield, shieldAmt);
-        cleanseStatuses(k);
-        addPopup(k.x, k.y - 54, t("popPartnerShield"), "#5eead4");
-      }
-      p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * 0.12));
-      p.shield = Math.max(p.shield, shieldAmt);
-      cleanseStatuses(p);
-      addShockwave(p.x, p.y, 135, "#2dd4bf");
-      spawnParticles(p.x, p.y, "#99f6e4", 12);
-      AUDIO.sfx("purify");
-    }
-
-    // Ult — Grand Bodhi Sanctuary (team peel + heal + stun!)
-    const ultTrigger = (nearEnemyHeroes.length >= 2 || (k.respawnTimer <= 0 && k.hp < k.maxHp * 0.48 && nearEnemyHeroes.length >= 1));
-    if (!pSilenced && p.cds.ult <= 0 && p.mp >= 80 && ultTrigger) {
-      p.cds.ult = 24.0;
-      p.mp -= 80;
-      p.ultAnimT = 0.52;
-      if (showUltComicBanner) showUltComicBanner("sage");
-      if (showAnnouncer) showAnnouncer(t("annPartnerUlt"));
-      const healU = 240 + p.level * 18;
-      if (k.respawnTimer <= 0) {
-        k.hp = Math.min(k.maxHp, k.hp + healU);
-        k.shield += 220;
-        cleanseStatuses(k);
-      }
-      p.hp = Math.min(p.maxHp, p.hp + healU);
-      p.shield += 220;
-      getEnemyTargetsInRange(p.x, p.y, 260).forEach(tObj => {
-        if (tObj.type === "rival" || tObj.type === "enemy") {
-          tObj.ref.stunTimer = Math.max(tObj.ref.stunTimer || 0, 1.1);
-          tObj.ref.slowTimer = Math.max(tObj.ref.slowTimer || 0, 2.2);
+    // === ROLE-SPECIFIC S2 & ULT ABILITIES ===
+    if (!pSilenced && p.role === "support") {
+      // Sage Lin S2 — Bamboo Blossom Aegis (heals + shields Kai & lowest-HP ally)
+      const kaiLow = k.respawnTimer <= 0 && k.hp < k.maxHp * 0.76 && Math.hypot(k.x - p.x, k.y - p.y) < 420;
+      const lowAlly = allPartners.find(a => a && a.respawnTimer <= 0 && a.hp < a.maxHp * 0.70 && Math.hypot(a.x - p.x, a.y - p.y) < 420);
+      if (p.cds.s2 <= 0 && p.mp >= 45 && (kaiLow || lowAlly || p.hp < p.maxHp * 0.65)) {
+        p.cds.s2 = 10.5;
+        p.mp -= 45;
+        p.castAnimT = 0.34;
+        const shieldAmt = 160 + p.level * 16;
+        if (k.respawnTimer <= 0 && Math.hypot(k.x - p.x, k.y - p.y) < 420) {
+          k.hp = Math.min(k.maxHp, k.hp + Math.round(k.maxHp * 0.12));
+          k.shield = Math.max(k.shield, shieldAmt);
+          cleanseStatuses(k);
+          addPopup(k.x, k.y - 54, t("popPartnerShield"), "#5eead4");
         }
-        damageTarget(tObj, Math.round(p.atk * 1.6), false, "skill");
-      });
-      addShockwave(p.x, p.y, 260, "#14b8a6");
-      addShockwave(p.x, p.y, 180, "#fde047");
-      spawnParticles(p.x, p.y, "#5eead4", 22);
-      AUDIO.sfx("sage_ult");
+        allPartners.forEach(a => {
+          if (a && a.respawnTimer <= 0 && Math.hypot(a.x - p.x, a.y - p.y) < 380) {
+            a.hp = Math.min(a.maxHp, a.hp + Math.round(a.maxHp * 0.12));
+            a.shield = Math.max(a.shield, shieldAmt);
+            cleanseStatuses(a);
+          }
+        });
+        addShockwave(p.x, p.y, 135, "#2dd4bf");
+        spawnParticles(p.x, p.y, "#99f6e4", 12);
+        AUDIO.sfx("purify");
+      }
+      // Sage Lin Ult — Grand Bodhi Sanctuary
+      const ultTrigger = (nearEnemyHeroes.length >= 2 || (k.respawnTimer <= 0 && k.hp < k.maxHp * 0.48 && nearEnemyHeroes.length >= 1));
+      if (p.cds.ult <= 0 && p.mp >= 80 && ultTrigger) {
+        p.cds.ult = 24.0;
+        p.mp -= 80;
+        p.ultAnimT = 0.52;
+        if (showUltComicBanner) showUltComicBanner("sage");
+        if (showAnnouncer) showAnnouncer(t("annPartnerUlt"));
+        const healU = 240 + p.level * 18;
+        if (k.respawnTimer <= 0) { k.hp = Math.min(k.maxHp, k.hp + healU); k.shield += 220; cleanseStatuses(k); }
+        allPartners.forEach(a => { if (a && a.respawnTimer <= 0) { a.hp = Math.min(a.maxHp, a.hp + healU); a.shield += 180; } });
+        getEnemyTargetsInRange(p.x, p.y, 260).forEach(tObj => {
+          if (tObj.type === "rival" || tObj.type === "enemy") {
+            tObj.ref.stunTimer = Math.max(tObj.ref.stunTimer || 0, 1.1);
+            tObj.ref.slowTimer = Math.max(tObj.ref.slowTimer || 0, 2.2);
+          }
+          damageTarget(tObj, Math.round(p.atk * 1.6), false, "skill");
+        });
+        addShockwave(p.x, p.y, 260, "#14b8a6");
+        addShockwave(p.x, p.y, 180, "#fde047");
+        spawnParticles(p.x, p.y, "#5eead4", 22);
+        AUDIO.sfx("sage_ult");
+      }
+    } else if (!pSilenced && p.role === "tank") {
+      // Ironwood S2 — Living Bark Bulwark (self + nearby ally shield)
+      if (p.cds.s2 <= 0 && p.mp >= 42 && (p.hp < p.maxHp * 0.72 || nearEnemyHeroes.length >= 1)) {
+        p.cds.s2 = 10.0;
+        p.mp -= 42;
+        p.castAnimT = 0.34;
+        const sh = 300 + p.level * 22;
+        p.shield = Math.max(p.shield, sh);
+        if (k.respawnTimer <= 0 && Math.hypot(k.x - p.x, k.y - p.y) < 320) k.shield = Math.max(k.shield, Math.round(sh * 0.6));
+        addShockwave(p.x, p.y, 130, "#f59e0b");
+        spawnParticles(p.x, p.y, "#fde68a", 12);
+        addPopup(p.x, p.y - 54, t("popBarkShield"), "#fde68a");
+        AUDIO.sfx("purify");
+      }
+      // Ironwood Ult — Ancient World-Tree Bastion
+      if (p.cds.ult <= 0 && p.mp >= 75 && nearEnemyHeroes.length >= 2) {
+        p.cds.ult = 25.0;
+        p.mp -= 75;
+        p.ultAnimT = 0.56;
+        if (showUltComicBanner) showUltComicBanner("ironwood");
+        if (showAnnouncer) showAnnouncer(t("annIronwoodUlt"));
+        p.shield += 340 + p.level * 24;
+        if (k.respawnTimer <= 0) k.shield += 240;
+        getEnemyTargetsInRange(p.x, p.y, 250).forEach(tObj => {
+          if (tObj.type === "rival" || tObj.type === "enemy") {
+            tObj.ref.stunTimer = Math.max(tObj.ref.stunTimer || 0, 1.2);
+            if (typeof applyStatus === "function") applyStatus(tObj.ref, "shred", 4.0, 0, true);
+          }
+          damageTarget(tObj, Math.round(p.atk * 1.9), false, "skill");
+        });
+        addShockwave(p.x, p.y, 250, "#d97706");
+        addShockwave(p.x, p.y, 170, "#fde047");
+        spawnParticles(p.x, p.y, "#f59e0b", 22);
+        AUDIO.sfx("ironwood_ult");
+      }
+    } else if (!pSilenced && p.role === "marksman") {
+      // Sunpetal S2 — Sunbeam Backflip Escape when a boss dives close!
+      const closeDive = nearEnemyHeroes.find(rv => Math.hypot(rv.x - p.x, rv.y - p.y) < 165);
+      if (p.cds.s2 <= 0 && p.mp >= 38 && closeDive) {
+        p.cds.s2 = 9.0;
+        p.mp -= 38;
+        p.castAnimT = 0.28;
+        const backAng = Math.atan2(p.y - closeDive.y, p.x - closeDive.x);
+        p.x = clamp(p.x + Math.cos(backAng) * 145, 160, WORLD.W - 160);
+        p.y = clamp(p.y + Math.sin(backAng) * 145, 160, WORLD.H - 160);
+        if (TERRAIN) TERRAIN.resolveObstacles(p, true, WORLD.W, WORLD.H);
+        p.breezeTimer = Math.max(p.breezeTimer || 0, 2.0);
+        addShockwave(p.x, p.y, 75, "#fb7185");
+        AUDIO.sfx("s2");
+      }
+      // Sunpetal Ult — Dawnstar Arrow Rain
+      if (p.cds.ult <= 0 && p.mp >= 80 && nearEnemyHeroes.length >= 1) {
+        const tgt = nearEnemyHeroes[0];
+        p.cds.ult = 22.0;
+        p.mp -= 80;
+        p.ultAnimT = 0.54;
+        if (showUltComicBanner) showUltComicBanner("sunpetal");
+        if (showAnnouncer) showAnnouncer(t("annSunpetalUlt"));
+        addShockwave(tgt.x, tgt.y, 220, "#f43f5e");
+        addShockwave(tgt.x, tgt.y, 150, "#fde047");
+        spawnParticles(tgt.x, tgt.y, "#fb7185", 24);
+        addPopup(tgt.x, tgt.y - 60, t("popArrowRain"), "#fde047");
+        getEnemyTargetsInRange(tgt.x, tgt.y, 220).forEach(tObj => {
+          damageTarget(tObj, Math.round(p.atk * 2.2), false, "skill");
+          if ((tObj.type === "rival" || tObj.type === "enemy") && typeof applyStatus === "function") {
+            applyStatus(tObj.ref, "burn", 4.0, p.atk * 0.3, true);
+          }
+        });
+        AUDIO.sfx("sunpetal_ult");
+      }
     }
 
-    // Determine tactical goal by stance
+    // === TACTICAL POSITIONING BY STANCE & ROLE (Supports 1-Lane AND 2-Lane!) ===
+    const assignedLaneY = lanes.length > 1 ? lanes[p.lanePref % lanes.length] : WORLD.LANE_Y;
     let goalX = WORLD.HEART.x + 260;
-    let goalY = WORLD.LANE_Y + 70;
+    let goalY = assignedLaneY;
     let targetObj = null;
 
     if (p.retreating) {
       goalX = WORLD.HEART.x + 90;
-      goalY = WORLD.LANE_Y + 40;
+      goalY = WORLD.LANE_Y + (pIdx - 1) * 44;
     } else if (p.stance === "hunt") {
       const sh = S.terrain && S.terrain.riverShrine;
       const readyBud = S.terrain && (S.terrain.dewBuds || []).find(b => b.ready);
@@ -220,39 +378,49 @@ window.KaiMLBB.SQUAD = (function () {
         .filter(n => n.respawnTimer <= 0 && n.hp > 0)
         .sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
       if (sh && sh.active) {
-        goalX = sh.x; goalY = sh.y;
+        goalX = sh.x + (pIdx - 1) * 35; goalY = sh.y;
       } else if (aliveNeutral) {
-        goalX = aliveNeutral.x - 105; goalY = aliveNeutral.y;
+        goalX = aliveNeutral.x - (p.role === "marksman" ? 185 : 75); goalY = aliveNeutral.y;
         targetObj = { type: "neutral", ref: aliveNeutral };
       } else if (readyBud) {
         goalX = readyBud.x; goalY = readyBud.y;
       } else if (k.respawnTimer <= 0) {
-        goalX = k.x - 110; goalY = k.y + 80;
+        goalX = k.x - 105 + pIdx * 20; goalY = k.y + (pIdx - 1) * 62;
       }
     } else if (p.stance === "push") {
-      const frontAlly = (S.allies || []).slice().sort((a, b) => b.x - a.x)[0];
-      const nearEnemies = getEnemyTargetsInRange(p.x, p.y, 420);
+      const laneAllies = (S.allies || []).filter(a => Math.abs((a.laneY || a.y) - assignedLaneY) < 420);
+      const frontAlly = (laneAllies.length ? laneAllies : (S.allies || [])).slice().sort((a, b) => b.x - a.x)[0];
+      const nearEnemies = getEnemyTargetsInRange(p.x, p.y, p.role === "marksman" ? 500 : 420);
       targetObj = nearEnemies[0] || null;
+      const standOff = p.role === "tank" ? 68 : (p.role === "marksman" ? 285 : 175);
       if (targetObj) {
-        goalX = targetObj.ref.x - 175;
-        goalY = targetObj.ref.y + 25;
+        goalX = targetObj.ref.x - standOff;
+        goalY = targetObj.ref.y + (pIdx - 1) * 24;
       } else if (frontAlly) {
-        goalX = clamp(frontAlly.x - 45, 220, WORLD.RIFT.x - 240);
-        goalY = WORLD.LANE_Y + 35;
+        goalX = clamp(frontAlly.x + (p.role === "tank" ? 30 : -60), 220, WORLD.RIFT.x - 240);
+        goalY = assignedLaneY;
       } else {
-        goalX = WORLD.W * 0.55;
-        goalY = WORLD.LANE_Y + 25;
+        goalX = WORLD.W * 0.50;
+        goalY = assignedLaneY;
       }
     } else {
-      // Guard Kai stance (default)
+      // Guard Kai stance (default) — crisp formation around Hero Kai!
       if (k.respawnTimer <= 0) {
-        goalX = clamp(k.x - 105 * (k.facing || 1), 220, WORLD.W - 220);
-        goalY = clamp(k.y + 72, 160, WORLD.H - 160);
+        if (p.role === "tank") {
+          goalX = clamp(k.x + 88 * (k.facing || 1), 220, WORLD.W - 220);
+          goalY = clamp(k.y - 44, 160, WORLD.H - 160);
+        } else if (p.role === "marksman") {
+          goalX = clamp(k.x - 145 * (k.facing || 1), 220, WORLD.W - 220);
+          goalY = clamp(k.y - 54, 160, WORLD.H - 160);
+        } else {
+          goalX = clamp(k.x - 105 * (k.facing || 1), 220, WORLD.W - 220);
+          goalY = clamp(k.y + 72, 160, WORLD.H - 160);
+        }
       }
-      if (closestDiverToKai && Math.hypot(closestDiverToKai.x - k.x, closestDiverToKai.y - k.y) < 380) {
+      if (closestDiverToKai && Math.hypot(closestDiverToKai.x - k.x, closestDiverToKai.y - k.y) < 420) {
         targetObj = { type: "rival", ref: closestDiverToKai };
       } else {
-        const nearby = getEnemyTargetsInRange(p.x, p.y, 330);
+        const nearby = getEnemyTargetsInRange(p.x, p.y, p.role === "marksman" ? 430 : 340);
         targetObj = nearby[0] || null;
       }
     }
@@ -264,7 +432,7 @@ window.KaiMLBB.SQUAD = (function () {
       goalX = Math.min(goalX, dangerTower.x - dangerTower.range - 95);
     }
 
-    // Move smoothly around obstacles with terrain speed/current modifiers
+    // Move smoothly around bridge obstacles with terrain & status modifiers
     const steer = TERRAIN ? TERRAIN.steerAroundObstacles(p, goalX, goalY) : { x: goalX, y: goalY };
     const dx = steer.x - p.x, dy = steer.y - p.y;
     const dist = Math.hypot(dx, dy);
@@ -290,36 +458,91 @@ window.KaiMLBB.SQUAD = (function () {
 
     p.inBush = (WORLD.BUSHES || []).some(b => Math.hypot(p.x - b.x, p.y - b.y) <= b.r);
 
+    // === COMBAT: S1 & Basic Attack by Role ===
     if (!p.retreating && targetObj && targetObj.ref && targetObj.ref.hp > 0) {
       const tr = targetObj.ref;
       const dT = Math.hypot(tr.x - p.x, tr.y - p.y);
       const ang = Math.atan2(tr.y - p.y, tr.x - p.x);
 
-      // S1 — Emerald Vine Root (peels divers & triggers Resonant Bind on Lotus-Marked targets!)
-      if (!pSilenced && p.cds.s1 <= 0 && p.mp >= 38 && dT < 340 && (targetObj.type === "rival" || targetObj.type === "enemy")) {
-        p.cds.s1 = 8.5;
-        p.mp -= 38;
-        p.castAnimT = 0.3;
-        if (typeof tr.stunTimer === "number") tr.stunTimer = Math.max(tr.stunTimer, 1.15);
-        if (typeof tr.slowTimer === "number") tr.slowTimer = Math.max(tr.slowTimer, 2.4);
-        damageTarget(targetObj, Math.round(p.atk * 1.25), false, "skill");
-        addShockwave(tr.x, tr.y, 74, "#10b981");
-        spawnParticles(tr.x, tr.y, "#34d399", 10);
-        addPopup(tr.x, tr.y - 52, t("popRooted"), "#34d399");
-        AUDIO.sfx("vine_root");
-        if (tr.lotusMarkTimer > 0 && typeof api.triggerResonantBind === "function") {
-          api.triggerResonantBind(tr);
+      if (p.role === "support") {
+        // Sage Lin S1 — Emerald Vine Root (+ Resonant Bind!)
+        if (!pSilenced && p.cds.s1 <= 0 && p.mp >= 38 && dT < 340 && (targetObj.type === "rival" || targetObj.type === "enemy")) {
+          p.cds.s1 = 8.5;
+          p.mp -= 38;
+          p.castAnimT = 0.3;
+          if (typeof tr.stunTimer === "number") tr.stunTimer = Math.max(tr.stunTimer, 1.15);
+          if (typeof tr.slowTimer === "number") tr.slowTimer = Math.max(tr.slowTimer, 2.4);
+          damageTarget(targetObj, Math.round(p.atk * 1.25), false, "skill");
+          addShockwave(tr.x, tr.y, 74, "#10b981");
+          spawnParticles(tr.x, tr.y, "#34d399", 10);
+          addPopup(tr.x, tr.y - 52, t("popRooted"), "#34d399");
+          AUDIO.sfx("vine_root");
+          if (tr.lotusMarkTimer > 0 && typeof api.triggerResonantBind === "function") api.triggerResonantBind(tr);
+        } else if (p.cds.atk <= 0 && dT < p.atkRange) {
+          p.cds.atk = 0.95;
+          p.attackAnimT = 0.24;
+          S.projectiles.push({
+            x: p.x, y: p.y, vx: Math.cos(ang) * 485, vy: Math.sin(ang) * 485,
+            r: 10, dmg: p.atk, pierce: false, hitIds: new Set(),
+            life: 0.78, color: "#2dd4bf", team: "ally", fromKai: false, fromPartner: true
+          });
         }
-      } else if (p.cds.atk <= 0 && dT < 265) {
-        p.cds.atk = 0.95;
-        p.attackAnimT = 0.24;
-        S.projectiles.push({
-          x: p.x, y: p.y,
-          vx: Math.cos(ang) * 485, vy: Math.sin(ang) * 485,
-          r: 10, dmg: p.atk, pierce: false, hitIds: new Set(),
-          life: 0.78, color: "#2dd4bf", team: "ally", fromKai: false, fromPartner: true
-        });
+      } else if (p.role === "tank") {
+        // Ironwood S1 — Ironbark Taunt Slam
+        if (!pSilenced && p.cds.s1 <= 0 && p.mp >= 36 && dT < 165 && (targetObj.type === "rival" || targetObj.type === "enemy")) {
+          p.cds.s1 = 8.0;
+          p.mp -= 36;
+          p.castAnimT = 0.34;
+          getEnemyTargetsInRange(p.x, p.y, 155).forEach(eObj => {
+            if (eObj.type === "rival" || eObj.type === "enemy") {
+              eObj.ref.stunTimer = Math.max(eObj.ref.stunTimer || 0, 0.95);
+              if (typeof applyStatus === "function") applyStatus(eObj.ref, "shred", 4.0, 0, true);
+              if (eObj.type === "rival") { eObj.ref.engageSlot = "partner"; eObj.ref.engagePartnerRef = p; }
+            }
+            damageTarget(eObj, Math.round(p.atk * 1.45), false, "skill");
+          });
+          addShockwave(p.x, p.y, 155, "#f59e0b");
+          spawnParticles(p.x, p.y, "#fde047", 14);
+          addPopup(p.x, p.y - 58, t("popTaunt"), "#fde047");
+          AUDIO.sfx("ironwood_ult");
+        } else if (p.cds.atk <= 0 && dT < p.atkRange + 20) {
+          p.cds.atk = 0.88;
+          p.attackAnimT = 0.26;
+          damageTarget(targetObj, p.atk, false, "melee");
+          S.slashes.push({ x: p.x, y: p.y, ang, reach: 96, halfArc: 0.55, color: "#f59e0b", empowered: false, comboStep: 1, life: 0.20, maxLife: 0.20 });
+          spawnParticles(tr.x, tr.y, "#fbbf24", 6);
+        }
+      } else if (p.role === "marksman") {
+        // Sunpetal S1 — 3-Arrow Solar Burn Volley
+        if (!pSilenced && p.cds.s1 <= 0 && p.mp >= 40 && dT < 410) {
+          p.cds.s1 = 6.5;
+          p.mp -= 40;
+          p.castAnimT = 0.28;
+          [-0.18, 0, 0.18].forEach(off => {
+            S.projectiles.push({
+              x: p.x, y: p.y, vx: Math.cos(ang + off) * 580, vy: Math.sin(ang + off) * 580,
+              r: 10, dmg: Math.round(p.atk * 1.05), pierce: false, hitIds: new Set(),
+              life: 0.85, color: "#fb7185", statusType: "burn", team: "ally", fromKai: false, fromPartner: true
+            });
+          });
+          AUDIO.sfx("s1");
+        } else if (p.cds.atk <= 0 && dT < p.atkRange) {
+          p.cds.atk = 0.72;
+          p.attackAnimT = 0.20;
+          S.projectiles.push({
+            x: p.x, y: p.y, vx: Math.cos(ang) * 590, vy: Math.sin(ang) * 590,
+            r: 8, dmg: p.atk, pierce: false, hitIds: new Set(),
+            life: 0.78, color: "#fde047", team: "ally", fromKai: false, fromPartner: true
+          });
+        }
       }
+    }
+  }
+
+  function updateAllyPartners(S, dt, api) {
+    const list = (S.allyPartners && S.allyPartners.length) ? S.allyPartners : (S.allyPartner ? [S.allyPartner] : []);
+    for (let i = 0; i < list.length; i++) {
+      updateSingleAllyPartner(list[i], i, S, dt, api);
     }
   }
 
@@ -333,32 +556,36 @@ window.KaiMLBB.SQUAD = (function () {
     else if (p.attackAnimT > 0) { row = 2; staticCol = 1; }
     drawShadow(p.x, p.y + 12, 26, 11);
     ctx.save();
-    ctx.strokeStyle = p.shield > 0 ? "rgba(94, 234, 212, 0.9)" : "rgba(20, 184, 166, 0.55)";
+    ctx.strokeStyle = p.shield > 0 ? "#fef08a" : (p.ringColor || "rgba(20, 184, 166, 0.55)");
     ctx.lineWidth = p.shield > 0 ? 3.5 : 2.2;
     ctx.beginPath();
     ctx.ellipse(p.x, p.y + 12, 32, 14, 0, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
     const bob = moving ? Math.sin(p.animT * 12) * -2 : Math.sin(p.animT * 3.2) * 1.5;
-    const pImg = IMGS.lotusSage;
+    const pImg = IMGS[p.imgKey || "lotusSage"] || IMGS.lotusSage;
     if (pImg && pImg.complete && pImg.naturalWidth > 0) {
       if (staticCol !== null) drawSpriteCell(pImg, staticCol, row, p.x, p.y - 6 + bob, 88, 88, p.facing < 0, p.hitAnimT > 0 ? 0.72 : 1);
       else drawSmoothSpriteCell(pImg, p.animT * 6.5, row, p.x, p.y - 6 + bob, 88, 88, p.facing < 0, p.hitAnimT > 0 ? 0.72 : 1, 4, 0);
     }
     renderUnitStatuses(p, p.x, p.y - 4, 74);
-    drawHpBar(p.x, p.y - 60, 68, 6.5, p.hp / Math.max(1, p.maxHp), "#2dd4bf");
+    drawHpBar(p.x, p.y - 60, 68, 6.5, p.hp / Math.max(1, p.maxHp), p.color || "#2dd4bf");
     drawHpBar(p.x, p.y - 52, 68, 3.5, p.mp / Math.max(1, p.maxMp), "#38bdf8");
-    const icon = p.stance === "push" ? "⚔" : (p.stance === "hunt" ? "🌿" : "🛡");
+    const roleIcon = p.role === "tank" ? "🛡" : (p.role === "marksman" ? "🏹" : (p.stance === "push" ? "⚔" : (p.stance === "hunt" ? "🌿" : "🪷")));
+    const dispName = (p.name && (p.name[lang] || p.name.en)) || t("partnerName");
     ctx.font = "800 10px system-ui, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillStyle = "#99f6e4";
-    ctx.fillText(`${icon} Lv.${p.level} ${t("partnerName")}`, p.x, p.y - 64);
+    ctx.fillStyle = p.color || "#99f6e4";
+    ctx.fillText(`${roleIcon} Lv.${p.level} ${dispName}`, p.x, p.y - 64);
   }
 
   return {
+    createAllyHero,
     createAllyPartner,
+    createAllySquad,
     assignEnemyEngagementSlots,
-    updateAllyPartner,
+    updateAllyPartner: (S, dt, api) => updateSingleAllyPartner(S.allyPartner, 0, S, dt, api),
+    updateAllyPartners,
     renderAllyPartner
   };
 })();
