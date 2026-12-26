@@ -47,6 +47,8 @@ window.KaiMLBB.SQUAD = (function () {
       riverTideTimer: 0,
       combatTimer: 0,
       statuses: {},
+      freezeImmuneTimer: 0,
+      reactionCd: 0,
       assists: 0,
       animT: 0,
       _scaleMult: diff && diff.id === "master" ? 1.12 : 1.0
@@ -91,11 +93,14 @@ window.KaiMLBB.SQUAD = (function () {
     const k = S.kai;
 
     p.animT += dt;
-    p.cds.atk = Math.max(0, p.cds.atk - dt);
-    p.cds.s1 = Math.max(0, p.cds.s1 - dt);
-    p.cds.s2 = Math.max(0, p.cds.s2 - dt);
-    p.cds.ult = Math.max(0, p.cds.ult - dt);
+    const chronoTick = (p.statuses && p.statuses.chrono) ? 0.7 : 1.0;
+    p.cds.atk = Math.max(0, p.cds.atk - dt * chronoTick);
+    p.cds.s1 = Math.max(0, p.cds.s1 - dt * chronoTick);
+    p.cds.s2 = Math.max(0, p.cds.s2 - dt * chronoTick);
+    p.cds.ult = Math.max(0, p.cds.ult - dt * chronoTick);
     p.slowTimer = Math.max(0, p.slowTimer - dt);
+    p.freezeImmuneTimer = Math.max(0, (p.freezeImmuneTimer || 0) - dt);
+    p.reactionCd = Math.max(0, (p.reactionCd || 0) - dt);
     p.attackAnimT = Math.max(0, p.attackAnimT - dt);
     p.castAnimT = Math.max(0, p.castAnimT - dt);
     p.ultAnimT = Math.max(0, p.ultAnimT - dt);
@@ -140,6 +145,8 @@ window.KaiMLBB.SQUAD = (function () {
     }
 
     if (p.hp < p.maxHp * 0.28) p.retreating = true;
+    if (p.statuses && p.statuses.freeze) { p.vx = 0; p.vy = 0; return; }
+    const pSilenced = Boolean(p.statuses && p.statuses.silence);
 
     const aliveEnemies = (S.enemyHeroes || []).filter(rv => rv && rv.respawnTimer <= 0);
     const nearEnemyHeroes = aliveEnemies.filter(rv => Math.hypot(rv.x - p.x, rv.y - p.y) < 380);
@@ -149,7 +156,7 @@ window.KaiMLBB.SQUAD = (function () {
 
     // S2 — Bamboo Blossom Aegis (heals + shields Kai & Sage Lin!)
     const kaiLow = k.respawnTimer <= 0 && k.hp < k.maxHp * 0.76 && Math.hypot(k.x - p.x, k.y - p.y) < 420;
-    if (p.cds.s2 <= 0 && p.mp >= 45 && (kaiLow || p.hp < p.maxHp * 0.65)) {
+    if (!pSilenced && p.cds.s2 <= 0 && p.mp >= 45 && (kaiLow || p.hp < p.maxHp * 0.65)) {
       p.cds.s2 = 10.5;
       p.mp -= 45;
       p.castAnimT = 0.34;
@@ -171,7 +178,7 @@ window.KaiMLBB.SQUAD = (function () {
 
     // Ult — Grand Bodhi Sanctuary (team peel + heal + stun!)
     const ultTrigger = (nearEnemyHeroes.length >= 2 || (k.respawnTimer <= 0 && k.hp < k.maxHp * 0.48 && nearEnemyHeroes.length >= 1));
-    if (p.cds.ult <= 0 && p.mp >= 80 && ultTrigger) {
+    if (!pSilenced && p.cds.ult <= 0 && p.mp >= 80 && ultTrigger) {
       p.cds.ult = 24.0;
       p.mp -= 80;
       p.ultAnimT = 0.52;
@@ -261,7 +268,9 @@ window.KaiMLBB.SQUAD = (function () {
     const steer = TERRAIN ? TERRAIN.steerAroundObstacles(p, goalX, goalY) : { x: goalX, y: goalY };
     const dx = steer.x - p.x, dy = steer.y - p.y;
     const dist = Math.hypot(dx, dy);
-    const spd = p.speed * (p.slowTimer > 0 ? 0.65 : 1.0) * (p.terrainSpeedMult || 1.0);
+    const pChillMult = (p.statuses && p.statuses.chill) ? Math.max(0.4, 1 - 0.20 * (p.statuses.chill.stacks || 1)) : 1.0;
+    const pChronoMult = (p.statuses && p.statuses.chrono) ? 0.75 : 1.0;
+    const spd = p.speed * (p.slowTimer > 0 ? 0.65 : 1.0) * pChillMult * pChronoMult * (p.terrainSpeedMult || 1.0);
     if (dist > 22) {
       p.vx = (dx / dist) * spd;
       p.vy = (dy / dist) * spd;
@@ -286,8 +295,8 @@ window.KaiMLBB.SQUAD = (function () {
       const dT = Math.hypot(tr.x - p.x, tr.y - p.y);
       const ang = Math.atan2(tr.y - p.y, tr.x - p.x);
 
-      // S1 — Emerald Vine Root (peels divers!)
-      if (p.cds.s1 <= 0 && p.mp >= 38 && dT < 340 && (targetObj.type === "rival" || targetObj.type === "enemy")) {
+      // S1 — Emerald Vine Root (peels divers & triggers Resonant Bind on Lotus-Marked targets!)
+      if (!pSilenced && p.cds.s1 <= 0 && p.mp >= 38 && dT < 340 && (targetObj.type === "rival" || targetObj.type === "enemy")) {
         p.cds.s1 = 8.5;
         p.mp -= 38;
         p.castAnimT = 0.3;
@@ -298,6 +307,9 @@ window.KaiMLBB.SQUAD = (function () {
         spawnParticles(tr.x, tr.y, "#34d399", 10);
         addPopup(tr.x, tr.y - 52, t("popRooted"), "#34d399");
         AUDIO.sfx("vine_root");
+        if (tr.lotusMarkTimer > 0 && typeof api.triggerResonantBind === "function") {
+          api.triggerResonantBind(tr);
+        }
       } else if (p.cds.atk <= 0 && dT < 265) {
         p.cds.atk = 0.95;
         p.attackAnimT = 0.24;

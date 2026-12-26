@@ -283,11 +283,160 @@ window.KaiMLBB.COMBAT = (function () {
     ctx.restore();
   }
 
+  /* === v6.0 MANGA COMIC CALLOUTS (zero shadowBlur!) === */
+  function renderComicCallouts(ctx, callouts) {
+    if (!callouts || !callouts.length) return;
+    for (let i = 0; i < callouts.length; i++) {
+      const c = callouts[i];
+      const p = 1 - Math.max(0, c.life) / Math.max(0.01, c.maxLife);
+      const spring = p < 0.16 ? (1.55 - (p / 0.16) * 0.55) : (p > 0.78 ? 1.0 - ((p - 0.78) / 0.22) * 0.18 : 1.0);
+      const alpha = p > 0.72 ? Math.max(0, (1 - p) / 0.28) : 1.0;
+      const sc = (c.scale || 1.0) * spring;
+      const rise = p * 28;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(c.x, c.y - rise);
+      ctx.rotate(c.tilt || -0.10);
+      ctx.scale(sc, sc);
+      // 4-point manga spark stars flanking the word
+      const sparks = [[-52, -10, 5.5], [52, 8, 4.5], [38, -14, 3.8]];
+      for (let s = 0; s < sparks.length; s++) {
+        const [sx, sy, sr] = sparks[s];
+        ctx.fillStyle = s % 2 === 0 ? (c.fill || "#fde047") : "#ffffff";
+        ctx.beginPath();
+        ctx.moveTo(sx, sy - sr);
+        ctx.lineTo(sx + sr * 0.32, sy - sr * 0.32);
+        ctx.lineTo(sx + sr, sy);
+        ctx.lineTo(sx + sr * 0.32, sy + sr * 0.32);
+        ctx.lineTo(sx, sy + sr);
+        ctx.lineTo(sx - sr * 0.32, sy + sr * 0.32);
+        ctx.lineTo(sx - sr, sy);
+        ctx.lineTo(sx - sr * 0.32, sy - sr * 0.32);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.font = "italic 900 19px system-ui, Impact, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.lineJoin = "round";
+      // 2-pass dark comic drop shadow + heavy outline + crisp fill (zero shadowBlur!)
+      ctx.fillStyle = "#090d16";
+      ctx.fillText(c.text, 2.5, 2.5);
+      ctx.strokeStyle = c.stroke || "#090d16";
+      ctx.lineWidth = 5.5;
+      ctx.strokeText(c.text, 0, 0);
+      ctx.fillStyle = c.fill || "#fde047";
+      ctx.fillText(c.text, 0, 0);
+      ctx.restore();
+    }
+  }
+
+  /* === v6.0 OUTER-EDGE MANGA SPEEDLINES (center 72% 100% open!) === */
+  function renderComicEdgeSpeedlines(ctx, vw, vh, fx, calmMode) {
+    if (!fx || fx.timer <= 0 || calmMode) return;
+    const prog = Math.max(0, fx.timer / Math.max(0.01, fx.maxTimer));
+    const cx = vw * 0.5, cy = vh * 0.5;
+    const maxR = Math.hypot(cx, cy) + 20;
+    const innerX = vw * 0.14, innerY = vh * 0.14;
+    const innerW = vw * 0.72, innerH = vh * 0.72;
+    ctx.save();
+    // Clip strictly to the outer 14% edge band using evenodd fill rule
+    ctx.beginPath();
+    ctx.rect(0, 0, vw, vh);
+    ctx.rect(innerX, innerY, innerW, innerH);
+    ctx.clip("evenodd");
+    ctx.globalAlpha = Math.min(0.45, prog * 0.5);
+    const col = fx.color || "#fde047";
+    for (let i = 0; i < 36; i++) {
+      const ang = (i * Math.PI * 2) / 36 + (1 - prog) * 0.08;
+      const rIn = Math.min(vw, vh) * (0.34 + ((i * 7) % 5) * 0.035);
+      ctx.strokeStyle = i % 3 === 0 ? "#ffffff" : col;
+      ctx.lineWidth = i % 2 === 0 ? 3.2 : 1.8;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(ang) * rIn, cy + Math.sin(ang) * rIn);
+      ctx.lineTo(cx + Math.cos(ang) * maxR, cy + Math.sin(ang) * maxR);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  /* === v6.0 DUAL-ULT CLASH ENERGY BEAM === */
+  function renderClashBeam(ctx, S, calmMode) {
+    const cs = S && S.clashState;
+    if (!cs || !cs.active || !cs.target || cs.target.respawnTimer > 0 || S.kai.respawnTimer > 0) return;
+    const a = S.kai, b = cs.target;
+    const midX = (a.x + b.x) * 0.5;
+    const midY = (a.y + b.y) * 0.5 - 8;
+    const bossCol = b.color || "#c084fc";
+    const jitter = calmMode ? 0 : 7;
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len, ny = dx / len;
+    const t = S.time || 0;
+
+    function strokeHalf(x1, y1, x2, y2, color) {
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      for (let i = 1; i < 5; i++) {
+        const u = i / 5;
+        const off = Math.sin(t * 28 + i * 3.1) * jitter;
+        ctx.lineTo(x1 + (x2 - x1) * u + nx * off, y1 + (y2 - y1) * u + ny * off);
+      }
+      ctx.lineTo(x2, y2);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 10;
+      ctx.globalAlpha = 0.45;
+      ctx.stroke();
+      ctx.lineWidth = 4.2;
+      ctx.globalAlpha = 0.95;
+      ctx.stroke();
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    strokeHalf(a.x, a.y - 8, midX, midY, "#fde047");
+    strokeHalf(b.x, b.y - 8, midX, midY, bossCol);
+
+    // Midpoint jagged comic starburst
+    const spikes = 10;
+    const pulse = calmMode ? 1.0 : (0.9 + Math.sin(t * 24) * 0.16);
+    const rOut = 28 * pulse, rIn = 12 * pulse;
+    ctx.save();
+    ctx.translate(midX, midY);
+    ctx.rotate(calmMode ? 0 : t * 2.5);
+    ctx.beginPath();
+    for (let i = 0; i < spikes * 2; i++) {
+      const ang = (i * Math.PI) / spikes;
+      const rr = i % 2 === 0 ? rOut : rIn;
+      const px = Math.cos(ang) * rr, py = Math.sin(ang) * rr;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fillStyle = "#fde047";
+    ctx.fill();
+    ctx.strokeStyle = "#090d16";
+    ctx.lineWidth = 2.6;
+    ctx.stroke();
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(0, 0, 7 * pulse, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   return {
     renderMeleeSlash,
     renderLotusMark,
     renderElementalTelegraph,
     renderUltSanctuaryAct2,
-    renderOverdriveHalo
+    renderOverdriveHalo,
+    renderComicCallouts,
+    renderComicEdgeSpeedlines,
+    renderClashBeam
   };
 })();

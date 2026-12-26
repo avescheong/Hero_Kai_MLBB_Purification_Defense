@@ -258,13 +258,17 @@ window.KaiMLBB.TERRAIN = (function () {
       u.terrainCurrVy = eff.currVy;
 
       if (eff.isWater) {
-        // Extinguish Solar Burn in water!
+        // Extinguish Solar Burn in water -> Scalding Steam Cloud reaction!
         if (u.statuses && u.statuses.burn) {
-          delete u.statuses.burn;
-          spawnParticles(u.x, u.y - 10, "#e0f2fe", 10);
-          if (S.elemBursts) S.elemBursts.push({ x: u.x, y: u.y - 10, row: 3, colOverride: 1, rot: 0, size: 112, life: 0.42, maxLife: 0.42 });
-          addPopup(u.x, u.y - 44, t("popSteam"), "#bae6fd");
-          AUDIO.sfx("steam_hiss");
+          if (typeof api.triggerSteamReaction === "function") {
+            api.triggerSteamReaction(u);
+          } else {
+            delete u.statuses.burn;
+            spawnParticles(u.x, u.y - 10, "#e0f2fe", 10);
+            if (S.elemBursts) S.elemBursts.push({ x: u.x, y: u.y - 10, row: 3, colOverride: 1, rot: 0, size: 112, life: 0.42, maxLife: 0.42 });
+            addPopup(u.x, u.y - 44, t("popSteam"), "#bae6fd");
+            AUDIO.sfx("steam_hiss");
+          }
         }
         const moving = Math.hypot(u.vx || 0, u.vy || 0) > 25 || (u.smoothMove || 0) > 0.25;
         if (moving && u._waterRippleCd <= 0) {

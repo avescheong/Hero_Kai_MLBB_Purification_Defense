@@ -433,6 +433,16 @@ window.KaiMLBB.DATA = {
       id: "tactics", key: "PRO", cost: "Phase 3 Rules",
       name: { en: "Bushes · Tower Aggro · Progression", zh: "草叢隱匿 · 塔防仇恨 · 推塔順序" },
       desc: { en: "Hide in the 6 emerald Bushes to break AI & tower sight! Hitting Bug King under his tower draws immediate Tower Aggro. Destroy Outer → Inner towers to unlock the Rift.", zh: "躲入6處翡翠草叢可隱身脫離視野！在敵塔下攻擊蟲王會立刻吸引防禦塔仇恨；需依序淨化外塔→內塔才能解鎖黑曜裂隙。" }
+    },
+    {
+      id: "clash", key: "ULT", cost: "VS / CO-OP",
+      name: { en: "Dual-Ult VS Clash & Co-Op Twin-Ult", zh: "終極奧義對決與雙蓮合擊" },
+      desc: { en: "Cast Ult near an enemy boss to trigger a Dual-Ult VS Clash — strike twice during the clash to trigger CLASH BREAK! (1.4× AoE + Stun + +25% Bloom). Casting near Sage Lin triggers a CO-OP Twin-Ult (+100 Shield).", zh: "在敵方蟲王附近施放大招會觸發「奧義對決」—對決期間攻擊兩次即可觸發「破招爆發！」（範圍傷害＋暈眩＋25%共鳴）。在林附近施放可觸發「雙蓮合擊」（+100 護盾）。" }
+    },
+    {
+      id: "reactions", key: "FX", cost: "4 Combos",
+      name: { en: "Elemental Status Reactions", zh: "元素狀態連鎖反應" },
+      desc: { en: "Wet+Chill (or 3× Chill) → Freeze & 1.35× Shatter! Burn+Wet → Steam Cloud Blind. Poison+Burn → Spore Boom AoE! Vine Root/Stun + Lotus Mark → Resonant Bind (+25 MP, -1.5s S2 CD).", zh: "涉水+寒氣（或3層）→冰封與1.35倍碎裂！灼燒+涉水→熾霧致盲。中毒+灼燒→孢子爆裂範圍傷害！藤蔓/暈眩+蓮印→共鳴束縛（+25魔力、-1.5秒露閃冷卻）。" }
     }
   ],
 
@@ -592,7 +602,27 @@ window.KaiMLBB.DATA = {
       annPartnerUlt: "SAGE LIN · GRAND BODHI SANCTUARY!",
       mvpClearTime: "Match Time",
       mvpBreakdown: "Boss Purifications",
-      mvpPartnerAssists: "Partner Assists"
+      mvpPartnerAssists: "Partner Assists",
+      comicClash: "CLASH!!",
+      comicClashBreak: "CLASH BREAK!!",
+      comicTwinBloom: "TWIN BLOOM!!",
+      comicParry: "PARRY!!",
+      comicLotusBreak: "LOTUS BREAK!!",
+      comicShatter: "SHATTER!!",
+      comicSteam: "STEAM!!",
+      comicSporeBoom: "SPORE BOOM!!",
+      comicBind: "RESONANT BIND!!",
+      comicCrit: "CRIT!!",
+      statusChill: "Chill",
+      statusFreeze: "Frozen",
+      statusChrono: "Chrono",
+      statusSilence: "Silenced",
+      statusShred: "Shred",
+      statusBlind: "Steam Blind",
+      popSilenced: "SILENCED!",
+      popFrozen: "FROZEN!",
+      clashTapHint: "⚡ STRIKE TO CLASH BREAK!",
+      coopBadge: "CO-OP!"
     },
     zh: {
       pill: "英雄凱 · 皇家蓮華大道對決",
@@ -749,7 +779,27 @@ window.KaiMLBB.DATA = {
       annPartnerUlt: "蓮竹行者 · 大菩提結界！",
       mvpClearTime: "通關時間",
       mvpBreakdown: "蟲王淨化戰績",
-      mvpPartnerAssists: "夥伴助攻"
+      mvpPartnerAssists: "夥伴助攻",
+      comicClash: "奧義對決！！",
+      comicClashBreak: "破招爆發！！",
+      comicTwinBloom: "雙蓮合擊！！",
+      comicParry: "完美格擋！！",
+      comicLotusBreak: "蓮印引爆！！",
+      comicShatter: "極冰碎裂！！",
+      comicSteam: "熾霧致盲！！",
+      comicSporeBoom: "孢子爆裂！！",
+      comicBind: "共鳴束縛！！",
+      comicCrit: "淨化暴擊！！",
+      statusChill: "寒氣",
+      statusFreeze: "冰封",
+      statusChrono: "時滯",
+      statusSilence: "沉默",
+      statusShred: "破甲",
+      statusBlind: "霧盲",
+      popSilenced: "技能沉默！",
+      popFrozen: "極冰凍結！",
+      clashTapHint: "⚡ 攻擊觸發破招！",
+      coopBadge: "合擊！"
     }
   }
 };

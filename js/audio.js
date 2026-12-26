@@ -327,6 +327,40 @@ window.KaiMLBB.AUDIO = (function () {
         playTone(440, 659.25, 0.48, "triangle", 0.07, 0.08);
         playTone(659.25, 987.77, 0.56, "sine", 0.065, 0.16);
         break;
+      case "clash_break":
+        playTone(261.63, 523.25, 0.22, "sawtooth", 0.075);
+        playTone(523.25, 1046.5, 0.30, "triangle", 0.09, 0.05);
+        playTone(783.99, 1567.98, 0.38, "sine", 0.085, 0.11);
+        playTone(1318.51, 2093, 0.42, "sine", 0.07, 0.17);
+        break;
+      case "twin_ult":
+        playTone(392, 587.33, 0.36, "sine", 0.08);
+        playTone(493.88, 739.99, 0.40, "triangle", 0.075, 0.06);
+        playTone(659.25, 987.77, 0.48, "sine", 0.075, 0.12);
+        playTone(987.77, 1479.98, 0.52, "triangle", 0.065, 0.18);
+        break;
+      case "freeze":
+        playTone(1760, 1175, 0.20, "sine", 0.07);
+        playTone(2093, 1568, 0.24, "triangle", 0.055, 0.04);
+        break;
+      case "shatter":
+        playTone(1975, 988, 0.12, "triangle", 0.085);
+        playTone(2637, 1318, 0.14, "sine", 0.075, 0.03);
+        playTone(1480, 620, 0.18, "sawtooth", 0.045, 0.05);
+        break;
+      case "silence":
+        playTone(520, 210, 0.22, "sawtooth", 0.055);
+        playTone(390, 165, 0.26, "triangle", 0.05, 0.05);
+        break;
+      case "chrono_drag":
+        playTone(310, 260, 0.10, "square", 0.04);
+        playTone(260, 220, 0.12, "square", 0.038, 0.11);
+        break;
+      case "spore_detonate":
+        playTone(240, 540, 0.18, "triangle", 0.08);
+        playTone(523.25, 880, 0.28, "sine", 0.075, 0.05);
+        playTone(659.25, 1175, 0.30, "triangle", 0.06, 0.10);
+        break;
     }
   }
 

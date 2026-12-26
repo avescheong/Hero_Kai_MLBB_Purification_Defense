@@ -365,6 +365,7 @@ html, body {
 }
 
 .hero-center-bar {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2357,3 +2358,87 @@ dialog.kai-dialog::backdrop {
 #game-shell.force-landscape .squad-chip { width: 46px; padding: 2px 2px 3px; }
 #game-shell.force-landscape .squad-chip-portrait { width: 38px; height: 20px; }
 #game-shell.force-landscape .partner-hud-card { width: 136px; padding: 3px 5px; }
+
+/* === v6.0 CO-OP TWIN-ULT BADGE, CLASH PROMPT & LIVE STATUS TRAY === */
+.ult-vs-badge.is-coop {
+  background: linear-gradient(135deg, #059669, #eab308);
+  border-color: #fef08a;
+  font-size: 18px;
+  padding: 5px 12px;
+}
+.clash-prompt-pill {
+  position: absolute;
+  top: 112px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 48;
+  padding: 5px 16px;
+  border-radius: 999px;
+  border: 2px solid #fef08a;
+  background: linear-gradient(135deg, rgba(185, 28, 28, 0.96), rgba(217, 119, 6, 0.96));
+  color: #fff;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+  animation: clashPulse 0.45s ease-in-out infinite alternate;
+}
+.clash-prompt-pill[hidden] { display: none !important; }
+@keyframes clashPulse {
+  from { transform: translateX(-50%) scale(0.98); }
+  to { transform: translateX(-50%) scale(1.06); }
+}
+.kai-status-tray {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: nowrap;
+  pointer-events: none;
+  z-index: 22;
+}
+.kai-status-tray[hidden] { display: none !important; }
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+  color: #f8fafc;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1.5px solid #94a3b8;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.42);
+}
+.status-pill.is-debuff { border-color: #fb7185; background: rgba(76, 5, 25, 0.92); color: #ffe4e6; }
+.status-pill.is-freeze { border-color: #7dd3fc; background: rgba(12, 74, 110, 0.92); color: #e0f2fe; }
+.status-pill.is-silence { border-color: #d8b4fe; background: rgba(59, 7, 100, 0.92); color: #f3e8ff; }
+.status-pill.is-chrono { border-color: #fbbf24; background: rgba(120, 53, 15, 0.92); color: #fef3c7; }
+.status-pill.is-buff { border-color: #34d399; background: rgba(6, 78, 59, 0.92); color: #d1fae5; }
+.skill-btn.status-locked {
+  filter: grayscale(0.7) brightness(0.65);
+  border-color: #c084fc !important;
+  box-shadow: 0 0 0 2px rgba(192, 132, 252, 0.55) !important;
+}
+[data-calm-mode="true"] .clash-prompt-pill { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .clash-prompt-pill { animation: none; }
+}
+@media (max-width: 640px) {
+  .clash-prompt-pill { top: 172px; font-size: 10.5px; padding: 4px 12px; }
+  .status-pill { font-size: 8px; padding: 1.5px 5px; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .clash-prompt-pill { top: 66px; font-size: 10px; padding: 3px 10px; }
+  .status-pill { font-size: 8px; padding: 1.5px 5px; }
+}
+#game-shell.force-landscape .clash-prompt-pill { top: 66px; font-size: 10px; padding: 3px 10px; }
+#game-shell.force-landscape .status-pill { font-size: 8px; padding: 1.5px 5px; }
