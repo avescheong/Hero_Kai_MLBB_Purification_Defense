@@ -3685,7 +3685,6 @@ window.KaiMLBB.ENGINE = (function () {
   function render() {
     if (!ctx || !S) return;
     const vw = canvas.clientWidth, vh = canvas.clientHeight;
-    ctx.clearRect(0, 0, vw, vh);
 
     const sx = S.camera.shake > 0 ? (Math.random() - 0.5) * S.camera.shake : 0;
     const sy = S.camera.shake > 0 ? (Math.random() - 0.5) * S.camera.shake : 0;
@@ -3700,23 +3699,44 @@ window.KaiMLBB.ENGINE = (function () {
     }
     ctx.translate(-camX, -camY);
 
-    // Z=0: Viewport-Culled 2x2 High-Res Tiled Valley OR Seamless 1-Lane Royal Causeway
-    if (WORLD.tiles && WORLD.tiles.length) {
+    // Z=0: Viewport-Culled & Source-Cropped 2x2 High-Res Tiled Valley OR Seamless 1-Lane Royal Causeway
+    const viewL = Math.max(0, Math.floor(camX - 2));
+    const viewT = Math.max(0, Math.floor(camY - 2));
+    const viewR = Math.min(WORLD.W, Math.ceil(camX + effW + 4));
+    const viewB = Math.min(WORLD.H, Math.ceil(camY + effH + 4));
+    if (effW > WORLD.W || effH > WORLD.H) {
       ctx.fillStyle = "#224a34";
-      ctx.fillRect(camX, camY, effW + 8, effH + 8);
+      ctx.fillRect(camX - 2, camY - 2, effW + 6, effH + 6);
+    }
+    if (WORLD.tiles && WORLD.tiles.length) {
       for (let ti = 0; ti < WORLD.tiles.length; ti++) {
         const tile = WORLD.tiles[ti];
-        if (tile.x + tile.w < camX - 4 || tile.x > camX + effW + 4 || tile.y + tile.h < camY - 4 || tile.y > camY + effH + 4) continue;
+        const ix = Math.max(tile.x, viewL);
+        const iy = Math.max(tile.y, viewT);
+        const ir = Math.min(tile.x + tile.w, viewR);
+        const ib = Math.min(tile.y + tile.h, viewB);
+        const iw = ir - ix;
+        const ih = ib - iy;
+        if (iw <= 0 || ih <= 0) continue;
         const tImg = IMGS[tile.key];
         if (tImg && tImg.complete && tImg.naturalWidth > 0) {
-          ctx.drawImage(tImg, tile.x, tile.y, tile.w, tile.h);
+          const sxScale = tImg.naturalWidth / tile.w;
+          const syScale = tImg.naturalHeight / tile.h;
+          ctx.drawImage(
+            tImg,
+            (ix - tile.x) * sxScale, (iy - tile.y) * syScale, iw * sxScale, ih * syScale,
+            ix, iy, iw, ih
+          );
+        } else {
+          ctx.fillStyle = "#224a34";
+          ctx.fillRect(ix, iy, iw, ih);
         }
       }
     } else if (IMGS.backdrop && IMGS.backdrop.complete && IMGS.backdrop.naturalWidth > 0) {
-      const visX = Math.max(0, camX - 4);
-      const visY = Math.max(0, camY - 4);
-      const visW = Math.min(WORLD.W - visX, effW + 12);
-      const visH = Math.min(WORLD.H - visY, effH + 12);
+      const visX = viewL;
+      const visY = viewT;
+      const visW = Math.max(1, viewR - viewL);
+      const visH = Math.max(1, viewB - viewT);
       const scaleX = IMGS.backdrop.naturalWidth / WORLD.W;
       const scaleY = IMGS.backdrop.naturalHeight / WORLD.H;
       ctx.drawImage(
@@ -5388,7 +5408,7 @@ window.KaiMLBB.ENGINE = (function () {
 
   function init() {
     canvas = document.getElementById("game-canvas");
-    ctx = canvas.getContext("2d", { alpha: false, desynchronized: true }) || canvas.getContext("2d");
+    ctx = canvas.getContext("2d", { alpha: false }) || canvas.getContext("2d");
     miniCanvas = document.getElementById("minimap-canvas");
     miniCtx = miniCanvas.getContext("2d");
 
