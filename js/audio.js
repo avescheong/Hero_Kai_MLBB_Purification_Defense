@@ -369,6 +369,21 @@ window.KaiMLBB.AUDIO = (function () {
       case "sunpetal_ult":
         [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98].forEach((f, i) => playTone(f, f * 1.03, 0.18, "triangle", 0.06, i * 0.045));
         break;
+      case "venom_arrive":
+        playTone(185, 290, 0.22, "sawtooth", 0.055);
+        playTone(310, 220, 0.28, "triangle", 0.06, 0.08);
+        playTone(466, 350, 0.34, "sine", 0.055, 0.16);
+        break;
+      case "storm_arrive":
+        playTone(1480, 740, 0.14, "sawtooth", 0.06);
+        playTone(1175, 587, 0.18, "square", 0.05, 0.07);
+        playTone(220, 92, 0.42, "sawtooth", 0.07, 0.14);
+        break;
+      case "storm_ult":
+        playTone(1760, 440, 0.18, "sawtooth", 0.075);
+        playTone(1318, 294, 0.24, "square", 0.06, 0.06);
+        playTone(165, 55, 0.46, "sawtooth", 0.085, 0.12);
+        break;
     }
   }
 

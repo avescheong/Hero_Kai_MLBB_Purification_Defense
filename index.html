@@ -70,7 +70,7 @@
           <button id="btn-bgm-quick" type="button" class="hud-chip bgm-chip" aria-label="Toggle Ambient Sanctuary Music" aria-pressed="true" title="Sanctuary Music On/Off">♪</button>
           <button id="btn-track-quick" type="button" class="hud-chip track-chip" aria-label="Switch Music Track (Sanctuary / Arena Battle)" title="Switch Track 1 / Track 2">♫2</button>
           <button id="btn-lore" type="button" class="hud-chip">Jing Si</button>
-          <button id="btn-zoom-quick" type="button" class="hud-chip zoom-chip" aria-label="Toggle Camera Zoom (1x / 0.85x)" title="Toggle Camera Zoom (Q)">1×</button>
+          <button id="btn-zoom-quick" type="button" class="hud-chip zoom-chip" aria-label="Toggle Camera Zoom (1x / 0.85x)" title="Toggle Camera Zoom (X)">1×</button>
           <button id="btn-orient-quick" type="button" class="hud-chip orient-chip" aria-label="Switch Portrait or Landscape" title="Switch Portrait / Landscape">⟲</button>
           <button id="btn-pause" type="button" class="hud-chip">Menu</button>
         </div>
@@ -157,7 +157,7 @@
             <span class="btn-tag" data-tag-key="tagSpell">Spell</span>
             <span id="cd-spell" class="cd-overlay"></span>
           </button>
-          <button id="btn-overdrive" type="button" class="util-btn" data-skill-tip="overdrive" aria-label="Radiant Blooming Overdrive">
+          <button id="btn-overdrive" type="button" class="util-btn" data-skill-tip="overdrive" aria-label="Radiant Blooming Overdrive" title="Radiant Blooming Overdrive (Q)">
             Bloom 0%
           </button>
         </div>
@@ -176,8 +176,6 @@
       </div>
 
       <div class="skill-cluster" aria-label="Purification Skill Wheel">
-        <button id="btn-lock-swarm" type="button" class="skill-btn">Minion</button>
-        <button id="btn-lock-boss" type="button" class="skill-btn">Hero</button>
         <button id="btn-s1" type="button" class="skill-btn" data-skill-tip="s1" aria-label="S1 Lotus Ripple (40 MP)">
           <span id="icon-s1" class="sprite-icon"></span>
           <span id="mp-s1" class="mp-badge">40</span>
@@ -208,24 +206,38 @@
     </section>
 
     <dialog id="start-dialog" class="kai-dialog" role="dialog" aria-modal="true" aria-labelledby="start-title">
-      <div style="text-align:center;">
+      <div class="sanctuary-dialog-hero">
         <span id="start-pill" class="dialog-pill">HERO KAI · 1-LANE BRAWL SHOWDOWN</span>
         <h1 id="start-title" class="dialog-title">Sanctuary of the Kind Heart</h1>
         <p id="start-sub" class="dialog-sub"></p>
       </div>
-      <div id="diff-row" class="seg-row" aria-label="AI Rival Difficulty"></div>
-      <div id="map-row" class="seg-row map-row" aria-label="Arena Map"></div>
-      <div id="mode-row" class="seg-row mode-row" aria-label="Match Mode (1v1, 1v2, 1v3, 2v4, 2v5, 3v5, 4v5)"></div>
-      <div id="orient-row" class="seg-row" aria-label="Screen Orientation Mode">
-        <button id="orient-auto" type="button" class="seg-btn" data-orient="auto" aria-pressed="true">View: Auto</button>
-        <button id="orient-portrait" type="button" class="seg-btn" data-orient="portrait" aria-pressed="false">Portrait</button>
-        <button id="orient-landscape" type="button" class="seg-btn" data-orient="landscape" aria-pressed="false">Landscape</button>
+      <div class="setup-section">
+        <div id="sec-map-label" class="setup-section-label">1. Arena Map</div>
+        <div id="map-row" class="seg-row map-row" aria-label="Arena Map"></div>
       </div>
-      <p id="start-pick-label" style="font-size:11.5px;font-weight:800;margin:0 0 6px;"></p>
-      <div id="spell-grid" class="spell-grid"></div>
+      <div class="setup-section">
+        <div id="sec-mode-label" class="setup-section-label">2. Battle Mode &amp; Bug Count</div>
+        <div id="mode-row" class="seg-row mode-row" aria-label="Match Mode (1v1, 1v2, 1v3, 2v4, 2v5, 3v5, 4v5, 2v7, 4v7)"></div>
+      </div>
+      <div class="setup-section">
+        <div id="sec-diffview-label" class="setup-section-label">3. AI Difficulty &amp; Screen View</div>
+        <div class="setup-split-row">
+          <div id="diff-row" class="seg-row" aria-label="AI Rival Difficulty"></div>
+          <div id="orient-row" class="seg-row" aria-label="Screen Orientation Mode">
+            <button id="orient-auto" type="button" class="seg-btn" data-orient="auto" aria-pressed="true">View: Auto</button>
+            <button id="orient-portrait" type="button" class="seg-btn" data-orient="portrait" aria-pressed="false">Portrait</button>
+            <button id="orient-landscape" type="button" class="seg-btn" data-orient="landscape" aria-pressed="false">Landscape</button>
+          </div>
+        </div>
+      </div>
+      <div class="setup-section">
+        <div id="start-pick-label" class="setup-section-label">4. Kindness Battle Spell</div>
+        <div id="spell-grid" class="spell-grid"></div>
+      </div>
       <div id="start-controls" class="controls-note"></div>
       <div class="btn-row">
-        <button id="btn-start-game" type="button" class="btn-primary">Enter the 1-Lane Showdown</button>
+        <button id="btn-resume-from-start" type="button" class="btn-secondary" hidden>Resume Current Match</button>
+        <button id="btn-start-game" type="button" class="btn-primary">Enter the Royal Causeway</button>
       </div>
     </dialog>
 
@@ -256,24 +268,40 @@
     </dialog>
 
     <dialog id="pause-dialog" class="kai-dialog" role="dialog" aria-modal="true" aria-labelledby="pause-title">
-      <div style="text-align:center;">
+      <div class="sanctuary-dialog-hero compact">
         <h2 id="pause-title" class="dialog-title">Sanctuary Menu & Settings</h2>
         <p id="pause-sub" class="dialog-sub"></p>
       </div>
-      <div class="settings-grid">
-        <button id="btn-lang" type="button" class="btn-secondary">繁體中文</button>
-        <button id="btn-joy-mode" type="button" class="btn-secondary" aria-pressed="false">Joystick: Fixed</button>
-        <button id="btn-calm" type="button" class="btn-secondary" aria-pressed="false">Calm Mode: Off</button>
-        <button id="btn-sfx" type="button" class="btn-secondary" aria-pressed="true">Sound: On</button>
-        <button id="btn-bgm" type="button" class="btn-secondary" aria-pressed="true">Music: On</button>
-        <button id="btn-track-pause" type="button" class="btn-secondary">Track 2: Arena Battle</button>
-        <button id="btn-zoom-pause" type="button" class="btn-secondary">Camera: 1.0×</button>
-        <button id="btn-orient-pause" type="button" class="btn-secondary">View: Auto</button>
-        <button id="btn-pause-lore" type="button" class="btn-secondary">Jing Si Aphorisms</button>
+      <div id="pause-match-card" class="pause-match-card">
+        <div class="pause-match-meta">
+          <span id="pause-battle-tag" class="pause-battle-tag">ACTIVE BATTLE</span>
+          <strong id="pause-match-summary">Royal Causeway · 2v7 · Balanced AI</strong>
+          <span id="pause-match-score">Kai vs Bug King 0-0 · Lv.1</span>
+        </div>
+        <button id="btn-change-setup" type="button" class="btn-gold">Change Mode / Map</button>
+      </div>
+      <div class="menu-section">
+        <div id="sec-audiocam-label" class="menu-section-label">Audio &amp; Camera</div>
+        <div class="settings-grid">
+          <button id="btn-sfx" type="button" class="btn-secondary" aria-pressed="true">Sound: On</button>
+          <button id="btn-bgm" type="button" class="btn-secondary" aria-pressed="true">Music: On</button>
+          <button id="btn-track-pause" type="button" class="btn-secondary">Track 2: Arena Battle</button>
+          <button id="btn-zoom-pause" type="button" class="btn-secondary">Camera: 1.0×</button>
+        </div>
+      </div>
+      <div class="menu-section">
+        <div id="sec-controls-label" class="menu-section-label">Controls &amp; Display</div>
+        <div class="settings-grid">
+          <button id="btn-lang" type="button" class="btn-secondary">繁體中文</button>
+          <button id="btn-joy-mode" type="button" class="btn-secondary" aria-pressed="false">Joystick: Fixed</button>
+          <button id="btn-calm" type="button" class="btn-secondary" aria-pressed="false">Calm Mode: Off</button>
+          <button id="btn-orient-pause" type="button" class="btn-secondary">View: Auto</button>
+          <button id="btn-pause-lore" type="button" class="btn-secondary span-2">Jing Si Aphorisms</button>
+        </div>
       </div>
       <div class="btn-row">
         <button id="btn-resume" type="button" class="btn-primary">Resume Showdown</button>
-        <button id="btn-restart" type="button" class="btn-secondary">Restart Match</button>
+        <button id="btn-restart" type="button" class="btn-secondary">Restart Same Match</button>
       </div>
     </dialog>
 
@@ -302,6 +330,7 @@
         <p id="end-stats" style="font-weight:800;font-size:13px;color:#0f8c58;margin-bottom:10px;"></p>
         <div id="mvp-scorecard" class="mvp-scorecard"></div>
         <div class="btn-row">
+          <button id="btn-end-change-setup" type="button" class="btn-gold">Change Mode / Map</button>
           <button id="btn-play-again" type="button" class="btn-primary">Play Again</button>
         </div>
       </div>

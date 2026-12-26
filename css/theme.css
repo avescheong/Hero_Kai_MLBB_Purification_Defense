@@ -2484,3 +2484,216 @@ dialog.kai-dialog::backdrop {
 #game-shell.force-landscape.has-multi-allies .partner-hud-card { width: 146px; padding: 3px 4px; }
 #game-shell.force-landscape.has-multi-allies .partner-hud-portrait { width: 24px; height: 16px; }
 #game-shell.force-landscape.has-multi-allies .partner-hud-title-row { font-size: 7.5px; }
+
+/* === v6.1 SANCTUARY MENU REDESIGN, 7-BOSS SINGLE-ROW STRIP & CLEAN SKILL WHEEL === */
+#start-dialog {
+  width: min(620px, 94vw);
+}
+.sanctuary-dialog-hero {
+  margin: -18px -20px 12px;
+  padding: 14px 18px 12px;
+  border-radius: 17px 17px 0 0;
+  background: linear-gradient(135deg, #064e3b 0%, #0f766e 58%, #115e59 100%);
+  border-bottom: 2.5px solid #fbbf24;
+  text-align: center;
+  box-shadow: inset 0 -1px 0 rgba(254, 240, 138, 0.35);
+}
+.sanctuary-dialog-hero.compact {
+  padding: 12px 16px 10px;
+}
+.sanctuary-dialog-hero .dialog-pill {
+  background: rgba(254, 243, 199, 0.14);
+  border-color: #fde047;
+  color: #fef08a;
+}
+.sanctuary-dialog-hero .dialog-title {
+  color: #ffffff;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.32);
+  margin: 5px 0 4px;
+}
+.sanctuary-dialog-hero .dialog-sub {
+  color: #d1fae5;
+  margin: 0;
+}
+
+.setup-section {
+  background: rgba(255, 255, 255, 0.78);
+  border: 1.5px solid rgba(15, 140, 88, 0.2);
+  border-radius: 12px;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+}
+.setup-section-label,
+.menu-section-label {
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: #065f46;
+  margin-bottom: 6px;
+  text-align: left;
+}
+.setup-section .spell-grid {
+  margin-bottom: 0;
+}
+.map-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 0;
+}
+.mode-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  margin-bottom: 0;
+}
+.mode-row .seg-btn {
+  min-width: 0;
+  min-height: 34px;
+  padding: 4px 6px;
+  font-size: 10.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.setup-split-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  align-items: center;
+}
+.setup-split-row .seg-row {
+  margin-bottom: 0;
+  gap: 4px;
+  justify-content: flex-start;
+}
+.setup-split-row .seg-btn {
+  flex: 1 1 auto;
+  min-height: 32px;
+  padding: 0 7px;
+  font-size: 10.5px;
+}
+
+.pause-match-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #fffbeb, #ecfdf5);
+  border: 1.5px solid #f59e0b;
+  margin-bottom: 12px;
+  text-align: left;
+  box-shadow: 0 4px 12px rgba(180, 83, 9, 0.12);
+}
+.pause-match-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.pause-battle-tag {
+  display: inline-block;
+  align-self: flex-start;
+  padding: 1.5px 7px;
+  border-radius: 999px;
+  background: #065f46;
+  color: #fef08a;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+}
+.pause-match-meta strong {
+  font-size: 12.5px;
+  line-height: 1.28;
+  color: #064e3b;
+  white-space: normal;
+}
+.pause-match-meta > span:last-child {
+  font-size: 11px;
+  font-weight: 700;
+  color: #475569;
+  font-variant-numeric: tabular-nums;
+}
+
+.menu-section {
+  background: rgba(255, 255, 255, 0.65);
+  border: 1.5px solid rgba(15, 140, 88, 0.16);
+  border-radius: 12px;
+  padding: 9px 10px;
+  margin-bottom: 10px;
+}
+.menu-section .settings-grid {
+  margin: 0;
+}
+.settings-grid .span-2 {
+  grid-column: 1 / -1;
+}
+
+.btn-gold {
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1.5px solid #fde047;
+  border-radius: 11px;
+  background: linear-gradient(135deg, #d97706, #b45309);
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 5px 14px rgba(180, 83, 9, 0.32);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.btn-gold:hover { filter: brightness(1.07); }
+.btn-gold:focus-visible { outline: 2px solid #065f46; outline-offset: 2px; }
+
+/* Tightened clean skill wheel (redundant Minion/Hero lock buttons removed) */
+.skill-cluster {
+  width: 176px;
+  height: 196px;
+}
+
+/* Single-row 7-Boss Squad Strip across all 3 viewports */
+.enemy-squad-strip.is-7boss {
+  gap: 3px;
+}
+.enemy-squad-strip.is-7boss .squad-chip {
+  width: 44px;
+  padding: 2px 2px 3px;
+}
+.enemy-squad-strip.is-7boss .squad-chip-portrait {
+  width: 36px;
+  height: 20px;
+}
+
+@media (max-width: 640px) {
+  .sanctuary-dialog-hero {
+    margin: -13px -14px 10px;
+    padding: 12px 12px 10px;
+    border-radius: 16px 16px 0 0;
+  }
+  .setup-section { padding: 7px 8px; margin-bottom: 7px; }
+  .setup-split-row { grid-template-columns: 1fr; gap: 6px; }
+  .mode-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pause-match-card { flex-direction: column; align-items: stretch; gap: 8px; }
+  .btn-gold { width: 100%; }
+  .skill-cluster { width: 136px !important; height: 166px; }
+  .enemy-squad-strip.is-7boss { gap: 2px; }
+  .enemy-squad-strip.is-7boss .squad-chip { width: 36px; padding: 1.5px 1.5px 2px; }
+  .enemy-squad-strip.is-7boss .squad-chip-portrait { width: 29px; height: 15px; }
+  .enemy-squad-strip.is-7boss .squad-chip-meta { font-size: 6px; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .skill-cluster { width: 146px; height: 168px; }
+  .enemy-squad-strip.is-7boss { gap: 2px; }
+  .enemy-squad-strip.is-7boss .squad-chip { width: 38px; padding: 1.5px 1.5px 2px; }
+  .enemy-squad-strip.is-7boss .squad-chip-portrait { width: 30px; height: 16px; }
+  .enemy-squad-strip.is-7boss .squad-chip-meta { font-size: 6.5px; }
+}
+#game-shell.force-landscape .skill-cluster { width: 146px; height: 168px; }
+#game-shell.force-landscape .enemy-squad-strip.is-7boss { gap: 2px; }
+#game-shell.force-landscape .enemy-squad-strip.is-7boss .squad-chip { width: 38px; padding: 1.5px 1.5px 2px; }
+#game-shell.force-landscape .enemy-squad-strip.is-7boss .squad-chip-portrait { width: 30px; height: 16px; }
+#game-shell.force-landscape .enemy-squad-strip.is-7boss .squad-chip-meta { font-size: 6.5px; }

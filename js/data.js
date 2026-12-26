@@ -40,7 +40,11 @@ window.KaiMLBB.DATA = {
     valleyBL: "assets/webp/MAP_VALLEY_BL_2560x1440.webp",
     valleyBR: "assets/webp/MAP_VALLEY_BR_2560x1440.webp",
     elemVfx: "assets/webp/CUSTOM_26_Elemental_Boss_VFX_4x4.webp",
-    mapProps: "assets/webp/CUSTOM_27_Map_Interactive_Props_4x4.webp"
+    mapProps: "assets/webp/CUSTOM_27_Map_Interactive_Props_4x4.webp",
+    venomKing: "assets/webp/CUSTOM_31_Venom_Stag_King_4x4.webp",
+    stormKing: "assets/webp/CUSTOM_32_Storm_Tempest_King_4x4.webp",
+    portraitVenom: "assets/webp/PORTRAIT_10_VenomKing_Ult.webp",
+    portraitStorm: "assets/webp/PORTRAIT_11_StormKing_Ult.webp"
   },
 
   /* Multi-Map Arena Definitions (Map 1: 1-Lane Causeway 3840x1646, Map 2: 2-Lane Valley 5120x2880 2x2 Tiled!) */
@@ -265,7 +269,9 @@ window.KaiMLBB.DATA = {
     { id: "2v4_squad", label: { en: "2v4 · Squad Siege", zh: "2v4 雙英守城" } },
     { id: "2v5_legend", label: { en: "2v5 · Five Kings", zh: "2v5 五王傳說" } },
     { id: "3v5_vanguard", label: { en: "3v5 · Vanguard", zh: "3v5 鐵壁先鋒" } },
-    { id: "4v5_sanctuary", label: { en: "4v5 · Grand Alliance", zh: "4v5 聖殿聯軍" } }
+    { id: "4v5_sanctuary", label: { en: "4v5 · Grand Alliance", zh: "4v5 聖殿聯軍" } },
+    { id: "2v7_swarm", label: { en: "2v7 · Seven Kings", zh: "2v7 七王降臨" } },
+    { id: "4v7_omega", label: { en: "4v7 · Grand Seven", zh: "4v7 七王決戰" } }
   ],
 
   PARALLEL_KINGS: {
@@ -309,6 +315,26 @@ window.KaiMLBB.DATA = {
       name: { en: "Abyssal Phantom Lord", zh: "紫晶幻影王" },
       short: { en: "Phantom Lord", zh: "幻影王" },
       universe: { en: "Amethyst Rift", zh: "紫晶虛界" }
+    },
+    venom: {
+      key: "venom",
+      imgKey: "venomKing",
+      color: "#84cc16",
+      aura: "rgba(132, 204, 22, 0.74)",
+      hpMult: 0.88, atkMult: 0.96, speed: 214, laneOffsetY: 135,
+      name: { en: "Venomthorn Stag Lord", zh: "毒荊鍬形王" },
+      short: { en: "Venom Lord", zh: "毒荊王" },
+      universe: { en: "Blighted Canopy", zh: "毒藤秘界" }
+    },
+    storm: {
+      key: "storm",
+      imgKey: "stormKing",
+      color: "#eab308",
+      aura: "rgba(234, 179, 8, 0.76)",
+      hpMult: 0.86, atkMult: 1.02, speed: 222, laneOffsetY: -155,
+      name: { en: "Thunderwing Tempest King", zh: "雷翼風暴皇" },
+      short: { en: "Storm King", zh: "雷翼皇" },
+      universe: { en: "Skybolt Citadel", zh: "雷雲天城" }
     }
   },
 
@@ -567,7 +593,7 @@ window.KaiMLBB.DATA = {
       desc: { en: "Your chosen pre-match blessing (Petal Flicker, Sanctuary Aegis, Dewdrop Revitalize, or Radiant Push).", zh: "開局選擇的專屬祝福（花瓣瞬移、蓮華護盾、露珠治癒或光耀衝擊）。" }
     },
     {
-      id: "overdrive", key: "X", cost: "100% Bloom",
+      id: "overdrive", key: "Q", cost: "100% Bloom",
       name: { en: "Radiant Bloom Overdrive", zh: "慈心綻放覺醒" },
       desc: { en: "At 100% Resonance, unleash 10s of Golden Overdrive: -50% MP cost, -40% CDs, +25% dmg, and empowered attacks.", zh: "共鳴滿100%時開啟10秒覺醒：魔耗減半、冷卻-40%、傷害+25%且普攻強化。" }
     },
@@ -594,7 +620,7 @@ window.KaiMLBB.DATA = {
       title: "Sanctuary of the Kind Heart",
       sub: "Fight close-range with Crescent Melee Slashes to restore Mana, spend MP on long-range Lotus Skills, recall to the Base Botanical Atelier to heal & upgrade, and duel the leveling 6-Limb Bug King!",
       pickSpell: "Kindness Blessing & AI Rival:",
-      controls: "Touch: Left Joystick · Drag-to-Aim Skills · Recall to Base Atelier to Buy. Desktop: WASD · 7 / Space Attack · 8/9/0 Skills · 1 Recall · 2 Regen · 3 Spell · B Shop · X Overdrive · M/Esc Menu.",
+      controls: "Touch: Left Joystick · Drag-to-Aim Skills · Recall to Base Atelier to Buy. Desktop: WASD · 7 / Space Attack · 8/9/0 Skills · 1 Recall · 2 Regen · 3 Spell · B Shop · Q Bloom · X Zoom · M/Esc Menu.",
       enterBtn: "Enter the Royal Causeway",
       scoreLabel: "Kai vs Bug King",
       purified: "Purified",
@@ -627,7 +653,7 @@ window.KaiMLBB.DATA = {
       owned: "Owned",
       maxed: "Max",
       overdriveLabel: "Bloom",
-      overdriveReady: "BLOOM! (X)",
+      overdriveReady: "BLOOM! (Q)",
       overdriveActive: "BLOOMING!",
       recalling: "Channeling Lotus Recall...",
       shielded: "Minion Shield",
@@ -775,14 +801,26 @@ window.KaiMLBB.DATA = {
       popArrowRain: "ARROW RAIN!",
       annIronwoodUlt: "IRONWOOD · WORLD-TREE BASTION!",
       annSunpetalUlt: "SUNPETAL · DAWNSTAR ARROW RAIN!",
-      laneOuterRequired: "Destroy Lane Outer Tower First!"
+      laneOuterRequired: "Destroy Lane Outer Tower First!",
+      changeSetupBtn: "Change Mode / Map",
+      resumeMatchBtn: "Resume Current Match",
+      restartSameBtn: "Restart Same Match",
+      secMap: "1. Arena Map",
+      secMode: "2. Battle Mode & Bug Count",
+      secDiffView: "3. AI Difficulty & Screen View",
+      secSpell: "4. Kindness Battle Spell",
+      secAudioCam: "Audio & Camera",
+      secControlsDisp: "Controls & Display",
+      currentBattleTag: "ACTIVE BATTLE",
+      popVenomLeap: "VENOM LEAP!",
+      popStormBlink: "VOLT BLINK!"
     },
     zh: {
       pill: "英雄凱 · 皇家蓮華大道對決",
       title: "善心淨化聖殿",
       sub: "以近戰淨化斬擊恢復魔力，消耗魔力施放遠程蓮華技能！適時回城至基地「植物法寶工坊」回血回魔並採購強化，與同步升級的六肢蟲王展開熱血對決。",
       pickSpell: "選擇善心祝福與 AI 難度：",
-      controls: "觸控：左側搖桿 · 拖曳瞄準技能 · 回基地法寶工坊購買。鍵盤：WASD · 7 / 空白鍵普攻 · 8/9/0 技能 · 1 回城 · 2 回血 · 3 祝福 · B 商店 · X 綻放 · M/Esc 選單。",
+      controls: "觸控：左側搖桿 · 拖曳瞄準技能 · 回基地法寶工坊購買。鍵盤：WASD · 7 / 空白鍵普攻 · 8/9/0 技能 · 1 回城 · 2 回血 · 3 祝福 · B 商店 · Q 綻放 · X 鏡頭 · M/Esc 選單。",
       enterBtn: "踏入皇家蓮華大道",
       scoreLabel: "凱 vs 蟲王",
       purified: "已淨化",
@@ -815,7 +853,7 @@ window.KaiMLBB.DATA = {
       owned: "已裝備",
       maxed: "滿級",
       overdriveLabel: "共鳴",
-      overdriveReady: "綻放覺醒 (X)",
+      overdriveReady: "綻放覺醒 (Q)",
       overdriveActive: "綻放中！",
       recalling: "詠唱蓮華回城中...",
       shielded: "需小兵破盾",
@@ -963,7 +1001,19 @@ window.KaiMLBB.DATA = {
       popArrowRain: "晨星箭雨！",
       annIronwoodUlt: "鐵木先鋒 · 古木巨樹壁壘！",
       annSunpetalUlt: "日瓣射手 · 晨星金箭雨！",
-      laneOuterRequired: "請先淨化此路外塔！"
+      laneOuterRequired: "請先淨化此路外塔！",
+      changeSetupBtn: "切換模式與地圖",
+      resumeMatchBtn: "返回目前戰局",
+      restartSameBtn: "重開同場對決",
+      secMap: "1. 選擇戰場地圖",
+      secMode: "2. 選擇模式與蟲王數量",
+      secDiffView: "3. AI 難度與畫面方向",
+      secSpell: "4. 選擇慈心祝福技能",
+      secAudioCam: "音效與鏡頭",
+      secControlsDisp: "操控與顯示設定",
+      currentBattleTag: "目前戰局",
+      popVenomLeap: "毒荊飛躍！",
+      popStormBlink: "雷影瞬閃！"
     }
   }
 };

@@ -104,7 +104,7 @@ window.KaiMLBB.SQUAD = (function () {
   }
 
   function createAllySquad(modeId, WORLD, diff) {
-    if (modeId === "4v5_sanctuary") {
+    if (modeId === "4v5_sanctuary" || modeId === "4v7_omega") {
       return [
         createAllyHero("sage", WORLD, diff, 0),
         createAllyHero("ironwood", WORLD, diff, 1),
@@ -117,7 +117,7 @@ window.KaiMLBB.SQUAD = (function () {
         createAllyHero("ironwood", WORLD, diff, 1)
       ];
     }
-    if (modeId === "2v4_squad" || modeId === "2v5_legend") {
+    if (modeId === "2v4_squad" || modeId === "2v5_legend" || modeId === "2v7_swarm") {
       return [createAllyHero("sage", WORLD, diff, 0)];
     }
     return [];

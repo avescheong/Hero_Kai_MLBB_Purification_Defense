@@ -91,6 +91,26 @@ window.KaiMLBB.BANNERS = (function () {
       tag: { en: "RANGER ULTIMATE", zh: "射手終極奧義" },
       title: { en: "Dawnstar Arrow Rain!", zh: "晨星金箭雨！" },
       actor: { en: "Sunpetal Archer", zh: "日瓣射手" }
+    },
+    venom: {
+      side: "right",
+      imgKey: "portraitVenom",
+      fallbackImgKey: "venomKing",
+      color: "#84cc16",
+      accent: "#ecfccb",
+      tag: { en: "VENOM ULTIMATE", zh: "毒荊終極奧義" },
+      title: { en: "Blightspore Maelstrom!", zh: "毒荊孢子風暴！" },
+      actor: { en: "Venomthorn Stag Lord", zh: "毒荊鍬形王" }
+    },
+    storm: {
+      side: "right",
+      imgKey: "portraitStorm",
+      fallbackImgKey: "stormKing",
+      color: "#eab308",
+      accent: "#fef08a",
+      tag: { en: "TEMPEST ULTIMATE", zh: "雷翼終極奧義" },
+      title: { en: "Tempest Volt Judgement!", zh: "雷翼天雷裁決！" },
+      actor: { en: "Thunderwing Tempest King", zh: "雷翼風暴皇" }
     }
   };
 
@@ -99,7 +119,9 @@ window.KaiMLBB.BANNERS = (function () {
     clockwork: "portraitClockwork",
     solar: "portraitSolar",
     void: "portraitVoid",
-    phantom: "portraitPhantom"
+    phantom: "portraitPhantom",
+    venom: "portraitVenom",
+    storm: "portraitStorm"
   };
 
   const bossBannerQueue = [];

@@ -236,6 +236,22 @@ window.KaiMLBB.ENGINE = (function () {
       createParallelRival("solar", diff, 1, 99996, 0.88, 0.65),
       createParallelRival("phantom", diff, 1, 99995, 0.88, -0.65)
     ];
+    if (selectedMatchMode === "2v7_swarm") return [
+      createParallelRival("frost", diff, 1, 99998, 0.62, 1),
+      createParallelRival("clockwork", diff, 1, 99997, 0.62, -1),
+      createParallelRival("solar", diff, 1, 99996, 0.62, 0.65),
+      createParallelRival("phantom", diff, 1, 99995, 0.62, -0.65),
+      createParallelRival("venom", diff, 1, 99994, 0.62, 0.9),
+      createParallelRival("storm", diff, 1, 99993, 0.62, -0.9)
+    ];
+    if (selectedMatchMode === "4v7_omega") return [
+      createParallelRival("frost", diff, 1, 99998, 0.78, 1),
+      createParallelRival("clockwork", diff, 1, 99997, 0.78, -1),
+      createParallelRival("solar", diff, 1, 99996, 0.78, 0.65),
+      createParallelRival("phantom", diff, 1, 99995, 0.78, -0.65),
+      createParallelRival("venom", diff, 1, 99994, 0.78, 0.9),
+      createParallelRival("storm", diff, 1, 99993, 0.78, -0.9)
+    ];
     return [];
   }
 
@@ -248,9 +264,10 @@ window.KaiMLBB.ENGINE = (function () {
       ...tw, team: "enemy", hp: tw.maxHp, cd: 0, range: 305, shield: 0, lockTarget: null, ramp: 0
     }));
     const rivalScale = selectedMatchMode === "4v5_sanctuary" ? 0.88
-      : (selectedMatchMode === "3v5_vanguard" ? 0.78
+      : ((selectedMatchMode === "3v5_vanguard" || selectedMatchMode === "4v7_omega") ? 0.78
+      : (selectedMatchMode === "2v4_squad" ? 0.76
       : (selectedMatchMode === "2v5_legend" ? 0.70
-      : (selectedMatchMode === "2v4_squad" ? 0.76 : 1.0)));
+      : (selectedMatchMode === "2v7_swarm" ? 0.62 : 1.0))));
     const parallels = buildEnemyParallelList(diff);
     const lanes = (WORLD.lanes && WORLD.lanes.length) ? WORLD.lanes : [WORLD.LANE_Y];
     if (lanes.length > 1) {
@@ -279,7 +296,7 @@ window.KaiMLBB.ENGINE = (function () {
       towerDamageDealt: 0,
       neutralsCleared: 0,
       secretsClaimed: 0,
-      bossPurifications: { void: 0, frost: 0, clockwork: 0, solar: 0, phantom: 0 },
+      bossPurifications: { void: 0, frost: 0, clockwork: 0, solar: 0, phantom: 0, venom: 0, storm: 0 },
       partnerAssists: 0,
       lastVictory: false,
       sunlitFrontX: WORLD.W * 0.48,
@@ -622,6 +639,12 @@ window.KaiMLBB.ENGINE = (function () {
       S.telegraphs.push({ x: clamp(k.x, 140, WORLD.W - 140), y: clamp(k.y, 180, WORLD.H - 160), r: 115, t: 0.72, maxT: 0.72, dmg: Math.round(rv.atk * 1.65), color: "#f97316", kind: "solar", fromRival: true, fromRivalRef: rv, statusType: "burn", hitsAllies: true });
     } else if (vKey === "phantom") {
       S.telegraphs.push({ x: k.x, y: k.y, r: 160, t: 0.85, maxT: 0.85, dmg: Math.round(rv.atk * 1.7), color: "#d946ef", kind: "void", fromRival: true, fromRivalRef: rv, slowOnHit: 2.2, statusType: "poison", statusSilence: 1.0, hitsAllies: true });
+    } else if (vKey === "venom") {
+      S.telegraphs.push({ x: k.x, y: k.y, r: 195, t: 0.78, maxT: 0.78, dmg: Math.round(rv.atk * 1.78), color: "#84cc16", kind: "venom", fromRival: true, fromRivalRef: rv, statusType: "poison", statusStacks: 2, statusShred: 4.5, hitsAllies: true });
+    } else if (vKey === "storm") {
+      S.telegraphs.push({ x: k.x, y: k.y, r: 130, t: 0.62, maxT: 0.62, dmg: Math.round(rv.atk * 1.82), color: "#eab308", kind: "storm", fromRival: true, fromRivalRef: rv, statusType: "chrono", statusSilence: 0.85, hitsAllies: true });
+      AUDIO.sfx("storm_ult");
+      return;
     } else {
       S.telegraphs.push({ x: k.x, y: k.y, r: 118, t: 1.48, maxT: 1.48, dmg: Math.round((130 + rv.level * 12) * diff.multAtk), color: "#ec4899", kind: "void", fromRival: true, fromRivalRef: rv, statusSilence: 1.0, statusShred: 4.0 });
     }
@@ -1186,7 +1209,7 @@ window.KaiMLBB.ENGINE = (function () {
         S.multiKillCount = S.multiKillTimer > 0 ? (S.multiKillCount + 1) : 1;
         S.multiKillTimer = 14.0;
         if (S.multiKillCount >= 2) triggerMultiKillFx(S.multiKillCount, ref.x, ref.y);
-        k.shards += ((selectedMatchMode === "1v3_gauntlet" || selectedMatchMode === "2v4_squad" || selectedMatchMode === "2v5_legend" || selectedMatchMode === "3v5_vanguard" || selectedMatchMode === "4v5_sanctuary") ? 132 : 115);
+        k.shards += ((selectedMatchMode === "1v3_gauntlet" || selectedMatchMode === "2v4_squad" || selectedMatchMode === "2v5_legend" || selectedMatchMode === "3v5_vanguard" || selectedMatchMode === "4v5_sanctuary" || selectedMatchMode === "2v7_swarm" || selectedMatchMode === "4v7_omega") ? 132 : 115);
         gainKaiXp(140);
         addResonance(45);
         if (!calmMode) S.hitStop = 0.038;
@@ -1849,6 +1872,26 @@ window.KaiMLBB.ENGINE = (function () {
             color: "#d946ef", slowOnHit: 1.8, statusType: "poison"
           });
         });
+      } else if (rv.variantKey === "venom") {
+        [-0.22, 0, 0.22].forEach(off => {
+          S.projectiles.push({
+            fromKai: false, fromRival: true, fromRivalRef: rv, elemRow: 1,
+            x: rv.x, y: rv.y,
+            vx: Math.cos(aimAng + off) * 500, vy: Math.sin(aimAng + off) * 500,
+            r: 13, dmg: Math.round(rv.atk * 0.90), life: 1.05,
+            color: "#84cc16", slowOnHit: 1.6, statusType: "poison"
+          });
+        });
+      } else if (rv.variantKey === "storm") {
+        [-0.12, 0.12].forEach(off => {
+          S.projectiles.push({
+            fromKai: false, fromRival: true, fromRivalRef: rv, elemRow: 2,
+            x: rv.x, y: rv.y,
+            vx: Math.cos(aimAng + off) * 580, vy: Math.sin(aimAng + off) * 580,
+            r: 12, dmg: Math.round(rv.atk * 1.06), life: 0.98,
+            color: "#eab308", statusType: "chrono"
+          });
+        });
       } else {
         [-0.16, 0.16].forEach(off => {
           S.projectiles.push({
@@ -1900,6 +1943,29 @@ window.KaiMLBB.ENGINE = (function () {
         lowAlly.hp = Math.min(lowAlly.maxHp, lowAlly.hp + healP);
         addShockwave(lowAlly.x, lowAlly.y, 130, "#d946ef");
         addPopup(lowAlly.x, lowAlly.y - 48, `${t("popPhantomMend")} +${healP}`, "#f5d0fe");
+      } else if (rv.variantKey === "venom") {
+        rv.x = clamp(k.x + Math.cos(aimAng + Math.PI) * 110, 180, WORLD.W - 180);
+        rv.y = clamp(k.y + Math.sin(aimAng + Math.PI) * 110, 220, WORLD.H - 180);
+        addShockwave(rv.x, rv.y, 130, "#84cc16");
+        spawnParticles(rv.x, rv.y, "#a3e635", 16);
+        if (Math.hypot(k.x - rv.x, k.y - rv.y) < 145) {
+          applyDamageToKai(Math.round(rv.atk * 1.05), true, rv);
+          applyStatus(k, "bleed", 3.5, rv.atk * 0.25, false);
+        }
+        const vHeal = Math.round(rv.maxHp * 0.12);
+        rv.hp = Math.min(rv.maxHp, rv.hp + vHeal);
+        addPopup(rv.x, rv.y - 46, t("popVenomLeap"), "#bef264");
+      } else if (rv.variantKey === "storm") {
+        const flankAng = aimAng + (Math.random() < 0.5 ? 1.25 : -1.25);
+        rv.x = clamp(k.x + Math.cos(flankAng) * 125, 180, WORLD.W - 180);
+        rv.y = clamp(k.y + Math.sin(flankAng) * 125, 220, WORLD.H - 180);
+        addShockwave(rv.x, rv.y, 135, "#eab308");
+        spawnParticles(rv.x, rv.y, "#fef08a", 16);
+        if (Math.hypot(k.x - rv.x, k.y - rv.y) < 148) {
+          applyDamageToKai(Math.round(rv.atk * 1.12), true, rv);
+          applyStatus(k, "chrono", 2.5, 0, false);
+        }
+        addPopup(rv.x, rv.y - 46, t("popStormBlink"), "#fef08a");
       } else {
         rv.dashTimer = 0.34;
         rv.dashVx = Math.cos(aimAng) * 690;
@@ -1935,6 +2001,25 @@ window.KaiMLBB.ENGINE = (function () {
           dmg: Math.round(rv.atk * 1.7), color: "#d946ef", kind: "void",
           fromRival: true, fromRivalRef: rv, slowOnHit: 2.2, statusType: "poison", statusSilence: 1.0, hitsAllies: true
         });
+      } else if (rv.variantKey === "venom") {
+        S.telegraphs.push({
+          x: k.x, y: k.y, r: 195, t: 0.78, maxT: 0.78,
+          dmg: Math.round(rv.atk * 1.78), color: "#84cc16", kind: "venom",
+          fromRival: true, fromRivalRef: rv, statusType: "poison", statusStacks: 2, statusShred: 4.5, hitsAllies: true
+        });
+      } else if (rv.variantKey === "storm") {
+        [0, 1, 2].forEach(idx => {
+          const angOff = idx * 2.09 + Math.random() * 0.35;
+          const distOff = idx === 0 ? 0 : 115;
+          S.telegraphs.push({
+            x: clamp(k.x + Math.cos(angOff) * distOff, 140, WORLD.W - 140),
+            y: clamp(k.y + Math.sin(angOff) * distOff, 180, WORLD.H - 160),
+            r: 100, t: 0.62 + idx * 0.16, maxT: 0.62 + idx * 0.16,
+            dmg: Math.round(rv.atk * 1.72), color: "#eab308", kind: "storm",
+            fromRival: true, fromRivalRef: rv, statusType: "chrono", statusSilence: 0.85, hitsAllies: true
+          });
+        });
+        AUDIO.sfx("storm_ult");
       } else {
         [0, 1, 2].forEach(idx => {
           const angOff = idx * 2.1 + Math.random() * 0.4;
@@ -3169,6 +3254,8 @@ window.KaiMLBB.ENGINE = (function () {
           addShockwave(tg.x, tg.y, tg.r, tg.color);
           if (tg.kind === "frost") S.elemBursts.push({ x: tg.x, y: tg.y, row: 0, colOverride: 3, rot: 0, size: tg.r * 1.9, life: 0.48, maxLife: 0.48 });
           else if (tg.kind === "solar") S.elemBursts.push({ x: tg.x, y: tg.y, row: 2, colOverride: 3, rot: 0, size: tg.r * 2.1, life: 0.48, maxLife: 0.48 });
+          else if (tg.kind === "venom") S.elemBursts.push({ x: tg.x, y: tg.y, row: 1, colOverride: 3, rot: 0, size: tg.r * 1.9, life: 0.48, maxLife: 0.48 });
+          else if (tg.kind === "storm") S.elemBursts.push({ x: tg.x, y: tg.y, row: 2, colOverride: 2, rot: 0, size: tg.r * 1.85, life: 0.42, maxLife: 0.42 });
           else {
             S.voidBursts.push({ x: tg.x, y: tg.y, row: 3, rot: Math.random() * Math.PI, size: tg.r * 2.2, life: 0.45, maxLife: 0.45 });
             S.voidBursts.push({ x: tg.x, y: tg.y, row: 2, rot: 0, size: tg.r * 2.1, life: 0.36, maxLife: 0.36 });
@@ -3788,10 +3875,11 @@ window.KaiMLBB.ENGINE = (function () {
       ctx.textAlign = "center";
       const tag = t("shopWorldTag");
       const tw = ctx.measureText(tag).width + 20;
+      const tagY = Math.max(S.camera.y + 26, sz.y - 144);
       ctx.fillStyle = atBaseNow ? "rgba(217, 119, 6, 0.92)" : "rgba(15, 23, 42, 0.76)";
-      ctx.beginPath(); ctx.roundRect(sz.x - tw / 2, sz.y - 160, tw, 24, 12); ctx.fill();
+      ctx.beginPath(); ctx.roundRect(sz.x - tw / 2, tagY - 16, tw, 24, 12); ctx.fill();
       ctx.fillStyle = "#fef9c3";
-      ctx.fillText(tag, sz.x, sz.y - 144);
+      ctx.fillText(tag, sz.x, tagY);
       ctx.restore();
     }});
     drawList.push({ y: S.heart.y, fn: () => {
@@ -4508,6 +4596,7 @@ window.KaiMLBB.ENGINE = (function () {
     const stripEl = document.getElementById("enemy-squad-strip");
     if (stripEl) {
       stripEl.hidden = !isSquadStrip;
+      stripEl.classList.toggle("is-7boss", eHeroesAll.length >= 6);
       if (isSquadStrip) {
         const html = eHeroesAll.map(rv => {
           const vk = rv.variantKey || "void";
@@ -4647,8 +4736,6 @@ window.KaiMLBB.ENGINE = (function () {
     document.getElementById("tab-boosts").textContent = t("shopTabBoosts");
     document.getElementById("btn-close-shop").textContent = t("closeBtn");
     document.getElementById("cancel-cast-zone").textContent = t("cancelCast");
-    document.getElementById("btn-lock-swarm").textContent = t("swarmLock");
-    document.getElementById("btn-lock-boss").textContent = t("bossLock");
     document.getElementById("btn-joy-mode").textContent = joyFloating ? t("joyFloat") : t("joyFixed");
     document.getElementById("btn-calm").textContent = calmMode ? t("calmOn") : t("calmOff");
     document.getElementById("btn-sfx").textContent = AUDIO.isMuted() ? t("soundOff") : t("soundOn");
@@ -4703,11 +4790,23 @@ window.KaiMLBB.ENGINE = (function () {
     document.getElementById("pause-title").textContent = t("pauseTitle");
     document.getElementById("pause-sub").textContent = t("pauseSub");
     document.getElementById("btn-resume").textContent = t("resumeBtn");
-    document.getElementById("btn-restart").textContent = t("restartBtn");
+    document.getElementById("btn-restart").textContent = t("restartSameBtn");
+    const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+    setTxt("sec-map-label", t("secMap"));
+    setTxt("sec-mode-label", t("secMode"));
+    setTxt("sec-diffview-label", t("secDiffView"));
+    setTxt("start-pick-label", t("secSpell"));
+    setTxt("sec-audiocam-label", t("secAudioCam"));
+    setTxt("sec-controls-label", t("secControlsDisp"));
+    setTxt("btn-change-setup", t("changeSetupBtn"));
+    setTxt("btn-end-change-setup", t("changeSetupBtn"));
+    setTxt("btn-resume-from-start", t("resumeMatchBtn"));
+    setTxt("pause-battle-tag", t("currentBattleTag"));
     document.getElementById("lore-title").textContent = t("loreTitle");
     document.getElementById("lore-sub").textContent = t("loreSub");
     document.getElementById("btn-close-lore").textContent = t("closeBtn");
     document.getElementById("btn-play-again").textContent = t("playAgain");
+    updatePauseMatchCard();
     renderDiffPicker();
     renderMapPicker();
     renderModePicker();
@@ -4762,7 +4861,7 @@ window.KaiMLBB.ENGINE = (function () {
       btn.setAttribute("aria-pressed", String(m.id === selectedMatchMode));
       btn.addEventListener("click", () => {
         selectedMatchMode = m.id;
-        if (m.id === "3v5_vanguard" || m.id === "4v5_sanctuary") {
+        if (m.id === "3v5_vanguard" || m.id === "4v5_sanctuary" || m.id === "2v7_swarm" || m.id === "4v7_omega") {
           selectMap("sanctuary_valley");
           renderMapPicker();
         }
@@ -4796,9 +4895,64 @@ window.KaiMLBB.ENGINE = (function () {
     }
   }
 
+  function updatePauseMatchCard() {
+    if (!S) return;
+    const sumEl = document.getElementById("pause-match-summary");
+    const scEl = document.getElementById("pause-match-score");
+    const mapLabel = (MAPS && MAPS[selectedMapId] && (MAPS[selectedMapId].label[lang] || MAPS[selectedMapId].label.en)) || selectedMapId;
+    const modeEntry = MATCH_MODES.find(m => m.id === selectedMatchMode);
+    const modeLabel = modeEntry ? (modeEntry.label[lang] || modeEntry.label.en) : selectedMatchMode;
+    const diffEntry = getDiff();
+    const diffLabel = diffEntry ? (diffEntry.label[lang] || diffEntry.label.en) : selectedDiffId;
+    if (sumEl) sumEl.textContent = `${mapLabel} · ${modeLabel} · ${diffLabel}`;
+    const eCount = (S.enemyHeroes && S.enemyHeroes.length) ? S.enemyHeroes.length : 1;
+    if (scEl) scEl.textContent = `${t("scoreLabel")} ${S.kaiKills}-${S.rivalKills} · Lv.${S.kai.level} · ${eCount} Boss${eCount > 1 ? "es" : ""}`;
+  }
+
+  let _setupSnapshot = null;
+
+  function openBattleSetupFromPause() {
+    const startDlg = document.getElementById("start-dialog");
+    const pauseDlg = document.getElementById("pause-dialog");
+    const endDlg = document.getElementById("end-dialog");
+    if (S && S.running && !S.ended) {
+      S.paused = true; clearInputs(); AUDIO.suspend();
+      _setupSnapshot = { mapId: selectedMapId, modeId: selectedMatchMode, diffId: selectedDiffId, spellId: selectedSpellId, zoom: baseZoom };
+    } else {
+      _setupSnapshot = null;
+    }
+    const resBtn = document.getElementById("btn-resume-from-start");
+    if (resBtn) resBtn.hidden = !(S && S.running && !S.ended);
+    renderMapPicker();
+    renderModePicker();
+    renderDiffPicker();
+    renderSpellPicker();
+    if (startDlg && !startDlg.open) {
+      startDlg.showModal();
+      startDlg.scrollTop = 0;
+      requestAnimationFrame(() => { startDlg.scrollTop = 0; });
+    }
+    if (pauseDlg && pauseDlg.open) pauseDlg.close();
+    if (endDlg && endDlg.open) endDlg.close();
+  }
+
+  function restoreSetupSnapshot() {
+    if (!_setupSnapshot) return;
+    const snap = _setupSnapshot;
+    _setupSnapshot = null;
+    if (snap.mapId !== selectedMapId) selectMap(snap.mapId);
+    selectedMatchMode = snap.modeId;
+    selectedDiffId = snap.diffId;
+    selectedSpellId = snap.spellId;
+    baseZoom = snap.zoom;
+    updateZoomButtons();
+    updateBattleSpellIcon();
+  }
+
   function openPauseDialog() {
     if (!S || !S.running || S.ended) return;
     S.paused = true; clearInputs(); AUDIO.suspend();
+    updatePauseMatchCard();
     const dlg = document.getElementById("pause-dialog");
     if (dlg && !dlg.open) dlg.showModal();
   }
@@ -4829,6 +4983,7 @@ window.KaiMLBB.ENGINE = (function () {
   }
 
   function startNewMatch() {
+    _setupSnapshot = null;
     clearInputs();
     AUDIO.arm();
     AUDIO.resume();
@@ -4838,8 +4993,6 @@ window.KaiMLBB.ENGINE = (function () {
     announcerTimer = 0;
     toastTimer = 0;
     targetLock = "auto";
-    document.getElementById("btn-lock-swarm")?.classList.remove("locked");
-    document.getElementById("btn-lock-boss")?.classList.remove("locked");
     document.getElementById("announcer-ribbon")?.classList.remove("show");
     document.getElementById("aphorism-toast")?.classList.remove("show");
     const tip = document.getElementById("skill-tooltip");
@@ -4998,19 +5151,6 @@ window.KaiMLBB.ENGINE = (function () {
       applyOrientationMode(order[(order.indexOf(orientationMode) + 1) % 3]);
     });
 
-    const btnSwarm = document.getElementById("btn-lock-swarm");
-    const btnBoss = document.getElementById("btn-lock-boss");
-    btnSwarm.addEventListener("click", () => {
-      targetLock = targetLock === "swarm" ? "auto" : "swarm";
-      btnSwarm.classList.toggle("locked", targetLock === "swarm");
-      btnBoss.classList.remove("locked");
-    });
-    btnBoss.addEventListener("click", () => {
-      targetLock = targetLock === "boss" ? "auto" : "boss";
-      btnBoss.classList.toggle("locked", targetLock === "boss");
-      btnSwarm.classList.remove("locked");
-    });
-
     // Shop dialog bindings
     document.getElementById("btn-shop").addEventListener("click", openShopDialog);
     document.getElementById("btn-close-shop").addEventListener("click", closeShopDialog);
@@ -5142,6 +5282,19 @@ window.KaiMLBB.ENGINE = (function () {
     document.getElementById("btn-zoom-pause")?.addEventListener("click", toggleCameraZoom);
     document.getElementById("btn-lore").addEventListener("click", openLoreDialog);
     document.getElementById("btn-start-game").addEventListener("click", startNewMatch);
+    document.getElementById("btn-resume-from-start")?.addEventListener("click", () => {
+      restoreSetupSnapshot();
+      const sd = document.getElementById("start-dialog");
+      if (sd && sd.open) sd.close();
+      resumeIfNoModal();
+    });
+    document.getElementById("start-dialog")?.addEventListener("cancel", (ev) => {
+      if (!S || !S.running || S.ended) { ev.preventDefault(); return; }
+      restoreSetupSnapshot();
+      setTimeout(resumeIfNoModal, 0);
+    });
+    document.getElementById("btn-change-setup")?.addEventListener("click", openBattleSetupFromPause);
+    document.getElementById("btn-end-change-setup")?.addEventListener("click", openBattleSetupFromPause);
     document.getElementById("btn-resume").addEventListener("click", resumeFromPause);
     document.getElementById("btn-restart").addEventListener("click", startNewMatch);
     document.getElementById("btn-play-again").addEventListener("click", startNewMatch);
@@ -5187,8 +5340,8 @@ window.KaiMLBB.ENGINE = (function () {
       else if (e.code === "Digit8" || e.code === "Numpad8") castSkill("s1", 0, 0);
       else if (e.code === "Digit9" || e.code === "Numpad9") castSkill("s2", 0, 0);
       else if (e.code === "Digit0" || e.code === "Numpad0") castSkill("ult", 0, 0);
-      else if (e.code === "KeyX") triggerOverdrive();
-      else if (e.code === "KeyQ") toggleCameraZoom();
+      else if (e.code === "KeyQ") triggerOverdrive();
+      else if (e.code === "KeyX") toggleCameraZoom();
       else if (e.code === "KeyZ") setPartnerStance("guard");
       else if (e.code === "KeyC") setPartnerStance("push");
       else if (e.code === "KeyV") setPartnerStance("hunt");
@@ -5258,7 +5411,11 @@ window.KaiMLBB.ENGINE = (function () {
     renderEquippedStrip();
 
     const startDlg = document.getElementById("start-dialog");
-    if (startDlg && !startDlg.open) startDlg.showModal();
+    if (startDlg && !startDlg.open) {
+      startDlg.showModal();
+      startDlg.scrollTop = 0;
+      requestAnimationFrame(() => { startDlg.scrollTop = 0; });
+    }
 
     lastTs = performance.now();
     if (rafId) cancelAnimationFrame(rafId);
@@ -5291,5 +5448,5 @@ window.KaiMLBB.ENGINE = (function () {
   }
 
   window.addEventListener("load", init);
-  return { init, startNewMatch, openShopDialog, closeShopDialog, openPauseDialog, resumeFromPause, toggleTerrainDebug, getState, castUltDebug, triggerClashDebug, tryDetonateLotusMark, setPartnerStance, selectMap, toggleCameraZoom };
+  return { init, startNewMatch, openShopDialog, closeShopDialog, openPauseDialog, openBattleSetupFromPause, resumeFromPause, toggleTerrainDebug, getState, castUltDebug, triggerClashDebug, tryDetonateLotusMark, setPartnerStance, selectMap, toggleCameraZoom };
 })();
