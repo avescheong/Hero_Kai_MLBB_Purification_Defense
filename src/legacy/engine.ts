@@ -1,0 +1,1620 @@
+import { clamp, escapeHtml, iconBgPos } from "../modules/hudHelpers";
+import { createStatusSystem } from "../modules/statusSystem";
+import { createAtelierShop } from "../modules/atelierShop";
+import { createHudSync } from "../modules/hudSync";
+import { createRivalAi } from "../modules/rivalAi";
+import { createCombatActions } from "../modules/combatActions";
+import { createOverlayRenderer } from "../modules/overlayRenderer";
+import { createSimTick } from "../modules/simTick";
+import { createInputControls } from "../modules/inputControls";
+import type { AllyPartner, DifficultyDef, GameState, MinionUnit, RivalHero, WorldDef } from "../modules/engineTypes";
+import {
+  registerImageKeys,
+  getBridge,
+  initAndMountPixi,
+} from "../modules/pixiRenderAdapter";
+
+window.KaiMLBB = window.KaiMLBB || {};
+
+window.KaiMLBB.ENGINE = (function () {
+  const { ASSETS, MAPS, MANA_COST, RIVAL_MANA_COST, RIVAL_COUNTER_RELICS, MATCH_MODES, PARALLEL_KINGS, DIFFICULTIES, BATTLE_SPELLS, RELICS, MYTHIC_RELICS, CONSUMABLES, SKILL_UPGRADES, KINGDOM_BOOSTS, APHORISMS, SKILL_GUIDE, UI } = window.KaiMLBB.DATA!;
+  const AUDIO = window.KaiMLBB.AUDIO!;
+  const TERRAIN = window.KaiMLBB.TERRAIN!;
+  const BANNERS = window.KaiMLBB.BANNERS!;
+  const COMBAT = window.KaiMLBB.COMBAT!;
+  const SQUAD = window.KaiMLBB.SQUAD!;
+
+  let selectedMapId = "royal_causeway";
+  let WORLD: WorldDef = (MAPS && MAPS.royal_causeway) || window.KaiMLBB.DATA!.WORLD;
+  let baseZoom = WORLD.defaultZoom || 1.0;
+
+  const IMGS: Record<string, HTMLImageElement> = {};
+  const MAX_PARTICLES = 150;
+  const KEYS = new Set<string>();
+
+  let canvas!: HTMLCanvasElement;
+  let ctx!: CanvasRenderingContext2D;
+  let miniCanvas!: HTMLCanvasElement;
+  let miniCtx!: CanvasRenderingContext2D;
+  const _hudCache: Record<string, string> = Object.create(null);
+  function setHudText(id: string, val: string) {
+    if (_hudCache[id] === val) return;
+    _hudCache[id] = val;
+    const el = document.getElementById(id);
+    if (el) el.textContent = val;
+  }
+  function setHudWidth(id: string, pctStr: string) {
+    const key = id + ":w";
+    if (_hudCache[key] === pctStr) return;
+    _hudCache[key] = pctStr;
+    const el = document.getElementById(id);
+    if (el) el.style.width = pctStr;
+  }
+  let lang = "en"; try { const sl = localStorage.getItem("kai_mlbb_lang"); if (sl === "en" || sl === "zh") lang = sl; } catch (_) {}
+  let calmMode = false;
+  let joyFloating = false;
+  let orientationMode = "auto"; // auto | portrait | landscape
+  let selectedSpellId = "flicker";
+  let selectedDiffId = "balanced";
+  let selectedMatchMode = "1v2_trio";
+  const PARALLEL_ROTATION = ["frost", "clockwork", "solar"];
+  let activeShopTab = "relics"; // relics | skills | boosts
+  let targetLock = "auto";
+  let renderSkillsGuideRef: (() => void) | null = null;
+  let rafId: number | null = null;
+  let lastTs = 0;
+  let toastTimer: ReturnType<typeof setTimeout> | null = null;
+  let announcerTimer: ReturnType<typeof setTimeout> | null = null;
+  let orientResizeTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const joy: { active: boolean; pointerId: number | null; originX: number; originY: number; vx: number; vy: number; coyote: number } = { active: false, pointerId: null, originX: 72, originY: 72, vx: 0, vy: 0, coyote: 0 };
+  const aim: { active: boolean; pointerId: number | null; skill: string | null; dx: number; dy: number; canceled: boolean } = { active: false, pointerId: null, skill: null, dx: 1, dy: 0, canceled: false };
+  const ambientMotes = Array.from({ length: 34 }, (_, i) => ({
+    x: (i * 97) % WORLD.W,
+    y: (i * 61) % WORLD.H,
+    spd: 14 + (i % 5) * 6,
+    phase: i * 0.7,
+    size: 2.5 + (i % 3) * 1.4
+  }));
+
+  function selectMap(mapId: string) {
+    if (!MAPS || !MAPS[mapId]) return;
+    selectedMapId = mapId;
+    WORLD = MAPS[mapId];
+    baseZoom = WORLD.defaultZoom || 1.0;
+    if (typeof invalidateMinimapCache === "function") invalidateMinimapCache();
+    if (TERRAIN && typeof TERRAIN.setActiveMap === "function") TERRAIN.setActiveMap(mapId);
+    ambientMotes.forEach((m, i) => {
+      m.x = (i * 131) % WORLD.W;
+      m.y = (i * 89) % WORLD.H;
+    });
+    updateZoomButtons();
+    const mb = document.getElementById("minimap-badge");
+    if (mb && WORLD.minimapLabel) mb.textContent = WORLD.minimapLabel[lang] || WORLD.minimapLabel.en;
+  }
+
+  function updateZoomButtons() {
+    const isWide = baseZoom < 0.95;
+    const bq = document.getElementById("btn-zoom-quick");
+    if (bq) { bq.textContent = isWide ? "0.85×" : "1×"; bq.setAttribute("aria-pressed", String(isWide)); }
+    const bp = document.getElementById("btn-zoom-pause");
+    if (bp) { bp.textContent = isWide ? t("zoomWide") : t("zoomNormal"); bp.setAttribute("aria-pressed", String(isWide)); }
+  }
+
+  function toggleCameraZoom() {
+    baseZoom = baseZoom < 0.95 ? 1.0 : 0.85;
+    updateZoomButtons();
+    if (S && S.kai) addPopup(S.kai.x, S.kai.y - 68, baseZoom < 0.95 ? "0.85×" : "1.0×", "#7dd3fc");
+  }
+
+  let S: GameState = null!;
+
+  function t(key: string): string {
+    return (UI[lang] && UI[lang][key]) || UI.en[key] || key;
+  }
+
+  function loadImages() {
+    Object.entries(ASSETS as Record<string, string>).forEach(([k, src]) => {
+      const img = new Image();
+      img.src = src;
+      IMGS[k] = img;
+    });
+    registerImageKeys(IMGS);
+  }
+
+
+  function getDiff() {
+    return DIFFICULTIES.find((d: DifficultyDef) => d.id === selectedDiffId) || DIFFICULTIES[1];
+  }
+
+
+  function getBannerCtx() {
+    return {
+      S, ASSETS, PARALLEL_KINGS, lang, calmMode, AUDIO, t,
+      addShockwave, spawnParticles, spawnButterfly,
+      onUltStart: () => {
+        if (!calmMode && S) {
+          S.hitStop = Math.max(S.hitStop || 0, 0.10);
+          S.camera.zoomTarget = 1.06;
+          S.camera.zoomTimer = 0.55;
+        }
+      },
+      onClash: (mode: any) => {
+        const isCoop = mode === "coop";
+        if (!calmMode && S) {
+          S.hitStop = Math.max(S.hitStop || 0, 0.11);
+          S.camera.zoomTarget = 1.08;
+          S.camera.zoomTimer = 0.72;
+          S.camera.shake = Math.max(S.camera.shake || 0, isCoop ? 7 : 9);
+        }
+        if (isCoop) {
+          S.kai.shield = (S.kai.shield || 0) + 100;
+          (S.allyPartners || (S.allyPartner ? [S.allyPartner] : [])).forEach((ap: any) => {
+            if (ap && ap.respawnTimer <= 0) ap.shield = (ap.shield || 0) + 100;
+          });
+          addComicCallout(S.kai.x, S.kai.y - 84, t("comicTwinBloom"), "#5eead4", "#065f46", 1.3);
+          triggerComicEdge("#34d399", 0.45);
+          addPopup(S.kai.x, S.kai.y - 60, "+100 SHIELD", "#5eead4");
+        } else {
+          const aliveBosses = (S.enemyHeroes || [S.rival]).filter((rv: any) => rv && rv.respawnTimer <= 0);
+          aliveBosses.sort((a: any, b: any) => Math.hypot(a.x - S.kai.x, a.y - S.kai.y) - Math.hypot(b.x - S.kai.x, b.y - S.kai.y));
+          const targetBoss = (S._lastClashBoss && S._lastClashBoss.respawnTimer <= 0) ? S._lastClashBoss : (aliveBosses[0] || null);
+          S.clashState = { active: true, timer: 1.75, maxTimer: 1.75, hits: 0, target: targetBoss };
+          addComicCallout(S.kai.x, S.kai.y - 84, t("comicClash"), "#fde047", "#dc2626", 1.3);
+          triggerComicEdge("#f97316", 0.50);
+          addPopup(S.kai.x, S.kai.y - 60, t("ultClash"), "#fde047");
+        }
+      }
+    };
+  }
+  function showBossIntroBanner(variantKey: string) {
+    if (BANNERS) BANNERS.showBossIntroBanner(variantKey, getBannerCtx());
+  }
+  function showUltComicBanner(profileKey: string) {
+    if (BANNERS) BANNERS.showUltComicBanner(profileKey, getBannerCtx());
+  }
+  function triggerMultiKillFx(count: number, fxX: number, fxY: number) {
+    if (BANNERS) BANNERS.triggerMultiKillFx(count, fxX, fxY, getBannerCtx());
+  }
+
+  function createParallelRival(variantKey: string, diff: any, level = 1, slotId = 99998, hpScale = 1.0, laneSign = 1): any {
+    const pk = PARALLEL_KINGS[variantKey] || PARALLEL_KINGS.frost;
+    const lvlScale = Math.max(0, level - 1);
+    const maxHp = Math.round((1220 * pk.hpMult + lvlScale * 135) * diff.multHp * hpScale);
+    const atk = Math.round((44 * pk.atkMult + lvlScale * 8) * diff.multAtk * (hpScale < 1 ? 0.90 : 1.0));
+    const offsetY = pk.laneOffsetY * laneSign;
+    return {
+      id: slotId,
+      hpScale,
+      laneSign,
+      isParallel: true,
+      variantKey: pk.key,
+      imgKey: pk.imgKey,
+      nativeFacing: pk.nativeFacing || 1,
+      color: pk.color,
+      aura: pk.aura,
+      engageSlot: "kai",
+      laneOffsetY: offsetY,
+      x: WORLD.RIFT.x - (slotId === 99997 ? 355 : 320),
+      y: clamp(WORLD.LANE_Y + offsetY, 260, WORLD.H - 220),
+      vx: 0, vy: 0,
+      facing: -1,
+      r: 27,
+      level, xp: 0, nextXp: 130 + lvlScale * 48,
+      relicsOwned: 0, relics: [], shards: 60,
+      hp: maxHp, maxHp,
+      mp: 240, maxMp: 240, mpRegen: 8.0,
+      atk, speed: pk.speed, cdMult: 1.0,
+      attackAnimT: 0, castAnimT: 0, ultAnimT: 0, hitAnimT: 0,
+      statuses: {}, freezeImmuneTimer: 0, reactionCd: 0, meleeResist: 0, skillResist: 0, lifesteal: 0,
+      atkCd: 0, s1Cd: 3.5, s2Cd: 7.5, ultCd: 16.0,
+      dashTimer: 0, dashVx: 0, dashVy: 0,
+      terrainZone: "meadow", terrainSpeedMult: 1, terrainMpRegenMult: 1,
+      terrainCurrVx: 0, terrainCurrVy: 0, breezeTimer: 0, riverTideTimer: 0,
+      combatTimer: 0, ambushReady: 0, lotusMarkTimer: 0,
+      recallTimer: 0, respawnTimer: 0,
+      retreating: false, slowTimer: 0, stunTimer: 0, flashTimer: 0,
+      inBush: false, stealthRevealT: 0,
+      animT: 0, smoothTilt: 0
+    };
+  }
+
+  function buildEnemyParallelList(diff: any): any[] {
+    if (selectedMatchMode === "1v2_frost") return [createParallelRival("frost", diff, 1, 99998, 1.0, 1)];
+    if (selectedMatchMode === "1v2_clockwork") return [createParallelRival("clockwork", diff, 1, 99998, 1.0, 1)];
+    if (selectedMatchMode === "1v2_solar") return [createParallelRival("solar", diff, 1, 99998, 1.0, 1)];
+    if (selectedMatchMode === "1v2_trio") return [createParallelRival("frost", diff, 1, 99998, 1.0, 1)];
+    if (selectedMatchMode === "1v3_gauntlet") return [
+      createParallelRival("frost", diff, 1, 99998, 0.82, 1),
+      createParallelRival("solar", diff, 1, 99997, 0.82, -1)
+    ];
+    if (selectedMatchMode === "2v4_squad") return [
+      createParallelRival("frost", diff, 1, 99998, 0.76, 1),
+      createParallelRival("clockwork", diff, 1, 99997, 0.76, -1),
+      createParallelRival("solar", diff, 1, 99996, 0.76, 0.65)
+    ];
+    if (selectedMatchMode === "2v5_legend") return [
+      createParallelRival("frost", diff, 1, 99998, 0.70, 1),
+      createParallelRival("clockwork", diff, 1, 99997, 0.70, -1),
+      createParallelRival("solar", diff, 1, 99996, 0.70, 0.65),
+      createParallelRival("phantom", diff, 1, 99995, 0.70, -0.65)
+    ];
+    if (selectedMatchMode === "3v5_vanguard") return [
+      createParallelRival("frost", diff, 1, 99998, 0.78, 1),
+      createParallelRival("clockwork", diff, 1, 99997, 0.78, -1),
+      createParallelRival("solar", diff, 1, 99996, 0.78, 0.65),
+      createParallelRival("phantom", diff, 1, 99995, 0.78, -0.65)
+    ];
+    if (selectedMatchMode === "4v5_sanctuary") return [
+      createParallelRival("frost", diff, 1, 99998, 0.88, 1),
+      createParallelRival("clockwork", diff, 1, 99997, 0.88, -1),
+      createParallelRival("solar", diff, 1, 99996, 0.88, 0.65),
+      createParallelRival("phantom", diff, 1, 99995, 0.88, -0.65)
+    ];
+    if (selectedMatchMode === "2v7_swarm") return [
+      createParallelRival("frost", diff, 1, 99998, 0.62, 1),
+      createParallelRival("clockwork", diff, 1, 99997, 0.62, -1),
+      createParallelRival("solar", diff, 1, 99996, 0.62, 0.65),
+      createParallelRival("phantom", diff, 1, 99995, 0.62, -0.65),
+      createParallelRival("venom", diff, 1, 99994, 0.62, 0.9),
+      createParallelRival("storm", diff, 1, 99993, 0.62, -0.9)
+    ];
+    if (selectedMatchMode === "4v7_omega") return [
+      createParallelRival("frost", diff, 1, 99998, 0.78, 1),
+      createParallelRival("clockwork", diff, 1, 99997, 0.78, -1),
+      createParallelRival("solar", diff, 1, 99996, 0.78, 0.65),
+      createParallelRival("phantom", diff, 1, 99995, 0.78, -0.65),
+      createParallelRival("venom", diff, 1, 99994, 0.78, 0.9),
+      createParallelRival("storm", diff, 1, 99993, 0.78, -0.9)
+    ];
+    return [];
+  }
+
+  function createInitialState(): any {
+    const diff = getDiff();
+    const allyTowers = structuredClone(WORLD.ALLIED_TOWERS).map((tw: any) => ({
+      ...tw, team: "ally", hp: tw.maxHp, cd: 0, range: 305, shield: 0, lockTarget: null, ramp: 0
+    }));
+    const enemyTowers = structuredClone(WORLD.ENEMY_TOWERS).map((tw: any) => ({
+      ...tw, team: "enemy", hp: tw.maxHp, cd: 0, range: 305, shield: 0, lockTarget: null, ramp: 0
+    }));
+    const rivalScale = selectedMatchMode === "4v5_sanctuary" ? 0.88
+      : ((selectedMatchMode === "3v5_vanguard" || selectedMatchMode === "4v7_omega") ? 0.78
+      : (selectedMatchMode === "2v4_squad" ? 0.76
+      : (selectedMatchMode === "2v5_legend" ? 0.70
+      : (selectedMatchMode === "2v7_swarm" ? 0.62 : 1.0))));
+    const parallels = buildEnemyParallelList(diff);
+    const lanes = (WORLD.lanes && WORLD.lanes.length) ? WORLD.lanes : [WORLD.LANE_Y];
+    if (lanes.length > 1) {
+      parallels.forEach((rv, idx) => {
+        rv.laneIndex = (idx + 1) % lanes.length;
+        rv.y = clamp(lanes[rv.laneIndex] + (rv.laneOffsetY * 0.3), 240, WORLD.H - 220);
+      });
+    }
+    const allyPartners = (SQUAD && typeof SQUAD.createAllySquad === "function")
+      ? SQUAD.createAllySquad(selectedMatchMode, WORLD, diff)
+      : [];
+    const allyPartner = allyPartners[0] || null;
+    const state: any = {
+      running: false,
+      paused: false,
+      ended: false,
+      time: 0,
+      hitStop: 0,
+      waveTimer: 1.4,
+      colossusTimer: 22,
+      kaiKills: 0, multiKillCount: 0, multiKillTimer: 0, multiKillFlash: 0, multiKillFlashCol: "#fde047",
+      rivalKills: 0,
+      purifiedTotal: 0,
+      minionsCleared: 0,
+      lastHits: 0,
+      towerDamageDealt: 0,
+      neutralsCleared: 0,
+      secretsClaimed: 0,
+      bossPurifications: { void: 0, frost: 0, clockwork: 0, solar: 0, phantom: 0, venom: 0, storm: 0 },
+      partnerAssists: 0,
+      lastVictory: false,
+      sunlitFrontX: WORLD.W * 0.48,
+      unlockedAphorisms: [],
+      nextId: 1,
+      waveCount: 0,
+      heart: { ...structuredClone(WORLD.HEART), team: "ally", hp: WORLD.HEART.maxHp },
+      rift: { ...structuredClone(WORLD.RIFT), team: "enemy", hp: WORLD.RIFT.maxHp },
+      towers: [...allyTowers, ...enemyTowers],
+      kai: {
+        x: WORLD.HEART.x + 215,
+        y: WORLD.LANE_Y,
+        vx: 0, vy: 0,
+        facing: 1,
+        r: 22,
+        level: 1, xp: 0, nextXp: 130,
+        hp: 1120, maxHp: 1120,
+        mp: 260, maxMp: 260, mpRegen: 8,
+        shield: 0,
+        atk: 54,
+        atkCd: 0, atkCdMult: 1,
+        cdMult: 1,
+        speed: 214,
+        shards: 60,
+        relics: [],
+        itemCds: {},
+        inventory: [null, null, null, null, null, null],
+        poisonMelee: false,
+        speedBuffT: 0, vitBuffT: 0, manaBuffT: 0, hasteTimer: 0, wardTimer: 0,
+        attackAnimT: 0, castAnimT: 0, hitAnimT: 0, spinAnimT: 0, swingAng: 0,
+        statuses: {}, freezeImmuneTimer: 0, reactionCd: 0,
+        skillRanks: { s1: 1, s2: 1, ult: 1 },
+        passiveStacks: 0,
+        resonance: 20,      // 0..100% Kindness Resonance
+        overdriveTimer: 0,  // 10s Radiant Blooming Overdrive!
+        cds: { s1: 0, s2: 0, ult: 0, spell: 0, regen: 0, recall: 0 },
+        ultTimer: 0,
+        ultTickCd: 0,
+        s2PendingBloom: null,
+        parryWindow: 0,
+        _parriedThisDash: false,
+        bufferedAction: null,
+        bufferTimer: 0,
+        dashTimer: 0, dashVx: 0, dashVy: 0,
+      terrainZone: "meadow", terrainSpeedMult: 1, terrainMpRegenMult: 1,
+      terrainCurrVx: 0, terrainCurrVy: 0, breezeTimer: 0, riverTideTimer: 0,
+      combatTimer: 0, ambushReady: 0,
+        recallTimer: 0,
+        revitalizeTimer: 0, revX: 0, revY: 0,
+        blessingTimer: 0,
+        respawnTimer: 0,
+        inBush: false, stealthRevealT: 0,
+        animT: 0
+      },
+      rival: {
+        id: 99999,
+        x: WORLD.RIFT.x - 280,
+        y: WORLD.LANE_Y,
+        vx: 0, vy: 0,
+        facing: -1,
+        r: 28,
+        level: 1, xp: 0, nextXp: 130, relicsOwned: 0,
+        relics: [],
+        shards: 60,
+        hp: Math.round(1280 * diff.multHp * rivalScale),
+        maxHp: Math.round(1280 * diff.multHp * rivalScale),
+        mp: 240, maxMp: 240, mpRegen: 7.5,
+        atk: Math.round(46 * diff.multAtk * (rivalScale < 1 ? 0.90 : 1.0)),
+        speed: 196,
+        cdMult: 1.0,
+        variantKey: "void",
+        engageSlot: "kai",
+        attackAnimT: 0, castAnimT: 0, ultAnimT: 0, hitAnimT: 0,
+        statuses: {}, freezeImmuneTimer: 0, reactionCd: 0,
+        meleeResist: 0,
+        skillResist: 0,
+        lifesteal: 0,
+        atkCd: 0, s1Cd: 2.5, s2Cd: 6.0, ultCd: 14.0,
+        dashTimer: 0, dashVx: 0, dashVy: 0,
+      terrainZone: "meadow", terrainSpeedMult: 1, terrainMpRegenMult: 1,
+      terrainCurrVx: 0, terrainCurrVy: 0, breezeTimer: 0, riverTideTimer: 0,
+      combatTimer: 0, ambushReady: 0,
+        recallTimer: 0,
+        respawnTimer: 0,
+        retreating: false,
+        slowTimer: 0,
+        stunTimer: 0,
+        lotusMarkTimer: 0,
+        flashTimer: 0,
+        inBush: false, stealthRevealT: 0,
+        animT: 0
+      },
+      rival2: parallels[0] || null,
+      rival3: parallels[1] || null,
+      parallelRivals: parallels,
+      allyPartner,
+      allyPartners,
+      allyHeroes: [],
+      enemyHeroes: [],
+      parallelRotIdx: 0,
+      allies: [],
+      enemies: [],
+      neutrals: (WORLD.NEUTRAL_CAMPS || []).map((c: any) => ({
+        ...c, homeX: c.x, homeY: c.y, r: 28, hp: c.maxHp, aggro: null,
+        respawnTimer: 0, atkCd: 0, slowTimer: 0, flashTimer: 0, animT: Math.random() * 4, statuses: {}
+      })),
+      secrets: (WORLD.SECRET_SHRINES || []).map((sc: any) => ({
+        ...sc, r: 34, hp: sc.maxHp, discovered: false, claimed: false,
+        flashTimer: 0, animT: 0
+      })),
+      pickups: [],
+      projectiles: [],
+      telegraphs: [],
+      slashes: [],
+      afterimages: [],
+      statusBursts: [],
+      vfxBursts: [],
+      voidBursts: [],
+      elemBursts: [],
+      shockwaves: [],
+      particles: [],
+      butterflies: [],
+      popups: [],
+      comicCallouts: [],
+      comicEdgeFx: null,
+      clashState: null,
+      pendingCounterUlt: null,
+      pendingPartnerUlt: null,
+      firstClashDone: false,
+      _lastClashBoss: null,
+      terrain: TERRAIN ? TERRAIN.createTerrainState() : null,
+      camera: { x: 0, y: 0, shake: 0, zoom: baseZoom, zoomTarget: 1, zoomTimer: 0 }
+    };
+    state.allyHeroes = [state.kai, ...state.allyPartners];
+    state.enemyHeroes = [state.rival, ...state.parallelRivals];
+    return state;
+  }
+
+  function releaseJoystick() {
+    joy.active = false;
+    joy.pointerId = null;
+    joy.vx = 0; joy.vy = 0; joy.coyote = 0;
+    const knob = document.getElementById("joy-knob")!;
+    const base = document.getElementById("joy-base")!;
+    if (knob) { knob.style.left = "47px"; knob.style.top = "47px"; }
+    if (base) { base.style.left = "12px"; base.style.top = "12px"; }
+  }
+
+  function clearInputs() {
+    KEYS.clear();
+    releaseJoystick();
+    aim.active = false; aim.pointerId = null; aim.skill = null;
+    const cz = document.getElementById("cancel-cast-zone");
+    if (cz) cz.classList.remove("visible", "armed");
+  }
+
+  function showAnnouncer(text: string) {
+    const el = document.getElementById("announcer-ribbon");
+    if (!el) return;
+    el.textContent = text;
+    el.classList.add("visible");
+    if (announcerTimer) if (announcerTimer !== null) { clearTimeout(announcerTimer); announcerTimer = null; }
+    announcerTimer = setTimeout(() => el.classList.remove("visible"), 2600);
+  }
+
+  function showAphorismToast(aphKey: string) {
+    const aph = APHORISMS.find((a: any) => a.key === aphKey);
+    if (!aph) return;
+    if (S && !S.unlockedAphorisms.includes(aphKey)) S.unlockedAphorisms.push(aphKey);
+    const toast = document.getElementById("aphorism-toast");
+    if (!toast) return;
+    const tagEl = toast.querySelector(".toast-tag");
+    const quoteEl = toast.querySelector(".toast-quote");
+    if (tagEl) tagEl.textContent = aph.tag[lang];
+    if (quoteEl) quoteEl.textContent = lang === "zh" ? `${aph.zh} — ${aph.en}` : `${aph.en} (${aph.zh})`;
+    toast.classList.add("visible");
+    if (toastTimer) if (toastTimer !== null) { clearTimeout(toastTimer); toastTimer = null; }
+    toastTimer = setTimeout(() => toast.classList.remove("visible"), 5000);
+  }
+
+  function addPopup(x: number, y: number, text: string, color = "#fde047") {
+    if (S.popups.length > 26) S.popups.shift();
+    if (S.popups.length >= 60) S.popups.shift();
+    S.popups.push({ x, y, text, color, life: 0.9, maxLife: 0.9 });
+  }
+
+  function addShockwave(x: number, y: number, maxR: number, color: string) {
+    if (S.shockwaves.length > 18) S.shockwaves.shift();
+    if (S.shockwaves.length >= 48) S.shockwaves.shift();
+    S.shockwaves.push({ x, y, r: 16, maxR, color, life: 0.42, maxLife: 0.42 });
+  }
+
+  function spawnParticles(x: number, y: number, color: string, count: number) {
+    const cap = calmMode ? Math.ceil(count * 0.4) : count;
+    for (let i = 0; i < cap; i++) {
+      if (S.particles.length >= MAX_PARTICLES) S.particles.shift();
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 45 + Math.random() * 145;
+      if (S.particles.length >= 400) { S.particles.shift(); if (window.KaiMLBB.ANTI_HANG) window.KaiMLBB.ANTI_HANG.perf.cappedParticlesTotal++; }
+      S.particles.push({
+        x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
+        r: 2.5 + Math.random() * 3.5, color,
+        life: 0.42 + Math.random() * 0.36, maxLife: 0.78
+      });
+    }
+  }
+
+  function spawnButterfly(x: number, y: number) {
+    if (S.butterflies.length > 40) S.butterflies.shift();
+    S.butterflies.push({
+      x, y, vx: (Math.random() - 0.5) * 48, vy: -36 - Math.random() * 44,
+      phase: Math.random() * Math.PI * 2, life: 2.3
+    });
+  }
+
+  function addComicCallout(x: number, y: number, text: string, fill = "#fde047", stroke = "#090d16", scale = 1.0) {
+    if (!S || !S.comicCallouts) return;
+    if (S.comicCallouts.length >= 10) S.comicCallouts.shift();
+    S.comicCallouts.push({
+      x, y, text, fill, stroke, scale,
+      tilt: (Math.random() < 0.5 ? -1 : 1) * (0.06 + Math.random() * 0.08),
+      life: 0.92, maxLife: 0.92
+    });
+  }
+
+  function triggerComicEdge(color = "#fde047", dur = 0.42) {
+    if (!S || calmMode) return;
+    S.comicEdgeFx = { timer: dur, maxTimer: dur, color };
+  }
+
+  function isUnitAllySide(unit: any): boolean {
+    return unit === S.kai || (S.allyPartners && S.allyPartners.includes(unit)) || S.allies.includes(unit);
+  }
+
+  function applyDamageToAllyPartner(partner: AllyPartner | null, dmg: number) {
+    if (!partner || partner.respawnTimer > 0) return;
+    if (partner.statuses && partner.statuses.shred) dmg = Math.round(dmg * 1.18);
+    if (partner.statuses && partner.statuses.freeze) {
+      dmg = Math.round(dmg * 1.35);
+      delete partner.statuses.freeze;
+      partner.freezeImmuneTimer = 4.5;
+      S.elemBursts.push({ x: partner.x, y: partner.y, row: 0, colOverride: 3, rot: 0, size: 120, life: 0.4, maxLife: 0.4 });
+      AUDIO.sfx("shatter");
+    }
+    let rem = Math.max(1, Math.round(dmg));
+    if (partner.shield > 0) {
+      const abs = Math.min(partner.shield, rem);
+      partner.shield -= abs;
+      rem -= abs;
+    }
+    partner.hp = Math.max(0, partner.hp - rem);
+    partner.hitAnimT = 0.14;
+    partner.combatTimer = 3.5;
+    if (partner.hp <= 0) {
+      partner.respawnTimer = 8.5;
+      partner.statuses = {};
+      partner.shield = 0;
+      addPopup(partner.x, partner.y - 38, t("respawning"), "#fda4af");
+    }
+  }
+
+  function triggerSteamReaction(unit: any) {
+    if (!unit || !S) return;
+    if (unit.statuses) delete unit.statuses.burn;
+    S.elemBursts.push({ x: unit.x, y: unit.y - 10, row: 3, colOverride: 1, rot: 0, size: 155, life: 0.55, maxLife: 0.55 });
+    spawnParticles(unit.x, unit.y - 10, "#e0f2fe", 14);
+    addComicCallout(unit.x, unit.y - 62, t("comicSteam"), "#e0f2fe", "#0369a1", 1.08);
+    AUDIO.sfx("steam_hiss");
+    // Blind opposing units within 130px (-35% outgoing dmg for 2.2s)
+    const srcIsAlly = isUnitAllySide(unit);
+    const allUnits = [S.kai, ...(S.allyPartners || []), ...(S.enemyHeroes || [S.rival]), ...S.enemies].filter(u => u && u.hp > 0 && (u.respawnTimer || 0) <= 0);
+    allUnits.forEach(other => {
+      if (isUnitAllySide(other) === srcIsAlly) return;
+      if (Math.hypot(other.x - unit.x, other.y - unit.y) <= 130) {
+        if (!other.statuses) other.statuses = {};
+        other.statuses.blind = { type: "blind", t: 2.2, maxT: 2.2, stacks: 1, fromKai: srcIsAlly };
+      }
+    });
+  }
+
+  function triggerResonantBind(targetUnit: any) {
+    if (!targetUnit || targetUnit.hp <= 0 || (targetUnit.lotusMarkTimer || 0) <= 0) return false;
+    const k = S.kai;
+    targetUnit.lotusMarkTimer = 0;
+    const burst = Math.round(k.atk * 0.85);
+    const tType = targetUnit.isColossus ? "enemy" : "rival";
+    damageTarget({ type: tType, ref: targetUnit, dist: 0 }, burst, true, "skill");
+    k.mp = Math.min(k.maxMp, k.mp + 25);
+    k.cds.s2 = Math.max(0, k.cds.s2 - 1.5);
+    if (S.allyPartner && S.allyPartner.respawnTimer <= 0) {
+      S.allyPartner.mp = Math.min(S.allyPartner.maxMp, S.allyPartner.mp + 25);
+    }
+    S.vfxBursts.push({ x: targetUnit.x, y: targetUnit.y, row: 2, rot: 0, size: 175, life: 0.36, maxLife: 0.36 });
+    addShockwave(targetUnit.x, targetUnit.y, 125, "#5eead4");
+    addComicCallout(targetUnit.x, targetUnit.y - 72, t("comicBind"), "#5eead4", "#0f766e", 1.15);
+    AUDIO.sfx("lotus_pop");
+    return true;
+  }
+
+  function registerClashHit(isHeavy = false) {
+    if (!S || !S.clashState || !S.clashState.active) return;
+    S.clashState.hits += isHeavy ? 2 : 1;
+    if (S.clashState.hits < 2) return;
+    const boss = S.clashState.target;
+    S.clashState = null;
+    const bx = (boss && boss.respawnTimer <= 0) ? boss.x : S.kai.x + S.kai.facing * 90;
+    const by = (boss && boss.respawnTimer <= 0) ? boss.y : S.kai.y;
+    const breakDmg = Math.round(S.kai.atk * 1.4);
+    getEnemyTargetsInRange(bx, by, 210).forEach(tObj => {
+      damageTarget(tObj, breakDmg, true, "ult");
+      if (tObj.type === "rival" || tObj.type === "enemy") {
+        tObj.ref.stunTimer = Math.max(tObj.ref.stunTimer || 0, 1.1);
+      }
+    });
+    S.kai.shield = (S.kai.shield || 0) + 120;
+    addResonance(25);
+    if (!calmMode) {
+      S.hitStop = Math.max(S.hitStop || 0, 0.07);
+      S.camera.shake = Math.max(S.camera.shake || 0, 10);
+    }
+    addShockwave(bx, by, 220, "#fde047");
+    addShockwave(bx, by, 150, "#34d399");
+    S.vfxBursts.push({ x: bx, y: by, row: 2, rot: 0, size: 280, life: 0.45, maxLife: 0.45 });
+    spawnParticles(bx, by, "#fde047", 26);
+    addComicCallout(bx, by - 78, t("comicClashBreak"), "#fef08a", "#ea580c", 1.45);
+    triggerComicEdge("#34d399", 0.42);
+    AUDIO.sfx("clash_break");
+  }
+
+  function executeBossCounterUlt(rv: RivalHero) {
+    if (!rv || rv.respawnTimer > 0 || rv.hp <= 0 || (rv.statuses && rv.statuses.freeze) || (rv.stunTimer || 0) > 0) return;
+    const diff = getDiff();
+    const k = S.kai;
+    rv.mp = Math.max(0, rv.mp - 70);
+    rv.ultCd = 20.0 * diff.cdMult * (rv.cdMult || 1.0);
+    rv.ultAnimT = 0.56;
+    S._lastClashBoss = rv;
+    const vKey = rv.variantKey || "void";
+    showUltComicBanner(vKey);
+    const aimAng = Math.atan2(k.y - rv.y, k.x - rv.x);
+    if (vKey === "frost") {
+      S.telegraphs.push({ x: rv.x, y: rv.y, r: 215, t: 0.55, maxT: 0.55, dmg: Math.round(rv.atk * 1.95), color: "#38bdf8", kind: "frost", fromRival: true, fromRivalRef: rv, slowOnHit: 2.8, statusType: "chill", statusStacks: 2, hitsAllies: true });
+    } else if (vKey === "clockwork") {
+      S.telegraphs.push({ x: rv.x, y: rv.y, r: 140, aimAng, t: 0.45, maxT: 0.45, dmg: Math.round(rv.atk * 1.25), color: "#10b981", kind: "clockwork", fromRival: true, fromRivalRef: rv, spawnVolley: true, statusType: "chrono" });
+    } else if (vKey === "solar") {
+      S.telegraphs.push({ x: clamp(k.x, 140, WORLD.W - 140), y: clamp(k.y, 180, WORLD.H - 160), r: 115, t: 0.72, maxT: 0.72, dmg: Math.round(rv.atk * 1.65), color: "#f97316", kind: "solar", fromRival: true, fromRivalRef: rv, statusType: "burn", hitsAllies: true });
+    } else if (vKey === "phantom") {
+      S.telegraphs.push({ x: k.x, y: k.y, r: 160, t: 0.85, maxT: 0.85, dmg: Math.round(rv.atk * 1.7), color: "#d946ef", kind: "void", fromRival: true, fromRivalRef: rv, slowOnHit: 2.2, statusType: "poison", statusSilence: 1.0, hitsAllies: true });
+    } else if (vKey === "venom") {
+      S.telegraphs.push({ x: k.x, y: k.y, r: 195, t: 0.78, maxT: 0.78, dmg: Math.round(rv.atk * 1.78), color: "#84cc16", kind: "venom", fromRival: true, fromRivalRef: rv, statusType: "poison", statusStacks: 2, statusShred: 4.5, hitsAllies: true });
+    } else if (vKey === "storm") {
+      S.telegraphs.push({ x: k.x, y: k.y, r: 130, t: 0.62, maxT: 0.62, dmg: Math.round(rv.atk * 1.82), color: "#eab308", kind: "storm", fromRival: true, fromRivalRef: rv, statusType: "chrono", statusSilence: 0.85, hitsAllies: true });
+      AUDIO.sfx("storm_ult");
+      return;
+    } else {
+      S.telegraphs.push({ x: k.x, y: k.y, r: 118, t: 1.48, maxT: 1.48, dmg: Math.round((130 + rv.level * 12) * diff.multAtk), color: "#ec4899", kind: "void", fromRival: true, fromRivalRef: rv, statusSilence: 1.0, statusShred: 4.0 });
+    }
+    AUDIO.sfx("void_ult");
+  }
+
+  function isKaiAtBaseShop() {
+    if (!S || !S.kai) return false;
+    const k = S.kai;
+    const dShop = Math.hypot(k.x - WORLD.SHOP_ZONE.x, k.y - WORLD.SHOP_ZONE.y);
+    const dHeart = Math.hypot(k.x - WORLD.HEART.x, k.y - WORLD.HEART.y);
+    return dShop <= WORLD.SHOP_ZONE.r + 30 || dHeart <= 285;
+  }
+
+  function gainKaiXp(amount: number) {
+    const k = S.kai;
+    if (k.level >= 15) return;
+    k.xp += amount;
+    let _kLvlGuard = 0; while (k.xp >= k.nextXp && k.level < 15 && ++_kLvlGuard <= 16) {
+      k.xp -= k.nextXp;
+      k.level++;
+      k.nextXp = Math.round(k.nextXp * 1.24);
+      k.maxHp += 105;
+      k.hp = Math.min(k.maxHp, k.hp + 145);
+      k.maxMp += 24;
+      k.mp = Math.min(k.maxMp, k.mp + 45);
+      k.mpRegen += 0.6;
+      k.atk += 9;
+      k.speed += 2.5;
+      addPopup(k.x, k.y - 58, `Lv.${k.level} ↑`, "#fde047");
+      addShockwave(k.x, k.y, 110, "#fde047");
+      spawnParticles(k.x, k.y, "#fde047", 16);
+      AUDIO.sfx("buy");
+    }
+  }
+
+  function rivalBuyCounterRelic() {
+    const rv = S.rival;
+    const k = S.kai;
+    if (!rv || rv.relics.length >= 6) return;
+    const available = RIVAL_COUNTER_RELICS.filter((r: any) => !rv.relics.includes(r.id) && rv.shards >= r.cost);
+    if (!available.length) return;
+    // Adaptive counter-pick scoring based on Kai's equipped relics & skill ranks
+    const kaiSkillHeavy = (k.skillRanks.s1 + k.skillRanks.s2 + k.skillRanks.ult >= 5) || k.relics.includes("lotus_dew") || k.relics.includes("bodhi_emblem");
+    const kaiMeleeHeavy = k.relics.includes("bamboo_staff") || k.relics.includes("marigold_crown");
+    const kaiTanky = k.relics.includes("sunlit_cloak") || k.relics.includes("orchid_charm") || k.maxHp >= 1500;
+    const kaiFast = k.relics.includes("marigold_crown");
+    available.sort((a: any, b: any) => {
+      const score = (r: any) => {
+        let sc = 0;
+        if (r.counterTag === "skill" && kaiSkillHeavy) sc += 40;
+        if (r.counterTag === "melee" && (kaiMeleeHeavy || !kaiSkillHeavy)) sc += 32;
+        if (r.counterTag === "tank" && kaiTanky) sc += 36;
+        if (r.counterTag === "speed" && kaiFast) sc += 30;
+        if (r.counterTag === "mana" && rv.mp < rv.maxMp * 0.45) sc += 38;
+        if (r.counterTag === "late" && rv.level >= 7) sc += 45;
+        return sc - r.cost * 0.05;
+      };
+      return score(b) - score(a);
+    });
+    const pick = available[0];
+    rv.shards -= pick.cost;
+    rv.relics.push(pick.id);
+    rv.relicsOwned = rv.relics.length;
+    pick.apply(rv);
+    const rName = pick.name[lang] || pick.name.en;
+    addPopup(rv.x, rv.y - 72, `${t("rivalForged")} ${rName}!`, "#d8b4fe");
+    addShockwave(rv.x, rv.y, 110, "#c084fc");
+    showAnnouncer(`${t("rivalForged")} ${rName}!`);
+  }
+
+  function gainRivalXp(amount: number) {
+    const rv = S.rival;
+    if (!rv || rv.level >= 15) return;
+    const diff = getDiff();
+    rv.xp += amount * (diff.xpMult || 1.0);
+    let _rLvlGuard = 0; while (rv.xp >= rv.nextXp && rv.level < 15 && ++_rLvlGuard <= 16) {
+      rv.xp -= rv.nextXp;
+      rv.level++;
+      rv.nextXp = Math.round(rv.nextXp * 1.24);
+      rv.maxHp += Math.round(115 * diff.multHp);
+      rv.hp = Math.min(rv.maxHp, rv.hp + Math.round(150 * diff.multHp));
+      rv.maxMp += 28;
+      rv.mp = Math.min(rv.maxMp, rv.mp + 45);
+      rv.mpRegen += 0.85;
+      rv.atk += Math.round(8 * diff.multAtk);
+      rv.speed += 2.2;
+      rv.shards += 55;
+      if (rv.respawnTimer <= 0) {
+        addPopup(rv.x, rv.y - 62, `Bug King Lv.${rv.level} ↑`, "#f472b6");
+        addShockwave(rv.x, rv.y, 105, "#c084fc");
+      }
+      if (Math.hypot(rv.x - WORLD.RIFT.x, rv.y - WORLD.RIFT.y) < 340) {
+        rivalBuyCounterRelic();
+      }
+    }
+  }
+
+  function addResonance(amount: number) {
+    const k = S.kai;
+    if (k.overdriveTimer > 0) return;
+    k.resonance = Math.min(100, k.resonance + amount);
+  }
+
+  function triggerOverdrive() {
+    const k = S.kai;
+    if (!S || !S.running || k.respawnTimer > 0 || k.overdriveTimer > 0 || k.resonance < 100) return;
+    k.resonance = 0;
+    k.overdriveTimer = 10.0;
+    k.shield = Math.max(k.shield, 260);
+    AUDIO.sfx("victory");
+    addShockwave(k.x, k.y, 260, "#fde047");
+    spawnParticles(k.x, k.y, "#fde047", 30);
+    for (let i = 0; i < 6; i++) spawnButterfly(k.x, k.y);
+    showAnnouncer(t("annOverdrive"));
+    showAphorismToast("streak");
+  }
+
+  /* === STATUS EFFECTS ENGINE (extracted to src/modules/statusSystem.ts) === */
+  const statusSys = createStatusSystem({
+    getState: () => S,
+    getCtx: () => ctx,
+    getImgs: () => IMGS,
+    TERRAIN,
+    AUDIO,
+    t,
+    addPopup,
+    addShockwave,
+    addComicCallout,
+    triggerSteamReaction,
+    getEnemyTargetsInRange: (x: number, y: number, r: number) => getEnemyTargetsInRange(x, y, r),
+    damageTarget: (tObj: any, amt: number, fromKai?: boolean, src?: string) => damageTarget(tObj, amt, fromKai, src),
+    applyDamageToKai: (dmg: number, fromRival?: boolean, att?: any) => applyDamageToKai(dmg, fromRival, att),
+    applyDamageToAllyPartner,
+    drawSpriteCell: (img: HTMLImageElement | undefined, col: number, row: number, dx: number, dy: number, dw: number, dh: number, flipX?: boolean, alpha?: number, insetPx?: number) => drawSpriteCell(img, col, row, dx, dy, dw, dh, flipX, alpha, insetPx),
+  });
+  const { applyStatus, cleanseStatuses, updateUnitStatuses, renderUnitStatuses } = statusSys;
+
+  function spawnMinionWave(empoweredAllies = false) {
+    if (!empoweredAllies) S.waveCount = (S.waveCount || 0) + 1;
+    const lanes = (WORLD.lanes && WORLD.lanes.length) ? WORLD.lanes : [WORLD.LANE_Y];
+    const allyCap = 10 * lanes.length;
+    const enemyCap = 11 * lanes.length;
+    lanes.forEach((laneY: any, laneIdx: any) => {
+      if (S.allies.length < allyCap) {
+        const aHp = empoweredAllies ? (490 + S.kai.level * 30) : (305 + S.kai.level * 24);
+        const allyCount = 3;
+        for (let i = 0; i < allyCount; i++) {
+          const isSpirit = (i === 1 && (S.waveCount % 2 === 1 || empoweredAllies));
+          S.allies.push({
+            id: S.nextId++,
+            laneY,
+            laneIdx,
+            x: WORLD.HEART.x + 115 - i * 36,
+            y: laneY + (i - 1) * 32,
+            r: empoweredAllies ? 18 : 15,
+            hp: isSpirit ? Math.round(aHp * 1.15) : aHp,
+            maxHp: isSpirit ? Math.round(aHp * 1.15) : aHp,
+            spd: empoweredAllies ? 96 : (isSpirit ? 88 : 80),
+            atk: empoweredAllies ? 32 : (isSpirit ? (22 + Math.floor(S.kai.level * 1.3)) : (19 + Math.floor(S.kai.level * 1.2))),
+            golden: empoweredAllies,
+            summonKind: isSpirit ? "lotus_spirit" : "bot",
+            atkCd: 0, animT: i + laneIdx
+          });
+        }
+      }
+      if (!empoweredAllies && S.enemies.filter((e: MinionUnit) => !e.isColossus).length < enemyCap) {
+        const isEliteWave = (S.waveCount % 2 === 1);
+        const specs = isEliteWave ? [
+          { kind: "void_lancer", hp: 440 + S.rival.level * 38, atk: 23 + Math.floor(S.rival.level * 1.6), baseShards: 16, lastHitBonus: 20 },
+          { kind: "shadow_wisp", hp: 315 + S.rival.level * 28, atk: 21 + Math.floor(S.rival.level * 1.4), baseShards: 14, lastHitBonus: 18 },
+          { kind: "wasp",        hp: 295 + S.rival.level * 26, atk: 18 + Math.floor(S.rival.level * 1.2), baseShards: 10, lastHitBonus: 14 }
+        ] : [
+          { kind: "beetle",      hp: 380 + S.rival.level * 34, atk: 20 + Math.floor(S.rival.level * 1.4), baseShards: 12, lastHitBonus: 16 },
+          { kind: "shadow_wisp", hp: 305 + S.rival.level * 26, atk: 20 + Math.floor(S.rival.level * 1.3), baseShards: 13, lastHitBonus: 17 },
+          { kind: "mite",        hp: 265 + S.rival.level * 24, atk: 17 + Math.floor(S.rival.level * 1.1), baseShards: 9, lastHitBonus: 12 }
+        ];
+        specs.forEach((sp, i) => {
+          S.enemies.push({
+            id: S.nextId++,
+            laneY,
+            laneIdx,
+            kind: sp.kind,
+            x: WORLD.RIFT.x - 115 + i * 36,
+            y: laneY + (i - 1) * 34,
+            r: 17, hp: sp.hp, maxHp: sp.hp,
+            spd: 78, atk: sp.atk, shards: sp.baseShards, lastHitBonus: sp.lastHitBonus, row: 0,
+            isColossus: false, atkCd: 0, slowTimer: 0, flashTimer: 0, animT: i + laneIdx, statuses: {}
+          });
+        });
+      }
+    });
+  }
+
+  function spawnColossus() {
+    if (S.enemies.some((e: MinionUnit) => e.isColossus)) return;
+    S.enemies.push({
+      id: S.nextId++,
+      kind: "colossus",
+      x: WORLD.COLOSSUS_PIT.x,
+      y: WORLD.COLOSSUS_PIT.y,
+      r: 38, hp: 1450, maxHp: 1450,
+      spd: 72, atk: 34, shards: 125, row: 2,
+      isColossus: true, atkCd: 0, skillCd: 4.5, slowTimer: 0, flashTimer: 0, animT: 0, statuses: {}
+    });
+    addPopup(WORLD.COLOSSUS_PIT.x, WORLD.COLOSSUS_PIT.y - 44, t("colossusReady"), "#fbbf24");
+    AUDIO.sfx("warn");
+  }
+
+  /* === COMBAT TARGETING, DAMAGE & SKILL CASTING (extracted to src/modules/combatActions.ts) === */
+  const combatActions = createCombatActions({
+    getState: () => S,
+    getWorld: () => WORLD,
+    getLang: () => lang as "en" | "zh",
+    getSelectedSpellId: () => selectedSpellId,
+    getDiff,
+    t,
+    AUDIO,
+    PARALLEL_KINGS,
+    BATTLE_SPELLS,
+    MANA_COST,
+    TERRAIN,
+    COMBAT,
+    getTargetLock: () => targetLock,
+    getSelectedMatchMode: () => selectedMatchMode,
+    getCalmMode: () => calmMode,
+    PARALLEL_ROTATION,
+    addComicCallout,
+    triggerComicEdge,
+    triggerMultiKillFx,
+    spawnButterfly,
+    addPopup,
+    addShockwave,
+    spawnParticles,
+    showAnnouncer,
+    showAphorismToast,
+    showUltComicBanner,
+    addResonance,
+    gainKaiXp,
+    gainRivalXp,
+    applyStatus,
+    cleanseStatuses,
+    registerClashHit,
+    updateShopUI: () => updateShopUI(),
+    finishMatch: (v: boolean) => finishMatch(v),
+    isKaiAtBaseShop,
+  });
+  const {
+    getEnemyTargetsInRange,
+    isPointInBush,
+    tryDetonateLotusMark,
+    isKaiHiddenFromRival,
+    hasAllyMinionNear,
+    damageTarget,
+    applyDamageToKai,
+    castBasicAttack,
+    castSkill,
+  } = combatActions;
+  /* === RIVAL & PARALLEL KING AI STEERING (extracted to src/modules/rivalAi.ts) === */
+  const rivalAi = createRivalAi({
+    getState: () => S,
+    getWorld: () => WORLD,
+    getLang: () => lang as "en" | "zh",
+    getDiff,
+    t,
+    AUDIO,
+    PARALLEL_KINGS,
+    TERRAIN,
+    RIVAL_MANA_COST,
+    isKaiHiddenFromRival,
+    hasAllyMinionNear,
+    isPointInBush,
+    applyDamageToKai,
+    applyDamageToAllyPartner,
+    applyStatus,
+    cleanseStatuses,
+    damageTarget,
+    gainRivalXp,
+    rivalBuyCounterRelic,
+    addPopup,
+    addShockwave,
+    spawnParticles,
+    showAnnouncer,
+    showBossIntroBanner,
+    showUltComicBanner,
+  });
+  const { updateParallelRival, updateRivalHero } = rivalAi;
+  /* === WC3 6-SLOT INVENTORY + BOTANICAL UPGRADE SHOP (extracted to src/modules/atelierShop.ts) === */
+  const atelierShop = createAtelierShop({
+    getState: () => S,
+    getLang: () => lang as "en" | "zh",
+    getActiveShopTab: () => activeShopTab,
+    t,
+    ASSETS,
+    RELICS,
+    MYTHIC_RELICS,
+    CONSUMABLES,
+    SKILL_UPGRADES,
+    KINGDOM_BOOSTS,
+    AUDIO,
+    isKaiAtBaseShop,
+    clearInputs,
+    resetLastTs: () => { lastTs = performance.now(); },
+    addPopup,
+    addShockwave,
+    spawnParticles,
+    showAnnouncer,
+    addResonance,
+    cleanseStatuses,
+    getEnemyTargetsInRange,
+    damageTarget,
+    spawnMinionWave,
+  });
+  const {
+    useInventorySlot,
+    openShopDialog,
+    closeShopDialog,
+    renderShopDialog,
+    updateShopUI,
+    renderEquippedStrip,
+  } = atelierShop;
+  /* === MAIN SIMULATION TICK (extracted to src/modules/simTick.ts) === */
+  const simTick = createSimTick({
+    getState: () => S,
+    getWorld: () => WORLD,
+    getLang: () => lang as "en" | "zh",
+    getCanvas: () => canvas,
+    getBaseZoom: () => baseZoom,
+    getCalmMode: () => calmMode,
+    getSelectedMatchMode: () => selectedMatchMode,
+    getDiff,
+    getAmbientMotes: () => ambientMotes,
+    KEYS,
+    getJoy: () => joy,
+    t,
+    AUDIO,
+    TERRAIN,
+    COMBAT,
+    SQUAD,
+    BANNERS,
+    PARALLEL_KINGS,
+    getBannerCtx,
+    isKaiAtBaseShop,
+    isPointInBush,
+    isKaiHiddenFromRival,
+    hasAllyMinionNear,
+    getEnemyTargetsInRange,
+    damageTarget,
+    applyDamageToKai,
+    applyDamageToAllyPartner,
+    applyStatus,
+    cleanseStatuses,
+    updateUnitStatuses,
+    castBasicAttack,
+    castSkill,
+    updateParallelRival,
+    updateRivalHero,
+    executeBossCounterUlt,
+    spawnMinionWave,
+    spawnColossus,
+    gainKaiXp,
+    gainRivalXp,
+    addResonance,
+    addPopup,
+    addShockwave,
+    spawnParticles,
+    addComicCallout,
+    triggerComicEdge,
+    showAnnouncer,
+    showAphorismToast,
+    showUltComicBanner,
+    updateShopUI: () => updateShopUI(),
+    renderEquippedStrip: () => renderEquippedStrip(),
+    syncHud: () => syncHud(),
+    tryDetonateLotusMark,
+    spawnButterfly,
+    triggerResonantBind,
+    triggerSteamReaction,
+    registerClashHit,
+    finishMatch: (v: boolean) => finishMatch(v),
+  });
+  const { update } = simTick;
+  /* === HUD SYNC, MINIMAP & MVP SCORECARD (extracted to src/modules/hudSync.ts) === */
+  const hudSync = createHudSync({
+    getState: () => S,
+    getLang: () => lang as "en" | "zh",
+    getWorld: () => WORLD,
+    getSelectedMapId: () => selectedMapId,
+    t,
+    IMGS,
+    ASSETS,
+    PARALLEL_KINGS,
+    TERRAIN,
+    MANA_COST,
+    BANNERS,
+    hudCache: _hudCache,
+    getMiniCanvas: () => miniCanvas,
+    getMiniCtx: () => miniCtx,
+    setHudText,
+    setHudWidth,
+    isKaiAtBaseShop,
+    updateShopUI,
+    renderEquippedStrip,
+  });
+  const { renderMvpScorecard, renderMinimap, syncHud, invalidateMinimapCache } = hudSync;
+
+  function finishMatch(victory: boolean) {
+    S.ended = true; S.running = false; S.lastVictory = victory; clearInputs();
+    AUDIO.sfx(victory ? "victory" : "warn");
+    const dlg = (document.getElementById("end-dialog") as HTMLDialogElement | null);
+    if (dlg) {
+      document.getElementById("end-title")!.textContent = victory ? t("victoryTitle") : t("defeatTitle");
+      document.getElementById("end-sub")!.textContent = victory ? t("victorySub") : t("defeatSub");
+      document.getElementById("end-stats")!.textContent =
+        `${t("scoreLabel")}: ${S.kaiKills} - ${S.rivalKills} · Lv.${S.kai.level} · ${t("purified")}: ${S.purifiedTotal}`;
+      renderMvpScorecard(victory);
+      if (!dlg.open) dlg.showModal();
+    }
+  }
+
+  /* === PIXI GPU + CANVAS 2D OVERLAY RENDERER (extracted to src/modules/overlayRenderer.ts) === */
+  const overlayRenderer = createOverlayRenderer({
+    getCtx: () => ctx,
+    getCanvas: () => canvas,
+    getState: () => S,
+    getWorld: () => WORLD,
+    getLang: () => lang as "en" | "zh",
+    getSelectedMapId: () => selectedMapId,
+    getCalmMode: () => calmMode,
+    getBaseZoom: () => baseZoom,
+    getAmbientMotes: () => ambientMotes,
+    getAim: () => aim,
+    t,
+    ASSETS,
+    IMGS,
+    PARALLEL_KINGS,
+    TERRAIN,
+    COMBAT,
+    SQUAD,
+    isKaiAtBaseShop,
+    isKaiHiddenFromRival,
+    hasAllyMinionNear,
+    renderUnitStatuses,
+    renderMinimap,
+  });
+  const { drawSpriteCell, render } = overlayRenderer;
+  function applyLanguage() {
+    document.documentElement.lang = lang === "zh" ? "zh-Hant" : "en";
+    document.title = t("title");
+    const ariaMap: Record<string, [string, string]> = {
+      "btn-shop": ["Open Kindness Atelier", "開啟善念工坊"],
+      "btn-skills-guide": ["Hero Skills Guide", "英雄技能指南"],
+      "btn-lang-quick": ["Switch Language", "切換語言"],
+      "btn-bgm-quick": ["Toggle Music", "切換音樂"],
+      "btn-zoom-quick": ["Toggle Camera Zoom", "切換鏡頭縮放"],
+      "btn-orient-quick": ["Switch Orientation", "切換螢幕方向"],
+      "btn-recall": ["Recall to Sanctuary", "回城淨心"],
+      "btn-regen": ["Kindness Regen", "善念回復"],
+      "btn-spell": ["Battle Spell", "戰鬥法術"],
+      "btn-overdrive": ["Kindness Overdrive", "善念共振超載"],
+      "btn-s1": ["Skill 1", "一技能"],
+      "btn-s2": ["Skill 2", "二技能"],
+      "btn-ult": ["Ultimate Skill", "終極大招"],
+      "btn-attack": ["Basic Attack", "普通淨化攻擊"],
+    };
+    for (const [elId, [enLbl, zhLbl]] of Object.entries(ariaMap)) {
+      const el = document.getElementById(elId);
+      if (el) {
+        const lbl = lang === "zh" ? zhLbl : enLbl;
+        el.setAttribute("aria-label", lbl);
+        el.setAttribute("title", lbl);
+      }
+    }
+    document.getElementById("start-pill")!.textContent = t("pill");
+    document.getElementById("start-title")!.textContent = t("title");
+    document.getElementById("start-sub")!.textContent = t("sub");
+    document.getElementById("start-pick-label")!.textContent = t("pickSpell");
+    document.getElementById("start-controls")!.textContent = t("controls");
+    document.getElementById("btn-start-game")!.textContent = t("enterBtn");
+    document.getElementById("minimap-badge")!.textContent = (WORLD.minimapLabel && WORLD.minimapLabel[lang]) || t("minimapLabel");
+    document.getElementById("shop-btn-label")!.textContent = t("shopBtn");
+    document.getElementById("shop-title")!.textContent = t("shopTitle");
+    document.getElementById("tab-relics")!.textContent = t("shopTabRelics");
+    const tabCons = document.getElementById("tab-consumables"); if (tabCons) tabCons.textContent = t("tabConsumables");
+    const tabCraft = document.getElementById("tab-craft"); if (tabCraft) tabCraft.textContent = t("tabCraft");
+    document.getElementById("tab-skills")!.textContent = t("shopTabSkills");
+    document.getElementById("tab-boosts")!.textContent = t("shopTabBoosts");
+    document.getElementById("btn-close-shop")!.textContent = t("closeBtn");
+    document.getElementById("cancel-cast-zone")!.textContent = t("cancelCast");
+    document.getElementById("btn-joy-mode")!.textContent = joyFloating ? t("joyFloat") : t("joyFixed");
+    document.getElementById("btn-calm")!.textContent = calmMode ? t("calmOn") : t("calmOff");
+    document.getElementById("btn-sfx")!.textContent = AUDIO.isMuted() ? t("soundOff") : t("soundOn");
+    const bgmBtn = document.getElementById("btn-bgm");
+    if (bgmBtn) { bgmBtn.textContent = AUDIO.isBgmEnabled() ? t("musicOn") : t("musicOff"); bgmBtn.setAttribute("aria-pressed", String(AUDIO.isBgmEnabled())); }
+    const bgmQuick = document.getElementById("btn-bgm-quick");
+    if (bgmQuick) bgmQuick.setAttribute("aria-pressed", String(AUDIO.isBgmEnabled()));
+    const trkIdx = typeof AUDIO.getBgmTrack === "function" ? AUDIO.getBgmTrack() : 1;
+    const trkLabel = trkIdx === 1 ? t("trackBattle") : t("trackCalm");
+    const trkQuick = document.getElementById("btn-track-quick");
+    if (trkQuick) { trkQuick.textContent = trkIdx === 1 ? "♫2" : "♫1"; trkQuick.setAttribute("aria-label", trkLabel); trkQuick.setAttribute("aria-pressed", String(trkIdx === 1)); }
+    const trkPause = document.getElementById("btn-track-pause");
+    if (trkPause) { trkPause.textContent = trkLabel; trkPause.setAttribute("aria-label", trkLabel); trkPause.setAttribute("aria-pressed", String(trkIdx === 1)); }
+    const calmBtn = document.getElementById("btn-calm");
+    if (calmBtn) calmBtn.setAttribute("aria-pressed", String(calmMode));
+    document.getElementById("btn-pause")!.textContent = t("pause");
+    document.getElementById("btn-lore")!.textContent = t("lore");
+    try { localStorage.setItem("kai_mlbb_lang", lang); } catch (_) {}
+    document.getElementById("btn-lang")!.textContent = lang === "en" ? "語言：繁體中文" : "Language: EN";
+    const quickLang = document.getElementById("btn-lang-quick");
+    if (quickLang) quickLang.textContent = lang === "en" ? "繁" : "EN";
+    const skillsBtn = document.getElementById("btn-skills-guide");
+    if (skillsBtn) skillsBtn.textContent = t("skillsBtn");
+    const skillsTitle = document.getElementById("skills-title");
+    if (skillsTitle) skillsTitle.textContent = t("skillsTitle");
+    const skillsSub = document.getElementById("skills-sub");
+    if (skillsSub) skillsSub.textContent = t("skillsSub");
+    const skillsClose = document.getElementById("btn-close-skills");
+    if (skillsClose) skillsClose.textContent = t("skillsClose");
+    document.querySelectorAll("[data-tag-key]").forEach(el => {
+      const k = el.getAttribute("data-tag-key");
+      if (k && t(k)) el.textContent = t(k);
+    });
+    const oAuto = document.getElementById("orient-auto");
+    const oPort = document.getElementById("orient-portrait");
+    const oLand = document.getElementById("orient-landscape");
+    if (oAuto) oAuto.textContent = t("orientAutoShort");
+    if (oPort) oPort.textContent = t("orientPortraitShort");
+    if (oLand) oLand.textContent = t("orientLandscapeShort");
+    const toastTag = document.querySelector("#aphorism-toast .toast-tag");
+    if (toastTag) toastTag.textContent = t("toastTag");
+    const skillsDlg = (document.getElementById("skills-dialog") as HTMLDialogElement | null);
+    if (skillsDlg && skillsDlg.open && typeof renderSkillsGuideRef === "function") renderSkillsGuideRef();
+    const endDlg = (document.getElementById("end-dialog") as HTMLDialogElement | null);
+    if (endDlg && endDlg.open && S) {
+      document.getElementById("end-title")!.textContent = S.lastVictory ? t("victoryTitle") : t("defeatTitle");
+      document.getElementById("end-sub")!.textContent = S.lastVictory ? t("victorySub") : t("defeatSub");
+      document.getElementById("end-stats")!.textContent =
+        `${t("scoreLabel")}: ${S.kaiKills} - ${S.rivalKills} · Lv.${S.kai.level} · ${t("purified")}: ${S.purifiedTotal}`;
+      renderMvpScorecard(S.lastVictory);
+    }
+    document.getElementById("pause-title")!.textContent = t("pauseTitle");
+    document.getElementById("pause-sub")!.textContent = t("pauseSub");
+    document.getElementById("btn-resume")!.textContent = t("resumeBtn");
+    document.getElementById("btn-restart")!.textContent = t("restartSameBtn");
+    const setTxt = (id: any, val: any) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+    setTxt("sec-map-label", t("secMap"));
+    setTxt("sec-mode-label", t("secMode"));
+    setTxt("sec-diffview-label", t("secDiffView"));
+    setTxt("start-pick-label", t("secSpell"));
+    setTxt("sec-audiocam-label", t("secAudioCam"));
+    setTxt("sec-controls-label", t("secControlsDisp"));
+    setTxt("btn-change-setup", t("changeSetupBtn"));
+    setTxt("btn-end-change-setup", t("changeSetupBtn"));
+    setTxt("btn-resume-from-start", t("resumeMatchBtn"));
+    setTxt("pause-battle-tag", t("currentBattleTag"));
+    document.getElementById("lore-title")!.textContent = t("loreTitle");
+    document.getElementById("lore-sub")!.textContent = t("loreSub");
+    document.getElementById("btn-close-lore")!.textContent = t("closeBtn");
+    document.getElementById("btn-play-again")!.textContent = t("playAgain");
+    updatePauseMatchCard();
+    renderDiffPicker();
+    renderMapPicker();
+    renderModePicker();
+    renderSpellPicker();
+    updateZoomButtons();
+    updateShopUI();
+    const shopDlgOpen = (document.getElementById("shop-dialog") as HTMLDialogElement | null);
+    if (shopDlgOpen && shopDlgOpen.open) renderShopDialog();
+    syncHud();
+  }
+
+  function renderDiffPicker() {
+    const row = document.getElementById("diff-row");
+    if (!row) return;
+    row.innerHTML = "";
+    DIFFICULTIES.forEach((d: any) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "seg-btn";
+      btn.textContent = d.label[lang];
+      btn.setAttribute("aria-pressed", String(d.id === selectedDiffId));
+      btn.addEventListener("click", () => { selectedDiffId = d.id; renderDiffPicker(); });
+      row.appendChild(btn);
+    });
+  }
+
+
+  function renderMapPicker() {
+    const row = document.getElementById("map-row");
+    if (!row || !MAPS) return;
+    row.innerHTML = "";
+    (Object.values(MAPS) as any[]).forEach(mp => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "seg-btn";
+      btn.textContent = mp.label[lang] || mp.label.en;
+      btn.setAttribute("aria-pressed", String(mp.id === selectedMapId));
+      btn.addEventListener("click", () => { selectMap(mp.id); renderMapPicker(); });
+      row.appendChild(btn);
+    });
+  }
+
+  function renderModePicker() {
+    const row = document.getElementById("mode-row");
+    if (!row) return;
+    row.innerHTML = "";
+    MATCH_MODES.forEach((m: any) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "seg-btn";
+      btn.textContent = m.label[lang];
+      btn.setAttribute("aria-pressed", String(m.id === selectedMatchMode));
+      btn.addEventListener("click", () => {
+        selectedMatchMode = m.id;
+        if (m.id === "3v5_vanguard" || m.id === "4v5_sanctuary" || m.id === "2v7_swarm" || m.id === "4v7_omega") {
+          selectMap("sanctuary_valley");
+          renderMapPicker();
+        }
+        renderModePicker();
+      });
+      row.appendChild(btn);
+    });
+  }
+
+  function renderSpellPicker() {
+    const grid = document.getElementById("spell-grid");
+    if (!grid) return;
+    grid.innerHTML = "";
+    BATTLE_SPELLS.forEach((sp: any) => {
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "spell-card";
+      card.setAttribute("aria-pressed", String(sp.id === selectedSpellId));
+      card.innerHTML = `<span class="s-icon" style="background-image:url('${ASSETS.skills}');background-position:${iconBgPos(sp.col, sp.row)}"></span><span><strong>${escapeHtml(sp.name[lang])}</strong><span>${escapeHtml(sp.desc[lang])}</span></span>`;
+      card.addEventListener("click", () => { selectedSpellId = sp.id; renderSpellPicker(); updateBattleSpellIcon(); });
+      grid.appendChild(card);
+    });
+  }
+
+  function updateBattleSpellIcon() {
+    const sp = BATTLE_SPELLS.find((s: any) => s.id === selectedSpellId) || BATTLE_SPELLS[0];
+    const el = document.getElementById("icon-spell");
+    if (el) {
+      el.style.backgroundImage = `url('${ASSETS.skills}')`;
+      el.style.backgroundPosition = iconBgPos(sp.col, sp.row);
+    }
+  }
+
+  function updatePauseMatchCard() {
+    if (!S) return;
+    const sumEl = document.getElementById("pause-match-summary");
+    const scEl = document.getElementById("pause-match-score");
+    const mapLabel = (MAPS && MAPS[selectedMapId] && (MAPS[selectedMapId].label[lang] || MAPS[selectedMapId].label.en)) || selectedMapId;
+    const modeEntry = MATCH_MODES.find((m: any) => m.id === selectedMatchMode);
+    const modeLabel = modeEntry ? (modeEntry.label[lang] || modeEntry.label.en) : selectedMatchMode;
+    const diffEntry = getDiff();
+    const diffLabel = diffEntry ? (diffEntry.label[lang] || diffEntry.label.en) : selectedDiffId;
+    if (sumEl) sumEl.textContent = `${mapLabel} · ${modeLabel} · ${diffLabel}`;
+    const eCount = (S.enemyHeroes && S.enemyHeroes.length) ? S.enemyHeroes.length : 1;
+    const bossText = lang === "zh" ? `${eCount} 位魔王` : `${eCount} Boss${eCount > 1 ? "es" : ""}`;
+    if (scEl) scEl.textContent = `${t("scoreLabel")} ${S.kaiKills}-${S.rivalKills} · Lv.${S.kai.level} · ${bossText}`;
+  }
+
+  let _setupSnapshot: any = null;
+
+  function openBattleSetupFromPause() {
+    const startDlg = (document.getElementById("start-dialog") as HTMLDialogElement | null);
+    const pauseDlg = (document.getElementById("pause-dialog") as HTMLDialogElement | null);
+    const endDlg = (document.getElementById("end-dialog") as HTMLDialogElement | null);
+    if (S && S.running && !S.ended) {
+      S.paused = true; clearInputs(); AUDIO.suspend();
+      _setupSnapshot = { mapId: selectedMapId, modeId: selectedMatchMode, diffId: selectedDiffId, spellId: selectedSpellId, zoom: baseZoom };
+    } else {
+      _setupSnapshot = null;
+    }
+    const resBtn = document.getElementById("btn-resume-from-start");
+    if (resBtn) resBtn.hidden = !(S && S.running && !S.ended);
+    renderMapPicker();
+    renderModePicker();
+    renderDiffPicker();
+    renderSpellPicker();
+    if (startDlg && !startDlg.open) {
+      startDlg.showModal();
+      startDlg.scrollTop = 0;
+      requestAnimationFrame(() => { startDlg.scrollTop = 0; });
+    }
+    if (pauseDlg && pauseDlg.open) pauseDlg.close();
+    if (endDlg && endDlg.open) endDlg.close();
+  }
+
+  function restoreSetupSnapshot() {
+    if (!_setupSnapshot) return;
+    const snap = _setupSnapshot;
+    _setupSnapshot = null;
+    if (snap.mapId !== selectedMapId) selectMap(snap.mapId);
+    selectedMatchMode = snap.modeId;
+    selectedDiffId = snap.diffId;
+    selectedSpellId = snap.spellId;
+    baseZoom = snap.zoom;
+    updateZoomButtons();
+    updateBattleSpellIcon();
+  }
+
+  function openPauseDialog() {
+    if (!S || !S.running || S.ended) return;
+    S.paused = true; clearInputs(); AUDIO.suspend();
+    updatePauseMatchCard();
+    const dlg = (document.getElementById("pause-dialog") as HTMLDialogElement | null);
+    if (dlg && !dlg.open) dlg.showModal();
+  }
+
+  function resumeFromPause() {
+    if (!S || S.ended) return;
+    const dlg = (document.getElementById("pause-dialog") as HTMLDialogElement | null);
+    if (dlg && dlg.open) dlg.close();
+    S.paused = false; lastTs = performance.now(); AUDIO.resume();
+  }
+
+  function openLoreDialog() {
+    if (S && S.running && !S.ended) { S.paused = true; clearInputs(); }
+    AUDIO.setModalDucked(true);
+    const list = document.getElementById("aphorism-list");
+    if (list) {
+      list.innerHTML = "";
+      APHORISMS.forEach((a: any) => {
+        const unlocked = S && S.unlockedAphorisms.includes(a.key);
+        const card = document.createElement("div");
+        card.className = "aphorism-card";
+        card.innerHTML = `<span class="zh">${unlocked ? "★ " : "○ "}${a.zh}</span><span class="en">${a.en}</span>`;
+        list.appendChild(card);
+      });
+    }
+    const dlg = (document.getElementById("lore-dialog") as HTMLDialogElement | null);
+    if (dlg && !dlg.open) dlg.showModal();
+  }
+
+  function startNewMatch() {
+    _setupSnapshot = null;
+    clearInputs();
+    AUDIO.arm();
+    AUDIO.resume();
+    AUDIO.setBgmIntensity(0);
+    S = createInitialState();
+    S.running = true;
+    if (announcerTimer) { clearTimeout(announcerTimer); announcerTimer = null; }
+    if (toastTimer) { clearTimeout(toastTimer); toastTimer = null; }
+    targetLock = "auto";
+    document.getElementById("announcer-ribbon")?.classList.remove("visible");
+    document.getElementById("aphorism-toast")?.classList.remove("visible");
+    const tip = document.getElementById("skill-tooltip");
+    if (tip) tip.hidden = true;
+    if (BANNERS) BANNERS.resetBanners();
+    spawnMinionWave(false);
+    if (S.parallelRivals && S.parallelRivals.length) {
+      AUDIO.sfx(`${S.parallelRivals[0].variantKey}_arrive`);
+      S.parallelRivals.forEach((rv: RivalHero) => showBossIntroBanner(rv.variantKey));
+    }
+    ["start-dialog", "pause-dialog", "shop-dialog", "end-dialog", "lore-dialog", "skills-dialog"].forEach(id => {
+      const d = document.getElementById(id) as HTMLDialogElement | null;
+      if (d && d.open) d.close();
+    });
+    lastTs = performance.now();
+    updateBattleSpellIcon();
+    updateShopUI();
+    renderEquippedStrip();
+    syncHud();
+  }
+
+  function isForcedLandscape() {
+    const shell = document.getElementById("game-shell");
+    return Boolean(shell && shell.classList.contains("force-landscape"));
+  }
+
+  function clientToLocal(el: HTMLElement, clientX: number, clientY: number) {
+    const rect = el.getBoundingClientRect();
+    if (!isForcedLandscape()) {
+      return { x: clientX - rect.left, y: clientY - rect.top, w: rect.width, h: rect.height };
+    }
+    // Shell rotated +90deg clockwise: screen +Y -> local +X, screen -X -> local +Y
+    return { x: clientY - rect.top, y: rect.right - clientX, w: rect.height, h: rect.width };
+  }
+
+  function applyOrientationMode(mode?: string) {
+    if (mode) orientationMode = mode;
+    const shell = document.getElementById("game-shell");
+    if (!shell) return;
+    const isPortraitViewport = window.innerHeight > window.innerWidth;
+    const forceLand = (orientationMode === "landscape" && isPortraitViewport);
+    shell.classList.toggle("force-landscape", forceLand);
+    try {
+      if (orientationMode === "landscape" && screen.orientation && screen.orientation.lock) {
+        screen.orientation.lock("landscape").catch(() => {});
+      } else if (orientationMode === "portrait" && screen.orientation && screen.orientation.lock) {
+        screen.orientation.lock("portrait").catch(() => {});
+      } else if (orientationMode === "auto" && screen.orientation && screen.orientation.unlock) {
+        screen.orientation.unlock();
+      }
+    } catch (_) {}
+    document.querySelectorAll<HTMLElement>("#orient-row .seg-btn").forEach(b => {
+      b.setAttribute("aria-pressed", String(b.dataset.orient === orientationMode));
+    });
+    const pBtn = document.getElementById("btn-orient-pause");
+    if (pBtn) {
+      pBtn.textContent = orientationMode === "landscape" ? t("orientLandscape") : (orientationMode === "portrait" ? t("orientPortrait") : t("orientAuto"));
+    }
+    if (orientResizeTimer !== null) clearTimeout(orientResizeTimer);
+    orientResizeTimer = setTimeout(() => { orientResizeTimer = null; resize(); }, 40);
+  }
+
+  /* === INPUT, TOUCH JOYSTICK & DIALOG CONTROLS (extracted to src/modules/inputControls.ts) === */
+  const inputControls = createInputControls({
+    getState: () => S,
+    getWorld: () => WORLD,
+    getCanvas: () => canvas,
+    getLang: () => lang as "en" | "zh",
+    setLang: (l) => { lang = l; },
+    getBaseZoom: () => baseZoom,
+    getCalmMode: () => calmMode,
+    setCalmMode: (v) => { calmMode = v; },
+    getOrientationMode: () => orientationMode,
+    getTargetLock: () => targetLock,
+    setTargetLock: (v) => { targetLock = v; },
+    getActiveShopTab: () => activeShopTab,
+    setActiveShopTab: (tab) => { activeShopTab = tab; },
+    getJoyFloating: () => joyFloating,
+    setJoyFloating: (v) => { joyFloating = v; },
+    setRenderSkillsGuideRef: (fn) => { renderSkillsGuideRef = fn; },
+    resetLastTs: () => { lastTs = performance.now(); },
+    SKILL_GUIDE,
+    showAnnouncer,
+    clientToLocal,
+    getJoy: () => joy,
+    getAim: () => aim,
+    KEYS,
+    ASSETS,
+    AUDIO,
+    t,
+    releaseJoystick,
+    clearInputs,
+    castBasicAttack,
+    castSkill,
+    triggerOverdrive,
+    useInventorySlot,
+    openShopDialog,
+    closeShopDialog,
+    renderShopDialog,
+    openPauseDialog,
+    resumeFromPause,
+    openBattleSetupFromPause,
+    restoreSetupSnapshot,
+    openLoreDialog,
+    startNewMatch,
+    applyLanguage,
+    applyOrientationMode,
+    toggleCameraZoom,
+    setPartnerStance,
+    isForcedLandscape,
+    addPopup,
+    syncHud,
+  });
+  const { bindControls } = inputControls;
+  function resize() {
+    if (!canvas) return;
+    const shell = document.getElementById("game-shell");
+    if (shell) shell.classList.toggle("force-landscape", orientationMode === "landscape" && window.innerHeight > window.innerWidth);
+    const isMobileViewport = Math.min(window.innerWidth, window.innerHeight) < 620;
+    const dpr = Math.min(window.devicePixelRatio || 1, isMobileViewport ? 1.75 : 2);
+    canvas.width = Math.max(1, Math.floor(canvas.clientWidth * dpr));
+    canvas.height = Math.max(1, Math.floor(canvas.clientHeight * dpr));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const pb = getBridge();
+    if (pb && pb.isActive()) pb.resize(canvas.clientWidth, canvas.clientHeight, dpr);
+  }
+
+  function loop(ts: number) {
+    const dt = Math.min(0.05, Math.max(0, (ts - lastTs) / 1000));
+    lastTs = ts;
+    update(dt);
+    render();
+    rafId = requestAnimationFrame(loop);
+  }
+
+  let _engineInitialized = false;
+  function init() {
+    if (_engineInitialized) return;
+    _engineInitialized = true;
+    canvas = document.getElementById("game-canvas") as HTMLCanvasElement;
+    ctx = canvas.getContext("2d")!;
+    miniCanvas = document.getElementById("minimap-canvas") as HTMLCanvasElement;
+    miniCtx = miniCanvas.getContext("2d")!;
+
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      calmMode = true;
+      document.documentElement.setAttribute("data-calm-mode", "true");
+    }
+
+    loadImages();
+    S = createInitialState();
+    resize();
+    void initAndMountPixi(canvas, canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight, ASSETS, Math.min(window.devicePixelRatio || 1, Math.min(window.innerWidth, window.innerHeight) < 620 ? 1.75 : 2));
+    window.addEventListener("resize", resize);
+    bindControls();
+    [["btn-stance-guard", "guard"], ["btn-stance-push", "push"], ["btn-stance-hunt", "hunt"]].forEach(([id, st]) => {
+      const btn = document.getElementById(id);
+      if (btn) btn.addEventListener("click", () => setPartnerStance(st));
+    });
+    applyLanguage();
+    updateBattleSpellIcon();
+    renderEquippedStrip();
+
+    const startDlg = (document.getElementById("start-dialog") as HTMLDialogElement | null);
+    if (startDlg && !startDlg.open) {
+      startDlg.showModal();
+      startDlg.scrollTop = 0;
+      requestAnimationFrame(() => { startDlg.scrollTop = 0; });
+    }
+
+    lastTs = performance.now();
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(loop);
+  }
+
+  function toggleTerrainDebug() {
+    if (!S || !S.terrain) return false;
+    S.terrain.debug = !S.terrain.debug;
+    return S.terrain.debug;
+  }
+  function getState() { return S; }
+  function castUltDebug(key = "kai") {
+    if (key === "kai") castSkill("ult", 1, 0);
+    else showUltComicBanner(key);
+  }
+  function setPartnerStance(stance: string) {
+    if (!S) return;
+    const list = S.allyPartners || (S.allyPartner ? [S.allyPartner] : []);
+    if (!list.length) return;
+    if (stance === "guard" || stance === "push" || stance === "hunt") {
+      list.forEach((ap: any) => { if (ap) ap.stance = stance; });
+      if (S.allyPartner) addPopup(S.allyPartner.x, S.allyPartner.y - 68, stance.toUpperCase(), "#5eead4");
+      syncHud();
+    }
+  }
+  function triggerClashDebug() {
+    showUltComicBanner("kai");
+    setTimeout(() => showUltComicBanner("void"), 120);
+  }
+
+  window.addEventListener("load", init);
+  return { init, startNewMatch, openShopDialog, closeShopDialog, openPauseDialog, openBattleSetupFromPause, resumeFromPause, toggleTerrainDebug, getState, castUltDebug, triggerClashDebug, tryDetonateLotusMark, setPartnerStance, selectMap, toggleCameraZoom };
+})();
+
+export {};

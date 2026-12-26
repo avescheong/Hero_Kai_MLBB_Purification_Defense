@@ -1,0 +1,573 @@
+import type {
+  ConsumableDef,
+  GameState,
+  HeroKai,
+  InventorySlot,
+  KingdomBoostDef,
+  LangCode,
+  MythicRelicDef,
+  RelicDef,
+  RivalHero,
+  SkillUpgradeDef,
+} from "./engineTypes";
+import { escapeHtml, iconBgPos } from "./hudHelpers";
+
+export interface EnemyTargetHit {
+  type: string;
+  ref: any;
+  dist: number;
+}
+
+export interface AtelierShopDeps {
+  getState: () => GameState | null;
+  getLang: () => LangCode;
+  getActiveShopTab: () => string;
+  t: (key: string) => string;
+  ASSETS: { relics: string; consumables: string; skills: string; [k: string]: string };
+  RELICS: RelicDef[];
+  MYTHIC_RELICS: (MythicRelicDef & { activeCd?: number })[];
+  CONSUMABLES: ConsumableDef[];
+  SKILL_UPGRADES: SkillUpgradeDef[];
+  KINGDOM_BOOSTS: KingdomBoostDef[];
+  AUDIO: Record<string, any>;
+  isKaiAtBaseShop: () => boolean;
+  clearInputs: () => void;
+  resetLastTs: () => void;
+  addPopup: (x: number, y: number, text: string, color: string) => void;
+  addShockwave: (x: number, y: number, r: number, color: string) => void;
+  spawnParticles: (x: number, y: number, color: string, count: number) => void;
+  showAnnouncer: (text: string) => void;
+  addResonance: (amount: number) => void;
+  cleanseStatuses: (unit: HeroKai) => void;
+  getEnemyTargetsInRange: (x: number, y: number, r: number) => EnemyTargetHit[];
+  damageTarget: (target: EnemyTargetHit, amount: number, isSkill?: boolean, src?: string) => void;
+  spawnMinionWave: (boosted?: boolean) => void;
+}
+
+export function createAtelierShop(deps: AtelierShopDeps) {
+  const {
+    t,
+    ASSETS,
+    RELICS,
+    MYTHIC_RELICS,
+    CONSUMABLES,
+    SKILL_UPGRADES,
+    KINGDOM_BOOSTS,
+    AUDIO,
+    isKaiAtBaseShop,
+    clearInputs,
+    addPopup,
+    addShockwave,
+    spawnParticles,
+    showAnnouncer,
+    addResonance,
+    cleanseStatuses,
+    getEnemyTargetsInRange,
+    damageTarget,
+    spawnMinionWave,
+  } = deps;
+
+  function getItemMeta(slot: InventorySlot | null): RelicDef | MythicRelicDef | ConsumableDef | null {
+    if (!slot) return null;
+    if (slot.kind === "relic") return RELICS.find((x) => x.id === slot.id) || null;
+    if (slot.kind === "mythic") return MYTHIC_RELICS.find((x) => x.id === slot.id) || null;
+    return CONSUMABLES.find((x) => x.id === slot.id) || null;
+  }
+
+  function craftMythicRelic(mythicId: string) {
+    const k = deps.getState()!.kai;
+    if (!isKaiAtBaseShop()) { addPopup(k.x, k.y - 44, t("shopAtBaseLock"), "#fbbf24"); return; }
+    const m = MYTHIC_RELICS.find((x) => x.id === mythicId);
+    if (!m || k.relics.includes(m.id) || k.shards < m.forgeFee) return;
+    const idxA = k.inventory.findIndex((x) => x && x.kind === "relic" && x.id === m.recipe[0]);
+    const idxB = k.inventory.findIndex((x) => x && x.kind === "relic" && x.id === m.recipe[1]);
+    if (idxA === -1 || idxB === -1) { addPopup(k.x, k.y - 44, t("needMats"), "#f87171"); AUDIO.sfx("warn"); return; }
+    const rA = RELICS.find((x) => x.id === m.recipe[0]);
+    const rB = RELICS.find((x) => x.id === m.recipe[1]);
+    if (rA && typeof rA.unapply === "function") rA.unapply(k);
+    if (rB && typeof rB.unapply === "function") rB.unapply(k);
+    k.relics = k.relics.filter((id) => id !== m.recipe[0] && id !== m.recipe[1]);
+    const prevCd = (k.itemCds && k.itemCds[m.id]) ? k.itemCds[m.id] : 0;
+    k.inventory[idxA] = { kind: "mythic", id: m.id, qty: 1, cd: prevCd };
+    k.inventory[idxB] = null;
+    k.shards -= m.forgeFee;
+    k.relics.push(m.id);
+    m.apply(k);
+    AUDIO.sfx("craft");
+    addShockwave(k.x, k.y, 150, "#f59e0b");
+    spawnParticles(k.x, k.y, "#fde047", 26);
+    addPopup(k.x, k.y - 48, `${t("craftedTag")} ${m.name[deps.getLang()]}`, "#fde047");
+    showAnnouncer(`${t("craftedTag")} ${m.name[deps.getLang()]}`);
+    updateShopUI();
+    renderEquippedStrip();
+    renderShopDialog();
+  }
+
+  let lastShopFocusEl: HTMLElement | null = null;
+
+  function isRelicCoveredByMythic(k: { relics: string[] }, relicId: string): boolean {
+    return MYTHIC_RELICS.some((m) => k.relics.includes(m.id) && m.recipe.includes(relicId));
+  }
+
+  function buyRelic(relicId: string) {
+    const k = deps.getState()!.kai;
+    if (!isKaiAtBaseShop()) { addPopup(k.x, k.y - 44, t("shopAtBaseLock"), "#fbbf24"); return; }
+    const r = RELICS.find((x) => x.id === relicId);
+    if (!r) return;
+    const coveredByMythic = isRelicCoveredByMythic(k, r.id);
+    if (!r || k.relics.includes(r.id) || coveredByMythic || k.shards < r.cost) return;
+    const emptyIdx = k.inventory.findIndex((x) => x === null);
+    if (emptyIdx === -1) { addPopup(k.x, k.y - 44, t("invFull"), "#f87171"); AUDIO.sfx("warn"); return; }
+    k.shards -= r.cost;
+    k.relics.push(r.id);
+    k.inventory[emptyIdx] = { kind: "relic", id: r.id, qty: 1 };
+    r.apply(k);
+    AUDIO.sfx("buy");
+    addPopup(k.x, k.y - 36, r.name[deps.getLang()], "#fbbf24");
+    updateShopUI();
+    renderEquippedStrip();
+    renderShopDialog();
+  }
+
+  function buyConsumable(itemId: string) {
+    const k = deps.getState()!.kai;
+    if (!isKaiAtBaseShop()) { addPopup(k.x, k.y - 44, t("shopAtBaseLock"), "#fbbf24"); return; }
+    const c = CONSUMABLES.find((x) => x.id === itemId);
+    if (!c || k.shards < c.cost) return;
+    let slotIdx = k.inventory.findIndex((x) => x && x.kind === "consumable" && x.id === c.id && x.qty < c.maxStack);
+    if (slotIdx === -1) slotIdx = k.inventory.findIndex((x) => x === null);
+    if (slotIdx === -1) { addPopup(k.x, k.y - 44, t("invFull"), "#f87171"); AUDIO.sfx("warn"); return; }
+    k.shards -= c.cost;
+    const existing = k.inventory[slotIdx];
+    if (existing) existing.qty += 1;
+    else k.inventory[slotIdx] = { kind: "consumable", id: c.id, qty: 1 };
+    AUDIO.sfx("buy");
+    addPopup(k.x, k.y - 36, `+1 ${c.name[deps.getLang()]}`, "#34d399");
+    updateShopUI();
+    renderEquippedStrip();
+    renderShopDialog();
+  }
+
+  function sellInventorySlot(slotIdx: number) {
+    if (!deps.getState()) return;
+    const k = deps.getState()!.kai;
+    if (!isKaiAtBaseShop()) { addPopup(k.x, k.y - 44, t("shopAtBaseLock"), "#fbbf24"); return; }
+    const slot = k.inventory[slotIdx];
+    if (!slot) return;
+    const meta = getItemMeta(slot);
+    if (!meta) return;
+    let refund = 0;
+    if (slot.kind === "relic" || slot.kind === "mythic") {
+      if ("unapply" in meta && typeof meta.unapply === "function") meta.unapply(k);
+      k.relics = k.relics.filter((id) => id !== slot.id);
+      refund = Math.round(meta.cost * 0.7);
+    } else {
+      refund = Math.round(meta.cost * 0.7 * slot.qty);
+    }
+    k.inventory[slotIdx] = null;
+    k.shards += refund;
+    AUDIO.sfx("sell");
+    addPopup(k.x, k.y - 38, `+${refund}✨`, "#fde047");
+    updateShopUI();
+    renderEquippedStrip();
+    renderShopDialog();
+  }
+
+  function useInventorySlot(slotIdx: number) {
+    const st = deps.getState();
+    if (!st || !st.running || st.paused || st.ended) return;
+    const k = deps.getState()!.kai;
+    if (k.respawnTimer > 0) return;
+    const slot = k.inventory[slotIdx];
+    if (!slot) return;
+    if (slot.kind === "mythic") {
+      const m = MYTHIC_RELICS.find((x) => x.id === slot.id);
+      if (!m || (slot.cd || 0) > 0) return;
+      AUDIO.arm();
+      AUDIO.sfx("mythic_cast");
+      if (m.id === "celestial_lotus_scepter") {
+        addShockwave(k.x, k.y, 290, "#fde047");
+        deps.getState()!.vfxBursts.push({ x: k.x, y: k.y, row: 2, rot: 0, size: 320, life: 0.45, maxLife: 0.45 });
+        spawnParticles(k.x, k.y, "#fde047", 26);
+        getEnemyTargetsInRange(k.x, k.y, 290).forEach(tObj => damageTarget(tObj, 210, true, "item"));
+        k.mp = Math.min(k.maxMp, k.mp + 180);
+        addPopup(k.x, k.y - 48, `${m.name[deps.getLang()]} · +180 MP`, "#fde047");
+      } else if (m.id === "radiant_aegis_mantle") {
+        k.shield = Math.min(k.maxHp, (k.shield || 0) + 380);
+        k.hasteTimer = Math.max(k.hasteTimer || 0, 5.0);
+        k.slowTimer = 0;
+        cleanseStatuses(k);
+        addShockwave(k.x, k.y, 130, "#38bdf8");
+        spawnParticles(k.x, k.y, "#fde047", 24);
+        addPopup(k.x, k.y - 48, "+380 SHIELD · HASTE", "#38bdf8");
+      } else if (m.id === "sovereign_bodhi_halo") {
+        addShockwave(k.x, k.y, 270, "#f59e0b");
+        deps.getState()!.vfxBursts.push({ x: k.x, y: k.y, row: 3, rot: 0, size: 320, life: 0.48, maxLife: 0.48 });
+        spawnParticles(k.x, k.y, "#f59e0b", 28);
+        getEnemyTargetsInRange(k.x, k.y, 270).forEach(tObj => {
+          if (tObj.ref && (tObj.type === "rival" || tObj.type === "enemy")) {
+            tObj.ref.stunTimer = Math.max(tObj.ref.stunTimer || 0, 2.0);
+            addPopup(tObj.ref.x, tObj.ref.y - 52, t("stunnedTag"), "#fde047");
+          }
+          damageTarget(tObj, 240, true, "item");
+        });
+        addResonance(25);
+        addPopup(k.x, k.y - 48, `${m.name[deps.getLang()]} · 2s STUN`, "#f59e0b");
+      }
+      slot.cd = m.activeCd ?? m.active?.cd ?? 30;
+      if (k.itemCds) k.itemCds[m.id] = m.activeCd ?? m.active?.cd ?? 30;
+      renderEquippedStrip();
+      return;
+    }
+    if (slot.kind !== "consumable") return;
+    const c = CONSUMABLES.find((x) => x.id === slot.id);
+    if (!c) return;
+    AUDIO.arm();
+
+    if (c.id === "pot_heal") {
+      k.hp = Math.min(k.maxHp, k.hp + 420);
+      k.mp = Math.min(k.maxMp, k.mp + 150);
+      addShockwave(k.x, k.y, 95, "#34d399");
+      spawnParticles(k.x, k.y, "#34d399", 18);
+      AUDIO.sfx("potion");
+      addPopup(k.x, k.y - 44, "+420 HP · +150 MP", "#6ee7b7");
+    } else if (c.id === "bell_stun") {
+      addShockwave(k.x, k.y, 240, "#fde047");
+      spawnParticles(k.x, k.y, "#fde047", 22);
+      AUDIO.sfx("stun");
+      const targets = getEnemyTargetsInRange(k.x, k.y, 240);
+      targets.forEach(tObj => {
+        if (tObj.ref && (tObj.type === "rival" || tObj.type === "enemy")) {
+          tObj.ref.stunTimer = Math.max(tObj.ref.stunTimer || 0, 1.8);
+          addPopup(tObj.ref.x, tObj.ref.y - 52, t("stunnedTag"), "#fde047");
+        }
+        damageTarget(tObj, 95, true, "item");
+      });
+      addPopup(k.x, k.y - 44, c.name[deps.getLang()], "#fde047");
+    } else if (c.id === "scroll_haste") {
+      k.hasteTimer = Math.max(k.hasteTimer || 0, 6.0);
+      k.slowTimer = 0;
+      cleanseStatuses(k);
+      addShockwave(k.x, k.y, 105, "#38bdf8");
+      spawnParticles(k.x, k.y, "#38bdf8", 18);
+      AUDIO.sfx("potion");
+      addPopup(k.x, k.y - 44, "+35% SPD · CLEANSE", "#38bdf8");
+    } else if (c.id === "vial_mana") {
+      k.mp = Math.min(k.maxMp, k.mp + 240);
+      ["s1", "s2", "ult"].forEach(sk => { k.cds[sk] = Math.max(0, k.cds[sk] - 3.0); });
+      addShockwave(k.x, k.y, 95, "#60a5fa");
+      spawnParticles(k.x, k.y, "#60a5fa", 16);
+      AUDIO.sfx("potion");
+      addPopup(k.x, k.y - 44, "+240 MP · -3s CD", "#93c5fd");
+    } else if (c.id === "orb_stun") {
+      const rivals = (deps.getState()!.enemyHeroes || [deps.getState()!.rival, deps.getState()!.rival2, deps.getState()!.rival3]).filter((r): r is RivalHero => Boolean(r) && r.respawnTimer <= 0);
+      rivals.sort((a, b) => Math.hypot(a.x - k.x, a.y - k.y) - Math.hypot(b.x - k.x, b.y - k.y));
+      let hitTarget = null;
+      if (rivals.length && Math.hypot(rivals[0].x - k.x, rivals[0].y - k.y) <= 560) {
+        const rv = rivals[0];
+        hitTarget = { type: "rival", ref: rv, dist: Math.hypot(rv.x - k.x, rv.y - k.y) };
+      } else {
+        const near = getEnemyTargetsInRange(k.x, k.y, 520).filter(tObj => tObj.type === "enemy" || tObj.type === "rival").sort((a, b) => (a.dist ?? 0) - (b.dist ?? 0));
+        if (near.length) hitTarget = near[0];
+      }
+      if (!hitTarget) { addPopup(k.x, k.y - 44, deps.getLang() === "zh" ? "範圍內無敵人" : "No target in range", "#fbbf24"); return; }
+      hitTarget.ref.stunTimer = Math.max(hitTarget.ref.stunTimer || 0, 1.3);
+      damageTarget(hitTarget, 185, true, "item");
+      addShockwave(hitTarget.ref.x, hitTarget.ref.y, 110, "#fb923c");
+      spawnParticles(hitTarget.ref.x, hitTarget.ref.y, "#fde047", 20);
+      AUDIO.sfx("stun");
+      addPopup(hitTarget.ref.x, hitTarget.ref.y - 54, `${t("stunnedTag")} -185`, "#fde047");
+    } else if (c.id === "lantern_ward") {
+      k.wardTimer = Math.max(k.wardTimer || 0, 8.0);
+      (deps.getState()!.enemyHeroes || [deps.getState()!.rival, deps.getState()!.rival2, deps.getState()!.rival3]).forEach((rv) => { if (rv) rv.stealthRevealT = Math.max(rv.stealthRevealT || 0, 8.0); });
+      const allyTowers = deps.getState()!.towers.filter((tw) => tw.team === "ally" && tw.hp > 0);
+      if (allyTowers.length) {
+        allyTowers.sort((a, b) => Math.hypot(a.x - k.x, a.y - k.y) - Math.hypot(b.x - k.x, b.y - k.y));
+        const tw = allyTowers[0];
+        tw.hp = Math.min(tw.maxHp, tw.hp + Math.round(tw.maxHp * 0.14));
+        addShockwave(tw.x, tw.y, 120, "#fde047");
+        addPopup(tw.x, tw.y - 70, "+14% TOWER HP", "#fde047");
+      }
+      AUDIO.sfx("potion");
+      addPopup(k.x, k.y - 44, deps.getLang() === "zh" ? "照亮全草叢 8s!" : "BUSHES REVEALED 8s!", "#fde047");
+    }
+
+    slot.qty -= 1;
+    if (slot.qty <= 0) k.inventory[slotIdx] = null;
+    renderEquippedStrip();
+    updateShopUI();
+    const shopDlg = (document.getElementById("shop-dialog") as HTMLDialogElement | null);
+    if (shopDlg && shopDlg.open) renderShopDialog();
+  }
+
+  function buySkillUpgrade(upId: string) {
+    const k = deps.getState()!.kai;
+    if (!isKaiAtBaseShop()) { addPopup(k.x, k.y - 44, t("shopAtBaseLock"), "#fbbf24"); return; }
+    const u = SKILL_UPGRADES.find((x) => x.id === upId);
+    if (!u) return;
+    const cur = k.skillRanks[u.slot];
+    const price = u.cost * cur;
+    if (cur >= u.maxRank || k.shards < price) return;
+    k.shards -= price;
+    k.skillRanks[u.slot]++;
+    AUDIO.sfx("buy");
+    addPopup(k.x, k.y - 38, `${u.slot.toUpperCase()} Lv.${k.skillRanks[u.slot]}`, "#6ee7b7");
+    updateShopUI();
+    renderShopDialog();
+  }
+
+  function buyKingdomBoost(boostId: string) {
+    const k = deps.getState()!.kai;
+    if (!isKaiAtBaseShop()) { addPopup(k.x, k.y - 44, t("shopAtBaseLock"), "#fbbf24"); return; }
+    const b = KINGDOM_BOOSTS.find((x) => x.id === boostId);
+    if (!b || k.shards < b.cost) return;
+    k.shards -= b.cost;
+    AUDIO.sfx("colossus");
+    if (b.id === "boost_towers") {
+      deps.getState()!.towers.forEach((tw) => {
+        if (tw.team === "ally" && tw.hp > 0) tw.hp = Math.min(tw.maxHp, tw.hp + Math.round(tw.maxHp * 0.35));
+      });
+      deps.getState()!.heart.hp = Math.min(deps.getState()!.heart.maxHp, deps.getState()!.heart.hp + 260);
+    } else if (b.id === "boost_wave") {
+      spawnMinionWave(true);
+    } else if (b.id === "boost_elixir") {
+      k.hp = Math.min(k.maxHp, k.hp + Math.round(k.maxHp * 0.5));
+      k.mp = Math.min(k.maxMp, k.mp + Math.round(k.maxMp * 0.65));
+      addResonance(45);
+    }
+    addPopup(k.x, k.y - 38, b.name[deps.getLang()], "#fde047");
+    updateShopUI();
+    renderShopDialog();
+  }
+
+  function openShopDialog() {
+    if (!deps.getState() || deps.getState()!.ended) return;
+    lastShopFocusEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (deps.getState()!.running) { deps.getState()!.paused = true; clearInputs(); }
+    AUDIO.setModalDucked(true);
+    renderShopDialog();
+    const dlg = (document.getElementById("shop-dialog") as HTMLDialogElement | null);
+    if (dlg && !dlg.open) dlg.showModal();
+  }
+
+  function closeShopDialog() {
+    const dlg = (document.getElementById("shop-dialog") as HTMLDialogElement | null);
+    if (dlg && dlg.open) dlg.close();
+    AUDIO.setModalDucked(false);
+    const st = deps.getState();
+    if (st && st.running && !st.ended) { st.paused = false; deps.resetLastTs(); }
+    if (lastShopFocusEl && lastShopFocusEl.isConnected) { lastShopFocusEl.focus(); lastShopFocusEl = null; }
+  }
+
+  function renderShopDialog() {
+    const grid = document.getElementById("shop-grid");
+    const bal = document.getElementById("shop-balance");
+    const banner = document.getElementById("shop-location-banner");
+    const locText = document.getElementById("shop-location-text");
+    const recallBtn = document.getElementById("btn-shop-recall");
+    if (!grid || !deps.getState()) return;
+    const k = deps.getState()!.kai;
+    const atBase = isKaiAtBaseShop();
+    if (bal) bal.textContent = `${k.shards}✨`;
+    if (banner) banner.classList.toggle("away", !atBase);
+    if (locText) locText.textContent = atBase ? t("shopAtBaseOk") : t("shopNeedBase");
+    if (recallBtn) {
+      recallBtn.hidden = atBase;
+      recallBtn.textContent = t("shopRecallCta");
+    }
+
+    ["relics", "consumables", "craft", "skills", "boosts"].forEach(tab => {
+      const btn = document.getElementById(`tab-${tab}`);
+      if (btn) btn.setAttribute("aria-pressed", String(tab === deps.getActiveShopTab()));
+    });
+
+    // Render WC3 6-Slot Inventory Rack inside Shop with Sell (+70%) buttons
+    const invTitle = document.getElementById("shop-inv-title");
+    if (invTitle) invTitle.textContent = t("invTitle");
+    const invBar = document.getElementById("shop-inv-bar");
+    if (invBar) {
+      invBar.innerHTML = "";
+      for (let i = 0; i < 6; i++) {
+        const slot = k.inventory[i];
+        const box = document.createElement("div");
+        box.className = `shop-inv-box${slot ? " filled" : ""}`;
+        if (slot) {
+          const meta = getItemMeta(slot);
+          if (meta) {
+          const sheet = (slot.kind === "relic" || slot.kind === "mythic") ? ASSETS.relics : ASSETS.consumables;
+          const refund = Math.round(meta.cost * 0.7 * (slot.kind === "consumable" ? slot.qty : 1));
+          const qtyBadge = slot.kind === "consumable" ? `<span class="eq-slot-qty">×${slot.qty}</span>` : "";
+          const safeName = escapeHtml(meta.name[deps.getLang()]);
+          const safeSell = escapeHtml(t("sellBtn"));
+          box.innerHTML = `<span class="shop-inv-num">${i + 1}</span><span class="shop-inv-ico" style="background-image:url('${sheet}');background-position:${iconBgPos(meta.col, meta.row)}" title="${safeName}"></span>${qtyBadge}<button type="button" class="shop-sell-btn" ${!atBase ? "disabled" : ""} title="${safeName}" aria-label="${safeSell} ${safeName} +${refund}">${safeSell} +${refund}✨</button>`;
+          box.querySelector(".shop-sell-btn")?.addEventListener("click", () => sellInventorySlot(i));
+          }
+        } else {
+          box.innerHTML = `<span class="shop-inv-num">${i + 1}</span><span class="shop-inv-empty">—</span>`;
+        }
+        invBar.appendChild(box);
+      }
+    }
+
+    const hasFreeSlot = k.inventory.some((x) => x === null);
+    grid.innerHTML = "";
+    if (deps.getActiveShopTab() === "relics") {
+      RELICS.forEach((r) => {
+        const owned = k.relics.includes(r.id) || isRelicCoveredByMythic(k, r.id);
+        const canBuy = atBase && !owned && hasFreeSlot && k.shards >= r.cost;
+        const card = document.createElement("div");
+        card.className = `shop-card${owned ? " owned" : ""}`;
+        const label = owned ? t("owned") : (!atBase ? t("shopAtBaseLock") : (!hasFreeSlot ? t("invFull") : `${r.cost}✨`));
+        card.innerHTML = `<span class="shop-icon" style="background-image:url('${ASSETS.relics}');background-position:${iconBgPos(r.col, r.row)}"></span><div class="card-info"><strong>${escapeHtml(r.name[deps.getLang()])}</strong><small>${escapeHtml(r.stat[deps.getLang()])}</small></div><button type="button" class="buy-mini-btn${owned ? " owned-btn" : ""}" ${owned || !canBuy ? "disabled" : ""}>${escapeHtml(label)}</button>`;
+        if (!owned) card.querySelector("button")?.addEventListener("click", () => buyRelic(r.id));
+        grid.appendChild(card);
+      });
+    } else if (deps.getActiveShopTab() === "consumables") {
+      CONSUMABLES.forEach((c) => {
+        const stackableSlot = k.inventory.find((x) => x && x.kind === "consumable" && x.id === c.id && x.qty < c.maxStack);
+        const canFit = Boolean(stackableSlot) || hasFreeSlot;
+        const canBuy = atBase && canFit && k.shards >= c.cost;
+        const card = document.createElement("div");
+        card.className = "shop-card";
+        const label = !atBase ? t("shopAtBaseLock") : (!canFit ? t("invFull") : `${c.cost}✨`);
+        card.innerHTML = `<span class="shop-icon" style="background-image:url('${ASSETS.consumables}');background-position:${iconBgPos(c.col, c.row)}"></span><div class="card-info"><strong>${c.name[deps.getLang()]}</strong><small>${c.stat[deps.getLang()]}</small></div><button type="button" class="buy-mini-btn" ${!canBuy ? "disabled" : ""}>${label}</button>`;
+        card.querySelector("button")?.addEventListener("click", () => buyConsumable(c.id));
+        grid.appendChild(card);
+      });
+    } else if (deps.getActiveShopTab() === "craft") {
+      MYTHIC_RELICS.forEach((m) => {
+        const owned = k.relics.includes(m.id);
+        const rA = RELICS.find((x) => x.id === m.recipe[0]);
+        const rB = RELICS.find((x) => x.id === m.recipe[1]);
+        const hasA = k.inventory.some((x) => x && x.kind === "relic" && x.id === m.recipe[0]);
+        const hasB = k.inventory.some((x) => x && x.kind === "relic" && x.id === m.recipe[1]);
+        const canCraft = atBase && !owned && hasA && hasB && k.shards >= m.forgeFee;
+        const card = document.createElement("div");
+        card.className = `shop-card mythic-card${owned ? " owned" : ""}`;
+        const label = owned ? t("owned") : (!atBase ? t("shopAtBaseLock") : (!(hasA && hasB) ? t("needMats") : `${t("craftBtn")} ${m.forgeFee}✨`));
+        const recHtml = `<div class="recipe-row"><span class="recipe-chip${hasA ? " has" : ""}">${hasA ? "✓" : "○"} ${rA ? rA.name[deps.getLang()] : ""}</span><span class="recipe-chip${hasB ? " has" : ""}">${hasB ? "✓" : "○"} ${rB ? rB.name[deps.getLang()] : ""}</span></div>`;
+        card.innerHTML = `<span class="shop-icon" style="background-image:url('${ASSETS.relics}');background-position:${iconBgPos(m.col, m.row)}"></span><div class="card-info"><strong>${m.name[deps.getLang()]}</strong><small>${m.stat[deps.getLang()]}</small>${recHtml}</div><button type="button" class="buy-mini-btn${owned ? " owned-btn" : ""}" ${owned || !canCraft ? "disabled" : ""}>${label}</button>`;
+        if (!owned) card.querySelector("button")?.addEventListener("click", () => craftMythicRelic(m.id));
+        grid.appendChild(card);
+      });
+    } else if (deps.getActiveShopTab() === "skills") {
+      SKILL_UPGRADES.forEach((u) => {
+        const rank = k.skillRanks[u.slot];
+        const maxed = rank >= u.maxRank;
+        const price = u.cost * rank;
+        const canBuy = atBase && !maxed && k.shards >= price;
+        const card = document.createElement("div");
+        card.className = `shop-card${maxed ? " owned" : ""}`;
+        const label = maxed ? t("maxed") : (!atBase ? t("shopAtBaseLock") : `${price}✨`);
+        card.innerHTML = `<span class="shop-icon" style="background-image:url('${ASSETS.skills}');background-position:${iconBgPos(u.col, u.row)}"></span><div class="card-info"><strong>${u.name[deps.getLang()]} (Lv.${rank}/${u.maxRank})</strong><small>${u.stat[deps.getLang()]}</small></div><button type="button" class="buy-mini-btn${maxed ? " owned-btn" : ""}" ${maxed || !canBuy ? "disabled" : ""}>${label}</button>`;
+        if (!maxed) card.querySelector("button")?.addEventListener("click", () => buySkillUpgrade(u.id));
+        grid.appendChild(card);
+      });
+    } else {
+      KINGDOM_BOOSTS.forEach((b) => {
+        const canBuy = atBase && k.shards >= b.cost;
+        const card = document.createElement("div");
+        card.className = "shop-card";
+        const label = !atBase ? t("shopAtBaseLock") : `${b.cost}✨`;
+        card.innerHTML = `<span class="shop-icon" style="background-image:url('${ASSETS.relics}');background-position:${iconBgPos(b.col, b.row)}"></span><div class="card-info"><strong>${b.name[deps.getLang()]}</strong><small>${b.stat[deps.getLang()]}</small></div><button type="button" class="buy-mini-btn" ${!canBuy ? "disabled" : ""}>${label}</button>`;
+        card.querySelector("button")?.addEventListener("click", () => buyKingdomBoost(b.id));
+        grid.appendChild(card);
+      });
+    }
+  }
+
+  function updateShopUI() {
+    const rail = document.getElementById("shop-rail");
+    const chip = document.getElementById("btn-shop");
+    const chipShards = document.getElementById("shop-chip-shards");
+    if (!deps.getState()) return;
+    const k = deps.getState()!.kai;
+    const atBase = isKaiAtBaseShop();
+    if (chipShards) chipShards.textContent = `${k.shards}✨`;
+    const hasFreeSlot = k.inventory.some((x) => x === null);
+    const affordable = hasFreeSlot ? RELICS.filter((r) => !k.relics.includes(r.id) && !isRelicCoveredByMythic(k, r.id) && k.shards >= r.cost).slice(0, 1) : [];
+    if (chip) {
+      chip.classList.toggle("has-buy", atBase && (affordable.length > 0 || k.shards >= 210));
+      chip.classList.toggle("at-base", atBase);
+    }
+    if (!rail) return;
+    rail.innerHTML = "";
+    if (!atBase) return;
+    affordable.forEach((r) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "shop-btn";
+      btn.innerHTML = `<span class="shop-icon" style="background-image:url('${ASSETS.relics}');background-position:${iconBgPos(r.col, r.row)}"></span><span><strong>${escapeHtml(r.name[deps.getLang()])}</strong><br>${escapeHtml(r.stat[deps.getLang()])} · ${r.cost}✨</span>`;
+      btn.addEventListener("click", () => buyRelic(r.id));
+      rail.appendChild(btn);
+    });
+  }
+
+  function renderEquippedStrip() {
+    const strip = document.getElementById("equipped-strip");
+    if (!strip || !deps.getState()) return;
+    strip.innerHTML = "";
+    for (let i = 0; i < 6; i++) {
+      const item = deps.getState()!.kai.inventory[i];
+      const slot = document.createElement("button");
+      slot.type = "button";
+      const isMythic = Boolean(item && item.kind === "mythic");
+      const isCons = Boolean(item && item.kind === "consumable");
+      const cdLeft = (item && isMythic) ? Math.ceil(item.cd || 0) : 0;
+      slot.className = `eq-slot${isCons ? " usable" : ""}${isMythic ? " mythic" : ""}${cdLeft > 0 ? " on-cd" : ""}`;
+      slot.setAttribute("data-slot-idx", String(i));
+      const numEl = document.createElement("span");
+      numEl.className = "eq-slot-num";
+      numEl.textContent = String(i + 1);
+      slot.appendChild(numEl);
+      if (item) {
+        const meta = getItemMeta(item);
+        if (meta) {
+          const sheet = (item.kind === "relic" || isMythic) ? ASSETS.relics : ASSETS.consumables;
+          slot.style.backgroundImage = `url('${sheet}')`;
+          slot.style.backgroundPosition = iconBgPos(meta.col, meta.row);
+          slot.title = `${meta.name[deps.getLang()]} — ${meta.stat[deps.getLang()]}${(isCons || isMythic) ? ` [F${i + 1}]` : ""}`;
+          slot.setAttribute("aria-label", slot.title);
+          if (isCons) {
+            const qtyEl = document.createElement("span");
+            qtyEl.className = "eq-slot-qty";
+            qtyEl.textContent = `×${item.qty}`;
+            slot.appendChild(qtyEl);
+            slot.addEventListener("click", () => useInventorySlot(i));
+          } else if (isMythic) {
+            if (cdLeft > 0) {
+              const cdEl = document.createElement("span");
+              cdEl.className = "eq-slot-cd";
+              cdEl.textContent = `${cdLeft}s`;
+              slot.appendChild(cdEl);
+            }
+            slot.addEventListener("click", () => useInventorySlot(i));
+          } else {
+            slot.addEventListener("click", () => openShopDialog());
+          }
+        }
+      } else {
+        slot.title = `${deps.getLang() === "zh" ? "道具欄" : "Inventory Slot"} ${i + 1}`;
+        slot.setAttribute("aria-label", slot.title);
+        slot.addEventListener("click", () => openShopDialog());
+      }
+      strip.appendChild(slot);
+    }
+  }
+
+  return {
+    getItemMeta,
+    craftMythicRelic,
+    buyRelic,
+    buyConsumable,
+    sellInventorySlot,
+    useInventorySlot,
+    buySkillUpgrade,
+    buyKingdomBoost,
+    openShopDialog,
+    closeShopDialog,
+    renderShopDialog,
+    updateShopUI,
+    renderEquippedStrip,
+  };
+}

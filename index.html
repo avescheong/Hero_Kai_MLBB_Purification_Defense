@@ -4,7 +4,6 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Hero Kai: Sanctuary of the Kind Heart — 1-Lane Brawl Showdown</title>
-  <link rel="stylesheet" href="css/theme.css?v=6.1.1">
 </head>
 <body>
   <main id="game-shell">
@@ -261,7 +260,7 @@
         <div id="shop-inv-title" class="shop-inv-title">6-Slot Inventory (Tap to Use in Lane · Sell at Base for 70%)</div>
         <div id="shop-inv-bar" class="shop-inv-bar"></div>
       </div>
-      <div id="shop-grid" class="shop-grid"></div>
+      <div id="shop-grid" class="shop-grid" aria-live="polite"></div>
       <div class="btn-row">
         <button id="btn-close-shop" type="button" class="btn-primary">Close</button>
       </div>
@@ -336,15 +335,8 @@
       </div>
     </dialog>
   </main>
-
-  <script defer src="js/data.js?v=6.1.1"></script>
-  <audio id="bgm-audio" src="assets/audio/bgm_sanctuary.mp3" loop preload="metadata"></audio>
-  <audio id="bgm-audio-2" src="assets/audio/bgm_battle.mp3" loop preload="auto"></audio>
-  <script defer src="js/audio.js?v=6.1.1"></script>
-  <script defer src="js/terrain.js?v=6.1.1"></script>
-  <script defer src="js/banners.js?v=6.1.1"></script>
-  <script defer src="js/combat.js?v=6.1.1"></script>
-  <script defer src="js/squad.js?v=6.1.1"></script>
-  <script defer src="js/engine.js?v=6.1.1"></script>
+  <audio id="bgm-audio" src="./assets/audio/bgm_sanctuary.mp3" loop preload="metadata"></audio>
+  <audio id="bgm-audio-2" src="./assets/audio/bgm_battle.mp3" loop preload="auto"></audio>
+  <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

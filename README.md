@@ -1,23 +1,21 @@
-# Hero Kai: Sanctuary of the Kind Heart (v5.0)
+# Hero Kai: Sanctuary of the Kind Heart (v6.8.0)
 
-An MLBB-inspired, non-violent **Kind Heart Purification Defense** HTML5 Canvas MOBA with Living Terrain, bespoke **4.0H Anime-Comic Ultimate Cut-In Banners** (with Dual-Ult `VS` Clash), `Lotus Mark` combos, and **1v1 through 2v5 Squad Modes** — offline-first, zero-CDN, and bilingual (`EN / 繁體中文`).
+An MLBB-inspired, non-violent **Kind Heart Purification Defense** MOBA built with **strict TypeScript, Vite 5, and PixiJS v8** — offline-first, zero-CDN, bilingual (`EN / 繁體中文`), and hardened for WCAG AA contrast & `>=44px` touch ergonomics.
 
 **Play Live (GitHub Pages):** https://avescheong.github.io/Hero_Kai_MLBB_Purification_Defense/
 
 ## Key Features
-- **8 Match Modes**: `1v1 Classic`, `1v2` (Frost / Brass / Solar / All 3 Rotate), `1v3 · Triple Boss`, **`2v4 · Squad Siege`**, and **`2v5 · Five Kings`**.
-- **AI Partner — Sage Lin (`2v4` / `2v5`)**: Lotus-Bamboo Sanctuary Guardian with 3 live tactical stances (`Z` Guard Kai · `C` Push Lane · `V` Hunt Objectives), Emerald Vine Root (`S1`), Bamboo Blossom Aegis (`S2`), and Grand Bodhi Sanctuary (`Ult`).
-- **5 Distinct Bug King Bosses**:
-  - **6-Limb Void Bug King** (bare obsidian carapace & dark obsidian eyes — strict canon)
-  - **Frost-Crystal Mantis King** (hexagonal ice telegraphs & river frostbite synergy)
-  - **Clockwork Brass Emperor** (5-bolt gear volley & squad shielding)
-  - **Solar Ember Sovereign** (staggered magma craters & burn)
-  - **Abyssal Phantom Lord** (5th boss for `2v5`, Phantom Mend healer & amethyst mire Ult)
-- **Living Terrain Engine (`js/terrain.js`)**: Turquoise river drag (`-28%`) & rapids current, burn-extinguish `STEAM!`, `S1` Lotus Ripple water tide surge, paved causeway `Royal Stride` (`+10%`), vaultable bridge railings (`S2`/`Flicker` vault), **Dew Fruit Buds**, **Breeze Wind Runes**, **Northern River Shrine** capture pad, and Void Fissure Vents purified into MP wells (`F9` toggles terrain debug overlay).
-- **Skill Feel & Combos (`js/combat.js`)**: 3-hit melee choreography, `120ms` input buffer, **S1 → S2/Hit-3 `Lotus Mark` detonation** (`+20 MP`, `-1.5s S2 CD`), **S2 Graze Parry** (`CLUTCH PARRY!`), and **3-Act Ult Petal Supernova**.
-- **AAA Comic Cut-Ins & Streaks (`js/banners.js`)**: 7 bespoke `4.0H` diagonal manga Ult cut-in portraits, Dual-Ult `VS` Clash, and `2×`–`5×+` Multi-Purification streaks (`Penta Sanctuary Legend!`).
-- **WC3 6-Slot Inventory & Mythic Crafting**: 6 botanical consumables + 3 Tier-2 Mythic relics (`F1–F6`).
-- **Dual-Track Studio BGM**: Seamless switching between Track 1 (*Sanctuary Calm*) and Track 2 (*Arena Battle*).
+- **Full Squad Progression (`1v1` through `2v7` / `4v7`)**: From classic `1v1` duels and `1v2`/`1v3` rotations up to **`2v7` / `4v7` Seven Kings** squad battles.
+- **2 Maps**:
+  - **Royal Causeway** — classic 1-lane Lotus Bridge showdown.
+  - **Sanctuary Valley** — 2-lane `5120×2880` painted 4-tile valley (`MAP_VALLEY_TL/TR/BL/BR_2560x1440.webp`) with `CUSTOM_33` valley props, `CUSTOM_34` extra monster summons, per-lane tower locks, and tactical camera zoom (`X`).
+- **4-Ally Sanctuary Squad**: **Hero Kai**, **Sage Lin** (Lotus-Bamboo Guardian), **Ironwood Tank**, and **Sunpetal Archer**, with live tactical stances (`Z` Guard · `C` Push · `V` Hunt).
+- **7 Bug King Bosses**: **Void** (bare obsidian carapace & dark obsidian eyes — strict canon), **Frost Mantis**, **Clockwork Brass Emperor**, **Solar Ember Sovereign**, **Abyssal Phantom Lord**, **Venom Stag King**, and **Storm Tempest King**.
+- **Dual-Ult `VS` Clash & Co-Op Twin-Ult**: 11 bespoke `4.0H` anime-comic Ultimate cut-in portraits (`PORTRAIT_01–11`), playable Clash Break prompts, manga comic callouts, and `2×`–`5×+` Multi-Purification streaks.
+- **Living Terrain & Combat Systems**: River drag & rapids, burn-extinguish `STEAM!`, vaultable bridge railings, Dew Fruit Buds, Breeze Wind Runes, Northern River Shrine, Void Fissure Vents, `Lotus Mark` combos, S2 graze parry, and elemental status reactions.
+- **WC3 6-Slot Inventory & Mythic Crafting**: Botanical consumables + Tier-2 Mythic relics (`F1–F6`).
+- **Dual-Track Studio BGM & Hardened Audio**: Seamless switching between *Sanctuary Calm* and *Arena Battle* with voice-limited Web Audio SFX.
+- **6 Anti-Hang Performance Guards + PixiJS v8 Adapter**: Fixed-timestep loop clamping (`src/engine/loop.ts`), deferred combat queue (`src/engine/eventQueue.ts`), spatial hash grid & staggered AI (`src/engine/spatialGrid.ts`), fixed pools & entity caps (`src/engine/pool.ts`), dirty-checked HUD bridge (`src/engine/hudBridge.ts`), and PixiJS v8 GPU adapter (`src/render/rendererPixi.ts`, `src/modules/pixiRenderAdapter.ts`).
 
 ## Controls
 | Action | Keyboard | Mobile / Touch |
@@ -26,22 +24,32 @@ An MLBB-inspired, non-violent **Kind Heart Purification Defense** HTML5 Canvas M
 | Basic Melee Attack (3-hit) | `7` / `Space` / Click | Right Attack button |
 | Skills (`S1` / `S2` / `Ult`) | `8` / `9` / `0` | Drag-to-aim skill wheel |
 | Utility (`Recall` / `Regen` / `Spell`) | `1` / `2` / `3` | Utility buttons |
-| Overdrive (`Bloom`) | `X` | Bloom pill |
-| Partner Stance (`2v4` / `2v5`) | `Z` Guard / `C` Push / `V` Hunt | Partner HUD buttons |
+| Overdrive (`Bloom`) | `Q` | Bloom pill |
+| Tactical Camera Zoom | `X` | Zoom chip |
+| Partner Stance | `Z` Guard / `C` Push / `V` Hunt | Partner HUD buttons |
 | Botanical Atelier Shop | `B` (at Base) | Atelier button |
 | WC3 6-Slot Inventory | `F1–F6` | Tap slots `1–6` |
 | Terrain Debug Overlay | `F9` | — |
 | Menu / Pause | `M` / `Esc` | Menu button |
 
-## Local Verification
+## Local Development & Verification
 ```powershell
-node --check js/data.js; node --check js/audio.js; node --check js/terrain.js; node --check js/banners.js; node --check js/combat.js; node --check js/squad.js; node --check js/engine.js
-node scripts/verify_studio.js
+npm ci
+npm run typecheck
+npm run build
+npm run verify
+npm run dev
 ```
+*(On Windows PowerShell, use `npm.cmd` / `npx.cmd` if script execution policy blocks `.ps1` shims.)*
 
-## Architecture
-Zero-bundler, zero-CDN vanilla HTML/CSS/JS:
-- `index.html` — Responsive HUD shell & `<dialog>` modals
-- `css/theme.css` — Sunlit Botanical palette, responsive 3-viewport layout, diagonal manga cut-ins, squad strip
-- `js/data.js` · `js/audio.js` · `js/terrain.js` · `js/banners.js` · `js/combat.js` · `js/squad.js` · `js/engine.js`
-- `assets/webp/` (31 WebP assets) & `assets/audio/` (2 Studio MP3 tracks)
+## Architecture & Deployment
+- `index.html` & `src/main.ts` — App shell, anti-hang runtime wiring, lazy PixiJS bridge, and sequential boot.
+- `src/css/theme.css` — Sunlit Botanical palette, responsive 3-viewport layout, WCAG AA contrast, and `>=44px` touch targets.
+- `src/engine/` (5 modules) — `loop.ts`, `eventQueue.ts`, `spatialGrid.ts`, `pool.ts`, `hudBridge.ts`.
+- `src/modules/` (11 modules) — `atelierShop.ts`, `combatActions.ts`, `engineTypes.ts`, `hudHelpers.ts`, `hudSync.ts`, `inputControls.ts`, `overlayRenderer.ts`, `pixiRenderAdapter.ts`, `rivalAi.ts`, `simTick.ts`, `statusSystem.ts`.
+- `src/render/rendererPixi.ts` — PixiJS v8 sprite-sheet slicing, frustum culling, and scene bridge.
+- `src/legacy/` (7 modules) — `data.ts`, `audio.ts`, `terrain.ts`, `banners.ts`, `combat.ts`, `squad.ts`, `engine.ts`.
+- `src/types/game.ts` — Shared TypeScript types and global `window.KaiMLBB` declarations.
+- `public/assets/` — `45` WebP assets (`public/assets/webp/`) and `2` Studio MP3 BGM tracks (`public/assets/audio/`).
+- `scripts/verify_dist.mjs` — Validates `dist/` asset counts, relative `./` paths, and zero external CDN links.
+- `netlify.toml` & `.github/workflows/deploy-pages.yml` — Automated Vite builds; GitHub Actions deploys `dist/` to GitHub Pages on pushes to `main`.
