@@ -330,17 +330,17 @@ window.KaiMLBB.SQUAD = (function () {
     const bob = moving ? Math.sin(p.animT * 12) * -2 : Math.sin(p.animT * 3.2) * 1.5;
     const pImg = IMGS.lotusSage;
     if (pImg && pImg.complete && pImg.naturalWidth > 0) {
-      if (staticCol !== null) drawSpriteCell(pImg, staticCol, row, p.x, p.y - 6 + bob, 86, 86, p.facing < 0, p.hitAnimT > 0 ? 0.72 : 1);
-      else drawSmoothSpriteCell(pImg, p.animT * 6.5, row, p.x, p.y - 6 + bob, 86, 86, p.facing < 0, p.hitAnimT > 0 ? 0.72 : 1, 4, 0);
+      if (staticCol !== null) drawSpriteCell(pImg, staticCol, row, p.x, p.y - 6 + bob, 88, 88, p.facing < 0, p.hitAnimT > 0 ? 0.72 : 1);
+      else drawSmoothSpriteCell(pImg, p.animT * 6.5, row, p.x, p.y - 6 + bob, 88, 88, p.facing < 0, p.hitAnimT > 0 ? 0.72 : 1, 4, 0);
     }
-    renderUnitStatuses(p, p.x, p.y - 4, 72);
-    drawHpBar(p.x, p.y - 59, 66, 6.5, p.hp / Math.max(1, p.maxHp), "#2dd4bf");
-    drawHpBar(p.x, p.y - 52, 66, 3.5, p.mp / Math.max(1, p.maxMp), "#38bdf8");
+    renderUnitStatuses(p, p.x, p.y - 4, 74);
+    drawHpBar(p.x, p.y - 60, 68, 6.5, p.hp / Math.max(1, p.maxHp), "#2dd4bf");
+    drawHpBar(p.x, p.y - 52, 68, 3.5, p.mp / Math.max(1, p.maxMp), "#38bdf8");
     const icon = p.stance === "push" ? "⚔" : (p.stance === "hunt" ? "🌿" : "🛡");
     ctx.font = "800 10px system-ui, sans-serif";
     ctx.textAlign = "center";
     ctx.fillStyle = "#99f6e4";
-    ctx.fillText(`${icon} Lv.${p.level} ${t("partnerName")}`, p.x, p.y - 63);
+    ctx.fillText(`${icon} Lv.${p.level} ${t("partnerName")}`, p.x, p.y - 64);
   }
 
   return {

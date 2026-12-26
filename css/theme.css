@@ -1393,7 +1393,7 @@ dialog.kai-dialog::backdrop {
     row-gap: 4px;
     column-gap: 6px;
     padding: max(6px, env(safe-area-inset-top, 6px)) 8px 4px;
-    align-items: center;
+    align-items: flex-start;
   }
   .minimap-wrap { order: 1; width: 78px; height: 36px; flex-shrink: 0; }
   .right-controls { order: 2; flex: 1; display: flex; flex-direction: column; align-items: flex-end; min-width: 0; }
@@ -1451,7 +1451,7 @@ dialog.kai-dialog::backdrop {
 }
 
 /* Fix #4b: Mobile Landscape (844x390 & force-landscape) — Zero S2/Attack Collision & Clean Atelier FAB */
-#game-shell.force-landscape .enter-atelier-fab { bottom: 196px; }
+#game-shell.force-landscape .enter-atelier-fab { top: 68px; bottom: auto; min-height: 34px; font-size: 11.5px; padding: 0 14px; }
 #game-shell.force-landscape .skill-cluster { width: 204px; height: 196px; }
 #game-shell.force-landscape #btn-attack { width: 64px; height: 64px; right: 2px; bottom: 12px; }
 #game-shell.force-landscape #btn-s1 { width: 48px; height: 48px; right: 78px; bottom: 14px; }
@@ -1461,7 +1461,7 @@ dialog.kai-dialog::backdrop {
 #game-shell.force-landscape #btn-lock-swarm { width: 38px; height: 38px; right: 146px; bottom: 16px; font-size: 9px; }
 
 @media (max-height: 500px) and (orientation: landscape) {
-  .enter-atelier-fab { bottom: 196px; min-height: 34px; font-size: 11.5px; padding: 0 14px; }
+  .enter-atelier-fab { top: 68px; bottom: auto; min-height: 34px; font-size: 11.5px; padding: 0 14px; }
   .utility-row { gap: 6px; margin-bottom: 6px; }
   .util-btn { width: 40px; height: 40px; min-width: 40px; min-height: 40px; }
   .util-btn .btn-tag, .skill-btn .btn-tag { bottom: -12px; font-size: 9px; }
@@ -1796,8 +1796,8 @@ dialog.kai-dialog::backdrop {
 #game-shell.hud-boss-3 #aphorism-toast { top: 222px; }
 .boss-intro-banner {
   position: absolute;
-  top: 94px;
-  right: 16px;
+  top: 106px;
+  right: 14px;
   z-index: 42;
   max-width: calc(100% - 16px);
   display: flex;
@@ -1839,18 +1839,18 @@ dialog.kai-dialog::backdrop {
   #game-shell.hud-boss-2 #aphorism-toast { top: 240px; }
   #game-shell.hud-boss-3 #announcer-ribbon { top: 236px; }
   #game-shell.hud-boss-3 #aphorism-toast { top: 282px; }
-  .boss-intro-banner { top: 236px; right: 8px; padding: 5px 10px 5px 6px; gap: 8px; }
+  .boss-intro-banner { top: 162px; right: 8px; padding: 5px 10px 5px 6px; gap: 8px; }
   .boss-intro-portrait { width: 40px; height: 40px; }
   .boss-intro-name { font-size: 11.5px; }
 }
 @media (max-height: 500px) and (orientation: landscape) {
   #game-shell.hud-boss-2 #announcer-ribbon { top: 148px; }
   #game-shell.hud-boss-3 #announcer-ribbon { top: 192px; }
-  .boss-intro-banner { top: 64px; right: 10px; padding: 5px 10px 5px 6px; }
+  .boss-intro-banner { top: 99px; right: 10px; padding: 5px 10px 5px 6px; }
   .boss-intro-portrait { width: 38px; height: 38px; }
 }
 #game-shell.force-landscape .boss-intro-banner {
-  top: 64px;
+  top: 99px;
   right: 10px;
   padding: 5px 10px 5px 6px;
 }
@@ -1862,15 +1862,15 @@ dialog.kai-dialog::backdrop {
   --ult-color: #10b981;
   --ult-accent: #fde047;
   position: absolute;
-  top: 40%;
+  top: 166px;
   left: 0;
   z-index: 46;
-  width: min(510px, 82vw);
+  width: min(400px, 42vw);
   max-width: calc(100% - 16px);
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 6px 26px 6px 12px;
+  gap: 11px;
+  padding: 5px 22px 5px 10px;
   clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 100%, 14px 100%);
   border-top: 3px solid var(--ult-accent);
   border-bottom: 3px solid #090d16;
@@ -1889,18 +1889,18 @@ dialog.kai-dialog::backdrop {
   left: auto;
   right: 0;
   flex-direction: row-reverse;
-  padding: 6px 12px 6px 26px;
+  padding: 5px 10px 5px 22px;
   clip-path: polygon(22px 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
   background: linear-gradient(-108deg, #090d16 0%, rgba(15, 23, 42, 0.96) 52%, var(--ult-color) 128%);
   animation: ultComicInRight 2.0s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 .ult-comic-banner.is-clash {
-  top: 32%;
-  width: min(440px, 47vw);
+  top: 166px;
+  width: min(380px, 42vw);
 }
 .ult-comic-clash.is-clash {
-  top: 44%;
-  width: min(440px, 47vw);
+  top: 166px;
+  width: min(380px, 42vw);
   z-index: 47;
 }
 .ult-comic-speedlines {
@@ -1922,8 +1922,8 @@ dialog.kai-dialog::backdrop {
 .ult-comic-portrait {
   position: relative;
   z-index: 2;
-  width: 152px;
-  height: 76px;
+  width: 124px;
+  height: 62px;
   border-radius: 6px;
   border: 2.5px solid var(--ult-accent);
   outline: 2px solid #090d16;
@@ -1953,7 +1953,7 @@ dialog.kai-dialog::backdrop {
   text-shadow: 0 1px 4px #000;
 }
 .ult-comic-title {
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 900;
   color: #ffffff;
   text-shadow: 0 2px 0 #090d16, 0 4px 12px rgba(0, 0, 0, 0.72);
@@ -1971,16 +1971,16 @@ dialog.kai-dialog::backdrop {
 }
 .ult-vs-badge {
   position: absolute;
-  top: 41%;
+  top: 204px;
   left: 50%;
   transform: translate(-50%, -50%) rotate(-8deg);
   z-index: 49;
-  padding: 6px 18px;
+  padding: 4px 14px;
   border-radius: 10px;
   border: 3px solid #fef08a;
   background: linear-gradient(135deg, #e11d48, #f59e0b);
   color: #fff;
-  font-size: 26px;
+  font-size: 22px;
   font-weight: 900;
   letter-spacing: 0.08em;
   text-shadow: 0 3px 0 #090d16;
@@ -2025,7 +2025,7 @@ dialog.kai-dialog::backdrop {
 
 .multikill-banner {
   position: absolute;
-  top: 26%;
+  top: 102px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 48;
@@ -2091,23 +2091,36 @@ dialog.kai-dialog::backdrop {
   .ult-comic-banner, .ult-comic-speedlines, .ult-comic-portrait, .ult-vs-badge, .multikill-banner { animation: none; }
 }
 @media (max-width: 640px) {
-  .ult-comic-banner { top: 38%; width: min(350px, 94vw); padding: 5px 16px 5px 8px; gap: 8px; }
-  .ult-comic-portrait { width: 96px; height: 48px; }
-  .ult-comic-title { font-size: 13.5px; }
-  .ult-comic-banner.is-clash, .ult-comic-clash.is-clash { width: 84vw; }
-  .ult-vs-badge { font-size: 18px; padding: 4px 12px; }
-  .multikill-banner { top: 32%; padding: 8px 14px 8px 10px; gap: 8px; }
+  .ult-comic-banner { top: 218px; width: min(320px, 88vw); padding: 4px 16px 4px 8px; gap: 8px; }
+  .ult-comic-banner.from-right { padding: 4px 8px 4px 16px; }
+  .ult-comic-portrait { width: 88px; height: 44px; }
+  .ult-comic-title { font-size: 13px; }
+  .ult-comic-banner.is-clash { top: 218px; width: 78vw; }
+  .ult-comic-clash.is-clash { top: 278px; width: 78vw; }
+  .ult-vs-badge { top: 276px; font-size: 18px; padding: 4px 12px; }
+  .multikill-banner { top: 162px; padding: 8px 14px 8px 10px; gap: 8px; }
   .multikill-badge { min-width: 34px; height: 34px; font-size: 14px; }
   .multikill-title { font-size: 13.5px; }
 }
 @media (max-height: 500px) and (orientation: landscape) {
-  .ult-comic-banner { top: 36%; width: min(410px, 62vw); padding: 4px 18px 4px 10px; gap: 10px; }
-  .ult-comic-portrait { width: 108px; height: 54px; }
-  .ult-comic-title { font-size: 14px; }
+  .ult-comic-banner { top: 84px; width: min(310px, 41vw); padding: 3px 14px 3px 8px; gap: 8px; }
+  .ult-comic-banner.from-right { padding: 3px 8px 3px 14px; }
+  .ult-comic-portrait { width: 88px; height: 44px; }
+  .ult-comic-title { font-size: 12.5px; }
+  .ult-comic-banner.is-clash, .ult-comic-clash.is-clash { top: 84px; width: min(290px, 41vw); }
+  .ult-vs-badge { top: 110px; font-size: 16px; padding: 3px 10px; }
   .boss-bar-head { font-size: 9px; gap: 6px; overflow: hidden; }
   .boss-bar-head span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .multikill-banner { top: 24%; padding: 6px 14px 6px 10px; }
+  .multikill-banner { top: 66px; padding: 6px 14px 6px 10px; }
 }
+#game-shell.force-landscape .ult-comic-banner { top: 84px; width: min(310px, 41vw); padding: 3px 14px 3px 8px; gap: 8px; }
+#game-shell.force-landscape .ult-comic-banner.from-right { padding: 3px 8px 3px 14px; }
+#game-shell.force-landscape .ult-comic-portrait { width: 88px; height: 44px; }
+#game-shell.force-landscape .ult-comic-title { font-size: 12.5px; }
+#game-shell.force-landscape .ult-comic-banner.is-clash,
+#game-shell.force-landscape .ult-comic-clash.is-clash { top: 84px; width: min(290px, 41vw); }
+#game-shell.force-landscape .ult-vs-badge { top: 110px; font-size: 16px; padding: 3px 10px; }
+#game-shell.force-landscape .multikill-banner { top: 66px; padding: 6px 14px 6px 10px; }
 #game-shell.force-landscape .boss-bar-head { font-size: 9px; gap: 6px; overflow: hidden; }
 #game-shell.force-landscape .boss-bar-head span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -2202,17 +2215,17 @@ dialog.kai-dialog::backdrop {
 .enemy-squad-strip {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
-  margin-top: 4px;
-  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 5px;
+  margin-top: 2px;
+  flex-wrap: nowrap;
 }
 .enemy-squad-strip[hidden] { display: none !important; }
 .squad-chip {
   position: relative;
-  width: 62px;
-  padding: 3px 4px 4px;
-  border-radius: 9px;
+  width: 54px;
+  padding: 2px 3px 3px;
+  border-radius: 8px;
   background: rgba(15, 23, 42, 0.9);
   border: 2px solid #94a3b8;
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.48);
@@ -2223,9 +2236,9 @@ dialog.kai-dialog::backdrop {
 }
 .squad-chip.is-ko { opacity: 0.56; filter: grayscale(0.75); }
 .squad-chip-portrait {
-  width: 50px;
-  height: 28px;
-  border-radius: 5px;
+  width: 44px;
+  height: 24px;
+  border-radius: 4px;
   background-size: cover;
   background-position: center;
   background-color: #090d16;
@@ -2235,7 +2248,7 @@ dialog.kai-dialog::backdrop {
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  font-size: 8px;
+  font-size: 7.5px;
   font-weight: 800;
   color: #f8fafc;
   line-height: 1;
@@ -2316,13 +2329,13 @@ dialog.kai-dialog::backdrop {
 }
 
 @media (max-width: 640px) {
-  .squad-chip { width: 50px; padding: 2px 3px 3px; }
-  .squad-chip-portrait { width: 40px; height: 22px; }
+  .squad-chip { width: 44px; padding: 2px 2px 3px; }
+  .squad-chip-portrait { width: 36px; height: 19px; }
   .squad-chip-meta { font-size: 7px; }
-  .enemy-squad-strip { gap: 4px; margin-top: 2px; }
+  .enemy-squad-strip { gap: 3px; margin-top: 2px; flex-wrap: nowrap; justify-content: flex-end; }
   .partner-hud-card {
     position: fixed;
-    top: 164px;
+    top: 162px;
     left: 8px;
     width: 132px;
     padding: 3px 5px;
@@ -2334,9 +2347,13 @@ dialog.kai-dialog::backdrop {
   .stance-btn { font-size: 7px; padding: 1.5px 1px; }
 }
 @media (max-height: 500px) and (orientation: landscape) {
-  .squad-chip { width: 52px; padding: 2px 3px; }
-  .squad-chip-portrait { width: 42px; height: 22px; }
+  .enemy-squad-strip { gap: 3px; margin-top: 1px; flex-wrap: nowrap; justify-content: flex-end; }
+  .squad-chip { width: 46px; padding: 2px 2px 3px; }
+  .squad-chip-portrait { width: 38px; height: 20px; }
   .partner-hud-card { width: 136px; padding: 3px 5px; }
   .stance-btn { font-size: 7.5px; }
 }
+#game-shell.force-landscape .enemy-squad-strip { gap: 3px; margin-top: 1px; flex-wrap: nowrap; justify-content: flex-end; }
+#game-shell.force-landscape .squad-chip { width: 46px; padding: 2px 2px 3px; }
+#game-shell.force-landscape .squad-chip-portrait { width: 38px; height: 20px; }
 #game-shell.force-landscape .partner-hud-card { width: 136px; padding: 3px 5px; }
