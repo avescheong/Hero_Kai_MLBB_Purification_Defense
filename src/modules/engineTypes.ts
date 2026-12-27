@@ -349,6 +349,8 @@ export interface GameState {
   lastHitCount: number;
   kaiKills: number;
   rivalKills: number;
+  aiMultiKillCount?: number;
+  aiMultiKillTimer?: number;
   partnerKills: number;
   neutralsCleared: number;
   secretsClaimed: number;

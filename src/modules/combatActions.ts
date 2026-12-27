@@ -25,7 +25,7 @@ export interface CombatActionsDeps {
   PARALLEL_ROTATION: string[];
   addComicCallout: (x: number, y: number, text: string, color?: string, stroke?: string, size?: number) => void;
   triggerComicEdge: (color?: string, dur?: number) => void;
-  triggerMultiKillFx: (count: number, fxX: number, fxY: number) => void;
+  triggerMultiKillFx: (count: number, fxX: number, fxY: number, bonusXp?: number) => void;
   spawnButterfly: (x: number, y: number) => void;
   addPopup: (x: number, y: number, text: string, color: string) => void;
   addShockwave: (x: number, y: number, r: number, color: string) => void;
@@ -35,7 +35,8 @@ export interface CombatActionsDeps {
   showUltComicBanner: (who: string, title?: string, quote?: string) => void;
   addResonance: (amount: number) => void;
   gainKaiXp: (amount: number) => void;
-  gainRivalXp: (amount: number) => void;
+  gainRivalXp: (amount: number, targetRival?: any) => void;
+  awardNearbyRivalsXp: (killX: number, killY: number, baseXp: number, killerRef?: any, assistXp?: number) => any[];
   applyStatus: (unit: any, type: string, duration: number, dps?: number, fromKai?: boolean, addStacks?: number) => void;
   cleanseStatuses: (unit: any) => void;
   registerClashHit: (isHeavy?: boolean) => void;
@@ -65,7 +66,7 @@ export function createCombatActions(deps: CombatActionsDeps) {
     showUltComicBanner,
     addResonance,
     gainKaiXp,
-    gainRivalXp,
+    awardNearbyRivalsXp,
     applyStatus,
     cleanseStatuses,
     registerClashHit,
@@ -174,7 +175,13 @@ export function createCombatActions(deps: CombatActionsDeps) {
     return deps.getState()!.allies.some((a) => Math.hypot(a.x - x, a.y - y) <= dist);
   }
 
-  function damageTarget(tObj: EnemyTargetHit, rawAmount: number, fromKai = true, sourceType = "skill") {
+  const XP_SOAK_RADIUS = 560;
+  function isKaiNear(x: number, y: number): boolean {
+    const k = deps.getState()!.kai;
+    return Boolean(k && k.respawnTimer <= 0 && Math.hypot(k.x - x, k.y - y) <= XP_SOAK_RADIUS);
+  }
+
+  function damageTarget(tObj: EnemyTargetHit, rawAmount: number, fromKai = true, sourceType = "skill", fromEnemyTeam = false) {
     const _ah = window.KaiMLBB.ANTI_HANG;
     if (_ah && !_ah.eventQueue.canEnterDamage()) return;
     if (_ah) _ah.eventQueue.enterDamage();
@@ -192,7 +199,14 @@ export function createCombatActions(deps: CombatActionsDeps) {
       if (fromKai) nbRef.aggroTarget = k;
       addPopup(nbRef.x + (Math.random() - 0.5) * 28, nbRef.y - 46, `-${finalDmg}`, "#d8b4fe");
       if (nbRef.hp <= 0) {
-        if (fromKai) { k.shards += 180; gainKaiXp(180); addResonance(40); updateShopUI(); }
+        if (!fromEnemyTeam) {
+          k.shards += 180;
+          if (isKaiNear(nbRef.x, nbRef.y)) { gainKaiXp(180); addPopup(nbRef.x, nbRef.y - 68, "+180 XP", "#a7f3d0"); }
+          addResonance(40);
+          updateShopUI();
+        } else {
+          awardNearbyRivalsXp(nbRef.x, nbRef.y, 180);
+        }
         onNeutralBossDefeated(nbRef, { AUDIO, addShockwave, spawnParticles, showAnnouncer, lang: deps.getLang() });
       }
       return;
@@ -206,7 +220,13 @@ export function createCombatActions(deps: CombatActionsDeps) {
       addPopup(ref.x, ref.y - 26, `-${finalDmg}`, "#e9d5ff");
       if (ref.hp <= 0) {
         ref.hp = 0;
-        if (fromKai) { k.shards += 45; gainKaiXp(45); updateShopUI(); }
+        if (!fromEnemyTeam) {
+          k.shards += 45;
+          if (isKaiNear(ref.x, ref.y)) gainKaiXp(45);
+          updateShopUI();
+        } else {
+          awardNearbyRivalsXp(ref.x, ref.y, 45);
+        }
         spawnParticles(ref.x, ref.y, "#c084fc", 12);
       }
       return;
@@ -325,7 +345,6 @@ export function createCombatActions(deps: CombatActionsDeps) {
         ref.hp = 0;
         ref.deaths = (ref.deaths || 0) + 1;
         ref.respawnTimer = 10 + (ref.deaths - 1) * 3;
-        ref.level = Math.min(15, ref.level + 1);
         deps.getState()!.kaiKills++;
         deps.getState()!.purifiedTotal++;
         const vKey = ref.variantKey || "void";
@@ -336,11 +355,17 @@ export function createCombatActions(deps: CombatActionsDeps) {
             deps.getState()!.partnerAssists = (deps.getState()!.partnerAssists || 0) + 1;
           }
         });
-        deps.getState()!.multiKillCount = deps.getState()!.multiKillTimer > 0 ? (deps.getState()!.multiKillCount + 1) : 1;
-        deps.getState()!.multiKillTimer = 14.0;
-        if (deps.getState()!.multiKillCount >= 2) triggerMultiKillFx(deps.getState()!.multiKillCount, ref.x, ref.y);
+        const kaiNearKill = isKaiNear(ref.x, ref.y);
+        if (kaiNearKill) {
+          deps.getState()!.multiKillCount = deps.getState()!.multiKillTimer > 0 ? (deps.getState()!.multiKillCount + 1) : 1;
+          deps.getState()!.multiKillTimer = 14.0;
+          const mk = deps.getState()!.multiKillCount;
+          const bugKingXp = Math.round(140 * (1 + 0.5 * (mk - 1)));
+          gainKaiXp(bugKingXp);
+          addPopup(ref.x, ref.y - 44, mk >= 2 ? `+${bugKingXp} XP (${mk}×!)` : `+${bugKingXp} XP`, mk >= 2 ? "#fde047" : "#a7f3d0");
+          if (mk >= 2) triggerMultiKillFx(mk, ref.x, ref.y, bugKingXp);
+        }
         k.shards += ((deps.getSelectedMatchMode() === "1v3_gauntlet" || deps.getSelectedMatchMode() === "2v4_squad" || deps.getSelectedMatchMode() === "2v5_legend" || deps.getSelectedMatchMode() === "3v5_vanguard" || deps.getSelectedMatchMode() === "4v5_sanctuary" || deps.getSelectedMatchMode() === "2v7_swarm" || deps.getSelectedMatchMode() === "4v7_omega") ? 132 : 115);
-        if (fromKai || Math.hypot(k.x - ref.x, k.y - ref.y) <= 560) gainKaiXp(140);
         addResonance(45);
         triggerHitStop(deps.getState(), 0.038, deps.getCalmMode());
         if (ref.level >= k.level + 2 || (deps.getState()!.rivalKills >= 2 && deps.getState()!.kaiKills === 1)) {
@@ -379,18 +404,20 @@ export function createCombatActions(deps: CombatActionsDeps) {
         if (fromKai) {
           if (ref.isColossus) {
             k.shards += ref.shards;
-            if (fromKai || Math.hypot(k.x - ref.x, k.y - ref.y) <= 560) gainKaiXp(165);
+            if (isKaiNear(ref.x, ref.y)) gainKaiXp(165);
             addResonance(50);
           } else {
             const totalCoins = ref.shards + (ref.lastHitBonus || 14);
             deps.getState()!.lastHits++;
             k.shards += totalCoins;
-            gainKaiXp(42);
+            if (isKaiNear(ref.x, ref.y)) gainKaiXp(42);
             addResonance(10);
             addPopup(ref.x, ref.y - 42, `+${totalCoins}✨ ${t("lastHitTag")}`, "#fde047");
             AUDIO.sfx("buy");
           }
-        } else if (!ref.isColossus && k.respawnTimer <= 0 && Math.hypot(k.x - ref.x, k.y - ref.y) < 560) {
+        } else if (ref.isColossus && isKaiNear(ref.x, ref.y)) {
+          gainKaiXp(110);
+        } else if (!ref.isColossus && isKaiNear(ref.x, ref.y)) {
           const assistCoins = Math.round(ref.shards * 0.50);
           k.shards += assistCoins;
           gainKaiXp(22);
@@ -414,7 +441,10 @@ export function createCombatActions(deps: CombatActionsDeps) {
       } else if (tObj.type === "tower") {
         ref.hp = 0;
         k.shards += 140;
-        gainKaiXp(165);
+        if (isKaiNear(ref.x, ref.y)) {
+          gainKaiXp(165);
+          addPopup(ref.x, ref.y - 72, "+165 XP", "#a7f3d0");
+        }
         addResonance(35);
         deps.getState()!.sunlitFrontX = Math.max(deps.getState()!.sunlitFrontX, ref.x + 260);
         triggerHitStop(deps.getState(), 0.04, deps.getCalmMode());
@@ -431,8 +461,12 @@ export function createCombatActions(deps: CombatActionsDeps) {
         ref.aggro = null;
         ref.statuses = {};
         deps.getState()!.purifiedTotal++;
-        if (fromKai) deps.getState()!.neutralsCleared++;
-        else { deps.getState()!.rival.shards += ref.shards; gainRivalXp(ref.xp); }
+        if (!fromEnemyTeam) {
+          if (fromKai) deps.getState()!.neutralsCleared++;
+        } else {
+          deps.getState()!.rival.shards += ref.shards;
+          awardNearbyRivalsXp(ref.x, ref.y, ref.xp);
+        }
         const dropCount = ref.buff === "jackpot" ? 3 : 2;
         for (let di = 0; di < dropCount; di++) {
           const a = (Math.PI * 2 * di) / dropCount + Math.random() * 0.5;
@@ -452,10 +486,10 @@ export function createCombatActions(deps: CombatActionsDeps) {
         ref.hp = 0;
         ref.claimed = true;
         ref.discovered = true;
-        if (fromKai) {
+        if (!fromEnemyTeam) {
           deps.getState()!.secretsClaimed++;
           k.shards += ref.shards;
-          gainKaiXp(ref.xp);
+          if (isKaiNear(ref.x, ref.y)) gainKaiXp(ref.xp);
           addResonance(40);
           if (ref.reward === "power") {
             k.atk += 25;
@@ -472,7 +506,7 @@ export function createCombatActions(deps: CombatActionsDeps) {
           updateShopUI();
         } else {
           deps.getState()!.rival.shards += ref.shards;
-          if (deps.getState()!.rival.respawnTimer <= 0 && Math.hypot(deps.getState()!.rival.x - ref.x, deps.getState()!.rival.y - ref.y) <= 560) gainRivalXp(ref.xp);
+          awardNearbyRivalsXp(ref.x, ref.y, ref.xp);
           deps.getState()!.rival.atk += 18;
         }
         AUDIO.sfx("colossus");
@@ -527,7 +561,19 @@ export function createCombatActions(deps: CombatActionsDeps) {
       deps.getState()!.rivalKills++;
       const killer = atkHero || deps.getState()!.rival;
       if (killer) killer.shards = (killer.shards || 0) + 110;
-      if (killer && killer.respawnTimer <= 0 && Math.hypot(killer.x - k.x, killer.y - k.y) <= 560) (gainRivalXp as any)(220, killer);
+      const stKill = deps.getState()!;
+      const eHeroesK = (stKill.enemyHeroes && stKill.enemyHeroes.length) ? stKill.enemyHeroes : [stKill.rival];
+      const anyNearEnemy = eHeroesK.some((rvx: any) => rvx && rvx.respawnTimer <= 0 && Math.hypot(rvx.x - k.x, rvx.y - k.y) <= XP_SOAK_RADIUS);
+      if (anyNearEnemy) {
+        stKill.aiMultiKillCount = (stKill.aiMultiKillTimer || 0) > 0 ? ((stKill.aiMultiKillCount || 0) + 1) : 1;
+        stKill.aiMultiKillTimer = 14.0;
+        const aiMk = stKill.aiMultiKillCount;
+        const aiKillXp = Math.round(160 * (1 + 0.5 * (aiMk - 1)));
+        awardNearbyRivalsXp(k.x, k.y, aiKillXp, killer, Math.round(aiKillXp * 0.55));
+        if (killer && killer.respawnTimer <= 0 && Math.hypot(killer.x - k.x, killer.y - k.y) <= XP_SOAK_RADIUS) {
+          addPopup(killer.x, killer.y - 46, `+${aiKillXp} XP${aiMk >= 2 ? ` (${aiMk}×)` : ""}`, "#f472b6");
+        }
+      }
       addPopup(k.x, k.y - 30, `${t("respawning")} (${Math.ceil(k.respawnTimer)}s)`, "#fda4af");
     }
   }

@@ -44,6 +44,7 @@ export interface SimTickDeps {
   spawnColossus: () => void;
   gainKaiXp: (amount: number) => void;
   gainRivalXp: (amount: number, targetRival?: any) => void;
+  awardNearbyRivalsXp: (killX: number, killY: number, baseXp: number, killerRef?: any, assistXp?: number) => any[];
   addResonance: (amount: number) => void;
   addPopup: (x: number, y: number, text: string, color?: string) => void;
   addShockwave: (x: number, y: number, r: number, color: string) => void;
@@ -100,7 +101,7 @@ export function createSimTick(deps: SimTickDeps) {
     spawnMinionWave,
     spawnColossus,
     gainKaiXp,
-    gainRivalXp,
+    awardNearbyRivalsXp,
     addResonance,
     addPopup,
     addShockwave,
@@ -211,8 +212,6 @@ export function createSimTick(deps: SimTickDeps) {
 
     if (Math.floor(deps.getState()!.time) !== Math.floor(deps.getState()!.time - dt)) {
       k.shards += 2;
-      if (k.respawnTimer <= 0) gainKaiXp(7);
-      if (deps.getState()!.rival.respawnTimer <= 0) gainRivalXp(8);
       updateShopUI();
     }
     if (k.respawnTimer <= 0) {
@@ -481,6 +480,7 @@ export function createSimTick(deps: SimTickDeps) {
           if (tgt.hp <= 0) {
             const aIdx = stT.allies.indexOf(tgt);
             if (aIdx !== -1) stT.allies.splice(aIdx, 1);
+            awardNearbyRivalsXp(tgt.x, tgt.y, 24);
           }
         }
         spawnParticles(tgt.x, tgt.y, tw.team === "ally" ? "#38bdf8" : "#f43f5e", 10);
@@ -706,16 +706,17 @@ export function createSimTick(deps: SimTickDeps) {
             if (target.hp <= 0) {
               const aIdx = deps.getState()!.allies.indexOf(target);
               if (aIdx !== -1) deps.getState()!.allies.splice(aIdx, 1);
-              const eHXp = (deps.getState()!.enemyHeroes && deps.getState()!.enemyHeroes.length) ? deps.getState()!.enemyHeroes : [deps.getState()!.rival];
-              eHXp.forEach((rvx: any) => { if (rvx && rvx.respawnTimer <= 0 && Math.hypot(rvx.x - target.x, rvx.y - target.y) <= 560) gainRivalXp(38, rvx); });
+              awardNearbyRivalsXp(target.x, target.y, 38);
             }
           }
           else if (kind === "tower") {
             const locked = target.requires ? deps.getState()!.towers.some((t: TowerUnit) => t.id === target.requires && t.hp > 0) : false;
             if (!locked) {
+              const prevHp = target.hp;
               let rem = e.atk;
               if (target.shield > 0) { const abs = Math.min(target.shield, rem); target.shield -= abs; rem -= abs; }
               target.hp = Math.max(0, target.hp - rem);
+              if (prevHp > 0 && target.hp <= 0) awardNearbyRivalsXp(target.x, target.y, 165);
             }
           } else if (kind === "heart") {
             const heartLocked = deps.getState()!.towers.some((t: TowerUnit) => t.team === "ally" && t.hp > 0);
@@ -771,7 +772,10 @@ export function createSimTick(deps: SimTickDeps) {
               const a = al[ai];
               if (Math.hypot(a.x - tg.x, a.y - tg.y) <= tg.r + a.r) {
                 a.hp -= Math.round(tg.dmg * 0.72);
-                if (a.hp <= 0) al.splice(ai, 1);
+                if (a.hp <= 0) {
+                  al.splice(ai, 1);
+                  awardNearbyRivalsXp(a.x, a.y, 38, tg.fromRivalRef || null, 24);
+                }
               }
             }
           }
@@ -916,7 +920,9 @@ export function createSimTick(deps: SimTickDeps) {
                 if (p.fromRival) {
                   const killOwner = p.fromRivalRef || deps.getState()!.rival;
                   if (killOwner) killOwner.shards = (killOwner.shards || 0) + 15;
-                  if (killOwner && killOwner.respawnTimer <= 0 && Math.hypot(killOwner.x - a.x, killOwner.y - a.y) <= 560) gainRivalXp(38, killOwner);
+                  awardNearbyRivalsXp(a.x, a.y, 40, killOwner, 24);
+                } else {
+                  awardNearbyRivalsXp(a.x, a.y, 24);
                 }
               }
               consumed = true; break;
@@ -1105,6 +1111,10 @@ export function createSimTick(deps: SimTickDeps) {
     if (deps.getState()!.multiKillTimer > 0) {
       deps.getState()!.multiKillTimer = Math.max(0, deps.getState()!.multiKillTimer - dt);
       if (deps.getState()!.multiKillTimer <= 0) deps.getState()!.multiKillCount = 0;
+    }
+    if ((deps.getState()!.aiMultiKillTimer || 0) > 0) {
+      deps.getState()!.aiMultiKillTimer = Math.max(0, (deps.getState()!.aiMultiKillTimer || 0) - dt);
+      if ((deps.getState()!.aiMultiKillTimer || 0) <= 0) deps.getState()!.aiMultiKillCount = 0;
     }
     if (deps.getState()!.multiKillFlash > 0) deps.getState()!.multiKillFlash = Math.max(0, deps.getState()!.multiKillFlash - dt * 1.4);
 

@@ -218,8 +218,8 @@ window.KaiMLBB.ENGINE = (function () {
   function showUltComicBanner(profileKey: string) {
     if (BANNERS) BANNERS.showUltComicBanner(profileKey, getBannerCtx());
   }
-  function triggerMultiKillFx(count: number, fxX: number, fxY: number) {
-    if (BANNERS) BANNERS.triggerMultiKillFx(count, fxX, fxY, getBannerCtx());
+  function triggerMultiKillFx(count: number, fxX: number, fxY: number, bonusXp?: number) {
+    if (BANNERS) BANNERS.triggerMultiKillFx(count, fxX, fxY, getBannerCtx(), bonusXp);
   }
 
   function createParallelRival(variantKey: string, diff: any, level = 1, slotId = 99998, hpScale = 1.0, laneSign = 1): any {
@@ -360,6 +360,7 @@ window.KaiMLBB.ENGINE = (function () {
       waveTimer: 1.4,
       colossusTimer: 22,
       kaiKills: 0, multiKillCount: 0, multiKillTimer: 0, multiKillFlash: 0, multiKillFlashCol: "#fde047",
+      aiMultiKillCount: 0, aiMultiKillTimer: 0,
       rivalKills: 0,
       purifiedTotal: 0,
       minionsCleared: 0,
@@ -674,6 +675,18 @@ window.KaiMLBB.ENGINE = (function () {
       partner.respawnTimer = 8.5 + (partner.deaths - 1) * 3;
       partner.statuses = {};
       partner.shield = 0;
+      const eHeroes = (S.enemyHeroes && S.enemyHeroes.length) ? S.enemyHeroes : [S.rival];
+      const nearKillers = eHeroes.filter((rvx: any) => rvx && rvx.respawnTimer <= 0 && Math.hypot(rvx.x - partner.x, rvx.y - partner.y) <= 560);
+      if (nearKillers.length > 0) {
+        nearKillers.sort((a: any, b: any) => Math.hypot(a.x - partner.x, a.y - partner.y) - Math.hypot(b.x - partner.x, b.y - partner.y));
+        const killerRef = nearKillers[0];
+        S.aiMultiKillCount = (S.aiMultiKillTimer || 0) > 0 ? ((S.aiMultiKillCount || 0) + 1) : 1;
+        S.aiMultiKillTimer = 14.0;
+        const aiMk = S.aiMultiKillCount;
+        const aiXp = Math.round(110 * (1 + 0.5 * (aiMk - 1)));
+        awardNearbyRivalsXp(partner.x, partner.y, aiXp, killerRef, Math.round(aiXp * 0.55));
+        addPopup(killerRef.x, killerRef.y - 46, `+${aiXp} XP${aiMk >= 2 ? ` (${aiMk}×)` : ""}`, "#f472b6");
+      }
       addPopup(partner.x, partner.y - 38, `${t("respawning")} (${Math.ceil(partner.respawnTimer)}s)`, "#fda4af");
     }
   }
@@ -869,13 +882,33 @@ window.KaiMLBB.ENGINE = (function () {
       rv.speed += 2.2;
       rv.shards += 55;
       if (rv.respawnTimer <= 0) {
-        addPopup(rv.x, rv.y - 62, `Bug King Lv.${rv.level} ↑`, "#f472b6");
-        addShockwave(rv.x, rv.y, 105, "#c084fc");
+        const rvName = (rv.isParallel && PARALLEL_KINGS[rv.variantKey])
+          ? (PARALLEL_KINGS[rv.variantKey].short[lang] || PARALLEL_KINGS[rv.variantKey].short.en)
+          : "Bug King";
+        const rvCol = (rv.isParallel && rv.color) ? rv.color : "#f472b6";
+        addPopup(rv.x, rv.y - 62, `${rvName} Lv.${rv.level} ↑`, rvCol);
+        addShockwave(rv.x, rv.y, 105, rvCol);
       }
-      if (Math.hypot(rv.x - WORLD.RIFT.x, rv.y - WORLD.RIFT.y) < 340) {
+      if (!rv.isParallel && Math.hypot(rv.x - WORLD.RIFT.x, rv.y - WORLD.RIFT.y) < 340) {
         rivalBuyCounterRelic();
       }
     }
+  }
+
+  function awardNearbyRivalsXp(killX: number, killY: number, baseXp: number, killerRef?: any, assistXp?: number): any[] {
+    if (!S) return [];
+    const eHeroes = (S.enemyHeroes && S.enemyHeroes.length) ? S.enemyHeroes : [S.rival];
+    const awarded: any[] = [];
+    for (let i = 0; i < eHeroes.length; i++) {
+      const rvx = eHeroes[i];
+      if (!rvx || rvx.respawnTimer > 0) continue;
+      if (Math.hypot(rvx.x - killX, rvx.y - killY) <= 560) {
+        const xpAmt = (killerRef && rvx === killerRef) ? baseXp : (assistXp !== undefined ? assistXp : baseXp);
+        gainRivalXp(xpAmt, rvx);
+        awarded.push(rvx);
+      }
+    }
+    return awarded;
   }
 
   function addResonance(amount: number) {
@@ -1074,6 +1107,7 @@ window.KaiMLBB.ENGINE = (function () {
     addResonance,
     gainKaiXp,
     gainRivalXp,
+    awardNearbyRivalsXp,
     applyStatus,
     cleanseStatuses,
     registerClashHit,
@@ -1113,6 +1147,7 @@ window.KaiMLBB.ENGINE = (function () {
     cleanseStatuses,
     damageTarget,
     gainRivalXp,
+    awardNearbyRivalsXp,
     rivalBuyCounterRelic,
     addPopup,
     addShockwave,
@@ -1208,6 +1243,7 @@ window.KaiMLBB.ENGINE = (function () {
     spawnColossus,
     gainKaiXp,
     gainRivalXp,
+    awardNearbyRivalsXp,
     addResonance,
     addPopup,
     addShockwave,

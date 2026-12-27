@@ -168,6 +168,42 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
     ctx.fillRect(x - w / 2 + 1, y + 1, Math.max(0, (w - 2) * Math.min(1, ratio)), h - 2);
   }
 
+  function drawCanvasHpBar(
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    ratio: number,
+    color: string,
+    borderColor = "rgba(8, 15, 12, 0.94)",
+    segments = 0
+  ) {
+    const ctx = deps.getCtx(); if (!ctx) return;
+    const clamped = Math.max(0, Math.min(1, Number.isFinite(ratio) ? ratio : 0));
+    const left = x - w / 2;
+    const fillW = Math.max(0, (w - 3) * clamped);
+    ctx.save();
+    ctx.fillStyle = "rgba(8, 15, 12, 0.90)";
+    ctx.fillRect(left, y, w, h);
+    if (fillW > 0) {
+      ctx.fillStyle = color;
+      ctx.fillRect(left + 1.5, y + 1.5, fillW, Math.max(1, h - 3));
+      ctx.fillStyle = "rgba(255, 255, 255, 0.24)";
+      ctx.fillRect(left + 1.5, y + 1.5, fillW, Math.min(2, Math.max(1, h - 3)));
+    }
+    if (segments > 1) {
+      ctx.fillStyle = "rgba(8, 15, 12, 0.55)";
+      for (let si = 1; si < segments; si++) {
+        const sx = Math.round(left + (w * si) / segments);
+        ctx.fillRect(sx, y + 1.5, 1, Math.max(1, h - 3));
+      }
+    }
+    ctx.strokeStyle = borderColor;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(left, y, w, h);
+    ctx.restore();
+  }
+
   function drawStunStars(x: number, y: number) {
     const ctx = deps.getCtx(); if (!ctx) return;
     ctx.save();
@@ -546,7 +582,6 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         ctx.strokeStyle = "rgba(52, 211, 153, 0.65)"; ctx.lineWidth = 3; ctx.setLineDash([8, 6]); ctx.stroke();
         ctx.restore();
       }
-      drawHpBar(hObj.x, hObj.y - 102, 114, 10, hObj.hp / hObj.maxHp, heartLocked ? "#34d399" : "#10b981");
     }});
     drawList.push({ y: deps.getState()!.rift.y, fn: () => {
       const rObj = deps.getState()!.rift;
@@ -577,7 +612,6 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         ctx.strokeStyle = "rgba(56, 189, 248, 0.78)"; ctx.lineWidth = 3.5; ctx.setLineDash([8, 6]); ctx.stroke();
         ctx.restore();
       }
-      drawHpBar(rObj.x, rObj.y - 118, 118, 10, rObj.hp / rObj.maxHp, riftLocked ? "#38bdf8" : "#a855f7");
     }});
     deps.getState()!.towers.forEach((tw: TowerUnit) => {
       if (tw.hp <= 0) return;
@@ -608,7 +642,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         }
         const stTw = deps.getState()!;
         const anyOuterDown = stTw.towers.some((ot: TowerUnit) => ot.team === tw.team && !ot.requires && ot.hp <= 0);
-        const twLv = (tw as any).towerLevel || ((tw as any).tier === 3 || (Boolean(tw.requires) && anyOuterDown) ? 3 : (tw.requires ? 2 : 1));
+        const twLv = (tw as any).tier === 3 || (Boolean(tw.requires) && anyOuterDown) ? 3 : (tw.requires ? 2 : 1);
         if (((tw as any).fireFlashT || 0) > 0) {
           const fa = Math.min(1, ((tw as any).fireFlashT || 0) / 0.18);
           ctx.save();
@@ -631,13 +665,6 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
           ctx.beginPath(); ctx.arc((tw as any).beamX, (tw as any).beamY, 10 * ba, 0, Math.PI * 2); ctx.fill();
           ctx.restore();
         }
-        drawHpBar(tw.x, tw.y - 160, 88, 9, tw.hp / tw.maxHp, tw.team === "ally" ? "#34d399" : "#f43f5e");
-        ctx.save();
-        ctx.font = "900 10px system-ui, sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillStyle = twLv === 3 ? "#7dd3fc" : (twLv === 2 ? "#fde047" : "#fdba74");
-        ctx.fillText(twLv === 3 ? "Lv.3 🔦" : (twLv === 2 ? "Lv.2 ⚡" : "Lv.1 🔥"), tw.x, tw.y - 166);
-        ctx.restore();
       }});
     });
     deps.getState()!.allies.forEach((a: MinionUnit) => {
@@ -828,6 +855,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         if (COMBAT && rv2.lotusMarkTimer > 0) COMBAT.renderLotusMark(ctx, rv2.x, rv2.y, deps.getState()!.time, rv2.lotusMarkTimer);
         drawHpBar(rv2.x, rv2.y - 64, 80, 7, rv2.hp / Math.max(1, rv2.maxHp), rv2.color);
         drawHpBar(rv2.x, rv2.y - 56, 80, 3.5, rv2.mp / Math.max(1, rv2.maxMp), "#38bdf8");
+        drawHpBar(rv2.x, rv2.y - 51, 80, 2.5, rv2.xp / Math.max(1, rv2.nextXp), "#c084fc");
         ctx.font = "800 11px system-ui, sans-serif";
         ctx.textAlign = "center";
         ctx.fillStyle = rv2.color;
@@ -1090,6 +1118,64 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
     pushMapPropsToDrawList(drawList, ctx, deps.getSelectedMapId(), IMGS, deps.getState()!.time, inView);
     drawList.sort((a, b) => a.y - b.y);
     drawList.forEach(item => item.fn());
+
+    // Z=4.5: Always-on-top Canvas 2D Structure HP Bars & Tower Tier Labels (never occluded by towers/props/Pixi layer)
+    const stStruct = deps.getState()!;
+    const hObjTop = stStruct.heart;
+    if (hObjTop && hObjTop.hp > 0 && inView(hObjTop.x, hObjTop.y - 104, 140)) {
+      const heartLockedTop = stStruct.towers.some((t2: TowerUnit) => t2.team === "ally" && t2.hp > 0);
+      drawCanvasHpBar(
+        hObjTop.x,
+        hObjTop.y - 104,
+        114,
+        10,
+        hObjTop.hp / Math.max(1, hObjTop.maxHp),
+        heartLockedTop ? "#34d399" : "#10b981",
+        heartLockedTop ? "#6ee7b7" : "rgba(8, 15, 12, 0.94)",
+        4
+      );
+    }
+    const rObjTop = stStruct.rift;
+    if (rObjTop && rObjTop.hp > 0 && inView(rObjTop.x, rObjTop.y - 118, 140)) {
+      const riftLockedTop = stStruct.towers.some((t2: TowerUnit) => t2.team === "enemy" && t2.hp > 0);
+      drawCanvasHpBar(
+        rObjTop.x,
+        rObjTop.y - 118,
+        118,
+        10,
+        rObjTop.hp / Math.max(1, rObjTop.maxHp),
+        riftLockedTop ? "#38bdf8" : "#a855f7",
+        riftLockedTop ? "#38bdf8" : "rgba(8, 15, 12, 0.94)",
+        4
+      );
+    }
+    stStruct.towers.forEach((tw: TowerUnit) => {
+      if (tw.hp <= 0 || !inView(tw.x, tw.y - 166, 150)) return;
+      const shielded = tw.team === "enemy" && !hasAllyMinionNear(tw.x, tw.y, 315);
+      const anyOuterDown = stStruct.towers.some((ot: TowerUnit) => ot.team === tw.team && !ot.requires && ot.hp <= 0);
+      const twLv = (tw as any).tier === 3 || (Boolean(tw.requires) && anyOuterDown) ? 3 : (tw.requires ? 2 : 1);
+      drawCanvasHpBar(
+        tw.x,
+        tw.y - 164,
+        92,
+        10,
+        tw.hp / Math.max(1, tw.maxHp),
+        tw.team === "ally" ? "#34d399" : "#f43f5e",
+        shielded ? "#38bdf8" : "rgba(8, 15, 12, 0.94)",
+        4
+      );
+      const lbl = twLv === 3 ? "Lv.3 🔦" : (twLv === 2 ? "Lv.2 ⚡" : "Lv.1 🔥");
+      ctx.save();
+      ctx.font = "900 11px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.lineWidth = 3;
+      ctx.lineJoin = "round";
+      ctx.strokeStyle = "rgba(8, 15, 12, 0.92)";
+      ctx.strokeText(lbl, tw.x, tw.y - 170);
+      ctx.fillStyle = twLv === 3 ? "#7dd3fc" : (twLv === 2 ? "#fde047" : "#fdba74");
+      ctx.fillText(lbl, tw.x, tw.y - 170);
+      ctx.restore();
+    });
 
     // Z=4.8: Golden Petal & Void Dash Afterimages + Animated Cleanse Bursts
     deps.getState()!.afterimages.forEach((ai: any) => {

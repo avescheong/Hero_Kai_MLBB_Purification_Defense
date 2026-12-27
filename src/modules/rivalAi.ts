@@ -20,8 +20,9 @@ export interface RivalAiDeps {
   applyDamageToAllyPartner: (partner: any, dmg: number) => void;
   applyStatus: (unit: any, type: string, duration: number, dps?: number, fromKai?: boolean, addStacks?: number) => void;
   cleanseStatuses: (unit: any) => void;
-  damageTarget: (target: any, amount: number, isSkill?: boolean, src?: string) => void;
-  gainRivalXp: (amount: number) => void;
+  damageTarget: (target: any, amount: number, isSkill?: boolean, src?: string, fromEnemyTeam?: boolean) => void;
+  gainRivalXp: (amount: number, targetRival?: any) => void;
+  awardNearbyRivalsXp: (killX: number, killY: number, baseXp: number, killerRef?: any, assistXp?: number) => any[];
   rivalBuyCounterRelic: (rv?: RivalHero) => void;
   addPopup: (x: number, y: number, text: string, color: string) => void;
   addShockwave: (x: number, y: number, r: number, color: string) => void;
@@ -46,7 +47,7 @@ export function createRivalAi(deps: RivalAiDeps) {
     applyStatus,
     cleanseStatuses,
     damageTarget,
-    gainRivalXp,
+    awardNearbyRivalsXp,
     rivalBuyCounterRelic,
     addPopup,
     addShockwave,
@@ -77,21 +78,6 @@ export function createRivalAi(deps: RivalAiDeps) {
     rv.hitAnimT = Math.max(0, rv.hitAnimT - dt);
     rv.stealthRevealT = Math.max(0, rv.stealthRevealT - dt);
     rv.shards += 1.8 * dt;
-    if (rv.respawnTimer <= 0) {
-      rv.xp += 7 * diff.xpMult * dt;
-      if (rv.xp >= rv.nextXp && rv.level < 15) {
-        rv.xp -= rv.nextXp;
-        rv.level++;
-        rv.nextXp = Math.round(rv.nextXp * 1.28);
-        rv.baseMaxHp = (rv.baseMaxHp || rv.maxHp) + 130;
-        const nextMax = Math.max(100, Math.round(rv.baseMaxHp * deps.getAiHpMult()));
-        const hpDelta = Math.max(1, nextMax - rv.maxHp);
-        rv.maxHp = nextMax;
-        rv.hp = Math.min(rv.maxHp, rv.hp + hpDelta);
-        rv.atk += 8;
-        addPopup(rv.x, rv.y - 54, `${PARALLEL_KINGS[rv.variantKey].short[deps.getLang()]} Lv.${rv.level}`, rv.color);
-      }
-    }
 
     if (rv.respawnTimer > 0) {
       rv.respawnTimer -= dt;
@@ -504,6 +490,7 @@ export function createRivalAi(deps: RivalAiDeps) {
             const aIdx = deps.getState()!.allies.indexOf(targetUnit);
             if (aIdx !== -1) deps.getState()!.allies.splice(aIdx, 1);
             rv.shards += 15;
+            awardNearbyRivalsXp(targetUnit.x, targetUnit.y, 40, rv, 22);
           }
         }
         spawnParticles(targetUnit.x, targetUnit.y, rv.color, 6);
@@ -739,16 +726,23 @@ export function createRivalAi(deps: RivalAiDeps) {
             applyStatus(k, "poison", 3.6, rv.atk * 0.26, false);
             applyStatus(k, "shred", 4.0, 0, false);
           } else if (combatTarget.type === "neutral" || combatTarget.type === "secret") {
-            damageTarget(combatTarget, rv.atk, false, "melee");
+            damageTarget(combatTarget, rv.atk, false, "melee", true);
           } else if (combatTarget.type === "ally") {
             ref.hp -= rv.atk;
-            if (ref.hp <= 0) { const aIdx = deps.getState()!.allies.indexOf(ref); if (aIdx !== -1) deps.getState()!.allies.splice(aIdx, 1); rv.shards += 15; if (Math.hypot(rv.x - ref.x, rv.y - ref.y) <= 560) gainRivalXp(40); }
+            if (ref.hp <= 0) {
+              const aIdx = deps.getState()!.allies.indexOf(ref);
+              if (aIdx !== -1) deps.getState()!.allies.splice(aIdx, 1);
+              rv.shards += 15;
+              awardNearbyRivalsXp(ref.x, ref.y, 40, rv, 22);
+            }
           } else if (combatTarget.type === "tower") {
             const allyOuterAlive = ref.requires ? deps.getState()!.towers.some((t) => t.id === ref.requires && t.hp > 0) : false;
             if (!allyOuterAlive) {
+              const prevHp = ref.hp;
               let rem = rv.atk;
               if (ref.shield > 0) { const abs = Math.min(ref.shield, rem); ref.shield -= abs; rem -= abs; }
               ref.hp = Math.max(0, ref.hp - rem);
+              if (prevHp > 0 && ref.hp <= 0) awardNearbyRivalsXp(ref.x, ref.y, 165, rv, 110);
             }
           }
           const lsMult = (rv.statuses && rv.statuses.poison) ? 0.65 : 1.0;

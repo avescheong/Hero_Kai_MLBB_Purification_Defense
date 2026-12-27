@@ -310,7 +310,7 @@ window.KaiMLBB.BANNERS = (function () {
     if (!ultBannerActive) flushUltComicBanner(ctx);
   }
 
-  function triggerMultiKillFx(count: number, fxX: number, fxY: number, ctx: any) {
+  function triggerMultiKillFx(count: number, fxX: number, fxY: number, ctx: any, bonusXp?: number) {
     if (count < 2) return;
     const { S, lang, calmMode, AUDIO, addShockwave, spawnParticles, spawnButterfly } = ctx;
     const tier = Math.min(5, count);
@@ -330,7 +330,10 @@ window.KaiMLBB.BANNERS = (function () {
       el.classList.add(`tier-${tier}`);
       if (badge) badge.textContent = meta.badge;
       if (title) title.textContent = lang === "zh" ? meta.zh : meta.en;
-      if (sub) sub.textContent = lang === "zh" ? meta.subZh : meta.subEn;
+      if (sub) {
+        const baseSub = lang === "zh" ? meta.subZh : meta.subEn;
+        sub.textContent = (typeof bonusXp === "number" && bonusXp > 0) ? `${baseSub} · +${bonusXp} XP` : baseSub;
+      }
       el.hidden = false;
       restartCssAnimation(el);
       if (multiKillBannerTimer !== null) { clearTimeout(multiKillBannerTimer); multiKillBannerTimer = null; }
