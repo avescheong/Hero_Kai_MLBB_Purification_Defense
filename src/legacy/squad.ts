@@ -530,7 +530,7 @@ window.KaiMLBB.SQUAD = (function () {
         } else if (p.cds.atk <= 0 && dT < p.atkRange) {
           p.cds.atk = 0.95;
           p.attackAnimT = 0.24;
-          S.projectiles.push({
+          if (S.projectiles.length < 250) S.projectiles.push({
             x: p.x, y: p.y, vx: Math.cos(ang) * 485, vy: Math.sin(ang) * 485,
             r: 10, dmg: p.atk, pierce: false, hitIds: new Set(),
             life: 0.78, color: "#2dd4bf", team: "ally", fromKai: false, fromPartner: true
@@ -568,7 +568,7 @@ window.KaiMLBB.SQUAD = (function () {
           p.mp -= 40;
           p.castAnimT = 0.28;
           [-0.18, 0, 0.18].forEach(off => {
-            S.projectiles.push({
+            if (S.projectiles.length < 250) S.projectiles.push({
               x: p.x, y: p.y, vx: Math.cos(ang + off) * 580, vy: Math.sin(ang + off) * 580,
               r: 10, dmg: Math.round(p.atk * 1.05), pierce: false, hitIds: new Set(),
               life: 0.85, color: "#fb7185", statusType: "burn", team: "ally", fromKai: false, fromPartner: true
@@ -578,7 +578,7 @@ window.KaiMLBB.SQUAD = (function () {
         } else if (p.cds.atk <= 0 && dT < p.atkRange) {
           p.cds.atk = 0.72;
           p.attackAnimT = 0.20;
-          S.projectiles.push({
+          if (S.projectiles.length < 250) S.projectiles.push({
             x: p.x, y: p.y, vx: Math.cos(ang) * 590, vy: Math.sin(ang) * 590,
             r: 8, dmg: p.atk, pierce: false, hitIds: new Set(),
             life: 0.78, color: "#fde047", team: "ally", fromKai: false, fromPartner: true

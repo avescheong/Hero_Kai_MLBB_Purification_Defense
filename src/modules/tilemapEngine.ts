@@ -1,8 +1,11 @@
 import { getSakuraLegoAssembly } from "./sakuraLegoBlueprint";
+import { getRoyalCausewayLegoAssembly } from "./royalCausewayLegoBlueprint";
+import { getSanctuaryValleyLegoAssembly } from "./sanctuaryValleyLegoBlueprint";
 /**
- * Modular Tilemap Engine — Single-Bake Ground Texture + Unified Colliders (v7.4.0 Phase 2)
- * Stamps seamless 256x256 ground/water tiles + freely-rotated (0-360°) ground decals ONCE
- * into a single offscreen canvas texture (1 GPU draw call, zero legacy backdrop image needed).
+ * Modular Tilemap Engine — Single-Bake Ground Texture + Unified Colliders (v7.6.0)
+ * Stamps seamless 256x256 ground/water tiles + modular 9-slice Lego ground pieces +
+ * freely-rotated (0-360°) ground decals ONCE into a single offscreen canvas texture
+ * (1 GPU draw call, zero legacy backdrop image needed).
  */
 
 export type TileKind = "grass" | "road" | "void" | "water";
@@ -20,14 +23,22 @@ export interface TilemapDef {
   id: string;
   W: number;
   H: number;
-  bakeScale: number; // 0.5 => 1920x1080 crisp cached floor for 3840x2160 world
-  tileSize: number;  // 256 world px
+  bakeScale: number;
+  tileSize: number; // 256 world px
   lanes: number[];
+  laneX1?: number;
+  laneX2?: number;
+  laneHalfW?: number;
+  verticalConnectors?: Array<{ x: number; y1: number; y2: number; halfW?: number }>;
+  diagLanes?: Array<Array<[number, number]>>;
+  waterPolys?: Array<Array<[number, number]>>;
   riverX1: number;
   riverX2: number;
   voidStartX: number;
   centerIsland: { x: number; y: number; r: number };
+  centerBasinR?: number;
   westPlaza: { x1: number; y1: number; x2: number; y2: number };
+  skipWestPlazaRect?: boolean;
   eastPlaza: { x1: number; y1: number; x2: number; y2: number };
   decals: GroundDecalSpec[];
 }
@@ -40,10 +51,18 @@ export const MODULAR_TILEMAPS: Record<string, TilemapDef> = {
     bakeScale: 0.5,
     tileSize: 256,
     lanes: [360, 1080, 1800],
+    laneX1: 420,
+    laneX2: 3420,
+    laneHalfW: 78,
+    verticalConnectors: [
+      { x: 420, y1: 360 - 78, y2: 1800 + 78, halfW: 68 },
+      { x: 3420, y1: 360 - 78, y2: 1800 + 78, halfW: 68 },
+    ],
     riverX1: 1680,
     riverX2: 2160,
     voidStartX: 2160,
     centerIsland: { x: 1920, y: 1080, r: 235 },
+    centerBasinR: 455,
     westPlaza: { x1: 150, y1: 680, x2: 820, y2: 1480 },
     eastPlaza: { x1: 3020, y1: 680, x2: 3690, y2: 1480 },
     decals: [
@@ -92,6 +111,113 @@ export const MODULAR_TILEMAPS: Record<string, TilemapDef> = {
       { assetKey: "decalVoidCracks", x: 3360, y: 1600, size: 190, rotDeg: 244, alpha: 0.88 },
     ],
   },
+
+  royal_causeway_modular: {
+    id: "royal_causeway_modular",
+    W: 3840,
+    H: 1646,
+    bakeScale: 0.5,
+    tileSize: 256,
+    lanes: [844],
+    laneX1: 880,
+    laneX2: 3480,
+    laneHalfW: 112,
+    riverX1: 2040,
+    riverX2: 2700,
+    voidStartX: 2620,
+    waterPolys: [
+      // Diagonal turquoise river north of the bridge (matches terrain.ts)
+      [[1030, 0], [2020, 0], [2330, 390], [2680, 725], [2060, 725], [1860, 495], [1640, 465], [1510, 320], [1370, 215], [1160, 145], [1030, 95]],
+      // Diagonal turquoise river south of the bridge (matches terrain.ts)
+      [[2140, 980], [2680, 980], [2920, 1646], [2360, 1646]],
+      // Water channel passing directly under the arched lotus bridge
+      [[2060, 715], [2680, 715], [2680, 990], [2140, 990]],
+    ],
+    centerIsland: { x: 2370, y: 844, r: 0 },
+    centerBasinR: 0,
+    westPlaza: { x1: 260, y1: 560, x2: 920, y2: 1120 },
+    skipWestPlazaRect: true,
+    eastPlaza: { x1: 2740, y1: 455, x2: 3740, y2: 1235 },
+    decals: [
+      // Sunlit moss stepping stones & Atelier terrace accents
+      { assetKey: "decalMossStones", x: 1120, y: 540, size: 195, rotDeg: 22, alpha: 0.88 },
+      { assetKey: "decalMossStones", x: 1480, y: 560, size: 185, rotDeg: 138, alpha: 0.86 },
+      { assetKey: "decalMossStones", x: 1180, y: 1260, size: 205, rotDeg: 64, alpha: 0.90 },
+      { assetKey: "decalMossStones", x: 1620, y: 1180, size: 190, rotDeg: 225, alpha: 0.88 },
+      { assetKey: "decalMossStones", x: 1940, y: 1180, size: 180, rotDeg: 310, alpha: 0.85 },
+      // Floating lotus pads in the diagonal river
+      { assetKey: "decalLilyPads", x: 1680, y: 160, size: 175, rotDeg: 34, alpha: 0.95 },
+      { assetKey: "decalLilyPads", x: 2060, y: 455, size: 185, rotDeg: 168, alpha: 0.96 },
+      { assetKey: "decalLilyPads", x: 2320, y: 590, size: 170, rotDeg: 274, alpha: 0.95 },
+      { assetKey: "decalLilyPads", x: 2420, y: 1135, size: 185, rotDeg: 85, alpha: 0.96 },
+      { assetKey: "decalLilyPads", x: 2680, y: 1510, size: 175, rotDeg: 210, alpha: 0.94 },
+      // Scattered petals near west Sanctuary fountain plaza
+      { assetKey: "decalSakuraPetals", x: 540, y: 490, size: 185, rotDeg: 45, alpha: 0.82 },
+      { assetKey: "decalSakuraPetals", x: 540, y: 1200, size: 185, rotDeg: 195, alpha: 0.82 },
+      // Glowing Void cracks in East Obsidian Bastion
+      { assetKey: "decalVoidCracks", x: 2940, y: 640, size: 215, rotDeg: 18, alpha: 0.92 },
+      { assetKey: "decalVoidCracks", x: 2940, y: 1050, size: 215, rotDeg: 195, alpha: 0.92 },
+      { assetKey: "decalVoidCracks", x: 3220, y: 844, size: 230, rotDeg: 74, alpha: 0.88 },
+      { assetKey: "decalVoidCracks", x: 3460, y: 580, size: 195, rotDeg: 285, alpha: 0.90 },
+      { assetKey: "decalVoidCracks", x: 3460, y: 1110, size: 195, rotDeg: 122, alpha: 0.90 },
+    ],
+  },
+
+  sanctuary_valley_modular: {
+    id: "sanctuary_valley_modular",
+    W: 5120,
+    H: 2880,
+    bakeScale: 0.5, // 2560x1440 single-bake texture vs four 2560x1440 legacy tiles!
+    tileSize: 256,
+    lanes: [760, 2120],
+    laneX1: 1120,
+    laneX2: 4000,
+    laneHalfW: 110,
+    diagLanes: [
+      // West Plaza -> Top Lane (45-deg marble connector)
+      [[840, 1140], [1160, 650], [1340, 820], [980, 1340]],
+      // West Plaza -> Bot Lane (45-deg marble connector)
+      [[840, 1740], [980, 1540], [1340, 2060], [1160, 2230]],
+      // Top Lane -> East Void Bastion (45-deg obsidian connector)
+      [[3820, 650], [4280, 1180], [4120, 1340], [3720, 860]],
+      // Bot Lane -> East Void Bastion (45-deg obsidian connector)
+      [[3720, 2020], [4120, 1540], [4280, 1700], [3820, 2230]],
+    ],
+    riverX1: 2320,
+    riverX2: 2800,
+    voidStartX: 2800,
+    centerIsland: { x: 2560, y: 1440, r: 135 },
+    centerBasinR: 345,
+    westPlaza: { x1: 180, y1: 1020, x2: 980, y2: 1860 },
+    skipWestPlazaRect: true,
+    eastPlaza: { x1: 4050, y1: 600, x2: 5040, y2: 2280 },
+    decals: [
+      // Floating lotus lily pads along vertical river
+      { assetKey: "decalLilyPads", x: 2450, y: 170, size: 190, rotDeg: 28, alpha: 0.95 },
+      { assetKey: "decalLilyPads", x: 2670, y: 520, size: 180, rotDeg: 175, alpha: 0.95 },
+      { assetKey: "decalLilyPads", x: 2440, y: 1030, size: 195, rotDeg: 82, alpha: 0.96 },
+      { assetKey: "decalLilyPads", x: 2680, y: 1840, size: 195, rotDeg: 255, alpha: 0.96 },
+      { assetKey: "decalLilyPads", x: 2450, y: 2360, size: 180, rotDeg: 134, alpha: 0.95 },
+      { assetKey: "decalLilyPads", x: 2670, y: 2710, size: 190, rotDeg: 312, alpha: 0.95 },
+      // Mossy stepping stones in West & Mid Jungle clearings
+      { assetKey: "decalMossStones", x: 1420, y: 1140, size: 215, rotDeg: 20, alpha: 0.88 },
+      { assetKey: "decalMossStones", x: 1420, y: 1740, size: 215, rotDeg: 160, alpha: 0.88 },
+      { assetKey: "decalMossStones", x: 1960, y: 1440, size: 220, rotDeg: 78, alpha: 0.90 },
+      { assetKey: "decalMossStones", x: 1820, y: 460, size: 190, rotDeg: 240, alpha: 0.85 },
+      { assetKey: "decalMossStones", x: 1820, y: 2420, size: 190, rotDeg: 112, alpha: 0.85 },
+      // Scattered petals near West Fountain Plaza
+      { assetKey: "decalSakuraPetals", x: 540, y: 920, size: 210, rotDeg: 35, alpha: 0.82 },
+      { assetKey: "decalSakuraPetals", x: 540, y: 1960, size: 210, rotDeg: 215, alpha: 0.82 },
+      // Glowing Void cracks across East Jungle & Void Bastion
+      { assetKey: "decalVoidCracks", x: 3180, y: 960, size: 220, rotDeg: 15, alpha: 0.88 },
+      { assetKey: "decalVoidCracks", x: 3180, y: 1920, size: 220, rotDeg: 188, alpha: 0.88 },
+      { assetKey: "decalVoidCracks", x: 3680, y: 1440, size: 235, rotDeg: 62, alpha: 0.90 },
+      { assetKey: "decalVoidCracks", x: 4240, y: 1040, size: 220, rotDeg: 295, alpha: 0.92 },
+      { assetKey: "decalVoidCracks", x: 4240, y: 1840, size: 220, rotDeg: 118, alpha: 0.92 },
+      { assetKey: "decalVoidCracks", x: 4680, y: 840, size: 210, rotDeg: 44, alpha: 0.90 },
+      { assetKey: "decalVoidCracks", x: 4680, y: 2040, size: 210, rotDeg: 232, alpha: 0.90 },
+    ],
+  },
 };
 
 interface CachedBake {
@@ -103,7 +229,7 @@ interface CachedBake {
 const bakedCache = new Map<string, CachedBake>();
 let bakeVersionCounter = 1;
 
-const REQUIRED_TILE_KEYS = [
+const BASE_REQUIRED_TILE_KEYS = [
   "tileGrassMeadow",
   "tileStoneRoad",
   "tileVoidGround",
@@ -116,20 +242,44 @@ const REQUIRED_TILE_KEYS = [
   "legoBridgeEndCap",
   "legoBankSanctuary",
   "legoBankVoid",
-  "legoStairsStone",
   "legoMedallionGoldLotus",
-  "legoMedallionVoidRune",
-  "legoIslandSunkenRing",
 ] as const;
+
+const EXTRA_MAP_REQUIRED_KEYS: Record<string, readonly string[]> = {
+  sakura_shrine_modular: ["legoStairsStone", "legoMedallionVoidRune", "legoIslandSunkenRing"],
+  royal_causeway_modular: [
+    "legoPlazaMarbleCurved",
+    "legoRapidsWaterfall",
+    "legoShrineRuneRing",
+    "legoDirtTrailPatch",
+    "legoJunglePadStone",
+    "legoVoidRiftFloor",
+  ],
+  sanctuary_valley_modular: [
+    "legoPlazaMarbleCurved",
+    "legoRapidsWaterfall",
+    "legoIslandPoolCenter",
+    "legoDirtTrailPatch",
+    "legoJunglePadStone",
+    "legoVoidRiftFloor",
+  ],
+};
 
 export function isModularTilemap(mapId: string): boolean {
   return Boolean(MODULAR_TILEMAPS[mapId]);
 }
 
-function areTileAssetsReady(IMGS: Record<string, HTMLImageElement>): boolean {
-  for (const k of REQUIRED_TILE_KEYS) {
+function areTileAssetsReady(mapId: string, IMGS: Record<string, HTMLImageElement>): boolean {
+  for (const k of BASE_REQUIRED_TILE_KEYS) {
     const img = IMGS[k];
     if (!img || !img.complete || img.naturalWidth <= 0) return false;
+  }
+  const extra = EXTRA_MAP_REQUIRED_KEYS[mapId];
+  if (extra) {
+    for (const k of extra) {
+      const img = IMGS[k];
+      if (!img || !img.complete || img.naturalWidth <= 0) return false;
+    }
   }
   return true;
 }
@@ -157,6 +307,62 @@ function fillTiledRect(
   ctx.restore();
 }
 
+function fillTiledPoly(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  poly: Array<[number, number]>,
+  s: number,
+  tilePx: number,
+  borderStroke?: string
+) {
+  if (!poly.length) return;
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  ctx.save();
+  ctx.beginPath();
+  for (let i = 0; i < poly.length; i++) {
+    const px = Math.round(poly[i][0] * s);
+    const py = Math.round(poly[i][1] * s);
+    if (px < minX) minX = px;
+    if (py < minY) minY = py;
+    if (px > maxX) maxX = px;
+    if (py > maxY) maxY = py;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.clip();
+  const startX = Math.floor(minX / tilePx) * tilePx;
+  const startY = Math.floor(minY / tilePx) * tilePx;
+  for (let ty = startY; ty < maxY; ty += tilePx) {
+    for (let tx = startX; tx < maxX; tx += tilePx) {
+      ctx.drawImage(img, tx, ty, tilePx, tilePx);
+    }
+  }
+  ctx.restore();
+
+  if (borderStroke) {
+    ctx.save();
+    ctx.beginPath();
+    for (let i = 0; i < poly.length; i++) {
+      const px = Math.round(poly[i][0] * s);
+      const py = Math.round(poly[i][1] * s);
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.strokeStyle = borderStroke;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+function getLegoAssemblyForMap(mapId: string) {
+  if (mapId === "royal_causeway_modular") return getRoyalCausewayLegoAssembly();
+  if (mapId === "sanctuary_valley_modular") return getSanctuaryValleyLegoAssembly();
+  return getSakuraLegoAssembly();
+}
+
 export function getOrBakeTilemapCanvas(
   mapId: string,
   IMGS: Record<string, HTMLImageElement>
@@ -167,7 +373,7 @@ export function getOrBakeTilemapCanvas(
   const existing = bakedCache.get(mapId);
   if (existing && existing.complete) return existing;
 
-  const assetsReady = areTileAssetsReady(IMGS);
+  const assetsReady = areTileAssetsReady(mapId, IMGS);
   if (existing && !assetsReady) return existing;
 
   const s = def.bakeScale;
@@ -182,7 +388,6 @@ export function getOrBakeTilemapCanvas(
   const tPx = Math.round(def.tileSize * s);
 
   if (!assetsReady) {
-    // Clean fast placeholder gradient while 256px WebPs finish decoding (1-2 frames)
     const grad = ctx.createLinearGradient(0, 0, cw, 0);
     grad.addColorStop(0, "#3b6e3c");
     grad.addColorStop(0.45, "#2f5f3a");
@@ -200,19 +405,17 @@ export function getOrBakeTilemapCanvas(
   fillTiledRect(ctx, IMGS.tileGrassMeadow, 0, 0, Math.round(def.voidStartX * s), ch, tPx);
   fillTiledRect(ctx, IMGS.tileVoidGround, Math.round(def.voidStartX * s), 0, cw - Math.round(def.voidStartX * s), ch, tPx);
 
-  // 2. Stone Road Lanes (Top, Mid, Bot) + Connecting Courtyard Promenades
+  // 2. Stone Road Lanes + Diagonal / Vertical Connectors
   const drawStoneLane = (x1: number, y1: number, x2: number, y2: number) => {
     const rx = Math.round(x1 * s);
     const ry = Math.round(y1 * s);
     const rw = Math.round((x2 - x1) * s);
     const rh = Math.round((y2 - y1) * s);
-    // Soft mossy curb shadow
     ctx.save();
     ctx.fillStyle = "rgba(18, 30, 22, 0.34)";
     ctx.fillRect(rx - 4, ry - 4, rw + 8, rh + 8);
     ctx.restore();
     fillTiledRect(ctx, IMGS.tileStoneRoad, rx, ry, rw, rh, tPx);
-    // Subtle gold-stone border trim
     ctx.save();
     ctx.strokeStyle = "rgba(214, 198, 154, 0.55)";
     ctx.lineWidth = 2;
@@ -220,21 +423,33 @@ export function getOrBakeTilemapCanvas(
     ctx.restore();
   };
 
-  // Horizontal lanes (left of river & right of river)
+  const laneX1 = def.laneX1 ?? 420;
+  const laneX2 = def.laneX2 ?? (def.W - 420);
+  const laneHalfW = def.laneHalfW ?? 78;
+
   for (const ly of def.lanes) {
-    drawStoneLane(420, ly - 78, def.riverX1 + 12, ly + 78);
-    drawStoneLane(def.riverX2 - 12, ly - 78, 3420, ly + 78);
+    drawStoneLane(laneX1, ly - laneHalfW, def.riverX1 + 12, ly + laneHalfW);
+    drawStoneLane(def.riverX2 - 12, ly - laneHalfW, laneX2, ly + laneHalfW);
   }
-  // Vertical connector avenues on West & East sanctuary edges
-  drawStoneLane(420 - 68, 360 - 78, 420 + 68, 1800 + 78);
-  drawStoneLane(3420 - 68, 360 - 78, 3420 + 68, 1800 + 78);
+  if (def.verticalConnectors) {
+    for (const vc of def.verticalConnectors) {
+      const hw = vc.halfW ?? 68;
+      drawStoneLane(vc.x - hw, vc.y1, vc.x + hw, vc.y2);
+    }
+  }
+  if (def.diagLanes) {
+    for (const poly of def.diagLanes) {
+      fillTiledPoly(ctx, IMGS.tileStoneRoad, poly, s, tPx, "rgba(214, 198, 154, 0.52)");
+    }
+  }
 
   // Western Sanctuary Plaza & Eastern Void Citadel Plaza
-  drawStoneLane(def.westPlaza.x1, def.westPlaza.y1, def.westPlaza.x2, def.westPlaza.y2);
-  // Dark violet glaze over Eastern Void Plaza so Void citadel feels distinct
+  if (!def.skipWestPlazaRect) {
+    drawStoneLane(def.westPlaza.x1, def.westPlaza.y1, def.westPlaza.x2, def.westPlaza.y2);
+  }
   drawStoneLane(def.eastPlaza.x1, def.eastPlaza.y1, def.eastPlaza.x2, def.eastPlaza.y2);
   ctx.save();
-  ctx.fillStyle = "rgba(38, 20, 62, 0.56)";
+  ctx.fillStyle = "rgba(38, 20, 62, 0.58)";
   ctx.fillRect(
     Math.round(def.eastPlaza.x1 * s),
     Math.round(def.eastPlaza.y1 * s),
@@ -243,39 +458,60 @@ export function getOrBakeTilemapCanvas(
   );
   ctx.restore();
 
-  // 3. Central Turquoise Koi-Lotus River Canal + Circular Central Lake Basin (Matches Sakura Shrine!)
-  const rx1 = Math.round(def.riverX1 * s);
-  const rw = Math.round((def.riverX2 - def.riverX1) * s);
-  const ix = Math.round(def.centerIsland.x * s);
-  const iy = Math.round(def.centerIsland.y * s);
-  const basinR = Math.round(455 * s);
+  // 3. River Canal (Either custom diagonal waterPolys or vertical canal + circular lake basin)
+  if (def.waterPolys && def.waterPolys.length > 0) {
+    // Deep shoreline ambient shadow under diagonal river polygons
+    for (const poly of def.waterPolys) {
+      ctx.save();
+      ctx.beginPath();
+      for (let i = 0; i < poly.length; i++) {
+        const px = Math.round(poly[i][0] * s);
+        const py = Math.round(poly[i][1] * s);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.lineWidth = 18;
+      ctx.strokeStyle = "rgba(10, 30, 34, 0.48)";
+      ctx.stroke();
+      ctx.restore();
+      fillTiledPoly(ctx, IMGS.tileKoiWater, poly, s, tPx);
+    }
+  } else {
+    const rx1 = Math.round(def.riverX1 * s);
+    const rw = Math.round((def.riverX2 - def.riverX1) * s);
+    const ix = Math.round(def.centerIsland.x * s);
+    const iy = Math.round(def.centerIsland.y * s);
+    const basinR = Math.round((def.centerBasinR ?? 455) * s);
 
-  // Deep shoreline ambient shadow around canal & circular lake
-  ctx.save();
-  ctx.fillStyle = "rgba(10, 30, 34, 0.52)";
-  ctx.fillRect(rx1 - 10, 0, rw + 20, ch);
-  ctx.beginPath();
-  ctx.arc(ix, iy, basinR + 12, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
+    ctx.save();
+    ctx.fillStyle = "rgba(10, 30, 34, 0.52)";
+    ctx.fillRect(rx1 - 10, 0, rw + 20, ch);
+    if (basinR > 0) {
+      ctx.beginPath();
+      ctx.arc(ix, iy, basinR + 12, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
 
-  // Fill river canal & circular basin with seamless turquoise koi water
-  fillTiledRect(ctx, IMGS.tileKoiWater, rx1, 0, rw, ch, tPx);
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(ix, iy, basinR, 0, Math.PI * 2);
-  ctx.clip();
-  fillTiledRect(ctx, IMGS.tileKoiWater, ix - basinR, iy - basinR, basinR * 2, basinR * 2, tPx);
-  // Subtle turquoise-teal radial glow in center basin
-  const basinGlow = ctx.createRadialGradient(ix, iy, basinR * 0.25, ix, iy, basinR);
-  basinGlow.addColorStop(0, "rgba(80, 235, 220, 0.16)");
-  basinGlow.addColorStop(1, "rgba(6, 46, 54, 0.28)");
-  ctx.fillStyle = basinGlow;
-  ctx.fillRect(ix - basinR, iy - basinR, basinR * 2, basinR * 2);
-  ctx.restore();
+    fillTiledRect(ctx, IMGS.tileKoiWater, rx1, 0, rw, ch, tPx);
+    if (basinR > 0) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(ix, iy, basinR, 0, Math.PI * 2);
+      ctx.clip();
+      fillTiledRect(ctx, IMGS.tileKoiWater, ix - basinR, iy - basinR, basinR * 2, basinR * 2, tPx);
+      const basinGlow = ctx.createRadialGradient(ix, iy, basinR * 0.25, ix, iy, basinR);
+      basinGlow.addColorStop(0, "rgba(80, 235, 220, 0.16)");
+      basinGlow.addColorStop(1, "rgba(6, 46, 54, 0.28)");
+      ctx.fillStyle = basinGlow;
+      ctx.fillRect(ix - basinR, iy - basinR, basinR * 2, basinR * 2);
+      ctx.restore();
+    }
+  }
 
-  // 4. Stamp Modular 9-Slice Lego Ground Pieces (Riverbank Cliffs, Medallions, Stairs, Bridge Decks & End-Caps)
-  const legoAssembly = getSakuraLegoAssembly();
+  // 4. Stamp Modular 9-Slice Lego Ground Pieces (Plaza, Rapids, Shrines, Cliffs, Trails, Bridge Decks, Rift Floor)
+  const legoAssembly = getLegoAssemblyForMap(mapId);
   for (const st of legoAssembly.groundStamps) {
     const img = IMGS[st.imgKey];
     if (!img || !img.complete || img.naturalWidth <= 0) continue;
@@ -292,7 +528,7 @@ export function getOrBakeTilemapCanvas(
     ctx.restore();
   }
 
-  // 6. Stamp Freely-Rotated (0-360°) Ground Decals for Hand-Painted Organic Variety
+  // 5. Stamp Freely-Rotated (0-360°) Ground Decals for Hand-Painted Organic Variety
   for (const d of def.decals) {
     const img = IMGS[d.assetKey];
     if (!img || !img.complete || img.naturalWidth <= 0) continue;
@@ -308,13 +544,13 @@ export function getOrBakeTilemapCanvas(
     ctx.restore();
   }
 
-  // Soft twilight atmospheric tint on Eastern Void half
-  const voidGrad = ctx.createLinearGradient(Math.round(def.riverX2 * s), 0, cw, 0);
+  // 6. Soft twilight atmospheric tint on Eastern Void half
+  const voidGrad = ctx.createLinearGradient(Math.round(def.voidStartX * s), 0, cw, 0);
   voidGrad.addColorStop(0, "rgba(32, 12, 54, 0.0)");
   voidGrad.addColorStop(0.35, "rgba(32, 12, 54, 0.14)");
   voidGrad.addColorStop(1, "rgba(22, 8, 42, 0.28)");
   ctx.fillStyle = voidGrad;
-  ctx.fillRect(Math.round(def.riverX2 * s), 0, cw - Math.round(def.riverX2 * s), ch);
+  ctx.fillRect(Math.round(def.voidStartX * s), 0, cw - Math.round(def.voidStartX * s), ch);
 
   const entry: CachedBake = { canvas, version: bakeVersionCounter++, complete: true };
   bakedCache.set(mapId, entry);

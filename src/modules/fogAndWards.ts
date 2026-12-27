@@ -1,3 +1,21 @@
+let _fogCutoutStamp: HTMLCanvasElement | null = null;
+function getFogCutoutStamp(): HTMLCanvasElement | null {
+  if (_fogCutoutStamp) return _fogCutoutStamp;
+  if (typeof document === "undefined") return null;
+  const c = document.createElement("canvas");
+  c.width = 128;
+  c.height = 128;
+  const gctx = c.getContext("2d");
+  if (!gctx) return null;
+  const grad = gctx.createRadialGradient(64, 64, 64 * 0.58, 64, 64, 64);
+  grad.addColorStop(0, "rgba(0,0,0,1)");
+  grad.addColorStop(1, "rgba(0,0,0,0)");
+  gctx.fillStyle = grad;
+  gctx.fillRect(0, 0, 128, 128);
+  _fogCutoutStamp = c;
+  return c;
+}
+
 export interface SpyWardUnit {
   id: number;
   team: "ally" | "enemy";
@@ -391,13 +409,10 @@ export function renderFogOfWarOverlay(
     const fx = screenX * sx;
     const fy = screenY * sy;
     const fr = Math.max(4, screenR * sx);
-    const grad = fctx.createRadialGradient(fx, fy, fr * 0.58, fx, fy, fr);
-    grad.addColorStop(0, "rgba(0,0,0,1)");
-    grad.addColorStop(1, "rgba(0,0,0,0)");
-    fctx.fillStyle = grad;
-    fctx.beginPath();
-    fctx.arc(fx, fy, fr, 0, Math.PI * 2);
-    fctx.fill();
+    const stamp = getFogCutoutStamp();
+    if (stamp) {
+      fctx.drawImage(stamp, fx - fr, fy - fr, fr * 2, fr * 2);
+    }
   }
   fctx.restore();
 

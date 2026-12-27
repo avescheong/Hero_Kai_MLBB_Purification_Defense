@@ -623,10 +623,12 @@ export function createSimTick(deps: SimTickDeps) {
           a.atkCd = (a as any).isRanged ? 1.15 : 1.0;
           if ((a as any).isRanged) {
             const dx = tgt.ref.x - a.x, dy = tgt.ref.y - a.y, d = Math.hypot(dx, dy) || 1;
-            stA.projectiles.push({
-              x: a.x, y: a.y - 8, vx: (dx / d) * 520, vy: (dy / d) * 520,
-              r: 6, dmg: a.atk, color: "#fde047", life: 0.65, fromAlly: true, fromMinion: true
-            });
+            if (stA.projectiles.length < 250) {
+              stA.projectiles.push({
+                x: a.x, y: a.y - 8, vx: (dx / d) * 520, vy: (dy / d) * 520,
+                r: 6, dmg: 0, color: "#fde047", life: 0.65, team: "ally", fromAlly: true, fromMinion: true, cosmetic: true, hitIds: new Set()
+              });
+            }
             damageTarget(tgt, a.atk, false);
           } else {
             damageTarget(tgt, a.atk, false);
@@ -692,7 +694,7 @@ export function createSimTick(deps: SimTickDeps) {
           e.atkCd = eRanged ? 1.2 : 1.05;
           if (eRanged) {
             const dx = target.x - e.x, dy = target.y - e.y, d = Math.hypot(dx, dy) || 1;
-            deps.getState()!.projectiles.push({
+            if (deps.getState()!.projectiles.length < 250) deps.getState()!.projectiles.push({
               x: e.x, y: e.y - 8, vx: (dx / d) * 480, vy: (dy / d) * 480,
               r: 6, dmg: 0, color: "#c084fc", life: 0.65, fromRival: true, cosmetic: true
             });
@@ -817,9 +819,9 @@ export function createSimTick(deps: SimTickDeps) {
         const hits = getEnemyTargetsInRange(p.x, p.y, p.r + 48);
         for (const h of hits) {
           const id = h.ref.id ?? h.ref;
-          if (p.hitIds.has(id)) continue;
+          if (p.cosmetic || (p.hitIds && p.hitIds.has(id))) continue;
           if (h.dist <= p.r + (h.ref.r || 36)) {
-            p.hitIds.add(id);
+            if (p.hitIds) p.hitIds.add(id);
             if (p.slow && typeof h.ref.slowTimer === "number") h.ref.slowTimer = Math.max(h.ref.slowTimer, p.slow);
             damageTarget(h, p.dmg, Boolean(p.fromKai), p.skillSlot || "skill");
             if (p.baseKnockback > 0 && (h.type === "rival" || h.type === "enemy") && h.ref.hp > 0) {
@@ -1043,7 +1045,7 @@ export function createSimTick(deps: SimTickDeps) {
     for (let i = deps.getState()!.shockwaves.length - 1; i >= 0; i--) {
       const sw = deps.getState()!.shockwaves[i];
       sw.life -= dt;
-      sw.r = sw.maxR * (1 - sw.life / sw.maxLife);
+      sw.r = Math.max(0.5, sw.maxR * (1 - Math.max(0, sw.life) / Math.max(0.01, sw.maxLife || 0.01)));
       if (sw.life <= 0) deps.getState()!.shockwaves.splice(i, 1);
     }
     for (let i = deps.getState()!.particles.length - 1; i >= 0; i--) {

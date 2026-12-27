@@ -29,7 +29,7 @@ window.KaiMLBB.ENGINE = (function () {
   const COMBAT = window.KaiMLBB.COMBAT!;
   const SQUAD = window.KaiMLBB.SQUAD!;
 
-  let selectedMapId = "royal_causeway";
+  let selectedMapId = "royal_causeway_modular";
   let WORLD: WorldDef = (MAPS && MAPS.royal_causeway) || window.KaiMLBB.DATA!.WORLD;
   let userSetZoom = false;
   function getDefaultViewportZoom() {
@@ -110,7 +110,13 @@ window.KaiMLBB.ENGINE = (function () {
     size: 2.5 + (i % 3) * 1.4
   }));
 
-  function selectMap(mapId: string) {
+  const LEGACY_MAP_ALIAS: Record<string, string> = {
+    royal_causeway: "royal_causeway_modular",
+    sanctuary_valley: "sanctuary_valley_modular",
+    sakura_lotus_shrine: "sakura_shrine_modular",
+  };
+  function selectMap(rawMapId: string) {
+    const mapId = LEGACY_MAP_ALIAS[rawMapId] || rawMapId;
     if (!MAPS || !MAPS[mapId]) return;
     selectedMapId = mapId;
     WORLD = MAPS[mapId];
@@ -588,10 +594,12 @@ window.KaiMLBB.ENGINE = (function () {
   function spawnParticles(x: number, y: number, color: string, count: number) {
     const cap = calmMode ? Math.ceil(count * 0.4) : count;
     for (let i = 0; i < cap; i++) {
-      if (S.particles.length >= MAX_PARTICLES) S.particles.shift();
+      if (S.particles.length >= MAX_PARTICLES) {
+        if (window.KaiMLBB.ANTI_HANG) window.KaiMLBB.ANTI_HANG.perf.cappedParticlesTotal++;
+        break;
+      }
       const ang = Math.random() * Math.PI * 2;
       const spd = 45 + Math.random() * 145;
-      if (S.particles.length >= 400) { S.particles.shift(); if (window.KaiMLBB.ANTI_HANG) window.KaiMLBB.ANTI_HANG.perf.cappedParticlesTotal++; }
       S.particles.push({
         x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
         r: 2.5 + Math.random() * 3.5, color,
@@ -1542,7 +1550,7 @@ window.KaiMLBB.ENGINE = (function () {
       btn.addEventListener("click", () => {
         selectedMatchMode = m.id;
         if (m.id === "3v5_vanguard" || m.id === "4v5_sanctuary" || m.id === "2v7_swarm" || m.id === "4v7_omega") {
-          selectMap("sanctuary_valley");
+          selectMap("sanctuary_valley_modular");
           renderMapPicker();
         }
         renderModePicker();
@@ -1948,13 +1956,30 @@ window.KaiMLBB.ENGINE = (function () {
     if (pb && pb.isActive()) pb.resize(canvas.clientWidth, canvas.clientHeight, dpr);
   }
 
+  let _consecutiveLoopErrors = 0;
   function loop(ts: number) {
-    const rawDt = Math.max(0, (ts - lastTs) / 1000);
-    const dt = Math.min(0.05, rawDt);
-    lastTs = ts;
-    update(dt, rawDt);
-    render();
-    rafId = requestAnimationFrame(loop);
+    try {
+      const safeTs = Number.isFinite(ts) ? ts : performance.now();
+      const rawDt = Math.max(0, Math.min(0.25, (safeTs - lastTs) / 1000));
+      const dt = Math.min(0.05, rawDt);
+      lastTs = safeTs;
+      update(dt, rawDt);
+      render();
+      _consecutiveLoopErrors = 0;
+    } catch (err) {
+      _consecutiveLoopErrors++;
+      if (_consecutiveLoopErrors <= 3) {
+        console.error("[KaiMLBB] Loop frame error recovered:", err);
+      }
+      if (_consecutiveLoopErrors >= 2) {
+        const pb = getBridge();
+        if (pb && pb.isActive()) {
+          try { pb.destroy(); } catch (_) {}
+        }
+      }
+    } finally {
+      rafId = requestAnimationFrame(loop);
+    }
   }
 
   let _engineInitialized = false;

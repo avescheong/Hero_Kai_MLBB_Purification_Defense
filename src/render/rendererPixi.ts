@@ -10,6 +10,7 @@ export interface PixiDrawSpriteItem {
   w: number;
   h: number;
   flipX?: boolean;
+  rot?: number;
   alpha?: number;
   tint?: number;
   additive?: boolean;
@@ -406,7 +407,7 @@ export class PixiSceneBridge {
   }
 
   drawSprite(item: PixiDrawSpriteItem, cam: CameraBounds, frameTex?: Texture): boolean {
-    if (!this.spriteLayer || !frameTex) return false;
+    if (!this.spriteLayer || !frameTex || !Number.isFinite(item.x) || !Number.isFinite(item.y) || !(item.w > 0) || !(item.h > 0)) return false;
     if (!isInCamera(item.x, item.y, cam, Math.max(160, Math.max(item.w, item.h)))) {
       this.lastCulledCount++;
       return true;
@@ -423,6 +424,7 @@ export class PixiSceneBridge {
     spr.width = item.w;
     spr.height = item.h;
     spr.scale.x = (item.flipX ? -1 : 1) * Math.abs(spr.scale.x);
+    spr.rotation = item.rot ?? 0;
     spr.alpha = item.alpha ?? 1;
     spr.tint = item.tint ?? 0xffffff;
     spr.blendMode = item.additive ? "add" : "normal";
@@ -476,7 +478,15 @@ export class PixiSceneBridge {
       this.glowPool[i].visible = false;
     }
     if (this.app && this.active) {
-      this.app.render();
+      try {
+        this.app.render();
+      } catch (err) {
+        console.warn("[PixiBridge] WebGL render error; falling back to Canvas 2D:", err);
+        this.active = false;
+        if (window.KaiMLBB && window.KaiMLBB.ANTI_HANG) {
+          window.KaiMLBB.ANTI_HANG.perf.pixiActive = false;
+        }
+      }
     }
   }
 

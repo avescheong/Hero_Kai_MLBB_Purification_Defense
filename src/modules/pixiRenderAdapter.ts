@@ -125,7 +125,8 @@ export function tryDrawGpuSprite(
   dh: number,
   flipX: boolean,
   alpha: number,
-  cam: CameraBounds
+  cam: CameraBounds,
+  rot = 0
 ): boolean {
   if (!img) return false;
   const bridge = getBridge();
@@ -136,7 +137,7 @@ export function tryDrawGpuSprite(
   if (!frames || frames.length === 0) return false;
   const idx = Math.max(0, Math.min(frames.length - 1, Math.floor(row) * 4 + Math.floor(col)));
   return bridge.drawSprite(
-    { key, col, row, x: dx, y: dy, w: dw, h: dh, flipX, alpha },
+    { key, col, row, x: dx, y: dy, w: dw, h: dh, flipX, rot, alpha },
     cam,
     frames[idx]
   );

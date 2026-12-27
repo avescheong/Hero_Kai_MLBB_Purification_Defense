@@ -167,13 +167,23 @@ window.KaiMLBB.AUDIO = (function () {
       gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
       osc.connect(gain);
       gain.connect(ctx.destination);
-      osc.onended = () => {
+      let cleaned = false;
+      const releaseVoice = () => {
+        if (cleaned) return;
+        cleaned = true;
         activeVoices = Math.max(0, activeVoices - 1);
         try { osc.disconnect(); gain.disconnect(); } catch (_) {}
       };
+      const safetyTimer = setTimeout(releaseVoice, Math.ceil((dur + 0.15) * 1000));
+      osc.onended = () => { clearTimeout(safetyTimer); releaseVoice(); };
       osc.start(now);
       activeVoices++;
-      osc.stop(now + dur + 0.03);
+      try {
+        osc.stop(now + dur + 0.03);
+      } catch (_) {
+        clearTimeout(safetyTimer);
+        releaseVoice();
+      }
     } catch (_) {}
   }
 

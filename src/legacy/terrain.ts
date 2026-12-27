@@ -166,7 +166,12 @@ window.KaiMLBB.TERRAIN = (function () {
   };
 
   function setActiveMap(mapId: string) {
-    const resolvedId = mapId === "sakura_shrine_modular" ? "sakura_lotus_shrine" : mapId;
+    const MODULAR_BASE_MAP: Record<string, string> = {
+      sakura_shrine_modular: "sakura_lotus_shrine",
+      royal_causeway_modular: "royal_causeway",
+      sanctuary_valley_modular: "sanctuary_valley",
+    };
+    const resolvedId = MODULAR_BASE_MAP[mapId] || mapId;
     activeMapId = TERRAIN_PROFILES[resolvedId] ? mapId : "royal_causeway";
     active = TERRAIN_PROFILES[resolvedId] || TERRAIN_PROFILES.royal_causeway;
   }

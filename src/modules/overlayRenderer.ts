@@ -101,13 +101,13 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
     ctx.restore();
   }
 
-  function drawSpriteCell(img: HTMLImageElement | undefined, col: number, row: number, dx: number, dy: number, dw: number, dh: number, flipX = false, alpha = 1, insetPx = 0) {
+  function drawSpriteCell(img: HTMLImageElement | undefined, col: number, row: number, dx: number, dy: number, dw: number, dh: number, flipX = false, alpha = 1, insetPx = 0, rot = 0) {
     const ctx = deps.getCtx(); if (!ctx) return false;
     if (!img || !img.complete || img.naturalWidth === 0) return false;
     const isLocalOrigin = dx === 0 && dy === 0;
     if (!isLocalOrigin) {
       if (!inView(dx, dy, Math.max(160, Math.max(dw, dh)))) return true;
-      if (pixiGpuFrameActive && tryDrawGpuSprite(img, col, row, dx, dy, dw, dh, flipX, alpha, activeCamBounds)) {
+      if (pixiGpuFrameActive && tryDrawGpuSprite(img, col, row, dx, dy, dw, dh, flipX, alpha, activeCamBounds, rot)) {
         return true;
       }
     }
@@ -115,6 +115,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.translate(dx, dy);
+    if (rot) ctx.rotate(rot);
     if (flipX) ctx.scale(-1, 1);
     ctx.drawImage(img, col * cw + insetPx, row * ch + insetPx, cw - insetPx * 2, ch - insetPx * 2, -dw / 2, -dh / 2, dw, dh);
     ctx.restore();
@@ -330,7 +331,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
       ctx.save();
       ctx.globalAlpha = Math.max(0, sw.life / sw.maxLife);
       ctx.strokeStyle = sw.color; ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(sw.x, sw.y, Math.max(0.5, Number.isFinite(sw.r) ? sw.r : 0.5), 0, Math.PI * 2); ctx.stroke();
       ctx.restore();
     });
     if (deps.getAim().active && !deps.getAim().canceled) {
@@ -743,7 +744,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
     }
 
     (deps.getState()!.parallelRivals || [deps.getState()!.rival2, deps.getState()!.rival3]).forEach((rv2) => {
-      if (!rv2 || rv2.respawnTimer > 0) return;
+      if (!rv2 || rv2.respawnTimer > 0 || !inView(rv2.x, rv2.y, 180)) return;
       drawList.push({ y: rv2.y, fn: () => {
         if (rv2.stunTimer > 0) drawStunStars(rv2.x, rv2.y);
         const rv2Img = IMGS[rv2.imgKey];
@@ -1003,42 +1004,36 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
     // Z=4.9: Bespoke Elemental Boss & Terrain VFX (CUSTOM_26_Elemental_Boss_VFX_4x4.webp)
     if (IMGS.elemVfx && IMGS.elemVfx.complete && IMGS.elemVfx.naturalWidth > 0) {
       deps.getState()!.elemBursts.forEach((vb: any) => {
-        const prog = 1 - Math.max(0, vb.life) / vb.maxLife;
+        const maxL = Math.max(0.01, vb.maxLife || 0.01);
+        const prog = 1 - Math.max(0, vb.life) / maxL;
         const frame = vb.colOverride !== undefined ? vb.colOverride : Math.min(3, Math.floor(prog * 4));
-        const alpha = Math.min(1, (vb.life / vb.maxLife) * 1.45);
-        ctx.save();
-        ctx.translate(vb.x, vb.y);
-        if (vb.rot) ctx.rotate(vb.rot);
-        drawSpriteCell(IMGS.elemVfx, frame, vb.row, 0, 0, vb.size, vb.size, false, alpha);
-        ctx.restore();
+        const alpha = Math.min(1, Math.max(0, (vb.life / maxL) * 1.45));
+        const sz = Math.min(vb.size || 64, 340);
+        drawSpriteCell(IMGS.elemVfx, frame, vb.row, vb.x, vb.y, sz, sz, false, alpha, 0, vb.rot || 0);
       });
     }
 
     // Z=4.9: Bespoke Animated Bug King Void VFX (CUSTOM_20_BugKing_Void_VFX_4x4.webp, zero shadowBlur!)
     if (IMGS.voidVfx && IMGS.voidVfx.complete && IMGS.voidVfx.naturalWidth > 0) {
       deps.getState()!.voidBursts.forEach((vb: any) => {
-        const prog = 1 - Math.max(0, vb.life) / vb.maxLife;
+        const maxL = Math.max(0.01, vb.maxLife || 0.01);
+        const prog = 1 - Math.max(0, vb.life) / maxL;
         const frame = vb.colOverride !== undefined ? vb.colOverride : Math.min(3, Math.floor(prog * 4));
-        const alpha = Math.min(1, (vb.life / vb.maxLife) * 1.45);
-        ctx.save();
-        ctx.translate(vb.x, vb.y);
-        if (vb.rot) ctx.rotate(vb.rot);
-        drawSpriteCell(IMGS.voidVfx, frame, vb.row, 0, 0, vb.size, vb.size, false, alpha);
-        ctx.restore();
+        const alpha = Math.min(1, Math.max(0, (vb.life / maxL) * 1.45));
+        const sz = Math.min(vb.size || 64, 340);
+        drawSpriteCell(IMGS.voidVfx, frame, vb.row, vb.x, vb.y, sz, sz, false, alpha, 0, vb.rot || 0);
       });
     }
 
     // Z=4.9: Bespoke Animated Skill VFX Bursts (CUSTOM_06_Purification_VFX_Z7_4x4.webp, zero shadowBlur!)
     if (IMGS.vfx && IMGS.vfx.complete && IMGS.vfx.naturalWidth > 0) {
       deps.getState()!.vfxBursts.forEach((vb: any) => {
-        const prog = 1 - Math.max(0, vb.life) / vb.maxLife;
+        const maxL = Math.max(0.01, vb.maxLife || 0.01);
+        const prog = 1 - Math.max(0, vb.life) / maxL;
         const frame = vb.colOverride !== undefined ? vb.colOverride : Math.min(3, Math.floor(prog * 4));
-        const alpha = Math.min(1, (vb.life / vb.maxLife) * 1.45);
-        ctx.save();
-        ctx.translate(vb.x, vb.y);
-        if (vb.rot) ctx.rotate(vb.rot);
-        drawSpriteCell(IMGS.vfx, frame, vb.row, 0, 0, vb.size, vb.size, false, alpha);
-        ctx.restore();
+        const alpha = Math.min(1, Math.max(0, (vb.life / maxL) * 1.45));
+        const sz = Math.min(vb.size || 64, 340);
+        drawSpriteCell(IMGS.vfx, frame, vb.row, vb.x, vb.y, sz, sz, false, alpha, 0, vb.rot || 0);
       });
     }
 
@@ -1178,7 +1173,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         if (!inView(p.x, p.y, p.r + 12)) continue;
         ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
         if (p.color !== lastCol) { ctx.fillStyle = p.color; lastCol = p.color; }
-        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(0.5, Number.isFinite(p.r) ? p.r : 0.5), 0, Math.PI * 2); ctx.fill();
       }
       ctx.restore();
     }

@@ -1,4 +1,6 @@
 import { getSakuraLegoAssembly } from "./sakuraLegoBlueprint";
+import { getRoyalCausewayLegoAssembly } from "./royalCausewayLegoBlueprint";
+import { getSanctuaryValleyLegoAssembly } from "./sanctuaryValleyLegoBlueprint";
 export type PropKind =
   | "bridge"
   | "lamp"
@@ -36,7 +38,16 @@ export type PropKind =
   | "lego_wall_void_corner"
   | "lego_ridge_mossy"
   | "lego_ridge_void"
-  | "lego_island_sunken_ring";
+  | "lego_island_sunken_ring"
+  | "lego_fountain_wall_w"
+  | "lego_balustrade_h"
+  | "lego_balustrade_diag"
+  | "lego_hedge_trim_h"
+  | "lego_brazier_gold_pillar"
+  | "lego_void_gatehouse_e"
+  | "lego_void_rampart_diag"
+  | "lego_void_bastion_tower"
+  | "lego_void_tree_canopy";
 
 export interface PropDef {
   imgKey: string;
@@ -350,6 +361,16 @@ export const PROP_CATALOG: Record<PropKind, PropDef> = {
   lego_ridge_mossy:          { imgKey: "legoRidgeMossy",        w: 280, h: 244, anchorY: 172, solid: true,  colliderR: 64, vaultable: false, shadowRx: 106, shadowRy: 36 },
   lego_ridge_void:           { imgKey: "legoRidgeVoid",         w: 280, h: 266, anchorY: 184, solid: true,  colliderR: 64, vaultable: false, shadowRx: 106, shadowRy: 38 },
   lego_island_sunken_ring:   { imgKey: "legoIslandSunkenRing",  w: 440, h: 416, anchorY: 224, solid: false, colliderR: 0,  vaultable: false, shadowRx: 190, shadowRy: 64 },
+  // v7.6.0 Royal Causeway & Sanctuary Valley Shared Modular Lego Kit
+  lego_fountain_wall_w:      { imgKey: "legoFountainWallW",     w: 390, h: 400, anchorY: 200, solid: true,  colliderR: 88, vaultable: false, shadowRx: 155, shadowRy: 58, glowColor: "rgba(96, 225, 255, 0.24)", glowR: 165 },
+  lego_balustrade_h:         { imgKey: "legoBalustradeH",       w: 290, h: 84,  anchorY: 44,  solid: true,  colliderR: 32, vaultable: true,  shadowRx: 120, shadowRy: 16 },
+  lego_balustrade_diag:      { imgKey: "legoBalustradeDiag",    w: 240, h: 260, anchorY: 132, solid: true,  colliderR: 48, vaultable: true,  shadowRx: 94,  shadowRy: 32 },
+  lego_hedge_trim_h:         { imgKey: "legoHedgeTrimH",        w: 248, h: 90,  anchorY: 48,  solid: true,  colliderR: 28, vaultable: true,  shadowRx: 108, shadowRy: 18 },
+  lego_brazier_gold_pillar:  { imgKey: "legoBrazierGoldPillar", w: 108, h: 146, anchorY: 88,  solid: true,  colliderR: 24, vaultable: true,  shadowRx: 42,  shadowRy: 16, glowColor: "rgba(255, 198, 72, 0.30)", glowR: 92 },
+  lego_void_gatehouse_e:     { imgKey: "legoVoidGatehouseE",    w: 370, h: 410, anchorY: 205, solid: true,  colliderR: 92, vaultable: false, shadowRx: 148, shadowRy: 58, glowColor: "rgba(168, 85, 247, 0.28)", glowR: 175 },
+  lego_void_rampart_diag:    { imgKey: "legoVoidRampartDiag",   w: 256, h: 272, anchorY: 138, solid: true,  colliderR: 54, vaultable: false, shadowRx: 102, shadowRy: 34 },
+  lego_void_bastion_tower:   { imgKey: "legoVoidBastionTower",  w: 136, h: 206, anchorY: 132, solid: true,  colliderR: 36, vaultable: false, shadowRx: 54,  shadowRy: 22, glowColor: "rgba(168, 85, 247, 0.30)", glowR: 105 },
+  lego_void_tree_canopy:     { imgKey: "legoVoidTreeCanopy",    w: 232, h: 224, anchorY: 82,  solid: true,  colliderR: 36, vaultable: false, shadowRx: 78,  shadowRy: 28 },
 };
 
 /* === DATA-DRIVEN MODULAR MAP BLUEPRINTS (Easy to author new maps via JSON!) === */
@@ -516,6 +537,8 @@ export const MAP_PROP_LAYOUTS: Record<string, PlacedProp[]> = {
     { id: "sl_crystal_4", kind: "crystal_cluster", x: 3180, y: 1420, scale: 0.92 },
   ],
   sakura_shrine_modular: getSakuraLegoAssembly().props,
+  royal_causeway_modular: getRoyalCausewayLegoAssembly().props,
+  sanctuary_valley_modular: getSanctuaryValleyLegoAssembly().props,
 };
 
 export function getActiveMapProps(mapId: string): PlacedProp[] {
@@ -675,7 +698,7 @@ export function pushMapPropsToDrawList(
           ctx.translate(p.x, p.y - def.anchorY * sc);
           if (p.flipX) ctx.scale(-1, 1);
           // Subtle living sway for trees and bushes
-          if (p.kind === "bush" || p.kind === "tree" || p.kind === "sakura_tree" || p.kind === "sakura_tree_b" || p.kind === "pine_tree" || p.kind === "bamboo_grove" || p.kind === "banner") {
+          if (p.kind === "bush" || p.kind === "tree" || p.kind === "sakura_tree" || p.kind === "sakura_tree_b" || p.kind === "pine_tree" || p.kind === "bamboo_grove" || p.kind === "lego_void_tree_canopy" || p.kind === "banner") {
             const sway = Math.sin(time * (p.kind === "bush" ? 2.4 : 1.5) + i * 1.3) * (p.kind === "bush" ? 0.024 : 0.012);
             ctx.rotate(sway);
           }

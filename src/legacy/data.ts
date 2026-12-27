@@ -29,7 +29,6 @@ window.KaiMLBB = window.KaiMLBB || {};
 
 window.KaiMLBB.DATA = {
   ASSETS: {
-    backdrop: "assets/webp/CUSTOM_13_Royal_Causeway_Arena_21x9.webp",
     shopPavilion: "assets/webp/CUSTOM_10_Botanical_Atelier_Pavilion.webp",
     allyTower: "assets/webp/CUSTOM_11_Sanctuary_Lotus_Tower.webp",
     enemyTower: "assets/webp/CUSTOM_12_Obsidian_Rift_Spire.webp",
@@ -86,10 +85,6 @@ window.KaiMLBB.DATA = {
     sunpetalArcher: "assets/webp/CUSTOM_30_Sunpetal_Archer_4x4.webp",
     portraitIronwood: "assets/webp/PORTRAIT_08_IronwoodTank_Ult.webp",
     portraitSunpetal: "assets/webp/PORTRAIT_09_SunpetalArcher_Ult.webp",
-    valleyTL: "assets/webp/MAP_VALLEY_TL_2560x1440.webp",
-    valleyTR: "assets/webp/MAP_VALLEY_TR_2560x1440.webp",
-    valleyBL: "assets/webp/MAP_VALLEY_BL_2560x1440.webp",
-    valleyBR: "assets/webp/MAP_VALLEY_BR_2560x1440.webp",
     elemVfx: "assets/webp/CUSTOM_26_Elemental_Boss_VFX_4x4.webp",
     mapProps: "assets/webp/CUSTOM_27_Map_Interactive_Props_4x4.webp",
     venomKing: "assets/webp/CUSTOM_31_Venom_Stag_King_4x4.webp",
@@ -98,7 +93,6 @@ window.KaiMLBB.DATA = {
     portraitStorm: "assets/webp/PORTRAIT_11_StormKing_Ult.webp",
     valleyProps: "assets/webp/CUSTOM_33_Sanctuary_Valley_Props_4x4.webp",
     extraSummons: "assets/webp/CUSTOM_34_Extra_Monster_Summons_4x4.webp",
-    sakuraBackdrop: "assets/webp/MAP_SAKURA_SHRINE_2560x1440.webp",
     tileGrassMeadow: "assets/webp/TILE_GRASS_MEADOW.webp",
     tileStoneRoad: "assets/webp/TILE_STONE_ROAD.webp",
     tileVoidGround: "assets/webp/TILE_VOID_GROUND.webp",
@@ -135,178 +129,108 @@ window.KaiMLBB.DATA = {
     legoBankVoid: "assets/webp/LEGO_BANK_VOID.webp",
     legoRidgeVoid: "assets/webp/LEGO_RIDGE_VOID.webp",
     legoMedallionVoidRune: "assets/webp/LEGO_MEDALLION_VOID_RUNE.webp",
-    legoIslandSunkenRing: "assets/webp/LEGO_ISLAND_SUNKEN_RING.webp"
+    legoIslandSunkenRing: "assets/webp/LEGO_ISLAND_SUNKEN_RING.webp",
+    // v7.6.0 Shared Royal Causeway & Sanctuary Valley 9-Slice Lego Kit (16 pieces)
+    legoFountainWallW: "assets/webp/LEGO_FOUNTAIN_WALL_W.webp",
+    legoPlazaMarbleCurved: "assets/webp/LEGO_PLAZA_MARBLE_CURVED.webp",
+    legoBalustradeH: "assets/webp/LEGO_BALUSTRADE_H.webp",
+    legoBalustradeDiag: "assets/webp/LEGO_BALUSTRADE_DIAG.webp",
+    legoHedgeTrimH: "assets/webp/LEGO_HEDGE_TRIM_H.webp",
+    legoBrazierGoldPillar: "assets/webp/LEGO_BRAZIER_GOLD_PILLAR.webp",
+    legoRapidsWaterfall: "assets/webp/LEGO_RAPIDS_WATERFALL.webp",
+    legoShrineRuneRing: "assets/webp/LEGO_SHRINE_RUNE_RING.webp",
+    legoIslandPoolCenter: "assets/webp/LEGO_ISLAND_POOL_CENTER.webp",
+    legoDirtTrailPatch: "assets/webp/LEGO_DIRT_TRAIL_PATCH.webp",
+    legoJunglePadStone: "assets/webp/LEGO_JUNGLE_PAD_STONE.webp",
+    legoVoidGatehouseE: "assets/webp/LEGO_VOID_GATEHOUSE_E.webp",
+    legoVoidRampartDiag: "assets/webp/LEGO_VOID_RAMPART_DIAG.webp",
+    legoVoidBastionTower: "assets/webp/LEGO_VOID_BASTION_TOWER.webp",
+    legoVoidRiftFloor: "assets/webp/LEGO_VOID_RIFT_FLOOR.webp",
+    legoVoidTreeCanopy: "assets/webp/LEGO_VOID_TREE_CANOPY.webp"
   },
 
   /* Multi-Map Arena Definitions (Map 1: 1-Lane Causeway 3840x1646, Map 2: 2-Lane Valley 5120x2880 2x2 Tiled!) */
   MAPS: {
-    royal_causeway: {
-      id: "royal_causeway",
+    royal_causeway_modular: {
+      id: "royal_causeway_modular",
+      useTilemap: true,
       W: 3840,
       H: 1646,
       LANE_Y: 840,
       lanes: [840],
       defaultZoom: 1.0,
       tiles: null,
-      label: { en: "Royal Causeway · 1-Lane", zh: "皇家大道 · 單路對決" },
-      minimapLabel: { en: "ROYAL CAUSEWAY · BASE ATELIER", zh: "皇家大道 · 基地法寶閣" },
+      label: { en: "Royal Causeway · Modular", zh: "皇家大道 · 模組化地圖" },
+      minimapLabel: { en: "ROYAL CAUSEWAY · 0-BG MODULAR", zh: "皇家大道 · 零底圖模組戰場" },
+      modularBadge: { en: "0-BG TILEMAP", zh: "零底圖" },
       HEART: { x: 360, y: 840, r: 74, maxHp: 7200 },
       RIFT: { x: 3500, y: 840, r: 76, maxHp: 7200 },
       SHOP_ZONE: { x: 910, y: 445, r: 240 },
       COLOSSUS_PIT: { x: 1920, y: 345, r: 115 },
       RELIC_BOSS_PIT: { x: 1920, y: 1355, r: 108 },
       ALLIED_TOWERS: [
-        { id: "ally_inner", lane: 0, requires: "ally_outer", x: 1220, y: 840, r: 46, maxHp: 5200 },
-        { id: "ally_outer", lane: 0, requires: null, x: 1660, y: 840, r: 46, maxHp: 4200 }
+        { id: "mrc_ally_inner", lane: 0, requires: "mrc_ally_outer", x: 1220, y: 840, r: 46, maxHp: 5200 },
+        { id: "mrc_ally_outer", lane: 0, requires: null, x: 1660, y: 840, r: 46, maxHp: 4200 }
       ],
       ENEMY_TOWERS: [
-        { id: "enemy_outer", lane: 0, requires: null, x: 2320, y: 840, r: 46, maxHp: 4200 },
-        { id: "enemy_inner", lane: 0, requires: "enemy_outer", x: 2820, y: 840, r: 46, maxHp: 5200 }
+        { id: "mrc_enemy_outer", lane: 0, requires: null, x: 2320, y: 840, r: 46, maxHp: 4200 },
+        { id: "mrc_enemy_inner", lane: 0, requires: "mrc_enemy_outer", x: 2820, y: 840, r: 46, maxHp: 5200 }
       ],
       BUSHES: [
         { x: 1620, y: 635, r: 74 },
         { x: 1620, y: 1045, r: 74 },
         { x: 1980, y: 635, r: 74 },
-        { x: 1980, y: 1045, r: 74 },
-        { x: 2360, y: 635, r: 74 },
-        { x: 2360, y: 1045, r: 74 }
+        { x: 1980, y: 1045, r: 74 }
       ],
       NEUTRAL_CAMPS: [
-        { id: "dew_crab", row: 0, x: 1940, y: 1235, maxHp: 520, atk: 18, spd: 82, shards: 55, xp: 65, buff: "speed", dropCol: 0, name: { en: "Golden Dew Crab", zh: "金露水晶蟹" } },
-        { id: "moss_golem", row: 1, x: 1360, y: 385, maxHp: 820, atk: 28, spd: 64, shards: 70, xp: 90, buff: "vitality", dropCol: 1, name: { en: "Jade Moss Golem", zh: "翡翠青苔巨像" } },
-        { id: "mana_deer", row: 2, x: 1360, y: 1285, maxHp: 680, atk: 22, spd: 96, shards: 65, xp: 80, buff: "mana", dropCol: 2, name: { en: "Sapphire Spirit Deer", zh: "藍晶靈鹿" } },
-        { id: "chest_beetle", row: 3, x: 2480, y: 1265, maxHp: 740, atk: 16, spd: 104, shards: 110, xp: 115, buff: "jackpot", dropCol: 0, name: { en: "Treasure Chest Beetle", zh: "秘寶金甲蟲" } }
-      ],
-      SECRET_SHRINES: [
-        { id: "secret_chest", row: 0, x: 660, y: 1365, maxHp: 560, shards: 110, xp: 120, reward: "power", name: { en: "Hidden Lotus Chest", zh: "秘境金蓮寶箱" } },
-        { id: "secret_altar", row: 1, x: 1940, y: 190, maxHp: 880, shards: 135, xp: 160, reward: "crown", name: { en: "Ancient Heart-Tree Altar", zh: "古心樹秘密祭壇" } },
-        { id: "secret_vault", row: 2, x: 3040, y: 1365, maxHp: 960, shards: 165, xp: 190, reward: "vault", name: { en: "Sunken Obsidian Vault", zh: "沉沒黑曜秘庫" } }
+        { id: "mrc_crab", row: 0, x: 1600, y: 455, maxHp: 520, atk: 18, spd: 82, shards: 55, xp: 65, buff: "speed", dropCol: 0, name: { en: "Crystal Dew Crab", zh: "水晶露蟹" } },
+        { id: "mrc_golem", row: 1, x: 1260, y: 1245, maxHp: 820, atk: 26, spd: 64, shards: 70, xp: 85, buff: "vitality", dropCol: 1, name: { en: "Mossy Stone Golem", zh: "青苔石像" } },
+        { id: "mrc_deer", row: 2, x: 1690, y: 1365, maxHp: 640, atk: 22, spd: 96, shards: 65, xp: 78, buff: "mana", dropCol: 2, name: { en: "Forest Spirit Deer", zh: "森林靈鹿" } },
+        { id: "mrc_beetle", row: 3, x: 2200, y: 1255, maxHp: 720, atk: 18, spd: 104, shards: 105, xp: 110, buff: "jackpot", dropCol: 0, name: { en: "Gold Chest Beetle", zh: "黃金秘寶甲蟲" } }
       ]
     },
-    sanctuary_valley: {
-      id: "sanctuary_valley",
+    sanctuary_valley_modular: {
+      id: "sanctuary_valley_modular",
+      useTilemap: true,
       W: 5120,
       H: 2880,
       LANE_Y: 1440,
       lanes: [760, 2120],
       defaultZoom: 0.85,
-      tiles: [
-        { key: "valleyTL", x: 0, y: 0, w: 2560, h: 1440 },
-        { key: "valleyTR", x: 2560, y: 0, w: 2560, h: 1440 },
-        { key: "valleyBL", x: 0, y: 1440, w: 2560, h: 1440 },
-        { key: "valleyBR", x: 2560, y: 1440, w: 2560, h: 1440 }
-      ],
-      label: { en: "Sanctuary Valley · 2-Lane 5K", zh: "聖殿雙谷 · 雙路 5K" },
-      minimapLabel: { en: "SANCTUARY VALLEY · 2-LANE", zh: "聖殿雙谷 · 雙路戰場" },
+      tiles: null,
+      label: { en: "Sanctuary Valley · Modular", zh: "聖殿雙谷 · 模組化地圖" },
+      minimapLabel: { en: "SANCTUARY VALLEY · 0-BG MODULAR", zh: "聖殿雙谷 · 零底圖模組戰場" },
+      modularBadge: { en: "0-BG TILEMAP", zh: "零底圖" },
       HEART: { x: 460, y: 1440, r: 78, maxHp: 8400 },
       RIFT: { x: 4660, y: 1440, r: 80, maxHp: 8400 },
       SHOP_ZONE: { x: 860, y: 1090, r: 250 },
       COLOSSUS_PIT: { x: 2560, y: 1440, r: 135 },
       RELIC_BOSS_PIT: { x: 2560, y: 2180, r: 116 },
       ALLIED_TOWERS: [
-        { id: "ally_n_inner", lane: 0, requires: "ally_n_outer", x: 1520, y: 760, r: 46, maxHp: 5200 },
-        { id: "ally_n_outer", lane: 0, requires: null, x: 2120, y: 760, r: 46, maxHp: 4200 },
-        { id: "ally_s_inner", lane: 1, requires: "ally_s_outer", x: 1520, y: 2120, r: 46, maxHp: 5200 },
-        { id: "ally_s_outer", lane: 1, requires: null, x: 2120, y: 2120, r: 46, maxHp: 4200 }
+        { id: "msv_ally_n_inner", lane: 0, requires: "msv_ally_n_outer", x: 1520, y: 760, r: 46, maxHp: 5200 },
+        { id: "msv_ally_n_outer", lane: 0, requires: null, x: 2120, y: 760, r: 46, maxHp: 4200 },
+        { id: "msv_ally_s_inner", lane: 1, requires: "msv_ally_s_outer", x: 1520, y: 2120, r: 46, maxHp: 5200 },
+        { id: "msv_ally_s_outer", lane: 1, requires: null, x: 2120, y: 2120, r: 46, maxHp: 4200 }
       ],
       ENEMY_TOWERS: [
-        { id: "enemy_n_outer", lane: 0, requires: null, x: 3000, y: 760, r: 46, maxHp: 4200 },
-        { id: "enemy_n_inner", lane: 0, requires: "enemy_n_outer", x: 3600, y: 760, r: 46, maxHp: 5200 },
-        { id: "enemy_s_outer", lane: 1, requires: null, x: 3000, y: 2120, r: 46, maxHp: 4200 },
-        { id: "enemy_s_inner", lane: 1, requires: "enemy_s_outer", x: 3600, y: 2120, r: 46, maxHp: 5200 }
+        { id: "msv_enemy_n_outer", lane: 0, requires: null, x: 3000, y: 760, r: 46, maxHp: 4200 },
+        { id: "msv_enemy_n_inner", lane: 0, requires: "msv_enemy_n_outer", x: 3600, y: 760, r: 46, maxHp: 5200 },
+        { id: "msv_enemy_s_outer", lane: 1, requires: null, x: 3000, y: 2120, r: 46, maxHp: 4200 },
+        { id: "msv_enemy_s_inner", lane: 1, requires: "msv_enemy_s_outer", x: 3600, y: 2120, r: 46, maxHp: 5200 }
       ],
       BUSHES: [
-        { x: 1850, y: 540, r: 76 },
-        { x: 2560, y: 520, r: 76 },
-        { x: 3270, y: 540, r: 76 },
-        { x: 1850, y: 2340, r: 76 },
-        { x: 2560, y: 2360, r: 76 },
-        { x: 3270, y: 2340, r: 76 },
-        { x: 2050, y: 1220, r: 74 },
-        { x: 2050, y: 1660, r: 74 },
-        { x: 3070, y: 1220, r: 74 },
-        { x: 3070, y: 1660, r: 74 }
+        { x: 1860, y: 980, r: 78 },
+        { x: 1860, y: 1900, r: 78 },
+        { x: 3260, y: 980, r: 78 },
+        { x: 3260, y: 1900, r: 78 }
       ],
       NEUTRAL_CAMPS: [
-        { id: "v_crab_n", row: 0, x: 1640, y: 1220, maxHp: 560, atk: 19, spd: 82, shards: 60, xp: 70, buff: "speed", dropCol: 0, name: { en: "Golden Dew Crab", zh: "金露水晶蟹" } },
-        { id: "v_deer_s", row: 2, x: 1640, y: 1660, maxHp: 720, atk: 22, spd: 96, shards: 70, xp: 85, buff: "mana", dropCol: 2, name: { en: "Sapphire Spirit Deer", zh: "藍晶靈鹿" } },
-        { id: "v_golem_n", row: 1, x: 2050, y: 350, maxHp: 880, atk: 28, spd: 64, shards: 75, xp: 95, buff: "vitality", dropCol: 1, name: { en: "Jade Moss Golem", zh: "翡翠青苔巨像" } },
-        { id: "v_beetle_s", row: 3, x: 2050, y: 2530, maxHp: 780, atk: 18, spd: 104, shards: 115, xp: 120, buff: "jackpot", dropCol: 0, name: { en: "Treasure Chest Beetle", zh: "秘寶金甲蟲" } },
-        { id: "v_golem_e", row: 1, x: 3280, y: 1220, maxHp: 900, atk: 30, spd: 66, shards: 80, xp: 100, buff: "vitality", dropCol: 1, name: { en: "Amber Moss Golem", zh: "琥珀青苔巨像" } },
-        { id: "v_crab_e", row: 0, x: 3280, y: 1660, maxHp: 620, atk: 20, spd: 86, shards: 65, xp: 75, buff: "speed", dropCol: 0, name: { en: "River Dew Crab", zh: "河谷水晶蟹" } }
-      ],
-      SECRET_SHRINES: [
-        { id: "v_chest_w", row: 0, x: 960, y: 2500, maxHp: 580, shards: 120, xp: 125, reward: "power", name: { en: "Southwest Lotus Chest", zh: "西南金蓮寶箱" } },
-        { id: "v_altar_n", row: 1, x: 2560, y: 240, maxHp: 920, shards: 145, xp: 170, reward: "crown", name: { en: "North Rapids Altar", zh: "北急流秘密祭壇" } },
-        { id: "v_vault_s", row: 2, x: 2560, y: 2640, maxHp: 960, shards: 160, xp: 185, reward: "vault", name: { en: "South Falls Vault", zh: "南瀑布秘庫" } },
-        { id: "v_chest_e", row: 0, x: 4180, y: 360, maxHp: 880, shards: 175, xp: 200, reward: "power", name: { en: "Obsidian Ridge Chest", zh: "黑曜嶺寶箱" } }
-      ]
-    },
-    sakura_lotus_shrine: {
-      id: "sakura_lotus_shrine",
-      W: 3840,
-      H: 2160,
-      LANE_Y: 1080,
-      lanes: [360, 1080, 1800],
-      defaultZoom: 0.90,
-      tiles: [
-        { key: "sakuraBackdrop", x: 0, y: 0, w: 3840, h: 2160 }
-      ],
-      label: { en: "Sakura Lotus Shrine · AI Adv.", zh: "櫻蓮古社 · AI 優勢試煉" },
-      minimapLabel: { en: "SAKURA LOTUS SHRINE · AI ADVANTAGE", zh: "櫻蓮古社 · AI 優勢戰場" },
-      aiAdvantage: {
-        enabled: true,
-        hpMult: 1.18,
-        atkMult: 1.15,
-        spdMult: 1.12,
-        xpMult: 1.20,
-        waveCadenceMult: 0.85,
-        enemyWardCdMult: 0.70,
-        maxEnemyWards: 3,
-        playerVisionMult: 0.88,
-        badge: { en: "AI ADVANTAGE", zh: "AI 優勢" }
-      },
-      HEART: { x: 420, y: 1080, r: 76, maxHp: 7400 },
-      RIFT: { x: 3420, y: 1080, r: 80, maxHp: 8800 },
-      SHOP_ZONE: { x: 480, y: 520, r: 245 },
-      COLOSSUS_PIT: { x: 1920, y: 1080, r: 128 },
-      RELIC_BOSS_PIT: { x: 1920, y: 1520, r: 112 },
-      ALLIED_TOWERS: [
-        { id: "sl_ally_mid_inner", lane: 1, requires: "sl_ally_mid_outer", x: 1020, y: 1080, r: 46, maxHp: 5000 },
-        { id: "sl_ally_mid_outer", lane: 1, requires: null, x: 1460, y: 1080, r: 46, maxHp: 4000 },
-        { id: "sl_ally_top", lane: 0, requires: null, x: 1380, y: 360, r: 44, maxHp: 4000 },
-        { id: "sl_ally_bot", lane: 2, requires: null, x: 1380, y: 1800, r: 44, maxHp: 4000 }
-      ],
-      ENEMY_TOWERS: [
-        { id: "sl_enemy_mid_vanguard", lane: 1, requires: null, x: 2380, y: 1080, r: 46, maxHp: 4800 },
-        { id: "sl_enemy_mid_inner", lane: 1, requires: "sl_enemy_mid_vanguard", x: 2860, y: 1080, r: 48, maxHp: 5800 },
-        { id: "sl_enemy_top_outer", lane: 0, requires: null, x: 2440, y: 360, r: 46, maxHp: 4800 },
-        { id: "sl_enemy_bot_outer", lane: 2, requires: null, x: 2440, y: 1800, r: 46, maxHp: 4800 },
-        { id: "sl_enemy_citadel_guard", lane: 1, requires: "sl_enemy_mid_inner", x: 3140, y: 1080, r: 48, maxHp: 6200 }
-      ],
-      BUSHES: [
-        { x: 1480, y: 690, r: 74 },
-        { x: 1480, y: 1470, r: 74 },
-        { x: 2320, y: 690, r: 76 },
-        { x: 2320, y: 1470, r: 76 },
-        { x: 1640, y: 230, r: 72 },
-        { x: 2220, y: 230, r: 72 },
-        { x: 1640, y: 1930, r: 72 },
-        { x: 2220, y: 1930, r: 72 }
-      ],
-      NEUTRAL_CAMPS: [
-        { id: "sl_crab_n", row: 0, x: 1340, y: 740, maxHp: 580, atk: 20, spd: 84, shards: 60, xp: 70, buff: "speed", dropCol: 0, name: { en: "Sakura Dew Crab", zh: "櫻露水晶蟹" } },
-        { id: "sl_deer_s", row: 2, x: 1340, y: 1420, maxHp: 720, atk: 24, spd: 98, shards: 70, xp: 85, buff: "mana", dropCol: 2, name: { en: "Lotus Spirit Deer", zh: "蓮華靈鹿" } },
-        { id: "sl_golem_nw", row: 1, x: 1120, y: 480, maxHp: 900, atk: 30, spd: 66, shards: 75, xp: 95, buff: "vitality", dropCol: 1, name: { en: "Shrine Moss Golem", zh: "古社青苔巨像" } },
-        { id: "sl_beetle_sw", row: 3, x: 1120, y: 1680, maxHp: 800, atk: 20, spd: 106, shards: 115, xp: 120, buff: "jackpot", dropCol: 0, name: { en: "Lantern Chest Beetle", zh: "燈籠秘寶甲蟲" } },
-        { id: "sl_golem_e", row: 1, x: 2660, y: 680, maxHp: 980, atk: 34, spd: 70, shards: 85, xp: 105, buff: "vitality", dropCol: 1, name: { en: "Void Shrine Golem", zh: "虛空古社巨像" } },
-        { id: "sl_crab_e", row: 0, x: 2660, y: 1480, maxHp: 680, atk: 24, spd: 90, shards: 70, xp: 80, buff: "speed", dropCol: 0, name: { en: "Twilight Koi Crab", zh: "暮色錦鯉蟹" } }
-      ],
-      SECRET_SHRINES: [
-        { id: "sl_chest_w", row: 0, x: 760, y: 1840, maxHp: 600, shards: 120, xp: 125, reward: "power", name: { en: "Sakura Courtyard Chest", zh: "櫻庭金蓮寶箱" } },
-        { id: "sl_altar_n", row: 1, x: 1920, y: 150, maxHp: 960, shards: 150, xp: 175, reward: "crown", name: { en: "North Koi Canal Altar", zh: "北錦鯉渠秘壇" } },
-        { id: "sl_vault_s", row: 2, x: 1920, y: 2010, maxHp: 1020, shards: 170, xp: 195, reward: "vault", name: { en: "South Lotus Basin Vault", zh: "南蓮池黑曜秘庫" } },
-        { id: "sl_chest_e", row: 0, x: 3080, y: 420, maxHp: 960, shards: 185, xp: 210, reward: "power", name: { en: "Void Citadel Relic Cache", zh: "虛空聖殿秘寶匣" } }
+        { id: "msv_crab_n", row: 0, x: 2060, y: 320, maxHp: 560, atk: 20, spd: 86, shards: 60, xp: 70, buff: "speed", dropCol: 0, name: { en: "Valley Dew Crab", zh: "山谷露蟹" } },
+        { id: "msv_golem_nw", row: 1, x: 1680, y: 1140, maxHp: 880, atk: 28, spd: 66, shards: 75, xp: 90, buff: "vitality", dropCol: 1, name: { en: "Sanctuary Golem", zh: "聖殿石像" } },
+        { id: "msv_deer_sw", row: 2, x: 1680, y: 1740, maxHp: 680, atk: 24, spd: 98, shards: 70, xp: 85, buff: "mana", dropCol: 2, name: { en: "Valley Spirit Deer", zh: "幽谷靈鹿" } },
+        { id: "msv_beetle_s", row: 3, x: 2060, y: 2560, maxHp: 760, atk: 20, spd: 106, shards: 115, xp: 120, buff: "jackpot", dropCol: 0, name: { en: "Golden Valley Beetle", zh: "黃金幽谷甲蟲" } },
+        { id: "msv_golem_ne", row: 1, x: 3360, y: 1140, maxHp: 940, atk: 32, spd: 68, shards: 80, xp: 98, buff: "vitality", dropCol: 1, name: { en: "Obsidian Guard Golem", zh: "黑曜守衛石像" } },
+        { id: "msv_deer_se", row: 2, x: 3360, y: 1740, maxHp: 740, atk: 26, spd: 100, shards: 75, xp: 90, buff: "mana", dropCol: 2, name: { en: "Twilight Spirit Stag", zh: "暮光靈鹿" } }
       ]
     },
     sakura_shrine_modular: {

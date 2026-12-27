@@ -216,7 +216,8 @@ window.KaiMLBB.BANNERS = (function () {
 
   function showBossIntroBanner(variantKey: string, ctx: any) {
     if (!ctx.PARALLEL_KINGS || !ctx.PARALLEL_KINGS[variantKey]) return;
-    bossBannerQueue.push(variantKey);
+    if (bossBannerQueue.length >= 2) bossBannerQueue.shift();
+  bossBannerQueue.push(variantKey);
     if (!bossBannerActive) flushBossIntroBanner(ctx);
   }
 

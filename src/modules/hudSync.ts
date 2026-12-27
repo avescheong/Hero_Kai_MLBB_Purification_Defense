@@ -334,9 +334,13 @@ export function createHudSync(deps: HudSyncDeps) {
       else { setHudClass(id, "active", false); }
     });
 
+    const eHeroesAll = (deps.getState()!.enemyHeroes && deps.getState()!.enemyHeroes.length) ? deps.getState()!.enemyHeroes : [deps.getState()!.rival];
+    const isSquadStrip = eHeroesAll.length >= 4;
     const wrap = getEl("boss-bar-wrap");
-    const colossus = deps.getState()!.enemies.find((e) => e.isColossus && Math.hypot(e.x - k.x, e.y - k.y) < 390);
-    if (colossus && wrap) {
+    const colossus = !isSquadStrip ? deps.getState()!.enemies.find((e) => e.isColossus && Math.hypot(e.x - k.x, e.y - k.y) < 390) : null;
+    if (isSquadStrip) {
+      if (wrap) setHudClass("boss-bar-wrap", "active", false);
+    } else if (colossus && wrap) {
       setHudClass("boss-bar-wrap", "active", true);
       setHudText("boss-bar-name", t("colossusName"));
       setHudText("boss-bar-hp", `${Math.ceil(colossus.hp)}/${Math.ceil(colossus.maxHp)}`);
@@ -354,8 +358,9 @@ export function createHudSync(deps: HudSyncDeps) {
       setHudClass("boss-bar-wrap", "active", false);
     }
 
-    const wrap2 = document.getElementById("boss2-bar-wrap");
+    const wrap2 = getEl("boss2-bar-wrap");
     if (wrap2) {
+      if (isSquadStrip) { setHudClass("boss2-bar-wrap", "active", false); } else
       if (deps.getState()!.rival2 && deps.getState()!.rival2.respawnTimer <= 0) {
         const pk = PARALLEL_KINGS[deps.getState()!.rival2.variantKey];
         wrap2.classList.add("active");
@@ -371,8 +376,9 @@ export function createHudSync(deps: HudSyncDeps) {
         wrap2.classList.remove("active");
       }
     }
-    const wrap3 = document.getElementById("boss3-bar-wrap");
+    const wrap3 = getEl("boss3-bar-wrap");
     if (wrap3) {
+      if (isSquadStrip) { setHudClass("boss3-bar-wrap", "active", false); } else
       if (deps.getState()!.rival3 && deps.getState()!.rival3.respawnTimer <= 0) {
         const pk3 = PARALLEL_KINGS[deps.getState()!.rival3.variantKey];
         wrap3.classList.add("active");
@@ -388,23 +394,45 @@ export function createHudSync(deps: HudSyncDeps) {
         wrap3.classList.remove("active");
       }
     }
-    const eHeroesAll = (deps.getState()!.enemyHeroes && deps.getState()!.enemyHeroes.length) ? deps.getState()!.enemyHeroes : [deps.getState()!.rival];
-    const isSquadStrip = eHeroesAll.length >= 4;
     const stripEl = getEl("enemy-squad-strip");
     if (stripEl) {
       stripEl.hidden = !isSquadStrip;
       stripEl.classList.toggle("is-7boss", eHeroesAll.length >= 6);
       if (isSquadStrip) {
-        const html = eHeroesAll.map((rv: any) => {
-          const vk = rv.variantKey || "void";
-          const pKey = (BANNERS && BANNERS.BOSS_PORTRAIT_MAP && BANNERS.BOSS_PORTRAIT_MAP[vk]) || "portraitVoid";
-          const col = rv.color || "#ec4899";
-          const rawPct = rv.respawnTimer > 0 ? 0 : Math.max(0, Math.min(100, Math.round((rv.hp / Math.max(1, rv.maxHp)) * 100)));
+        if (stripEl.children.length !== eHeroesAll.length) {
+          stripEl.innerHTML = eHeroesAll.map((rv: any) => {
+            const vk = rv.variantKey || "void";
+            const pKey = (BANNERS && BANNERS.BOSS_PORTRAIT_MAP && BANNERS.BOSS_PORTRAIT_MAP[vk]) || "portraitVoid";
+            const col = rv.color || "#ec4899";
+            const imgUrl = ASSETS[pKey] || ASSETS.portraitVoid || "";
+            return `<div class="squad-chip" style="border-color:${col}"><div class="squad-chip-portrait" style="background-image:url('${imgUrl}')"></div><div class="squad-chip-meta"><span class="sq-lvl">L1</span><span class="sq-pct">100%</span></div><div class="squad-chip-bar"><div class="squad-chip-fill" style="width:100%;background:${col}"></div></div><span class="squad-ko-tag" hidden></span></div>`;
+          }).join("");
+        }
+        for (let idx = 0; idx < eHeroesAll.length; idx++) {
+          const rv: any = eHeroesAll[idx];
+          const chip = stripEl.children[idx] as HTMLElement | undefined;
+          if (!chip) continue;
+          const isKo = rv.respawnTimer > 0;
+          chip.classList.toggle("is-ko", isKo);
+          const rawPct = isKo ? 0 : Math.max(0, Math.min(100, Math.round((rv.hp / Math.max(1, rv.maxHp)) * 100)));
           const pct = rawPct === 0 || rawPct === 100 ? rawPct : Math.round(rawPct / 4) * 4;
-          const koHtml = rv.respawnTimer > 0 ? `<span class="squad-ko-tag">${Math.ceil(rv.respawnTimer)}s</span>` : "";
-          return `<div class="squad-chip${rv.respawnTimer > 0 ? " is-ko" : ""}" style="border-color:${col}"><div class="squad-chip-portrait" style="background-image:url('${ASSETS[pKey]}')"></div><div class="squad-chip-meta"><span>L${rv.level}</span><span>${pct}%</span></div><div class="squad-chip-bar"><div class="squad-chip-fill" style="width:${pct}%;background:${col}"></div></div>${koHtml}</div>`;
-        }).join("");
-        if (_hudCache._squadHtml !== html) { _hudCache._squadHtml = html; stripEl.innerHTML = html; }
+          const lvlEl = chip.querySelector(".sq-lvl");
+          const pctEl = chip.querySelector(".sq-pct");
+          const fillEl = chip.querySelector(".squad-chip-fill") as HTMLElement | null;
+          const koEl = chip.querySelector(".squad-ko-tag") as HTMLElement | null;
+          const lvlTxt = `L${rv.level}`;
+          const pctTxt = `${pct}%`;
+          if (lvlEl && lvlEl.textContent !== lvlTxt) lvlEl.textContent = lvlTxt;
+          if (pctEl && pctEl.textContent !== pctTxt) pctEl.textContent = pctTxt;
+          if (fillEl && fillEl.style.width !== pctTxt) fillEl.style.width = pctTxt;
+          if (koEl) {
+            koEl.hidden = !isKo;
+            if (isKo) {
+              const koTxt = `${Math.ceil(rv.respawnTimer)}s`;
+              if (koEl.textContent !== koTxt) koEl.textContent = koTxt;
+            }
+          }
+        }
       }
     }
 
@@ -471,11 +499,7 @@ export function createHudSync(deps: HudSyncDeps) {
       shell.classList.toggle("hud-boss-2", b2On && !b3On);
       shell.classList.toggle("hud-boss-3", b3On);
     }
-    if (isSquadStrip) {
-      if (wrap) wrap.classList.remove("active");
-      if (wrap2) wrap2.classList.remove("active");
-      if (wrap3) wrap3.classList.remove("active");
-    }
+
     const tBadge = document.getElementById("terrain-badge");
     if (tBadge && TERRAIN) {
       let label = "";
@@ -496,7 +520,7 @@ export function createHudSync(deps: HudSyncDeps) {
       }
       if (label) {
         tBadge.hidden = false;
-        tBadge.className = `terrain-badge ${cls}`;
+        if (_hudCache._tBadgeCls !== cls) { _hudCache._tBadgeCls = cls; tBadge.className = `terrain-badge ${cls}`; }
         setHudText("terrain-badge", label);
       } else {
         tBadge.hidden = true;
