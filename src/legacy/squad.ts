@@ -78,6 +78,7 @@ window.KaiMLBB.SQUAD = (function () {
       hitAnimT: 0,
       recallTimer: 0,
       respawnTimer: 0,
+      deaths: 0,
       retreating: false,
       slowTimer: 0,
       inBush: false,

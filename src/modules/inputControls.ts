@@ -1,5 +1,17 @@
 import type { GameState, LangCode, WorldDef } from "./engineTypes";
-import { iconBgPos } from "./hudHelpers";
+import { escapeHtml, iconBgPos } from "./hudHelpers";
+import {
+  KEYBIND_GROUPS,
+  formatKeyCode,
+  getActionLabel,
+  isValidBindCode,
+  rebindAction,
+  resetKeybinds,
+  resolveActionForEventCode,
+  saveKeybinds,
+  type KeybindAction,
+  type KeybindMap,
+} from "./keybinds";
 
 export interface InputControlsDeps {
   getState: () => GameState | null;
@@ -17,7 +29,23 @@ export interface InputControlsDeps {
   setActiveShopTab: (tab: string) => void;
   getJoyFloating: () => boolean;
   setJoyFloating: (v: boolean) => void;
+  getKeybinds: () => KeybindMap;
+  setKeybinds: (kb: KeybindMap) => void;
+  syncKeybindUi: () => void;
+  getAiHpPct: () => number;
+  setAiHpPct: (pct: number) => void;
+  syncAiHpUi: () => void;
+  getSelectedStatusSkillId: () => string;
+  STATUS_SKILLS: any[];
+  toggleFullscreen: () => void;
+  isListeningInvKey: () => boolean;
+  isHudInvEditMode: () => boolean;
+  toggleHudInvEditMode: () => void;
+  exitHudInvEditMode: () => void;
+  bindInventoryControls: () => void;
+  setOpenKeybindsRef: (fn: (returnTo: "pause" | "start" | "shop") => void) => void;
   setRenderSkillsGuideRef: (fn: () => void) => void;
+  setRenderKeybindsRef: (fn: () => void) => void;
   resetLastTs: () => void;
   SKILL_GUIDE: any[];
   showAnnouncer: (text: string) => void;
@@ -167,8 +195,12 @@ export function createInputControls(deps: InputControlsDeps) {
     document.getElementById("btn-attack")!.addEventListener("pointerdown", () => { AUDIO.arm(); castBasicAttack(); });
     document.getElementById("btn-spell")!.addEventListener("pointerdown", () => { AUDIO.arm(); castSkill("spell", 0, 0); });
     document.getElementById("btn-regen")!.addEventListener("pointerdown", () => { AUDIO.arm(); castSkill("regen", 0, 0); });
-    document.getElementById("btn-recall")!.addEventListener("pointerdown", () => { AUDIO.arm(); castSkill("recall", 0, 0); });
+    document.getElementById("btn-recall")!.addEventListener("pointerdown", () => { AUDIO.arm(); castSkill("status_hex", 0, 0); });
     document.getElementById("btn-overdrive")!.addEventListener("click", () => { AUDIO.arm(); triggerOverdrive(); });
+    document.getElementById("btn-fullscreen-quick")?.addEventListener("click", () => deps.toggleFullscreen());
+    document.getElementById("btn-fullscreen-pause")?.addEventListener("click", () => deps.toggleFullscreen());
+    document.getElementById("btn-hud-inv-keys")?.addEventListener("click", () => deps.toggleHudInvEditMode());
+    deps.bindInventoryControls();
     document.querySelectorAll<HTMLElement>("#orient-row .seg-btn").forEach(b => {
       b.addEventListener("click", () => applyOrientationMode(b.dataset.orient || "auto"));
     });
@@ -259,18 +291,208 @@ export function createInputControls(deps: InputControlsDeps) {
     document.getElementById("btn-track-quick")?.addEventListener("click", cycleTrack);
     document.getElementById("btn-track-pause")?.addEventListener("click", cycleTrack);
     document.getElementById("btn-pause")!.addEventListener("click", openPauseDialog);
+
+    // AI Enemy HP sliders (70%–200%) & preset buttons on Start and Pause menus
+    (["start-ai-hp-slider", "pause-ai-hp-slider"]).forEach((id) => {
+      const slider = document.getElementById(id) as HTMLInputElement | null;
+      if (!slider) return;
+      const onChange = () => deps.setAiHpPct(Number(slider.value));
+      slider.addEventListener("input", onChange);
+      slider.addEventListener("change", onChange);
+    });
+    document.querySelectorAll<HTMLButtonElement>("[data-ai-hp]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const val = Number(btn.dataset.aiHp);
+        if (Number.isFinite(val)) deps.setAiHpPct(val);
+      });
+    });
+
+    // Keyboard Shortcut Settings dialog (#keybinds-dialog)
+    let listeningAction: KeybindAction | null = null;
+    let keybindsReturnTo: "pause" | "start" | "shop" | null = null;
+    let keybindsStatusText = "";
+    let keybindsStatusWarn = false;
+
+    const setKeybindsStatus = (msg: string, warn = false) => {
+      keybindsStatusText = msg;
+      keybindsStatusWarn = warn;
+      const stEl = document.getElementById("keybinds-status");
+      if (!stEl) return;
+      stEl.hidden = !msg;
+      stEl.classList.toggle("is-warn", warn);
+      stEl.textContent = msg;
+    };
+
+    const renderKeybindsDialog = () => {
+      const list = document.getElementById("keybinds-list");
+      if (!list) return;
+      const kb = deps.getKeybinds();
+      const l = deps.getLang();
+      list.innerHTML = KEYBIND_GROUPS.map((grp) => `
+        <div class="keybinds-group">
+          <div class="keybinds-group-title">${escapeHtml(grp.title[l] || grp.title.en)}</div>
+          <div class="keybinds-grid">
+            ${grp.actions.map((act) => {
+              const isListening = listeningAction === act.id;
+              const btnText = isListening ? t("keybindsPressKey") : formatKeyCode(kb[act.id], l);
+              const actLabel = act.label[l] || act.label.en;
+              return `<div class="keybind-row"><span class="keybind-label">${escapeHtml(actLabel)}</span><button type="button" class="keybind-btn${isListening ? " is-listening" : ""}" data-kb-action="${act.id}" aria-pressed="${String(isListening)}" aria-label="${escapeHtml(actLabel)}: ${escapeHtml(btnText)}">${escapeHtml(btnText)}</button></div>`;
+            }).join("")}
+          </div>
+        </div>
+      `).join("");
+      list.querySelectorAll<HTMLButtonElement>("[data-kb-action]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const actId = btn.dataset.kbAction as KeybindAction | undefined;
+          if (!actId) return;
+          if (listeningAction === actId) {
+            listeningAction = null;
+            setKeybindsStatus(t("keybindsCancelled"), false);
+          } else {
+            listeningAction = actId;
+            setKeybindsStatus(`${getActionLabel(actId, deps.getLang())} — ${t("keybindsPressKey")}`, true);
+          }
+          renderKeybindsDialog();
+        });
+      });
+      setKeybindsStatus(keybindsStatusText, keybindsStatusWarn);
+    };
+    deps.setRenderKeybindsRef(renderKeybindsDialog);
+
+    const openKeybindsDialog = (returnTo: "pause" | "start" | "shop") => {
+      const kbDlg = document.getElementById("keybinds-dialog") as HTMLDialogElement | null;
+      const srcId = returnTo === "pause" ? "pause-dialog" : (returnTo === "shop" ? "shop-dialog" : "start-dialog");
+      const srcDlg = document.getElementById(srcId) as HTMLDialogElement | null;
+      if (!kbDlg) return;
+      keybindsReturnTo = returnTo;
+      listeningAction = null;
+      setKeybindsStatus("", false);
+      renderKeybindsDialog();
+      // Open target before closing source so dialog[open] never drops to null mid-game
+      if (!kbDlg.open) {
+        kbDlg.showModal();
+        kbDlg.scrollTop = 0;
+      }
+      if (srcDlg && srcDlg.open) srcDlg.close();
+    };
+    deps.setOpenKeybindsRef(openKeybindsDialog);
+
+    const closeKeybindsDialog = () => {
+      const kbDlg = document.getElementById("keybinds-dialog") as HTMLDialogElement | null;
+      const ret = keybindsReturnTo;
+      listeningAction = null;
+      keybindsReturnTo = null;
+      setKeybindsStatus("", false);
+      if (ret) {
+        const retId = ret === "pause" ? "pause-dialog" : (ret === "shop" ? "shop-dialog" : "start-dialog");
+        const retDlg = document.getElementById(retId) as HTMLDialogElement | null;
+        // Open parent dialog before closing keybinds dialog to keep game paused cleanly
+        if (retDlg && !retDlg.open) {
+          if (ret === "shop") renderShopDialog();
+          retDlg.showModal();
+        }
+      }
+      if (kbDlg && kbDlg.open) kbDlg.close();
+      if (!ret) resumeIfNoModal();
+    };
+
+    document.getElementById("btn-keybinds-pause")?.addEventListener("click", () => openKeybindsDialog("pause"));
+    document.getElementById("btn-keybinds-start")?.addEventListener("click", () => openKeybindsDialog("start"));
+    document.getElementById("btn-close-keybinds")?.addEventListener("click", closeKeybindsDialog);
+    document.getElementById("btn-reset-keybinds")?.addEventListener("click", () => {
+      listeningAction = null;
+      const def = resetKeybinds();
+      deps.setKeybinds(def);
+      deps.syncKeybindUi();
+      setKeybindsStatus(t("keybindsResetDone"), false);
+      renderKeybindsDialog();
+    });
+    (document.getElementById("keybinds-dialog") as HTMLDialogElement | null)?.addEventListener("cancel", (ev) => {
+      ev.preventDefault();
+      if (listeningAction) {
+        listeningAction = null;
+        setKeybindsStatus(t("keybindsCancelled"), false);
+        renderKeybindsDialog();
+        return;
+      }
+      closeKeybindsDialog();
+    });
+
+    // Capture-phase listener so Escape cancels listening instead of closing #keybinds-dialog
+    window.addEventListener("keydown", (e) => {
+      if (!listeningAction) return;
+      const kbDlg = document.getElementById("keybinds-dialog") as HTMLDialogElement | null;
+      if (!kbDlg || !kbDlg.open) { listeningAction = null; return; }
+      if (e.isComposing || e.keyCode === 229) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.code === "Escape") {
+        listeningAction = null;
+        setKeybindsStatus(t("keybindsCancelled"), false);
+        renderKeybindsDialog();
+        return;
+      }
+      if (!isValidBindCode(e.code)) {
+        setKeybindsStatus(t("keybindsInvalid"), true);
+        return;
+      }
+      const targetAct = listeningAction;
+      const res = rebindAction(deps.getKeybinds(), targetAct, e.code);
+      deps.setKeybinds(res.map);
+      saveKeybinds(res.map);
+      deps.syncKeybindUi();
+      listeningAction = null;
+      const l = deps.getLang();
+      const keyLbl = formatKeyCode(e.code, l);
+      const actLbl = getActionLabel(targetAct, l);
+      if (res.swappedWith) {
+        const swapLbl = getActionLabel(res.swappedWith, l);
+        setKeybindsStatus(`${t("keybindsSaved")} ${actLbl} → ${keyLbl} (${t("keybindsSwapped")} ${swapLbl})`, true);
+      } else {
+        setKeybindsStatus(`${t("keybindsSaved")} ${actLbl} → ${keyLbl}`, false);
+      }
+      renderKeybindsDialog();
+    }, true);
+
     function renderSkillsGuide() {
       const list = document.getElementById("skills-guide-list");
       if (!list || !SKILL_GUIDE) return;
-      list.innerHTML = SKILL_GUIDE.map((item: any) => `
+      const kb = deps.getKeybinds();
+      const l = deps.getLang();
+      const boundKeySet: Record<string, string> = {
+        attack: kb.attack === "Digit7" ? `${formatKeyCode(kb.attack, l)} / SPC` : formatKeyCode(kb.attack, l),
+        s1: formatKeyCode(kb.s1, l),
+        s2: formatKeyCode(kb.s2, l),
+        ult: formatKeyCode(kb.ult, l),
+        recall: formatKeyCode(kb.recall, l),
+        regen: formatKeyCode(kb.regen, l),
+        spell: formatKeyCode(kb.spell, l),
+        overdrive: formatKeyCode(kb.overdrive, l),
+      };
+      list.innerHTML = SKILL_GUIDE.map((item: any) => {
+        const dispKey = boundKeySet[item.id] || item.key;
+        if (item.id === "recall" && deps.STATUS_SKILLS?.length) {
+          const activeSt = deps.STATUS_SKILLS.find((s: any) => s.id === deps.getSelectedStatusSkillId()) || deps.STATUS_SKILLS[0];
+          return `
         <div class="skill-guide-card">
           <div class="skill-guide-head">
-            <span class="skill-guide-title">${item.name[deps.getLang()] || item.name.en}</span>
-            <span class="skill-guide-meta">${item.key} · ${item.cost}</span>
+            <span class="skill-guide-title">${escapeHtml(activeSt.name[l] || activeSt.name.en)}</span>
+            <span class="skill-guide-meta">${escapeHtml(dispKey)} · 0 MP · ${activeSt.cd}s CD</span>
           </div>
-          <p class="skill-guide-desc">${item.desc[deps.getLang()] || item.desc.en}</p>
+          <p class="skill-guide-desc">${escapeHtml(activeSt.desc[l] || activeSt.desc.en)}</p>
         </div>
-      `).join("");
+      `;
+        }
+        return `
+        <div class="skill-guide-card">
+          <div class="skill-guide-head">
+            <span class="skill-guide-title">${item.name[l] || item.name.en}</span>
+            <span class="skill-guide-meta">${escapeHtml(dispKey)} · ${item.cost}</span>
+          </div>
+          <p class="skill-guide-desc">${item.desc[l] || item.desc.en}</p>
+        </div>
+      `;
+      }).join("");
     }
     deps.setRenderSkillsGuideRef(renderSkillsGuide);
     const resumeIfNoModal = () => {
@@ -281,7 +503,7 @@ export function createInputControls(deps: InputControlsDeps) {
         AUDIO.resume();
       }
     };
-    ["shop-dialog", "skills-dialog", "lore-dialog", "pause-dialog"].forEach(id => {
+    ["shop-dialog", "skills-dialog", "lore-dialog", "pause-dialog", "keybinds-dialog"].forEach(id => {
       document.getElementById(id)?.addEventListener("close", resumeIfNoModal);
     });
     document.getElementById("btn-skills-guide")?.addEventListener("click", () => {
@@ -305,7 +527,12 @@ export function createInputControls(deps: InputControlsDeps) {
         if (!entry) return;
         btn.addEventListener("mouseenter", () => {
           if (!canHoverFine()) return;
-          tipEl.textContent = `${entry.name[deps.getLang()] || entry.name.en} (${entry.cost}) — ${entry.desc[deps.getLang()] || entry.desc.en}`;
+          if (id === "recall" && deps.STATUS_SKILLS?.length) {
+            const activeSt = deps.STATUS_SKILLS.find((s: any) => s.id === deps.getSelectedStatusSkillId()) || deps.STATUS_SKILLS[0];
+            tipEl.textContent = `${activeSt.name[deps.getLang()] || activeSt.name.en} (0 MP · ${activeSt.cd}s CD) — ${activeSt.desc[deps.getLang()] || activeSt.desc.en}`;
+          } else {
+            tipEl.textContent = `${entry.name[deps.getLang()] || entry.name.en} (${entry.cost}) — ${entry.desc[deps.getLang()] || entry.desc.en}`;
+          }
           tipEl.hidden = false;
         });
         btn.addEventListener("mouseleave", () => { tipEl.hidden = true; });
@@ -358,13 +585,22 @@ export function createInputControls(deps: InputControlsDeps) {
 
     window.addEventListener("keydown", e => {
       if (e.isComposing || e.keyCode === 229) return;
+      if (deps.isListeningInvKey()) return;
+      const kbDlg = (document.getElementById("keybinds-dialog") as HTMLDialogElement | null);
+      if (kbDlg && kbDlg.open) return;
       const tag = document.activeElement && document.activeElement.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
       const shopDlg = (document.getElementById("shop-dialog") as HTMLDialogElement | null);
       const pauseDlg = (document.getElementById("pause-dialog") as HTMLDialogElement | null);
       const anyModalOpen = Boolean(document.querySelector("dialog[open]"));
+      const kb = deps.getKeybinds();
+      const action = resolveActionForEventCode(kb, e.code);
 
-      if (e.code === "Escape" || e.code === "KeyM") {
+      if (e.code === "Escape" && deps.isHudInvEditMode() && !anyModalOpen) {
+        deps.exitHudInvEditMode();
+        return;
+      }
+      if (e.code === "Escape" || action === "pause") {
         if (shopDlg && shopDlg.open) { closeShopDialog(); return; }
         const skillsDlg = (document.getElementById("skills-dialog") as HTMLDialogElement | null);
         if (skillsDlg && skillsDlg.open) { closeModalAndResume("skills-dialog"); return; }
@@ -374,7 +610,7 @@ export function createInputControls(deps: InputControlsDeps) {
         else if (pauseDlg && pauseDlg.open) resumeFromPause();
         return;
       }
-      if (e.code === "KeyB") {
+      if (action === "shop") {
         if (shopDlg && shopDlg.open) closeShopDialog();
         else if (!anyModalOpen) openShopDialog();
         return;
@@ -382,27 +618,29 @@ export function createInputControls(deps: InputControlsDeps) {
       if (anyModalOpen || !deps.getState() || !deps.getState()!.running || deps.getState()!.paused) return;
       AUDIO.arm();
       KEYS.add(e.code);
-      if (e.code === "Digit7" || e.code === "Numpad7" || e.code === "Space") { e.preventDefault(); castBasicAttack(); }
-      else if (e.code === "Digit1" || e.code === "Numpad1") castSkill("recall", 0, 0);
-      else if (e.code === "Digit2" || e.code === "Numpad2") castSkill("regen", 0, 0);
-      else if (e.code === "Digit3" || e.code === "Numpad3") castSkill("spell", 0, 0);
-      else if (e.code === "Digit8" || e.code === "Numpad8") castSkill("s1", 0, 0);
-      else if (e.code === "Digit9" || e.code === "Numpad9") castSkill("s2", 0, 0);
-      else if (e.code === "Digit0" || e.code === "Numpad0") castSkill("ult", 0, 0);
-      else if (e.code === "KeyQ") triggerOverdrive();
-      else if (e.code === "KeyX") toggleCameraZoom();
-      else if (e.code === "KeyZ") setPartnerStance("guard");
-      else if (e.code === "KeyC") setPartnerStance("push");
-      else if (e.code === "KeyV") setPartnerStance("hunt");
-      else if (e.code === "F9") {
+      if (e.code === "Space" || e.code === "Tab" || /^F([1-9]|1[0-2])$/.test(e.code) || e.code.startsWith("Arrow")) {
         e.preventDefault();
+      }
+      if (action === "attack") castBasicAttack();
+      else if (action === "recall") castSkill("status_hex", 0, 0);
+      else if (action === "regen") castSkill("regen", 0, 0);
+      else if (action === "spell") castSkill("spell", 0, 0);
+      else if (action === "s1") castSkill("s1", 0, 0);
+      else if (action === "s2") castSkill("s2", 0, 0);
+      else if (action === "ult") castSkill("ult", 0, 0);
+      else if (action === "overdrive") triggerOverdrive();
+      else if (action === "zoom") toggleCameraZoom();
+      else if (action === "stanceGuard") setPartnerStance("guard");
+      else if (action === "stancePush") setPartnerStance("push");
+      else if (action === "stanceHunt") setPartnerStance("hunt");
+      else if (action && /^inv[1-6]$/.test(action)) useInventorySlot(parseInt(action.slice(3), 10) - 1);
+      else if (action === null && e.code === "F9") {
         if (deps.getState()! && deps.getState()!.terrain) {
           deps.getState()!.terrain.debug = !deps.getState()!.terrain.debug;
           const dbgLbl = deps.getLang() === "zh" ? (deps.getState()!.terrain.debug ? "地形除錯 開啟" : "地形除錯 關閉") : (deps.getState()!.terrain.debug ? "Terrain Debug ON" : "Terrain Debug OFF");
           addPopup(deps.getState()!.kai.x, deps.getState()!.kai.y - 54, dbgLbl, "#38bdf8");
         }
       }
-      else if (/^F[1-6]$/.test(e.code)) { e.preventDefault(); useInventorySlot(parseInt(e.code.slice(1), 10) - 1); }
     });
     window.addEventListener("keyup", e => KEYS.delete(e.code));
     window.addEventListener("blur", clearInputs);

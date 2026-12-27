@@ -1,11 +1,13 @@
 import { escapeHtml } from "./hudHelpers";
 import type { GameState, LangCode, WorldDef } from "./engineTypes";
+import { formatKeyCode, type KeybindMap } from "./keybinds";
 
 export interface HudSyncDeps {
   getState: () => GameState | null;
   getLang: () => LangCode;
   getWorld: () => WorldDef;
   getSelectedMapId: () => string;
+  getKeybinds: () => KeybindMap;
   t: (key: string) => string;
   IMGS: Record<string, HTMLImageElement>;
   ASSETS: Record<string, string>;
@@ -217,7 +219,7 @@ export function createHudSync(deps: HudSyncDeps) {
     setHudWidth("bar-mp", `${Math.max(0, Math.round((k.mp / Math.max(1, k.maxMp)) * 1000) / 10)}%`);
     setHudWidth("bar-xp", `${k.level >= 15 ? 100 : Math.min(100, Math.round((k.xp / Math.max(1, k.nextXp)) * 1000) / 10)}%`);
     setHudWidth("bar-resonance", `${Math.round((k.overdriveTimer > 0 ? (k.overdriveTimer / 10) * 100 : k.resonance) * 10) / 10}%`);
-    setHudText("vital-hp-text", `${Math.ceil(k.hp)} · ${Math.floor(k.mp)}MP`);
+    setHudText("vital-hp-text", k.respawnTimer > 0 ? `${t("respawning")} ${Math.ceil(k.respawnTimer)}s` : `${Math.ceil(k.hp)} · ${Math.floor(k.mp)}MP`);
 
     // Show floating Enter Atelier FAB whenever Kai is inside Base Atelier zone
     const fab = getEl("btn-enter-atelier");
@@ -239,7 +241,10 @@ export function createHudSync(deps: HudSyncDeps) {
     const ready = k.resonance >= 100 && k.overdriveTimer <= 0;
     setHudClass("btn-overdrive", "ready", ready || k.overdriveTimer > 0);
     if (k.overdriveTimer > 0) setHudText("btn-overdrive", `${t("overdriveActive")} ${Math.ceil(k.overdriveTimer)}s`);
-    else if (ready) setHudText("btn-overdrive", t("overdriveReady"));
+    else if (ready) {
+      const ovKey = formatKeyCode(deps.getKeybinds().overdrive, deps.getLang());
+      setHudText("btn-overdrive", `${deps.getLang() === "zh" ? "綻放覺醒" : "BLOOM!"} (${ovKey})`);
+    }
     else setHudText("btn-overdrive", `${t("overdriveLabel")} ${Math.floor(k.resonance)}%`);
 
     [["s1", "cd-s1"], ["s2", "cd-s2"], ["ult", "cd-ult"], ["spell", "cd-spell"], ["regen", "cd-regen"], ["recall", "cd-recall"]].forEach(([key, id]) => {
@@ -339,11 +344,16 @@ export function createHudSync(deps: HudSyncDeps) {
         }).join("");
         if (_hudCache._pListHtml !== html) { _hudCache._pListHtml = html; pListEl.innerHTML = html; }
         const curStance = pList[0].stance || "guard";
-        [["guard", "btn-stance-guard", "stanceGuard"], ["push", "btn-stance-push", "stancePush"], ["hunt", "btn-stance-hunt", "stanceHunt"]].forEach(([st, id, key]) => {
+        const kb = deps.getKeybinds();
+        ([
+          ["guard", "btn-stance-guard", "stanceGuardName", kb.stanceGuard],
+          ["push", "btn-stance-push", "stancePushName", kb.stancePush],
+          ["hunt", "btn-stance-hunt", "stanceHuntName", kb.stanceHunt],
+        ] as [string, string, string, string][]).forEach(([st, id, nameKey, code]) => {
           const btn = getEl(id);
           if (btn) {
             btn.setAttribute("aria-pressed", String(curStance === st));
-            setHudText(id, t(key));
+            setHudText(id, `${t(nameKey)} (${formatKeyCode(code, deps.getLang())})`);
           }
         });
       }

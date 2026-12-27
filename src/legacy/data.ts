@@ -373,6 +373,27 @@ window.KaiMLBB.DATA = {
     { id: "master", multHp: 1.32, multAtk: 1.28, cdMult: 0.78, xpMult: 1.18, label: { en: "Master AI", zh: "大師 AI" } }
   ],
 
+  STATUS_SKILLS: [
+    {
+      id: "frost_slow", col: 2, row: 3, cd: 12, color: "#38bdf8",
+      tag: { en: "Slow", zh: "緩速" },
+      name: { en: "Frost Lotus Slow", zh: "極冰蓮華緩速" },
+      desc: { en: "265px frost pulse: Heavy Slow (4s) + 2× Chill & light damage (12s CD).", zh: "265px 冰蓮脈衝：強力緩速 4 秒 + 2 層寒氣與傷害（冷卻12秒）。" }
+    },
+    {
+      id: "venom_poison", col: 2, row: 0, cd: 12, color: "#84cc16",
+      tag: { en: "Poison", zh: "劇毒" },
+      name: { en: "Nightshade Poison", zh: "龍葵毒孢雲" },
+      desc: { en: "265px spore cloud: 5s Poison DoT & -35% Enemy Heal (12s CD).", zh: "265px 毒孢雲霧：5 秒中毒持續傷害並降低敵方回復 35%（冷卻12秒）。" }
+    },
+    {
+      id: "thorn_bleed", col: 2, row: 2, cd: 12, color: "#fb7185",
+      tag: { en: "Bleed", zh: "流血" },
+      name: { en: "Thorn Petal Bleed", zh: "荊棘花瓣流血" },
+      desc: { en: "265px thorn ring: 5s Deep Bleed DoT + Armor Shred (+18% dmg taken, 12s CD).", zh: "265px 荊棘花環：5 秒重度流血 + 破甲（承傷 +18%，冷卻12秒）。" }
+    }
+  ],
+
   BATTLE_SPELLS: [
     {
       id: "flicker", col: 0, row: 3, cd: 16,
@@ -607,9 +628,9 @@ window.KaiMLBB.DATA = {
       desc: { en: "Grants a massive shield and summons a rotating 170px Sacred Lotus Mandala pulsing every 0.5s (0.20× vs Towers).", zh: "獲得高額護盾並展開170px旋轉聖蓮曼陀羅，每0.5秒脈衝淨化（對塔0.20倍傷害）。" }
     },
     {
-      id: "recall", key: "1", cost: "3.2s Channel",
-      name: { en: "Lotus Recall to Atelier", zh: "蓮華回城" },
-      desc: { en: "Channel 3.2s safely to return to the Base Botanical Atelier for full HP/MP heal & relic shopping.", zh: "安全詠唱3.2秒返回基地植物工坊，回滿血魔並購買升級。" }
+      id: "recall", key: "1", cost: "0 MP · 12s CD",
+      name: { en: "Status Debuff Skill (Slot 1)", zh: "狀態減益技能（鍵位 1）" },
+      desc: { en: "Your chosen pre-match status pulse (Frost Slow, Nightshade Poison, or Thorn Bleed). Recall remains inside the Atelier Shop.", zh: "開局選擇的狀態減益脈衝（極冰緩速、龍葵劇毒或荊棘流血）。回城功能保留在法寶工坊內。" }
     },
     {
       id: "regen", key: "2", cost: "24s CD",
@@ -842,7 +863,40 @@ window.KaiMLBB.DATA = {
       secControlsDisp: "Controls & Display",
       currentBattleTag: "ACTIVE BATTLE",
       popVenomLeap: "VENOM LEAP!",
-      popStormBlink: "VOLT BLINK!"
+      popStormBlink: "VOLT BLINK!",
+      aiHpLabel: "AI Enemy HP",
+      aiHpNote: "Scales enemy Bug Kings, minions & Colossus live (70%–200%).",
+      aiHpDefaultTag: "Default",
+      keybindsBtn: "Keyboard Shortcuts",
+      keybindsTitle: "Keyboard Shortcut Settings",
+      keybindsSub: "Click any shortcut button, then press a new key. Press Esc to cancel; duplicate keys swap automatically.",
+      keybindsPressKey: "Press key…",
+      keybindsResetBtn: "Reset Defaults",
+      keybindsDoneBtn: "Done",
+      keybindsSaved: "Shortcut updated:",
+      keybindsSwapped: "Swapped with",
+      keybindsResetDone: "All shortcuts restored to default.",
+      keybindsCancelled: "Rebind cancelled.",
+      keybindsInvalid: "That key cannot be bound. Try another key.",
+      stanceGuardName: "Guard",
+      stancePushName: "Push",
+      stanceHuntName: "Hunt",
+      secStatusSkill: "4. Status Skill (Slot 1)",
+      secSpellNew: "5. Kindness Battle Spell (Slot 3)",
+      allEnemyTowersRequired: "Destroy ALL Enemy Towers First!",
+      baseDefenseWarn: "⚠️ BASE STRONG DEFENSE!",
+      allyBaseDefense: "SANCTUARY DEFENSE!",
+      fullscreenOn: "Fullscreen: On",
+      fullscreenOff: "Fullscreen: Off",
+      fullscreenIosTip: "Immersive Fullscreen On · Safari Share → Add to Home Screen for edge-to-edge mode",
+      invDragHint: "Drag to swap · Click key badge to rebind · Sell at Base (+70%✨)",
+      invPressKeyPrefix: "Press key for Slot",
+      invEscCancel: "(Esc to cancel)",
+      invKeysBtn: "⌨ Keys",
+      hudInvEditOn: "Tap any slot (1–6) to rebind key · Esc to exit",
+      popFrostSlow: "FROST SLOW!",
+      popVenomPoison: "VENOM POISON!",
+      popThornBleed: "THORN BLEED!"
     },
     zh: {
       pill: "英雄凱 · 皇家蓮華大道對決",
@@ -1042,7 +1096,40 @@ window.KaiMLBB.DATA = {
       secControlsDisp: "操控與顯示設定",
       currentBattleTag: "目前戰局",
       popVenomLeap: "毒荊飛躍！",
-      popStormBlink: "雷影瞬閃！"
+      popStormBlink: "雷影瞬閃！",
+      aiHpLabel: "AI 敵方血量",
+      aiHpNote: "即時調整敵方蟲王、小兵與河道巨像生命（70%–200%）。",
+      aiHpDefaultTag: "預設",
+      keybindsBtn: "鍵盤快捷鍵設定",
+      keybindsTitle: "鍵盤快捷鍵設定",
+      keybindsSub: "點擊任一按鍵按鈕後按下新按鍵即可更換。按 Esc 取消；重複按鍵會自動互換。",
+      keybindsPressKey: "請按鍵…",
+      keybindsResetBtn: "恢復預設",
+      keybindsDoneBtn: "完成",
+      keybindsSaved: "已更新快捷鍵：",
+      keybindsSwapped: "已互換按鍵：",
+      keybindsResetDone: "已恢復所有預設快捷鍵。",
+      keybindsCancelled: "已取消變更。",
+      keybindsInvalid: "此按鍵無法綁定，請選擇其他按鍵。",
+      stanceGuardName: "護衛",
+      stancePushName: "推進",
+      stanceHuntName: "野區",
+      secStatusSkill: "4. 狀態減益技能（鍵位 1）",
+      secSpellNew: "5. 慈心祝福技能（鍵位 3）",
+      allEnemyTowersRequired: "請先淨化全部敵方防禦塔！",
+      baseDefenseWarn: "⚠️ 主堡強力防衛！",
+      allyBaseDefense: "聖殿主堡反擊！",
+      fullscreenOn: "全螢幕：開",
+      fullscreenOff: "全螢幕：關",
+      fullscreenIosTip: "已開啟極簡全螢幕介面 · iPhone 可由 Safari 分享 → 加入主畫面享真全螢幕",
+      invDragHint: "拖曳可調換位置 · 點擊按鍵可改快捷鍵 · 基地可 70%✨ 出售",
+      invPressKeyPrefix: "請按下道具欄快捷鍵",
+      invEscCancel: "（Esc 取消）",
+      invKeysBtn: "⌨ 快捷鍵",
+      hudInvEditOn: "點擊任一道具格即可設定快捷鍵 · Esc 離開",
+      popFrostSlow: "極冰緩速！",
+      popVenomPoison: "龍葵劇毒！",
+      popThornBleed: "荊棘流血！"
     }
   }
 };

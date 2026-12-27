@@ -11,6 +11,14 @@ import type {
   SkillUpgradeDef,
 } from "./engineTypes";
 import { escapeHtml, iconBgPos } from "./hudHelpers";
+import {
+  formatKeyCode,
+  isValidBindCode,
+  rebindAction,
+  saveKeybinds,
+  type KeybindAction,
+  type KeybindMap,
+} from "./keybinds";
 
 export interface EnemyTargetHit {
   type: string;
@@ -22,6 +30,10 @@ export interface AtelierShopDeps {
   getState: () => GameState | null;
   getLang: () => LangCode;
   getActiveShopTab: () => string;
+  getKeybinds: () => KeybindMap;
+  setKeybinds: (kb: KeybindMap) => void;
+  syncKeybindUi: () => void;
+  openKeybindsFromShop: () => void;
   t: (key: string) => string;
   ASSETS: { relics: string; consumables: string; skills: string; [k: string]: string };
   RELICS: RelicDef[];
@@ -104,6 +116,225 @@ export function createAtelierShop(deps: AtelierShopDeps) {
   }
 
   let lastShopFocusEl: HTMLElement | null = null;
+  let listeningInvSlot: number | null = null;
+  let hudInvEditMode = false;
+  let invKeyHintMsg = "";
+  let suppressClickUntil = 0;
+  let invKeyListenerBound = false;
+
+  function setInvKeyHint(msg: string) {
+    invKeyHintMsg = msg;
+    const shopHint = document.getElementById("shop-inv-key-hint");
+    if (shopHint) {
+      shopHint.hidden = !msg;
+      shopHint.textContent = msg;
+    }
+    const hudHint = document.getElementById("hud-keybind-prompt");
+    if (hudHint) {
+      const showHud = Boolean(msg) || hudInvEditMode;
+      hudHint.hidden = !showHud;
+      hudHint.textContent = msg || (hudInvEditMode ? t("hudInvEditOn") : "");
+    }
+  }
+
+  function swapInventorySlots(fromIdx: number, toIdx: number) {
+    const st = deps.getState();
+    if (!st || !st.kai) return;
+    if (fromIdx < 0 || fromIdx > 5 || toIdx < 0 || toIdx > 5 || fromIdx === toIdx) return;
+    const inv = st.kai.inventory;
+    const tmp = inv[fromIdx];
+    inv[fromIdx] = inv[toIdx];
+    inv[toIdx] = tmp;
+    AUDIO.sfx("buy");
+    renderEquippedStrip();
+    const shopDlg = document.getElementById("shop-dialog") as HTMLDialogElement | null;
+    if (shopDlg && shopDlg.open) renderShopDialog();
+  }
+
+  function findSlotAtPoint(container: HTMLElement, selector: string, cx: number, cy: number): HTMLElement | null {
+    const slots = Array.from(container.querySelectorAll<HTMLElement>(selector));
+    for (const el of slots) {
+      const r = el.getBoundingClientRect();
+      if (cx >= r.left - 4 && cx <= r.right + 4 && cy >= r.top - 4 && cy <= r.bottom + 4) {
+        return el;
+      }
+    }
+    return null;
+  }
+
+  function wireInventoryDrag(container: HTMLElement, slotSelector: string) {
+    if (container.dataset.dragBound === "1") return;
+    container.dataset.dragBound = "1";
+    container.addEventListener("pointerdown", (ev: PointerEvent) => {
+      if (ev.button !== 0 && ev.pointerType === "mouse") return;
+      const target = ev.target as HTMLElement | null;
+      if (!target || target.closest(".shop-sell-btn") || target.closest(".shop-inv-key-btn")) return;
+      const srcEl = target.closest<HTMLElement>(slotSelector);
+      if (!srcEl) return;
+      const fromIdx = Number(srcEl.dataset.invSlot ?? srcEl.dataset.slotIdx);
+      if (!Number.isInteger(fromIdx) || fromIdx < 0 || fromIdx > 5) return;
+      const st = deps.getState();
+      if (!st || !st.kai) return;
+      if (hudInvEditMode && slotSelector === ".eq-slot") return;
+
+      const startX = ev.clientX;
+      const startY = ev.clientY;
+      let dragging = false;
+      let ghost: HTMLDivElement | null = null;
+      let activeDropEl: HTMLElement | null = null;
+
+      const clearHover = () => {
+        if (activeDropEl) { activeDropEl.classList.remove("is-drop-target"); activeDropEl = null; }
+      };
+
+      const onMove = (mv: PointerEvent) => {
+        if (mv.pointerId !== ev.pointerId) return;
+        const dist = Math.hypot(mv.clientX - startX, mv.clientY - startY);
+        if (!dragging && dist >= 10) {
+          dragging = true;
+          srcEl.classList.add("is-dragging");
+          ghost = document.createElement("div");
+          ghost.className = "inv-drag-ghost";
+          const slotItem = st.kai.inventory[fromIdx];
+          if (slotItem) {
+            const meta = getItemMeta(slotItem);
+            if (meta) {
+              const sheet = (slotItem.kind === "relic" || slotItem.kind === "mythic") ? ASSETS.relics : ASSETS.consumables;
+              ghost.style.backgroundImage = `url('${sheet}')`;
+              ghost.style.backgroundPosition = iconBgPos(meta.col, meta.row);
+            }
+          } else {
+            ghost.textContent = String(fromIdx + 1);
+          }
+          document.body.appendChild(ghost);
+        }
+        if (dragging && ghost) {
+          ghost.style.left = `${mv.clientX}px`;
+          ghost.style.top = `${mv.clientY}px`;
+          const over = findSlotAtPoint(container, slotSelector, mv.clientX, mv.clientY);
+          if (over !== activeDropEl) {
+            clearHover();
+            if (over && over !== srcEl) {
+              over.classList.add("is-drop-target");
+              activeDropEl = over;
+            }
+          }
+        }
+      };
+
+      const cleanup = () => {
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointercancel", onCancel);
+        srcEl.classList.remove("is-dragging");
+        clearHover();
+        if (ghost) { ghost.remove(); ghost = null; }
+      };
+
+      const onUp = (up: PointerEvent) => {
+        if (up.pointerId !== ev.pointerId) return;
+        const wasDragging = dragging;
+        const dropEl = wasDragging ? findSlotAtPoint(container, slotSelector, up.clientX, up.clientY) : null;
+        cleanup();
+        if (wasDragging) {
+          suppressClickUntil = performance.now() + 260;
+          if (dropEl && dropEl !== srcEl) {
+            const toIdx = Number(dropEl.dataset.invSlot ?? dropEl.dataset.slotIdx);
+            if (Number.isInteger(toIdx) && toIdx >= 0 && toIdx <= 5 && toIdx !== fromIdx) {
+              swapInventorySlots(fromIdx, toIdx);
+            }
+          }
+        }
+      };
+
+      const onCancel = (cc: PointerEvent) => {
+        if (cc.pointerId !== ev.pointerId) return;
+        cleanup();
+      };
+
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointercancel", onCancel);
+    });
+  }
+
+  function startInvKeyListen(slotIdx: number) {
+    if (slotIdx < 0 || slotIdx > 5) return;
+    listeningInvSlot = slotIdx;
+    const kb = deps.getKeybinds();
+    const curLbl = formatKeyCode(kb[`inv${slotIdx + 1}` as KeybindAction], deps.getLang());
+    setInvKeyHint(`${t("invPressKeyPrefix")} ${slotIdx + 1} [${curLbl}] ${t("invEscCancel")}`);
+    renderEquippedStrip();
+    const shopDlg = document.getElementById("shop-dialog") as HTMLDialogElement | null;
+    if (shopDlg && shopDlg.open) renderShopDialog();
+  }
+
+  function cancelInvKeyListen() {
+    if (listeningInvSlot === null) return;
+    listeningInvSlot = null;
+    setInvKeyHint("");
+    renderEquippedStrip();
+    const shopDlg = document.getElementById("shop-dialog") as HTMLDialogElement | null;
+    if (shopDlg && shopDlg.open) renderShopDialog();
+  }
+
+  function toggleHudInvEditMode() {
+    hudInvEditMode = !hudInvEditMode;
+    if (!hudInvEditMode) listeningInvSlot = null;
+    const btn = document.getElementById("btn-hud-inv-keys");
+    if (btn) btn.setAttribute("aria-pressed", String(hudInvEditMode));
+    setInvKeyHint(hudInvEditMode ? t("hudInvEditOn") : "");
+    renderEquippedStrip();
+  }
+
+  function exitHudInvEditMode() {
+    if (!hudInvEditMode && listeningInvSlot === null) return;
+    hudInvEditMode = false;
+    listeningInvSlot = null;
+    const btn = document.getElementById("btn-hud-inv-keys");
+    if (btn) btn.setAttribute("aria-pressed", "false");
+    setInvKeyHint("");
+    renderEquippedStrip();
+  }
+
+  function bindInventoryControls() {
+    if (invKeyListenerBound) return;
+    invKeyListenerBound = true;
+    document.getElementById("btn-shop-open-keybinds")?.addEventListener("click", () => {
+      cancelInvKeyListen();
+      deps.openKeybindsFromShop();
+    });
+    window.addEventListener("keydown", (e: KeyboardEvent) => {
+      if (listeningInvSlot === null) return;
+      if (e.isComposing || e.keyCode === 229) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.code === "Escape") {
+        cancelInvKeyListen();
+        return;
+      }
+      if (!isValidBindCode(e.code)) {
+        setInvKeyHint(t("keybindsInvalid"));
+        return;
+      }
+      const slotIdx = listeningInvSlot;
+      const act = `inv${slotIdx + 1}` as KeybindAction;
+      const res = rebindAction(deps.getKeybinds(), act, e.code);
+      deps.setKeybinds(res.map);
+      saveKeybinds(res.map);
+      listeningInvSlot = null;
+      const msg = `${t("keybindsSaved")} #${slotIdx + 1} → ${formatKeyCode(e.code, deps.getLang())}`;
+      setInvKeyHint(msg);
+      deps.syncKeybindUi();
+      const shopDlg = document.getElementById("shop-dialog") as HTMLDialogElement | null;
+      if (shopDlg && shopDlg.open) renderShopDialog();
+      setTimeout(() => {
+        if (listeningInvSlot === null && invKeyHintMsg === msg) {
+          setInvKeyHint(hudInvEditMode ? t("hudInvEditOn") : "");
+        }
+      }, 1800);
+    }, true);
+  }
 
   function isRelicCoveredByMythic(k: { relics: string[] }, relicId: string): boolean {
     return MYTHIC_RELICS.some((m) => k.relics.includes(m.id) && m.recipe.includes(relicId));
@@ -351,6 +582,8 @@ export function createAtelierShop(deps: AtelierShopDeps) {
   }
 
   function closeShopDialog() {
+    listeningInvSlot = null;
+    setInvKeyHint("");
     const dlg = (document.getElementById("shop-dialog") as HTMLDialogElement | null);
     if (dlg && dlg.open) dlg.close();
     AUDIO.setModalDucked(false);
@@ -373,7 +606,8 @@ export function createAtelierShop(deps: AtelierShopDeps) {
     if (locText) locText.textContent = atBase ? t("shopAtBaseOk") : t("shopNeedBase");
     if (recallBtn) {
       recallBtn.hidden = atBase;
-      recallBtn.textContent = t("shopRecallCta");
+      const rKey = formatKeyCode(deps.getKeybinds().recall, deps.getLang());
+      recallBtn.textContent = `${deps.getLang() === "zh" ? "詠唱蓮華回城" : "Channel Lotus Recall"} (${rKey})`;
     }
 
     ["relics", "consumables", "craft", "skills", "boosts"].forEach(tab => {
@@ -381,32 +615,48 @@ export function createAtelierShop(deps: AtelierShopDeps) {
       if (btn) btn.setAttribute("aria-pressed", String(tab === deps.getActiveShopTab()));
     });
 
-    // Render WC3 6-Slot Inventory Rack inside Shop with Sell (+70%) buttons
+    // Render WC3 6-Slot Inventory Rack inside Shop with Drag-Drop, Inline Keybind & Sell (+70%) buttons
     const invTitle = document.getElementById("shop-inv-title");
-    if (invTitle) invTitle.textContent = t("invTitle");
+    if (invTitle) invTitle.textContent = t("invDragHint");
+    const keysLink = document.getElementById("btn-shop-open-keybinds");
+    if (keysLink) keysLink.textContent = t("invKeysBtn");
     const invBar = document.getElementById("shop-inv-bar");
     if (invBar) {
       invBar.innerHTML = "";
+      const kb = deps.getKeybinds();
       for (let i = 0; i < 6; i++) {
         const slot = k.inventory[i];
         const box = document.createElement("div");
+        const isListening = listeningInvSlot === i;
+        const keyLbl = isListening ? "…" : formatKeyCode(kb[`inv${i + 1}` as KeybindAction], deps.getLang());
         box.className = `shop-inv-box${slot ? " filled" : ""}`;
+        box.dataset.invSlot = String(i);
+        const keyBtnHtml = `<button type="button" class="shop-inv-key-btn${isListening ? " is-listening" : ""}" data-inv-key-slot="${i}" aria-pressed="${String(isListening)}" title="${escapeHtml(t("invPressKeyPrefix"))} ${i + 1}">${escapeHtml(keyLbl)}</button>`;
         if (slot) {
           const meta = getItemMeta(slot);
           if (meta) {
-          const sheet = (slot.kind === "relic" || slot.kind === "mythic") ? ASSETS.relics : ASSETS.consumables;
-          const refund = Math.round(meta.cost * 0.7 * (slot.kind === "consumable" ? slot.qty : 1));
-          const qtyBadge = slot.kind === "consumable" ? `<span class="eq-slot-qty">×${slot.qty}</span>` : "";
-          const safeName = escapeHtml(meta.name[deps.getLang()]);
-          const safeSell = escapeHtml(t("sellBtn"));
-          box.innerHTML = `<span class="shop-inv-num">${i + 1}</span><span class="shop-inv-ico" style="background-image:url('${sheet}');background-position:${iconBgPos(meta.col, meta.row)}" title="${safeName}"></span>${qtyBadge}<button type="button" class="shop-sell-btn" ${!atBase ? "disabled" : ""} title="${safeName}" aria-label="${safeSell} ${safeName} +${refund}">${safeSell} +${refund}✨</button>`;
-          box.querySelector(".shop-sell-btn")?.addEventListener("click", () => sellInventorySlot(i));
+            const sheet = (slot.kind === "relic" || slot.kind === "mythic") ? ASSETS.relics : ASSETS.consumables;
+            const refund = Math.round(meta.cost * 0.7 * (slot.kind === "consumable" ? slot.qty : 1));
+            const qtyBadge = slot.kind === "consumable" ? `<span class="eq-slot-qty">×${slot.qty}</span>` : "";
+            const safeName = escapeHtml(meta.name[deps.getLang()]);
+            const safeSell = escapeHtml(t("sellBtn"));
+            box.innerHTML = `${keyBtnHtml}<span class="shop-inv-ico" style="background-image:url('${sheet}');background-position:${iconBgPos(meta.col, meta.row)}" title="${safeName}"></span>${qtyBadge}<button type="button" class="shop-sell-btn" ${!atBase ? "disabled" : ""} title="${safeName}" aria-label="${safeSell} ${safeName} +${refund}">${safeSell} +${refund}✨</button>`;
+            box.querySelector(".shop-sell-btn")?.addEventListener("click", () => {
+              if (performance.now() < suppressClickUntil) return;
+              sellInventorySlot(i);
+            });
           }
         } else {
-          box.innerHTML = `<span class="shop-inv-num">${i + 1}</span><span class="shop-inv-empty">—</span>`;
+          box.innerHTML = `${keyBtnHtml}<span class="shop-inv-empty">—</span>`;
         }
+        box.querySelector(".shop-inv-key-btn")?.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          if (listeningInvSlot === i) cancelInvKeyListen();
+          else startInvKeyListen(i);
+        });
         invBar.appendChild(box);
       }
+      wireInventoryDrag(invBar, ".shop-inv-box");
     }
 
     const hasFreeSlot = k.inventory.some((x) => x === null);
@@ -506,19 +756,25 @@ export function createAtelierShop(deps: AtelierShopDeps) {
   function renderEquippedStrip() {
     const strip = document.getElementById("equipped-strip");
     if (!strip || !deps.getState()) return;
+    strip.classList.toggle("key-edit-mode", hudInvEditMode);
     strip.innerHTML = "";
+    const kb = deps.getKeybinds();
     for (let i = 0; i < 6; i++) {
       const item = deps.getState()!.kai.inventory[i];
       const slot = document.createElement("button");
       slot.type = "button";
       const isMythic = Boolean(item && item.kind === "mythic");
       const isCons = Boolean(item && item.kind === "consumable");
+      const isListening = listeningInvSlot === i;
       const cdLeft = (item && isMythic) ? Math.ceil(item.cd || 0) : 0;
-      slot.className = `eq-slot${isCons ? " usable" : ""}${isMythic ? " mythic" : ""}${cdLeft > 0 ? " on-cd" : ""}`;
+      const invKey = `inv${i + 1}` as KeybindAction;
+      const invBindLabel = formatKeyCode(kb[invKey], deps.getLang());
+      slot.className = `eq-slot${isCons ? " usable" : ""}${isMythic ? " mythic" : ""}${cdLeft > 0 ? " on-cd" : ""}${isListening ? " is-listening" : ""}`;
       slot.setAttribute("data-slot-idx", String(i));
+      slot.dataset.invSlot = String(i);
       const numEl = document.createElement("span");
       numEl.className = "eq-slot-num";
-      numEl.textContent = String(i + 1);
+      numEl.textContent = isListening ? "…" : invBindLabel;
       slot.appendChild(numEl);
       if (item) {
         const meta = getItemMeta(item);
@@ -526,33 +782,42 @@ export function createAtelierShop(deps: AtelierShopDeps) {
           const sheet = (item.kind === "relic" || isMythic) ? ASSETS.relics : ASSETS.consumables;
           slot.style.backgroundImage = `url('${sheet}')`;
           slot.style.backgroundPosition = iconBgPos(meta.col, meta.row);
-          slot.title = `${meta.name[deps.getLang()]} — ${meta.stat[deps.getLang()]}${(isCons || isMythic) ? ` [F${i + 1}]` : ""}`;
+          slot.title = `${meta.name[deps.getLang()]} — ${meta.stat[deps.getLang()]} [${invBindLabel}]`;
           slot.setAttribute("aria-label", slot.title);
           if (isCons) {
             const qtyEl = document.createElement("span");
             qtyEl.className = "eq-slot-qty";
             qtyEl.textContent = `×${item.qty}`;
             slot.appendChild(qtyEl);
-            slot.addEventListener("click", () => useInventorySlot(i));
-          } else if (isMythic) {
-            if (cdLeft > 0) {
-              const cdEl = document.createElement("span");
-              cdEl.className = "eq-slot-cd";
-              cdEl.textContent = `${cdLeft}s`;
-              slot.appendChild(cdEl);
-            }
-            slot.addEventListener("click", () => useInventorySlot(i));
-          } else {
-            slot.addEventListener("click", () => openShopDialog());
+          } else if (isMythic && cdLeft > 0) {
+            const cdEl = document.createElement("span");
+            cdEl.className = "eq-slot-cd";
+            cdEl.textContent = `${cdLeft}s`;
+            slot.appendChild(cdEl);
           }
+          slot.addEventListener("click", () => {
+            if (performance.now() < suppressClickUntil) return;
+            if (hudInvEditMode) { startInvKeyListen(i); return; }
+            if (isCons || isMythic) useInventorySlot(i);
+            else openShopDialog();
+          });
         }
       } else {
-        slot.title = `${deps.getLang() === "zh" ? "道具欄" : "Inventory Slot"} ${i + 1}`;
+        slot.title = `${deps.getLang() === "zh" ? "道具欄" : "Inventory Slot"} ${i + 1} [${invBindLabel}]`;
         slot.setAttribute("aria-label", slot.title);
-        slot.addEventListener("click", () => openShopDialog());
+        slot.addEventListener("click", () => {
+          if (performance.now() < suppressClickUntil) return;
+          if (hudInvEditMode) { startInvKeyListen(i); return; }
+          openShopDialog();
+        });
       }
+      slot.addEventListener("contextmenu", (ev) => {
+        ev.preventDefault();
+        startInvKeyListen(i);
+      });
       strip.appendChild(slot);
     }
+    wireInventoryDrag(strip, ".eq-slot");
   }
 
   return {
@@ -569,5 +834,12 @@ export function createAtelierShop(deps: AtelierShopDeps) {
     renderShopDialog,
     updateShopUI,
     renderEquippedStrip,
+    swapInventorySlots,
+    isListeningInvKey: () => listeningInvSlot !== null,
+    isHudInvEditMode: () => hudInvEditMode,
+    cancelInvKeyListen,
+    toggleHudInvEditMode,
+    exitHudInvEditMode,
+    bindInventoryControls,
   };
 }

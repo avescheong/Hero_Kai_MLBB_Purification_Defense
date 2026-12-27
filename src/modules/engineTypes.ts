@@ -140,6 +140,7 @@ export interface HeroKai {
   maxHp: number;
   mp: number;
   maxMp: number;
+  deaths?: number;
   mpRegen: number;
   shield: number;
   atk: number;
@@ -198,6 +199,8 @@ export interface RivalHero {
   shards: number;
   hp: number;
   maxHp: number;
+  baseMaxHp?: number;
+  deaths?: number;
   mp: number;
   maxMp: number;
   mpRegen: number;
@@ -240,6 +243,7 @@ export interface AllyPartner {
   y: number;
   hp: number;
   maxHp: number;
+  deaths?: number;
   shield: number;
   level: number;
   respawnTimer: number;
@@ -267,6 +271,7 @@ export interface MinionUnit {
   r: number;
   hp: number;
   maxHp: number;
+  baseMaxHp?: number;
   isColossus?: boolean;
   isShadowClone?: boolean;
   isStealth?: boolean;
@@ -293,6 +298,17 @@ export interface SecretShrine {
   y: number;
   claimed?: boolean;
   [k: string]: any;
+}
+
+export interface StatusSkillDef {
+  id: "frost_slow" | "venom_poison" | "thorn_bleed";
+  col: number;
+  row: number;
+  cd: number;
+  color: string;
+  tag: LocalizedText;
+  name: LocalizedText;
+  desc: LocalizedText;
 }
 
 export interface TargetRef {
@@ -341,6 +357,7 @@ export interface GameState {
   bossPurifications: Record<string, number>;
   unlockedAphorisms: string[];
   kingdomBoosts: Record<string, number>;
+  _appliedAiHpPct?: number;
   camera: { x: number; y: number; shake: number; zoom: number; zoomTarget: number; zoomTimer: number };
   [k: string]: any;
 }

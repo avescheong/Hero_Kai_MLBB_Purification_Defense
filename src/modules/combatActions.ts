@@ -6,11 +6,13 @@ export interface CombatActionsDeps {
   getWorld: () => WorldDef;
   getLang: () => LangCode;
   getSelectedSpellId: () => string;
+  getSelectedStatusSkillId: () => string;
   getDiff: () => DifficultyDef;
   t: (key: string) => string;
   AUDIO: Record<string, any>;
   PARALLEL_KINGS: Record<string, any>;
   BATTLE_SPELLS: Record<string, any>;
+  STATUS_SKILLS: any[];
   MANA_COST: Record<string, number>;
   TERRAIN: Record<string, any> | null;
   COMBAT: Record<string, any> | null;
@@ -196,20 +198,40 @@ export function createCombatActions(deps: CombatActionsDeps) {
         addPopup(ref.x, ref.y - 76, t("rivalInterrupted"), "#fbbf24");
       }
     }
-    // Sequential Tower Progression Lock (per-lane Outer -> Inner; break ANY lane's Inner to unlock Heart/Rift!)
+    // Strict Tower-Before-Base Lock: ALL enemy towers must fall before Rift; ALL ally towers before Heart!
     if (tObj.type === "tower" || tObj.type === "rift" || tObj.type === "heart") {
       let locked = false;
       if (tObj.type === "tower" && ref.requires) {
         locked = deps.getState()!.towers.some((t: TowerUnit) => t.id === ref.requires && t.hp > 0);
       } else if (tObj.type === "rift") {
-        const lanes = (deps.getWorld().lanes && deps.getWorld().lanes.length) ? deps.getWorld().lanes : [deps.getWorld().LANE_Y];
-        locked = lanes.every((_: unknown, lIdx: number) => deps.getState()!.towers.some((t: TowerUnit) => t.team === "enemy" && (t.lane || 0) === lIdx && t.hp > 0));
+        locked = deps.getState()!.towers.some((t: TowerUnit) => t.team === "enemy" && t.hp > 0);
       } else if (tObj.type === "heart") {
-        const lanes = (deps.getWorld().lanes && deps.getWorld().lanes.length) ? deps.getWorld().lanes : [deps.getWorld().LANE_Y];
-        locked = lanes.every((_: unknown, lIdx: number) => deps.getState()!.towers.some((t: TowerUnit) => t.team === "ally" && (t.lane || 0) === lIdx && t.hp > 0));
+        locked = deps.getState()!.towers.some((t: TowerUnit) => t.team === "ally" && t.hp > 0);
       }
       if (locked) {
-        if (fromKai && (!ref._lockPopT || deps.getState()!.time - ref._lockPopT > 0.7)) {
+        if (tObj.type === "rift" && fromKai) {
+          if (!ref._lockPopT || deps.getState()!.time - ref._lockPopT > 0.7) {
+            ref._lockPopT = deps.getState()!.time;
+            addPopup(ref.x, ref.y - 102, t("allEnemyTowersRequired"), "#38bdf8");
+          }
+          if (k.respawnTimer <= 0 && Math.hypot(k.x - ref.x, k.y - ref.y) <= 460 && (ref.cd || 0) <= 0.15) {
+            ref.cd = 0.65;
+            const bAng = Math.atan2(k.y - (ref.y - 68), k.x - ref.x);
+            if (deps.getState()!.projectiles.length >= 250) { deps.getState()!.projectiles.shift(); if (window.KaiMLBB.ANTI_HANG) window.KaiMLBB.ANTI_HANG.perf.cappedProjectilesTotal++; }
+            deps.getState()!.projectiles.push({
+              x: ref.x, y: ref.y - 68, vx: Math.cos(bAng) * 540, vy: Math.sin(bAng) * 540,
+              r: 14, dmg: 460, pierce: false, hitIds: new Set(), life: 0.95,
+              color: "#f43f5e", team: "enemy", fromKai: false,
+              isBaseShot: true, originX: ref.x, originY: ref.y, baseKnockback: 120
+            });
+            ref.beamTimer = 0.22; ref.beamX = k.x; ref.beamY = k.y;
+            if (!ref._warnT || deps.getState()!.time - ref._warnT > 1.8) {
+              ref._warnT = deps.getState()!.time;
+              addPopup(ref.x, ref.y - 135, t("baseDefenseWarn"), "#fb7185");
+              AUDIO.sfx("tower_aggro");
+            }
+          }
+        } else if (fromKai && (!ref._lockPopT || deps.getState()!.time - ref._lockPopT > 0.7)) {
           ref._lockPopT = deps.getState()!.time;
           addPopup(ref.x, ref.y - 92, t("laneOuterRequired"), "#38bdf8");
         }
@@ -247,7 +269,8 @@ export function createCombatActions(deps: CombatActionsDeps) {
     if (ref.hp <= 0) {
       if (tObj.type === "rival") {
         ref.hp = 0;
-        ref.respawnTimer = 10 + Math.min(8, deps.getState()!.kaiKills * 2);
+        ref.deaths = (ref.deaths || 0) + 1;
+        ref.respawnTimer = 10 + (ref.deaths - 1) * 3;
         ref.level = Math.min(15, ref.level + 1);
         deps.getState()!.kaiKills++;
         deps.getState()!.purifiedTotal++;
@@ -445,12 +468,13 @@ export function createCombatActions(deps: CombatActionsDeps) {
     k.hitAnimT = 0.16;
     if (!deps.getCalmMode()) deps.getState()!.camera.shake = 5;
     if (k.hp <= 0) {
-      k.respawnTimer = 7.5;
+      k.deaths = (k.deaths || 0) + 1;
+      k.respawnTimer = 7.5 + (k.deaths - 1) * 3;
       deps.getState()!.rivalKills++;
       const killer = atkHero || deps.getState()!.rival;
       if (killer) killer.shards = (killer.shards || 0) + 110;
       gainRivalXp(220);
-      addPopup(k.x, k.y - 30, t("respawning"), "#fda4af");
+      addPopup(k.x, k.y - 30, `${t("respawning")} (${Math.ceil(k.respawnTimer)}s)`, "#fda4af");
     }
   }
 
@@ -697,6 +721,48 @@ export function createCombatActions(deps: CombatActionsDeps) {
       cleanseStatuses(k);
       addPopup(k.x, k.y - 30, "+HP", "#34d399");
       AUDIO.sfx("purify");
+    } else if (slot === "status_hex" && k.cds.recall <= 0) {
+      const stSk = deps.STATUS_SKILLS.find((s: any) => s.id === deps.getSelectedStatusSkillId()) || deps.STATUS_SKILLS[0];
+      k.cds.recall = (stSk.cd || 12) * k.cdMult * odCd;
+      k.castAnimT = 0.28;
+      k.stealthRevealT = 1.25;
+      AUDIO.sfx("s1");
+      const radius = 265;
+      addShockwave(k.x, k.y, radius, stSk.color || "#38bdf8");
+      const targets = getEnemyTargetsInRange(k.x, k.y, radius);
+      if (stSk.id === "frost_slow") {
+        deps.getState()!.elemBursts.push({ x: k.x, y: k.y, row: 0, colOverride: 2, rot: 0, size: 280, life: 0.42, maxLife: 0.42 });
+        spawnParticles(k.x, k.y, "#38bdf8", 18);
+        targets.forEach(tObj => {
+          if (tObj.type === "rival" || tObj.type === "enemy") {
+            damageTarget(tObj, k.atk * 0.75, true, "skill");
+            tObj.ref.slowTimer = Math.max(tObj.ref.slowTimer || 0, 4.0);
+            applyStatus(tObj.ref, "chill", 4.2, 0, true, 2);
+          }
+        });
+        addPopup(k.x, k.y - 48, t("popFrostSlow"), "#7dd3fc");
+      } else if (stSk.id === "venom_poison") {
+        deps.getState()!.statusBursts.push({ x: k.x, y: k.y, row: 0, size: 260, life: 0.42, maxLife: 0.42 });
+        spawnParticles(k.x, k.y, "#84cc16", 18);
+        targets.forEach(tObj => {
+          if (tObj.type === "rival" || tObj.type === "enemy") {
+            damageTarget(tObj, k.atk * 0.65, true, "skill");
+            applyStatus(tObj.ref, "poison", 5.0, k.atk * 0.36, true);
+          }
+        });
+        addPopup(k.x, k.y - 48, t("popVenomPoison"), "#bef264");
+      } else {
+        deps.getState()!.statusBursts.push({ x: k.x, y: k.y, row: 2, size: 260, life: 0.42, maxLife: 0.42 });
+        spawnParticles(k.x, k.y, "#fb7185", 18);
+        targets.forEach(tObj => {
+          if (tObj.type === "rival" || tObj.type === "enemy") {
+            damageTarget(tObj, k.atk * 0.80, true, "skill");
+            applyStatus(tObj.ref, "bleed", 5.0, k.atk * 0.42, true);
+            applyStatus(tObj.ref, "shred", 4.5, 0, true);
+          }
+        });
+        addPopup(k.x, k.y - 48, t("popThornBleed"), "#fda4af");
+      }
     } else if (slot === "recall" && k.cds.recall <= 0) {
       k.recallTimer = 3.2; k.cds.recall = 9;
       addPopup(k.x, k.y - 44, t("recalling"), "#fde047");

@@ -2788,7 +2788,7 @@ dialog.kai-dialog {
 @media (max-width: 640px) {
   .joy-base { left: 4px; top: 4px; }
   .joy-knob { left: 26px; top: 26px; }
-  #partner-hud-card { top: calc(env(safe-area-inset-top, 6px) + 128px); }
+  #partner-hud-card { top: calc(env(safe-area-inset-top, 6px) + 202px); }
   #boss-intro-banner { top: 204px; }
   #multikill-banner { top: 204px; }
   #clash-prompt-pill { top: 214px; }
@@ -2864,5 +2864,805 @@ button:focus-visible,
     left: 50%;
     top: 50%;
     transform: translate(-50%, -50%);
+  }
+}
+
+/* === AI Enemy HP Slider (70%–200%) & Keyboard Shortcut Settings === */
+.key-badge {
+  min-width: 18px;
+  width: auto;
+  padding: 0 4px;
+  white-space: nowrap;
+}
+
+.ai-hp-control {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(6, 95, 70, 0.14);
+}
+.ai-hp-control.compact {
+  margin-top: 7px;
+  padding-top: 7px;
+}
+.ai-hp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.ai-hp-title {
+  font-size: 11px;
+  font-weight: 800;
+  color: #065f46;
+}
+.ai-hp-val-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #065f46;
+  color: #fef08a;
+  font-size: 11px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ai-hp-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ai-hp-bound {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #334155;
+  font-variant-numeric: tabular-nums;
+  min-width: 32px;
+  text-align: center;
+}
+.ai-hp-slider {
+  flex: 1 1 auto;
+  height: 24px;
+  margin: 0;
+  cursor: pointer;
+  accent-color: #047857;
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+}
+.ai-hp-slider::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #6ee7b7 0%, #047857 25%, #d97706 65%, #be123c 100%);
+  border: 1px solid rgba(6, 78, 59, 0.28);
+}
+.ai-hp-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  margin-top: -7px;
+  border-radius: 50%;
+  background: #fffbeb;
+  border: 2.5px solid #047857;
+  box-shadow: 0 2px 6px rgba(6, 78, 59, 0.35);
+}
+.ai-hp-slider::-moz-range-track {
+  height: 8px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #6ee7b7 0%, #047857 25%, #d97706 65%, #be123c 100%);
+  border: 1px solid rgba(6, 78, 59, 0.28);
+}
+.ai-hp-slider::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fffbeb;
+  border: 2.5px solid #047857;
+  box-shadow: 0 2px 6px rgba(6, 78, 59, 0.35);
+}
+.ai-hp-slider:focus-visible {
+  outline: 2.5px solid #fbbf24;
+  outline-offset: 2px;
+  border-radius: 999px;
+}
+.ai-hp-presets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  margin-top: 6px;
+}
+.ai-hp-preset-btn {
+  min-height: 28px;
+  padding: 2px 6px;
+  border-radius: 8px;
+  border: 1px solid rgba(6, 95, 70, 0.25);
+  background: #ffffff;
+  color: #064e3b;
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.ai-hp-preset-btn:hover {
+  border-color: #047857;
+  background: #ecfdf5;
+}
+.ai-hp-preset-btn[aria-pressed="true"] {
+  background: #047857;
+  border-color: #065f46;
+  color: #fefce8;
+}
+.ai-hp-note {
+  margin: 6px 0 0;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #334155;
+  text-align: left;
+}
+
+.start-controls-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.start-controls-row .controls-note {
+  flex: 1 1 auto;
+  margin-bottom: 0;
+}
+.keybinds-launch-btn {
+  flex: 0 0 auto;
+  min-height: 36px;
+  padding: 6px 11px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+#keybinds-dialog {
+  max-width: 580px;
+  width: min(94vw, 580px);
+}
+.keybinds-status {
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: #ecfdf5;
+  border: 1px solid #059669;
+  color: #065f46;
+  font-size: 11.5px;
+  font-weight: 800;
+  text-align: center;
+}
+.keybinds-status.is-warn {
+  background: #fffbeb;
+  border-color: #d97706;
+  color: #92400e;
+}
+.keybinds-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: min(54vh, 420px);
+  overflow-y: auto;
+  padding-right: 4px;
+  margin-bottom: 10px;
+}
+.keybinds-group {
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(6, 95, 70, 0.16);
+  border-radius: 12px;
+  padding: 8px 10px;
+}
+.keybinds-group-title {
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #065f46;
+  margin-bottom: 6px;
+  text-align: left;
+}
+.keybinds-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.keybind-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 7px;
+  border-radius: 9px;
+  background: #f8fafc;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+}
+.keybind-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #1e293b;
+  text-align: left;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.keybind-btn {
+  flex: 0 0 auto;
+  min-width: 78px;
+  min-height: 36px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1.5px solid #047857;
+  background: #ecfdf5;
+  color: #064e3b;
+  font-size: 11.5px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.keybind-btn:hover {
+  background: #d1fae5;
+}
+.keybind-btn.is-listening {
+  background: #fef3c7;
+  border-color: #b45309;
+  color: #92400e;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.35);
+}
+
+@media (max-width: 540px) {
+  .start-controls-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .keybinds-launch-btn {
+    width: 100%;
+  }
+  .keybinds-grid {
+    grid-template-columns: 1fr;
+  }
+  .ai-hp-preset-btn {
+    min-height: 34px;
+  }
+}
+
+/* === Status Skill Picker (Slot 1), Drag-Drop Inventory, Inline Keys, Fullscreen & Mobile Landscape HUD === */
+.status-skill-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.status-skill-grid .spell-card {
+  min-width: 0;
+  padding: 6px 7px;
+  align-items: center;
+  gap: 6px;
+}
+.status-skill-grid .spell-card .s-icon {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border-radius: 7px;
+  background-size: 400% 400%;
+  background-repeat: no-repeat;
+}
+.status-skill-grid .spell-card strong {
+  display: block;
+  font-size: 11px;
+  line-height: 1.2;
+}
+.status-skill-grid .spell-card > span > span {
+  display: block;
+  font-size: 9.5px;
+  line-height: 1.25;
+  color: #334155;
+}
+@media (max-width: 640px) {
+  .status-skill-grid {
+    grid-template-columns: 1fr;
+    gap: 5px;
+  }
+  .status-skill-grid .spell-card > span > span {
+    display: block;
+  }
+}
+
+/* Shop Inventory Head + Drag-Drop + Inline Shortcut Key Badges */
+.shop-inv-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.shop-inv-head .shop-inv-title {
+  margin-bottom: 0;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.shop-inv-keys-link {
+  flex: 0 0 auto;
+  min-height: 26px;
+  padding: 2px 9px;
+  border-radius: 8px;
+  border: 1.5px solid #047857;
+  background: #ecfdf5;
+  color: #065f46;
+  font-size: 10.5px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+.shop-inv-keys-link:hover {
+  background: #d1fae5;
+}
+.shop-inv-key-hint {
+  margin: 0 0 6px;
+  padding: 4px 9px;
+  border-radius: 7px;
+  background: #fffbeb;
+  border: 1px solid #d97706;
+  color: #92400e;
+  font-size: 11px;
+  font-weight: 800;
+  text-align: center;
+}
+.shop-inv-box {
+  position: relative;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  padding-top: 22px;
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), border-color 140ms ease, box-shadow 140ms ease, opacity 140ms ease;
+}
+.shop-inv-box:active {
+  cursor: grabbing;
+}
+.shop-inv-box.is-dragging,
+.eq-slot.is-dragging {
+  opacity: 0.4;
+  transform: scale(0.93);
+}
+.shop-inv-box.is-drop-target,
+.eq-slot.is-drop-target {
+  border-color: #10b981 !important;
+  box-shadow: 0 0 0 2.5px #fbbf24, 0 0 14px rgba(16, 185, 129, 0.55) !important;
+  transform: scale(1.06);
+}
+.shop-inv-key-btn {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  min-width: 24px;
+  min-height: 19px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  border: 1px solid rgba(6, 95, 70, 0.38);
+  background: #ecfdf5;
+  color: #064e3b;
+  font-size: 9px;
+  font-weight: 900;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  z-index: 2;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.shop-inv-key-btn:hover {
+  background: #d1fae5;
+  border-color: #047857;
+}
+.shop-inv-key-btn.is-listening {
+  background: #fef3c7;
+  border-color: #b45309;
+  color: #92400e;
+  box-shadow: 0 0 0 2.5px rgba(245, 158, 11, 0.4);
+}
+.inv-drag-ghost {
+  position: fixed;
+  z-index: 9999;
+  pointer-events: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  border: 2px solid #fbbf24;
+  background-color: rgba(15, 23, 42, 0.92);
+  background-size: 400% 400%;
+  background-repeat: no-repeat;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
+  transform: translate(-50%, -50%) scale(1.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fef08a;
+  font-size: 13px;
+  font-weight: 900;
+}
+
+/* HUD Inventory Drag-Drop + Inline Key Edit Mode */
+.equipped-strip-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin-top: 3px;
+}
+.equipped-strip-wrap .equipped-strip {
+  margin-top: 0;
+}
+.eq-slot {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), border-color 140ms ease, box-shadow 140ms ease, opacity 140ms ease;
+}
+.hud-inv-keys-btn {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 6px;
+  border: 1px solid rgba(253, 224, 71, 0.45);
+  background: rgba(15, 23, 42, 0.8);
+  color: #fef08a;
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+.hud-inv-keys-btn[aria-pressed="true"] {
+  background: #d97706;
+  border-color: #fef08a;
+  color: #ffffff;
+  box-shadow: 0 0 10px rgba(251, 191, 36, 0.55);
+}
+#equipped-strip.key-edit-mode .eq-slot {
+  border: 1.5px dashed #fbbf24 !important;
+  cursor: pointer;
+}
+.eq-slot.is-listening {
+  border: 2px solid #fbbf24 !important;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.5) !important;
+}
+.eq-slot.is-listening .eq-slot-num {
+  background: #b45309;
+  color: #fef9c3;
+}
+.hud-keybind-prompt {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(6, 48, 42, 0.94);
+  border: 1.5px solid #fbbf24;
+  color: #fef08a;
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+
+/* Fullscreen Chip */
+.hud-chip.fs-chip {
+  min-width: 32px;
+  padding: 0 7px;
+  font-size: 14px;
+  font-weight: 900;
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.86), rgba(6, 78, 59, 0.9));
+  border-color: rgba(167, 243, 208, 0.55);
+  color: #fefce8;
+}
+.hud-chip.fs-chip[aria-pressed="true"] {
+  background: linear-gradient(135deg, #047857, #065f46);
+  border-color: #fbbf24;
+  color: #fef08a;
+}
+
+/* === MOBILE LANDSCAPE & IMMERSIVE HUD REDESIGN (Fixes iPhone Safari Overlap / Image 3) === */
+@media (max-height: 500px) and (orientation: landscape) {
+  .topbar {
+    padding: 3px max(8px, env(safe-area-inset-right, 8px)) 2px max(8px, env(safe-area-inset-left, 8px)) !important;
+    gap: 5px !important;
+    align-items: flex-start !important;
+  }
+  .minimap-wrap {
+    width: 88px !important;
+    height: 40px !important;
+  }
+  .minimap-badge {
+    display: none !important;
+  }
+  .score-pill {
+    flex-wrap: nowrap !important;
+    white-space: nowrap !important;
+    font-size: 9px !important;
+    padding: 2px 8px !important;
+    gap: 6px !important;
+  }
+  .score-pill #hud-purified,
+  .score-pill #hud-shards {
+    display: none !important;
+  }
+  .icon-btn-row {
+    flex-wrap: nowrap !important;
+    gap: 3px !important;
+  }
+  #btn-lore,
+  #btn-lang-quick,
+  #btn-bgm-quick,
+  #btn-track-quick,
+  #btn-orient-quick,
+  #shop-rail {
+    display: none !important;
+  }
+  .hud-chip {
+    min-height: 26px !important;
+    height: 26px !important;
+    padding: 0 7px !important;
+    font-size: 9.5px !important;
+    white-space: nowrap !important;
+  }
+  .hud-chip::before,
+  .util-btn::before,
+  #btn-overdrive::before,
+  .stance-btn::before {
+    content: none !important;
+  }
+  .enemy-squad-strip.is-7boss {
+    gap: 2px !important;
+    margin-top: 2px !important;
+  }
+  .enemy-squad-strip.is-7boss .squad-chip {
+    width: 32px !important;
+    padding: 1px 1.5px 2px !important;
+  }
+  .enemy-squad-strip.is-7boss .squad-chip-portrait {
+    width: 26px !important;
+    height: 13px !important;
+  }
+  .enemy-squad-strip.is-7boss .squad-chip-meta {
+    font-size: 6px !important;
+  }
+  /* Compact horizontal ally card well above joystick */
+  #partner-hud-card,
+  #game-shell.has-multi-allies .partner-hud-card {
+    position: static !important;
+    width: auto !important;
+    max-width: 192px !important;
+    padding: 3px 4px !important;
+    gap: 2px !important;
+    margin-top: 2px !important;
+  }
+  #partner-hud-list {
+    display: flex !important;
+    flex-direction: row !important;
+    gap: 3px !important;
+  }
+  .partner-hud-head {
+    flex-direction: column !important;
+    gap: 2px !important;
+    align-items: center !important;
+  }
+  .partner-hud-portrait {
+    width: 22px !important;
+    height: 14px !important;
+  }
+  .partner-hud-info {
+    width: 24px !important;
+  }
+  .partner-hud-title-row,
+  .partner-mp-track {
+    display: none !important;
+  }
+  .partner-bar-track {
+    height: 3px !important;
+  }
+  .stance-btn {
+    min-height: 17px !important;
+    padding: 1px 2px !important;
+    font-size: 7px !important;
+  }
+  /* Dock Atelier FAB at top above Hero Kai */
+  .enter-atelier-fab {
+    top: 28px !important;
+    bottom: auto !important;
+    min-height: 26px !important;
+    height: 26px !important;
+    padding: 0 11px !important;
+    font-size: 10.5px !important;
+  }
+  /* Ultra-low bottom HUD dock */
+  .bottom-hud {
+    padding: 0 max(8px, env(safe-area-inset-right, 8px)) max(4px, env(safe-area-inset-bottom, 4px)) max(8px, env(safe-area-inset-left, 8px)) !important;
+    align-items: flex-end !important;
+  }
+  .joystick-zone {
+    width: 92px !important;
+    height: 92px !important;
+  }
+  .joy-base {
+    width: 76px !important;
+    height: 76px !important;
+    left: 8px !important;
+    top: 8px !important;
+  }
+  .joy-knob {
+    width: 34px !important;
+    height: 34px !important;
+    left: 29px !important;
+    top: 29px !important;
+  }
+  .hero-center-bar {
+    flex-direction: row !important;
+    align-items: flex-end !important;
+    gap: 6px !important;
+    margin-bottom: 0 !important;
+    position: relative !important;
+  }
+  .hero-center-bar #kai-status-tray,
+  .hero-center-bar #hud-keybind-prompt,
+  .hero-center-bar #skill-tooltip {
+    position: absolute !important;
+    bottom: calc(100% + 4px) !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+  }
+  .utility-row {
+    gap: 4px !important;
+    flex-wrap: nowrap !important;
+  }
+  .util-btn {
+    width: 30px !important;
+    height: 30px !important;
+    min-width: 30px !important;
+    min-height: 30px !important;
+  }
+  .util-btn .btn-tag {
+    display: none !important;
+  }
+  #btn-overdrive {
+    height: 28px !important;
+    min-width: 66px !important;
+    padding: 0 7px !important;
+    font-size: 9px !important;
+    white-space: nowrap !important;
+  }
+  .hero-vitals {
+    width: auto !important;
+    min-width: 174px !important;
+    padding: 3px 6px !important;
+  }
+  .vital-head {
+    font-size: 9px !important;
+    margin-bottom: 2px !important;
+  }
+  .hero-vitals .bar-bg {
+    height: 4px !important;
+  }
+  .eq-slot {
+    width: 22px !important;
+    height: 22px !important;
+  }
+  .hud-inv-keys-btn {
+    width: 20px !important;
+    height: 20px !important;
+    font-size: 10px !important;
+  }
+  .skill-cluster {
+    width: 132px !important;
+    height: 138px !important;
+  }
+  #btn-attack {
+    width: 52px !important;
+    height: 52px !important;
+    right: 2px !important;
+    bottom: 2px !important;
+  }
+  #btn-s1 {
+    width: 38px !important;
+    height: 38px !important;
+    right: 60px !important;
+    bottom: 4px !important;
+  }
+  #btn-s2 {
+    width: 38px !important;
+    height: 38px !important;
+    right: 48px !important;
+    bottom: 50px !important;
+  }
+  #btn-ult {
+    width: 42px !important;
+    height: 42px !important;
+    right: 4px !important;
+    bottom: 62px !important;
+  }
+}
+
+/* Forced 90deg landscape shell mirrors mobile landscape layout */
+#game-shell.force-landscape .topbar {
+  padding: 3px max(8px, env(safe-area-inset-right, 8px)) 2px max(8px, env(safe-area-inset-left, 8px)) !important;
+  gap: 5px !important;
+}
+#game-shell.force-landscape .minimap-wrap { width: 88px !important; height: 40px !important; }
+#game-shell.force-landscape .score-pill { flex-wrap: nowrap !important; white-space: nowrap !important; font-size: 9px !important; padding: 2px 8px !important; gap: 6px !important; }
+#game-shell.force-landscape .score-pill #hud-purified,
+#game-shell.force-landscape .score-pill #hud-shards { display: none !important; }
+#game-shell.force-landscape .icon-btn-row { flex-wrap: nowrap !important; gap: 3px !important; }
+#game-shell.force-landscape #btn-lore,
+#game-shell.force-landscape #btn-lang-quick,
+#game-shell.force-landscape #btn-bgm-quick,
+#game-shell.force-landscape #btn-track-quick,
+#game-shell.force-landscape #btn-orient-quick,
+#game-shell.force-landscape #shop-rail { display: none !important; }
+#game-shell.force-landscape .hud-chip { min-height: 26px !important; height: 26px !important; padding: 0 7px !important; font-size: 9.5px !important; white-space: nowrap !important; }
+#game-shell.force-landscape .hud-chip::before,
+#game-shell.force-landscape .util-btn::before,
+#game-shell.force-landscape #btn-overdrive::before,
+#game-shell.force-landscape .stance-btn::before { content: none !important; }
+#game-shell.force-landscape .enemy-squad-strip.is-7boss .squad-chip { width: 32px !important; padding: 1px 1.5px 2px !important; }
+#game-shell.force-landscape .enemy-squad-strip.is-7boss .squad-chip-portrait { width: 26px !important; height: 13px !important; }
+#game-shell.force-landscape #partner-hud-card,
+#game-shell.force-landscape.has-multi-allies .partner-hud-card { position: static !important; width: auto !important; max-width: 192px !important; padding: 3px 4px !important; gap: 2px !important; margin-top: 2px !important; }
+#game-shell.force-landscape #partner-hud-list { display: flex !important; flex-direction: row !important; gap: 3px !important; }
+#game-shell.force-landscape .partner-hud-head { flex-direction: column !important; gap: 2px !important; align-items: center !important; }
+#game-shell.force-landscape .partner-hud-portrait { width: 22px !important; height: 14px !important; }
+#game-shell.force-landscape .partner-hud-info { width: 24px !important; }
+#game-shell.force-landscape .partner-hud-title-row,
+#game-shell.force-landscape .partner-mp-track { display: none !important; }
+#game-shell.force-landscape .partner-bar-track { height: 3px !important; }
+#game-shell.force-landscape .stance-btn { min-height: 17px !important; padding: 1px 2px !important; font-size: 7px !important; }
+#game-shell.force-landscape .enter-atelier-fab { top: 28px !important; bottom: auto !important; min-height: 26px !important; height: 26px !important; padding: 0 11px !important; font-size: 10.5px !important; }
+#game-shell.force-landscape .bottom-hud { padding: 0 max(8px, env(safe-area-inset-right, 8px)) max(4px, env(safe-area-inset-bottom, 4px)) max(8px, env(safe-area-inset-left, 8px)) !important; }
+#game-shell.force-landscape .joystick-zone { width: 92px !important; height: 92px !important; }
+#game-shell.force-landscape .joy-base { width: 76px !important; height: 76px !important; left: 8px !important; top: 8px !important; }
+#game-shell.force-landscape .joy-knob { width: 34px !important; height: 34px !important; left: 29px !important; top: 29px !important; }
+#game-shell.force-landscape .hero-center-bar { flex-direction: row !important; align-items: flex-end !important; gap: 6px !important; margin-bottom: 0 !important; position: relative !important; }
+#game-shell.force-landscape .hero-center-bar #kai-status-tray,
+#game-shell.force-landscape .hero-center-bar #hud-keybind-prompt,
+#game-shell.force-landscape .hero-center-bar #skill-tooltip { position: absolute !important; bottom: calc(100% + 4px) !important; left: 50% !important; transform: translateX(-50%) !important; }
+#game-shell.force-landscape .utility-row { gap: 4px !important; flex-wrap: nowrap !important; }
+#game-shell.force-landscape .util-btn { width: 30px !important; height: 30px !important; min-width: 30px !important; min-height: 30px !important; }
+#game-shell.force-landscape .util-btn .btn-tag { display: none !important; }
+#game-shell.force-landscape #btn-overdrive { height: 28px !important; min-width: 66px !important; padding: 0 7px !important; font-size: 9px !important; white-space: nowrap !important; }
+#game-shell.force-landscape .hero-vitals { width: auto !important; min-width: 174px !important; padding: 3px 6px !important; }
+#game-shell.force-landscape .eq-slot { width: 22px !important; height: 22px !important; }
+#game-shell.force-landscape .skill-cluster { width: 132px !important; height: 138px !important; }
+#game-shell.force-landscape #btn-attack { width: 52px !important; height: 52px !important; right: 2px !important; bottom: 2px !important; }
+#game-shell.force-landscape #btn-s1 { width: 38px !important; height: 38px !important; right: 60px !important; bottom: 4px !important; }
+#game-shell.force-landscape #btn-s2 { width: 38px !important; height: 38px !important; right: 48px !important; bottom: 50px !important; }
+#game-shell.force-landscape #btn-ult { width: 42px !important; height: 42px !important; right: 4px !important; bottom: 62px !important; }
+
+/* Immersive HUD mode (iPhone Safari fullscreen fallback & desktop toggle) */
+#game-shell.immersive-hud {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100dvw !important;
+  height: 100dvh !important;
+}
+#game-shell.immersive-hud .topbar,
+#game-shell.immersive-hud .bottom-hud {
+  opacity: 0.94;
+  transition: opacity 180ms ease;
+}
+#game-shell.immersive-hud .minimap-badge {
+  display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shop-inv-box,
+  .eq-slot,
+  .shop-inv-keys-link,
+  .shop-inv-key-btn,
+  .hud-inv-keys-btn,
+  #game-shell.immersive-hud .topbar,
+  #game-shell.immersive-hud .bottom-hud {
+    transition: none !important;
   }
 }

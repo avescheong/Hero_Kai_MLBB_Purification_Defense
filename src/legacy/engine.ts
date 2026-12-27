@@ -7,6 +7,7 @@ import { createCombatActions } from "../modules/combatActions";
 import { createOverlayRenderer } from "../modules/overlayRenderer";
 import { createSimTick } from "../modules/simTick";
 import { createInputControls } from "../modules/inputControls";
+import { buildControlsHint, formatKeyCode, loadKeybinds, type KeybindMap } from "../modules/keybinds";
 import type { AllyPartner, DifficultyDef, GameState, MinionUnit, RivalHero, WorldDef } from "../modules/engineTypes";
 import {
   registerImageKeys,
@@ -17,7 +18,7 @@ import {
 window.KaiMLBB = window.KaiMLBB || {};
 
 window.KaiMLBB.ENGINE = (function () {
-  const { ASSETS, MAPS, MANA_COST, RIVAL_MANA_COST, RIVAL_COUNTER_RELICS, MATCH_MODES, PARALLEL_KINGS, DIFFICULTIES, BATTLE_SPELLS, RELICS, MYTHIC_RELICS, CONSUMABLES, SKILL_UPGRADES, KINGDOM_BOOSTS, APHORISMS, SKILL_GUIDE, UI } = window.KaiMLBB.DATA!;
+  const { ASSETS, MAPS, MANA_COST, RIVAL_MANA_COST, RIVAL_COUNTER_RELICS, MATCH_MODES, PARALLEL_KINGS, DIFFICULTIES, STATUS_SKILLS, BATTLE_SPELLS, RELICS, MYTHIC_RELICS, CONSUMABLES, SKILL_UPGRADES, KINGDOM_BOOSTS, APHORISMS, SKILL_GUIDE, UI } = window.KaiMLBB.DATA!;
   const AUDIO = window.KaiMLBB.AUDIO!;
   const TERRAIN = window.KaiMLBB.TERRAIN!;
   const BANNERS = window.KaiMLBB.BANNERS!;
@@ -51,9 +52,25 @@ window.KaiMLBB.ENGINE = (function () {
     if (el) el.style.width = pctStr;
   }
   let lang = "en"; try { const sl = localStorage.getItem("kai_mlbb_lang"); if (sl === "en" || sl === "zh") lang = sl; } catch (_) {}
+  let keybinds: KeybindMap = loadKeybinds();
+  let aiHpPct = 100;
+  try {
+    const rawHp = localStorage.getItem("kai_mlbb_ai_hp_pct");
+    if (rawHp !== null) {
+      const parsed = Math.round(Number(rawHp));
+      if (Number.isFinite(parsed)) aiHpPct = clamp(parsed, 70, 200);
+    }
+  } catch (_) {}
+  const getAiHpPct = () => aiHpPct;
+  const getAiHpMult = () => aiHpPct / 100;
   let calmMode = false;
   let joyFloating = false;
   let orientationMode = "auto"; // auto | portrait | landscape
+  let selectedStatusSkillId = "frost_slow";
+  try {
+    const savedSt = localStorage.getItem("kai_mlbb_status_skill");
+    if (savedSt && STATUS_SKILLS?.some((s: any) => s.id === savedSt)) selectedStatusSkillId = savedSt;
+  } catch (_) {}
   let selectedSpellId = "flicker";
   let selectedDiffId = "balanced";
   let selectedMatchMode = "1v2_trio";
@@ -61,6 +78,8 @@ window.KaiMLBB.ENGINE = (function () {
   let activeShopTab = "relics"; // relics | skills | boosts
   let targetLock = "auto";
   let renderSkillsGuideRef: (() => void) | null = null;
+  let renderKeybindsRef: (() => void) | null = null;
+  let openKeybindsRef: ((returnTo: "pause" | "start" | "shop") => void) | null = null;
   let rafId: number | null = null;
   let lastTs = 0;
   let toastTimer: ReturnType<typeof setTimeout> | null = null;
@@ -180,7 +199,8 @@ window.KaiMLBB.ENGINE = (function () {
   function createParallelRival(variantKey: string, diff: any, level = 1, slotId = 99998, hpScale = 1.0, laneSign = 1): any {
     const pk = PARALLEL_KINGS[variantKey] || PARALLEL_KINGS.frost;
     const lvlScale = Math.max(0, level - 1);
-    const maxHp = Math.round((1220 * pk.hpMult + lvlScale * 135) * diff.multHp * hpScale);
+    const baseMaxHp = Math.round((1220 * pk.hpMult + lvlScale * 135) * diff.multHp * hpScale);
+    const maxHp = Math.max(100, Math.round(baseMaxHp * getAiHpMult()));
     const atk = Math.round((44 * pk.atkMult + lvlScale * 8) * diff.multAtk * (hpScale < 1 ? 0.90 : 1.0));
     const offsetY = pk.laneOffsetY * laneSign;
     return {
@@ -202,7 +222,7 @@ window.KaiMLBB.ENGINE = (function () {
       r: 27,
       level, xp: 0, nextXp: 130 + lvlScale * 48,
       relicsOwned: 0, relics: [], shards: 60,
-      hp: maxHp, maxHp,
+      hp: maxHp, maxHp, baseMaxHp, deaths: 0,
       mp: 240, maxMp: 240, mpRegen: 8.0,
       atk, speed: pk.speed, cdMult: 1.0,
       attackAnimT: 0, castAnimT: 0, ultAnimT: 0, hitAnimT: 0,
@@ -295,10 +315,13 @@ window.KaiMLBB.ENGINE = (function () {
       ? SQUAD.createAllySquad(selectedMatchMode, WORLD, diff)
       : [];
     const allyPartner = allyPartners[0] || null;
+    const rivalBaseMaxHp = Math.round(1280 * diff.multHp * rivalScale);
+    const rivalMaxHp = Math.max(100, Math.round(rivalBaseMaxHp * getAiHpMult()));
     const state: any = {
       running: false,
       paused: false,
       ended: false,
+      _appliedAiHpPct: aiHpPct,
       time: 0,
       hitStop: 0,
       waveTimer: 1.4,
@@ -318,8 +341,8 @@ window.KaiMLBB.ENGINE = (function () {
       unlockedAphorisms: [],
       nextId: 1,
       waveCount: 0,
-      heart: { ...structuredClone(WORLD.HEART), team: "ally", hp: WORLD.HEART.maxHp },
-      rift: { ...structuredClone(WORLD.RIFT), team: "enemy", hp: WORLD.RIFT.maxHp },
+      heart: { ...structuredClone(WORLD.HEART), team: "ally", hp: WORLD.HEART.maxHp, cd: 0, range: 390, ramp: 0, lockTarget: null, beamTimer: 0, beamX: 0, beamY: 0 },
+      rift: { ...structuredClone(WORLD.RIFT), team: "enemy", hp: WORLD.RIFT.maxHp, cd: 0, range: 390, ramp: 0, lockTarget: null, beamTimer: 0, beamX: 0, beamY: 0 },
       towers: [...allyTowers, ...enemyTowers],
       kai: {
         x: WORLD.HEART.x + 215,
@@ -363,6 +386,7 @@ window.KaiMLBB.ENGINE = (function () {
         revitalizeTimer: 0, revX: 0, revY: 0,
         blessingTimer: 0,
         respawnTimer: 0,
+        deaths: 0,
         inBush: false, stealthRevealT: 0,
         animT: 0
       },
@@ -376,8 +400,9 @@ window.KaiMLBB.ENGINE = (function () {
         level: 1, xp: 0, nextXp: 130, relicsOwned: 0,
         relics: [],
         shards: 60,
-        hp: Math.round(1280 * diff.multHp * rivalScale),
-        maxHp: Math.round(1280 * diff.multHp * rivalScale),
+        hp: rivalMaxHp,
+        maxHp: rivalMaxHp,
+        baseMaxHp: rivalBaseMaxHp,
         mp: 240, maxMp: 240, mpRegen: 7.5,
         atk: Math.round(46 * diff.multAtk * (rivalScale < 1 ? 0.90 : 1.0)),
         speed: 196,
@@ -396,6 +421,7 @@ window.KaiMLBB.ENGINE = (function () {
       combatTimer: 0, ambushReady: 0,
         recallTimer: 0,
         respawnTimer: 0,
+        deaths: 0,
         retreating: false,
         slowTimer: 0,
         stunTimer: 0,
@@ -566,10 +592,11 @@ window.KaiMLBB.ENGINE = (function () {
     partner.hitAnimT = 0.14;
     partner.combatTimer = 3.5;
     if (partner.hp <= 0) {
-      partner.respawnTimer = 8.5;
+      partner.deaths = (partner.deaths || 0) + 1;
+      partner.respawnTimer = 8.5 + (partner.deaths - 1) * 3;
       partner.statuses = {};
       partner.shield = 0;
-      addPopup(partner.x, partner.y - 38, t("respawning"), "#fda4af");
+      addPopup(partner.x, partner.y - 38, `${t("respawning")} (${Math.ceil(partner.respawnTimer)}s)`, "#fda4af");
     }
   }
 
@@ -730,7 +757,14 @@ window.KaiMLBB.ENGINE = (function () {
     rv.shards -= pick.cost;
     rv.relics.push(pick.id);
     rv.relicsOwned = rv.relics.length;
+    const preMax = rv.maxHp;
     pick.apply(rv);
+    const hpDelta = rv.maxHp - preMax;
+    if (hpDelta > 0) {
+      rv.baseMaxHp = (rv.baseMaxHp || preMax) + hpDelta;
+      rv.maxHp = Math.max(100, Math.round(rv.baseMaxHp * getAiHpMult()));
+      rv.hp = Math.min(rv.maxHp, rv.hp - hpDelta + Math.round(hpDelta * getAiHpMult()));
+    }
     const rName = pick.name[lang] || pick.name.en;
     addPopup(rv.x, rv.y - 72, `${t("rivalForged")} ${rName}!`, "#d8b4fe");
     addShockwave(rv.x, rv.y, 110, "#c084fc");
@@ -746,8 +780,10 @@ window.KaiMLBB.ENGINE = (function () {
       rv.xp -= rv.nextXp;
       rv.level++;
       rv.nextXp = Math.round(rv.nextXp * 1.24);
-      rv.maxHp += Math.round(115 * diff.multHp);
-      rv.hp = Math.min(rv.maxHp, rv.hp + Math.round(150 * diff.multHp));
+      const baseGain = Math.round(115 * diff.multHp);
+      rv.baseMaxHp = (rv.baseMaxHp || rv.maxHp) + baseGain;
+      rv.maxHp = Math.max(100, Math.round(rv.baseMaxHp * getAiHpMult()));
+      rv.hp = Math.min(rv.maxHp, rv.hp + Math.round(150 * diff.multHp * getAiHpMult()));
       rv.maxMp += 28;
       rv.mp = Math.min(rv.maxMp, rv.mp + 45);
       rv.mpRegen += 0.85;
@@ -844,6 +880,7 @@ window.KaiMLBB.ENGINE = (function () {
           { kind: "mite",        hp: 265 + S.rival.level * 24, atk: 17 + Math.floor(S.rival.level * 1.1), baseShards: 9, lastHitBonus: 12 }
         ];
         specs.forEach((sp, i) => {
+          const enemyMaxHp = Math.max(50, Math.round(sp.hp * getAiHpMult()));
           S.enemies.push({
             id: S.nextId++,
             laneY,
@@ -851,7 +888,7 @@ window.KaiMLBB.ENGINE = (function () {
             kind: sp.kind,
             x: WORLD.RIFT.x - 115 + i * 36,
             y: laneY + (i - 1) * 34,
-            r: 17, hp: sp.hp, maxHp: sp.hp,
+            r: 17, hp: enemyMaxHp, maxHp: enemyMaxHp, baseMaxHp: sp.hp,
             spd: 78, atk: sp.atk, shards: sp.baseShards, lastHitBonus: sp.lastHitBonus, row: 0,
             isColossus: false, atkCd: 0, slowTimer: 0, flashTimer: 0, animT: i + laneIdx, statuses: {}
           });
@@ -862,12 +899,13 @@ window.KaiMLBB.ENGINE = (function () {
 
   function spawnColossus() {
     if (S.enemies.some((e: MinionUnit) => e.isColossus)) return;
+    const colMaxHp = Math.max(100, Math.round(1450 * getAiHpMult()));
     S.enemies.push({
       id: S.nextId++,
       kind: "colossus",
       x: WORLD.COLOSSUS_PIT.x,
       y: WORLD.COLOSSUS_PIT.y,
-      r: 38, hp: 1450, maxHp: 1450,
+      r: 38, hp: colMaxHp, maxHp: colMaxHp, baseMaxHp: 1450,
       spd: 72, atk: 34, shards: 125, row: 2,
       isColossus: true, atkCd: 0, skillCd: 4.5, slowTimer: 0, flashTimer: 0, animT: 0, statuses: {}
     });
@@ -881,11 +919,13 @@ window.KaiMLBB.ENGINE = (function () {
     getWorld: () => WORLD,
     getLang: () => lang as "en" | "zh",
     getSelectedSpellId: () => selectedSpellId,
+    getSelectedStatusSkillId: () => selectedStatusSkillId,
     getDiff,
     t,
     AUDIO,
     PARALLEL_KINGS,
     BATTLE_SPELLS,
+    STATUS_SKILLS,
     MANA_COST,
     TERRAIN,
     COMBAT,
@@ -930,6 +970,7 @@ window.KaiMLBB.ENGINE = (function () {
     getWorld: () => WORLD,
     getLang: () => lang as "en" | "zh",
     getDiff,
+    getAiHpMult,
     t,
     AUDIO,
     PARALLEL_KINGS,
@@ -958,6 +999,10 @@ window.KaiMLBB.ENGINE = (function () {
     getState: () => S,
     getLang: () => lang as "en" | "zh",
     getActiveShopTab: () => activeShopTab,
+    getKeybinds: () => keybinds,
+    setKeybinds: (kb) => { keybinds = kb; },
+    syncKeybindUi: () => syncKeybindUi(),
+    openKeybindsFromShop: () => { if (openKeybindsRef) openKeybindsRef("shop"); },
     t,
     ASSETS,
     RELICS,
@@ -986,6 +1031,11 @@ window.KaiMLBB.ENGINE = (function () {
     renderShopDialog,
     updateShopUI,
     renderEquippedStrip,
+    isListeningInvKey,
+    isHudInvEditMode,
+    toggleHudInvEditMode,
+    exitHudInvEditMode,
+    bindInventoryControls,
   } = atelierShop;
   /* === MAIN SIMULATION TICK (extracted to src/modules/simTick.ts) === */
   const simTick = createSimTick({
@@ -997,6 +1047,7 @@ window.KaiMLBB.ENGINE = (function () {
     getCalmMode: () => calmMode,
     getSelectedMatchMode: () => selectedMatchMode,
     getDiff,
+    getKeybinds: () => keybinds,
     getAmbientMotes: () => ambientMotes,
     KEYS,
     getJoy: () => joy,
@@ -1054,6 +1105,7 @@ window.KaiMLBB.ENGINE = (function () {
     getLang: () => lang as "en" | "zh",
     getWorld: () => WORLD,
     getSelectedMapId: () => selectedMapId,
+    getKeybinds: () => keybinds,
     t,
     IMGS,
     ASSETS,
@@ -1112,6 +1164,85 @@ window.KaiMLBB.ENGINE = (function () {
     renderMinimap,
   });
   const { drawSpriteCell, render } = overlayRenderer;
+  function syncAiHpUi() {
+    const valStr = aiHpPct === 100 ? `100% · ${t("aiHpDefaultTag")}` : `${aiHpPct}%`;
+    (["start-ai-hp-slider", "pause-ai-hp-slider"]).forEach((id) => {
+      const sl = document.getElementById(id) as HTMLInputElement | null;
+      if (sl) sl.value = String(aiHpPct);
+    });
+    const sVal = document.getElementById("start-ai-hp-val");
+    if (sVal) sVal.textContent = valStr;
+    const pVal = document.getElementById("pause-ai-hp-val");
+    if (pVal) pVal.textContent = valStr;
+    document.querySelectorAll<HTMLButtonElement>("[data-ai-hp]").forEach((btn) => {
+      btn.setAttribute("aria-pressed", String(Number(btn.dataset.aiHp) === aiHpPct));
+    });
+    updatePauseMatchCard();
+  }
+
+  function setAiHpPct(pct: number) {
+    const next = clamp(Math.round(pct), 70, 200);
+    aiHpPct = next;
+    try { localStorage.setItem("kai_mlbb_ai_hp_pct", String(aiHpPct)); } catch (_) {}
+    if (S) {
+      const prevMult = (S._appliedAiHpPct || 100) / 100;
+      const mult = aiHpPct / 100;
+      (S.enemyHeroes || [S.rival]).forEach((rv: any) => {
+        if (!rv) return;
+        if (!rv.baseMaxHp) rv.baseMaxHp = Math.round(rv.maxHp / prevMult);
+        const frac = rv.maxHp > 0 ? rv.hp / rv.maxHp : 1;
+        rv.maxHp = Math.max(100, Math.round(rv.baseMaxHp * mult));
+        rv.hp = rv.respawnTimer > 0 ? 0 : Math.max(1, Math.min(rv.maxHp, Math.round(rv.maxHp * frac)));
+      });
+      (S.enemies || []).forEach((e: any) => {
+        if (!e) return;
+        if (!e.baseMaxHp) e.baseMaxHp = Math.round(e.maxHp / prevMult);
+        const frac = e.maxHp > 0 ? e.hp / e.maxHp : 1;
+        e.maxHp = Math.max(50, Math.round(e.baseMaxHp * mult));
+        e.hp = Math.max(1, Math.min(e.maxHp, Math.round(e.maxHp * frac)));
+      });
+      S._appliedAiHpPct = aiHpPct;
+    }
+    syncAiHpUi();
+    syncHud();
+  }
+
+  function syncKeybindUi() {
+    const l = lang as "en" | "zh";
+    ([
+      ["keybadge-recall", keybinds.recall],
+      ["keybadge-regen", keybinds.regen],
+      ["keybadge-spell", keybinds.spell],
+      ["keybadge-s1", keybinds.s1],
+      ["keybadge-s2", keybinds.s2],
+      ["keybadge-ult", keybinds.ult],
+      ["keybadge-attack", keybinds.attack],
+    ] as [string, string][]).forEach(([id, code]) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = formatKeyCode(code, l);
+    });
+    const ctrlEl = document.getElementById("start-controls");
+    if (ctrlEl) ctrlEl.textContent = buildControlsHint(keybinds, l);
+    const ovBtn = document.getElementById("btn-overdrive");
+    if (ovBtn) {
+      const ovBase = l === "zh" ? "善念共振超載" : "Radiant Blooming Overdrive";
+      ovBtn.setAttribute("title", `${ovBase} (${formatKeyCode(keybinds.overdrive, l)})`);
+    }
+    const zBtn = document.getElementById("btn-zoom-quick");
+    if (zBtn) {
+      const zBase = l === "zh" ? "切換鏡頭縮放" : "Toggle Camera Zoom";
+      zBtn.setAttribute("title", `${zBase} (${formatKeyCode(keybinds.zoom, l)})`);
+    }
+    const recallBtn = document.getElementById("btn-shop-recall");
+    if (recallBtn) {
+      recallBtn.textContent = `${l === "zh" ? "詠唱蓮華回城" : "Channel Lotus Recall"} (${formatKeyCode(keybinds.recall, l)})`;
+    }
+    renderEquippedStrip();
+    syncHud();
+    const skillsDlg = document.getElementById("skills-dialog") as HTMLDialogElement | null;
+    if (skillsDlg && skillsDlg.open && typeof renderSkillsGuideRef === "function") renderSkillsGuideRef();
+  }
+
   function applyLanguage() {
     document.documentElement.lang = lang === "zh" ? "zh-Hant" : "en";
     document.title = t("title");
@@ -1214,23 +1345,40 @@ window.KaiMLBB.ENGINE = (function () {
     setTxt("sec-map-label", t("secMap"));
     setTxt("sec-mode-label", t("secMode"));
     setTxt("sec-diffview-label", t("secDiffView"));
-    setTxt("start-pick-label", t("secSpell"));
+    setTxt("sec-status-skill-label", t("secStatusSkill"));
+    setTxt("start-pick-label", t("secSpellNew"));
     setTxt("sec-audiocam-label", t("secAudioCam"));
     setTxt("sec-controls-label", t("secControlsDisp"));
     setTxt("btn-change-setup", t("changeSetupBtn"));
     setTxt("btn-end-change-setup", t("changeSetupBtn"));
     setTxt("btn-resume-from-start", t("resumeMatchBtn"));
     setTxt("pause-battle-tag", t("currentBattleTag"));
+    setTxt("start-ai-hp-label", t("aiHpLabel"));
+    setTxt("sec-aihp-label", t("aiHpLabel"));
+    setTxt("pause-ai-hp-note", t("aiHpNote"));
+    setTxt("btn-keybinds-pause", t("keybindsBtn"));
+    setTxt("btn-keybinds-start", t("keybindsBtn"));
+    setTxt("keybinds-title", t("keybindsTitle"));
+    setTxt("keybinds-sub", t("keybindsSub"));
+    setTxt("btn-reset-keybinds", t("keybindsResetBtn"));
+    setTxt("btn-close-keybinds", t("keybindsDoneBtn"));
     document.getElementById("lore-title")!.textContent = t("loreTitle");
     document.getElementById("lore-sub")!.textContent = t("loreSub");
     document.getElementById("btn-close-lore")!.textContent = t("closeBtn");
     document.getElementById("btn-play-again")!.textContent = t("playAgain");
+    syncAiHpUi();
+    syncKeybindUi();
+    const kbDlgOpen = document.getElementById("keybinds-dialog") as HTMLDialogElement | null;
+    if (kbDlgOpen && kbDlgOpen.open && typeof renderKeybindsRef === "function") renderKeybindsRef();
     updatePauseMatchCard();
     renderDiffPicker();
     renderMapPicker();
     renderModePicker();
+    renderStatusSkillPicker();
     renderSpellPicker();
+    updateStatusSkillIcon();
     updateZoomButtons();
+    syncFullscreenUi();
     updateShopUI();
     const shopDlgOpen = (document.getElementById("shop-dialog") as HTMLDialogElement | null);
     if (shopDlgOpen && shopDlgOpen.open) renderShopDialog();
@@ -1290,6 +1438,120 @@ window.KaiMLBB.ENGINE = (function () {
     });
   }
 
+  function renderStatusSkillPicker() {
+    const grid = document.getElementById("status-skill-grid");
+    if (!grid || !STATUS_SKILLS) return;
+    grid.innerHTML = "";
+    STATUS_SKILLS.forEach((sk: any) => {
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "spell-card";
+      card.setAttribute("aria-pressed", String(sk.id === selectedStatusSkillId));
+      card.innerHTML = `<span class="s-icon" style="background-image:url('${ASSETS.statusVfx}');background-position:${iconBgPos(sk.col, sk.row)}"></span><span><strong>${escapeHtml(sk.name[lang] || sk.name.en)}</strong><span>${escapeHtml(sk.desc[lang] || sk.desc.en)}</span></span>`;
+      card.addEventListener("click", () => {
+        selectedStatusSkillId = sk.id;
+        try { localStorage.setItem("kai_mlbb_status_skill", sk.id); } catch (_) {}
+        renderStatusSkillPicker();
+        updateStatusSkillIcon();
+      });
+      grid.appendChild(card);
+    });
+  }
+
+  function updateStatusSkillIcon() {
+    if (!STATUS_SKILLS || !STATUS_SKILLS.length) return;
+    const sk = STATUS_SKILLS.find((s: any) => s.id === selectedStatusSkillId) || STATUS_SKILLS[0];
+    const el = document.getElementById("icon-recall");
+    if (el) {
+      el.style.backgroundImage = `url('${ASSETS.statusVfx}')`;
+      el.style.backgroundPosition = iconBgPos(sk.col, sk.row);
+    }
+    const btn = document.getElementById("btn-recall");
+    if (btn) {
+      const tag = btn.querySelector(".btn-tag");
+      if (tag) tag.textContent = sk.tag[lang] || sk.tag.en;
+      const lbl = `${sk.name[lang] || sk.name.en} (0 MP · ${sk.cd}s CD)`;
+      btn.setAttribute("aria-label", lbl);
+      btn.setAttribute("title", lbl);
+    }
+  }
+
+  function syncFullscreenUi() {
+    const shell = document.getElementById("game-shell");
+    const docAny = document as Document & { webkitFullscreenElement?: Element | null };
+    const isNativeFs = Boolean(document.fullscreenElement || docAny.webkitFullscreenElement);
+    const isImmersive = Boolean(shell && shell.classList.contains("immersive-hud"));
+    const active = isNativeFs || isImmersive;
+    const fq = document.getElementById("btn-fullscreen-quick");
+    if (fq) {
+      fq.setAttribute("aria-pressed", String(active));
+      fq.innerHTML = active
+        ? `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/></svg>`
+        : `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>`;
+      fq.setAttribute("title", active ? t("fullscreenOn") : t("fullscreenOff"));
+      fq.setAttribute("aria-label", active ? t("fullscreenOn") : t("fullscreenOff"));
+    }
+    const fp = document.getElementById("btn-fullscreen-pause");
+    if (fp) {
+      fp.setAttribute("aria-pressed", String(active));
+      fp.textContent = active ? t("fullscreenOn") : t("fullscreenOff");
+    }
+  }
+
+  function toggleFullscreen() {
+    const shell = document.getElementById("game-shell");
+    if (!shell) return;
+    const docAny = document as Document & {
+      fullscreenEnabled?: boolean;
+      webkitFullscreenEnabled?: boolean;
+      webkitFullscreenElement?: Element | null;
+      webkitExitFullscreen?: () => Promise<void> | void;
+    };
+    const rootAny = document.documentElement as HTMLElement & {
+      webkitRequestFullscreen?: () => Promise<void> | void;
+    };
+    const isNativeFs = Boolean(document.fullscreenElement || docAny.webkitFullscreenElement);
+    if (isNativeFs) {
+      const exitFn = document.exitFullscreen?.bind(document) || docAny.webkitExitFullscreen?.bind(document);
+      if (exitFn) Promise.resolve(exitFn()).catch(() => {});
+      shell.classList.remove("immersive-hud");
+      syncFullscreenUi();
+      setTimeout(resize, 60);
+      return;
+    }
+    if (shell.classList.contains("immersive-hud")) {
+      shell.classList.remove("immersive-hud");
+      syncFullscreenUi();
+      setTimeout(resize, 60);
+      return;
+    }
+    const reqFn = rootAny.requestFullscreen?.bind(rootAny) || rootAny.webkitRequestFullscreen?.bind(rootAny);
+    const fsAllowed = Boolean((document.fullscreenEnabled || docAny.webkitFullscreenEnabled) && reqFn);
+    const enterImmersiveFallback = () => {
+      shell.classList.add("immersive-hud");
+      try { window.scrollTo(0, 1); } catch (_) {}
+      syncFullscreenUi();
+      showAnnouncer(t("fullscreenIosTip"));
+      setTimeout(resize, 80);
+    };
+    if (fsAllowed && reqFn) {
+      Promise.resolve(reqFn()).then(() => {
+        setTimeout(() => {
+          const fsNow = Boolean(document.fullscreenElement || docAny.webkitFullscreenElement);
+          if (!fsNow) {
+            enterImmersiveFallback();
+          } else {
+            shell.classList.remove("immersive-hud");
+            syncFullscreenUi();
+            setTimeout(resize, 60);
+          }
+        }, 80);
+      }).catch(enterImmersiveFallback);
+    } else {
+      enterImmersiveFallback();
+    }
+  }
+
   function renderSpellPicker() {
     const grid = document.getElementById("spell-grid");
     if (!grid) return;
@@ -1323,7 +1585,8 @@ window.KaiMLBB.ENGINE = (function () {
     const modeLabel = modeEntry ? (modeEntry.label[lang] || modeEntry.label.en) : selectedMatchMode;
     const diffEntry = getDiff();
     const diffLabel = diffEntry ? (diffEntry.label[lang] || diffEntry.label.en) : selectedDiffId;
-    if (sumEl) sumEl.textContent = `${mapLabel} · ${modeLabel} · ${diffLabel}`;
+    const hpSuffix = aiHpPct !== 100 ? ` · ${t("aiHpLabel")} ${aiHpPct}%` : "";
+    if (sumEl) sumEl.textContent = `${mapLabel} · ${modeLabel} · ${diffLabel}${hpSuffix}`;
     const eCount = (S.enemyHeroes && S.enemyHeroes.length) ? S.enemyHeroes.length : 1;
     const bossText = lang === "zh" ? `${eCount} 位魔王` : `${eCount} Boss${eCount > 1 ? "es" : ""}`;
     if (scEl) scEl.textContent = `${t("scoreLabel")} ${S.kaiKills}-${S.rivalKills} · Lv.${S.kai.level} · ${bossText}`;
@@ -1337,7 +1600,7 @@ window.KaiMLBB.ENGINE = (function () {
     const endDlg = (document.getElementById("end-dialog") as HTMLDialogElement | null);
     if (S && S.running && !S.ended) {
       S.paused = true; clearInputs(); AUDIO.suspend();
-      _setupSnapshot = { mapId: selectedMapId, modeId: selectedMatchMode, diffId: selectedDiffId, spellId: selectedSpellId, zoom: baseZoom };
+      _setupSnapshot = { mapId: selectedMapId, modeId: selectedMatchMode, diffId: selectedDiffId, spellId: selectedSpellId, statusSkillId: selectedStatusSkillId, zoom: baseZoom };
     } else {
       _setupSnapshot = null;
     }
@@ -1346,6 +1609,7 @@ window.KaiMLBB.ENGINE = (function () {
     renderMapPicker();
     renderModePicker();
     renderDiffPicker();
+    renderStatusSkillPicker();
     renderSpellPicker();
     if (startDlg && !startDlg.open) {
       startDlg.showModal();
@@ -1364,8 +1628,10 @@ window.KaiMLBB.ENGINE = (function () {
     selectedMatchMode = snap.modeId;
     selectedDiffId = snap.diffId;
     selectedSpellId = snap.spellId;
+    if (snap.statusSkillId) selectedStatusSkillId = snap.statusSkillId;
     baseZoom = snap.zoom;
     updateZoomButtons();
+    updateStatusSkillIcon();
     updateBattleSpellIcon();
   }
 
@@ -1423,11 +1689,12 @@ window.KaiMLBB.ENGINE = (function () {
       AUDIO.sfx(`${S.parallelRivals[0].variantKey}_arrive`);
       S.parallelRivals.forEach((rv: RivalHero) => showBossIntroBanner(rv.variantKey));
     }
-    ["start-dialog", "pause-dialog", "shop-dialog", "end-dialog", "lore-dialog", "skills-dialog"].forEach(id => {
+    ["start-dialog", "pause-dialog", "shop-dialog", "end-dialog", "lore-dialog", "skills-dialog", "keybinds-dialog"].forEach(id => {
       const d = document.getElementById(id) as HTMLDialogElement | null;
       if (d && d.open) d.close();
     });
     lastTs = performance.now();
+    updateStatusSkillIcon();
     updateBattleSpellIcon();
     updateShopUI();
     renderEquippedStrip();
@@ -1492,7 +1759,23 @@ window.KaiMLBB.ENGINE = (function () {
     setActiveShopTab: (tab) => { activeShopTab = tab; },
     getJoyFloating: () => joyFloating,
     setJoyFloating: (v) => { joyFloating = v; },
+    getKeybinds: () => keybinds,
+    setKeybinds: (kb) => { keybinds = kb; },
+    syncKeybindUi,
+    getAiHpPct,
+    setAiHpPct,
+    syncAiHpUi,
+    getSelectedStatusSkillId: () => selectedStatusSkillId,
+    STATUS_SKILLS,
+    toggleFullscreen,
+    isListeningInvKey,
+    isHudInvEditMode,
+    toggleHudInvEditMode,
+    exitHudInvEditMode,
+    bindInventoryControls,
+    setOpenKeybindsRef: (fn) => { openKeybindsRef = fn; },
     setRenderSkillsGuideRef: (fn) => { renderSkillsGuideRef = fn; },
+    setRenderKeybindsRef: (fn) => { renderKeybindsRef = fn; },
     resetLastTs: () => { lastTs = performance.now(); },
     SKILL_GUIDE,
     showAnnouncer,
@@ -1567,12 +1850,15 @@ window.KaiMLBB.ENGINE = (function () {
     resize();
     void initAndMountPixi(canvas, canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight, ASSETS, Math.min(window.devicePixelRatio || 1, Math.min(window.innerWidth, window.innerHeight) < 620 ? 1.75 : 2));
     window.addEventListener("resize", resize);
+    document.addEventListener("fullscreenchange", () => { syncFullscreenUi(); setTimeout(resize, 60); });
+    document.addEventListener("webkitfullscreenchange", () => { syncFullscreenUi(); setTimeout(resize, 60); });
     bindControls();
     [["btn-stance-guard", "guard"], ["btn-stance-push", "push"], ["btn-stance-hunt", "hunt"]].forEach(([id, st]) => {
       const btn = document.getElementById(id);
       if (btn) btn.addEventListener("click", () => setPartnerStance(st));
     });
     applyLanguage();
+    updateStatusSkillIcon();
     updateBattleSpellIcon();
     renderEquippedStrip();
 
@@ -1614,7 +1900,7 @@ window.KaiMLBB.ENGINE = (function () {
   }
 
   window.addEventListener("load", init);
-  return { init, startNewMatch, openShopDialog, closeShopDialog, openPauseDialog, openBattleSetupFromPause, resumeFromPause, toggleTerrainDebug, getState, castUltDebug, triggerClashDebug, tryDetonateLotusMark, setPartnerStance, selectMap, toggleCameraZoom };
+  return { init, startNewMatch, openShopDialog, closeShopDialog, openPauseDialog, openBattleSetupFromPause, resumeFromPause, toggleTerrainDebug, getState, castUltDebug, triggerClashDebug, tryDetonateLotusMark, setPartnerStance, selectMap, toggleCameraZoom, getKeybinds: () => ({ ...keybinds }), getAiHpPct, setAiHpPct };
 })();
 
 export {};

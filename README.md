@@ -1,6 +1,6 @@
-# Hero Kai: Sanctuary of the Kind Heart (v6.8.0)
+# Hero Kai: Sanctuary of the Kind Heart (v6.8.1)
 
-An MLBB-inspired, non-violent **Kind Heart Purification Defense** MOBA built with **strict TypeScript, Vite 5, and PixiJS v8** — offline-first, zero-CDN, bilingual (`EN / 繁體中文`), and hardened for WCAG AA contrast & `>=44px` touch ergonomics.
+An MLBB-inspired, non-violent **Kind Heart Purification Defense** MOBA built with **strict TypeScript, Vite 5, and PixiJS v8** — offline-first, zero-CDN, bilingual (`EN / 繁體中文`), and hardened for WCAG AA contrast & mobile landscape ergonomics.
 
 **Play Live (GitHub Pages):** https://avescheong.github.io/Hero_Kai_MLBB_Purification_Defense/
 
@@ -11,24 +11,31 @@ An MLBB-inspired, non-violent **Kind Heart Purification Defense** MOBA built wit
   - **Sanctuary Valley** — 2-lane `5120×2880` painted 4-tile valley (`MAP_VALLEY_TL/TR/BL/BR_2560x1440.webp`) with `CUSTOM_33` valley props, `CUSTOM_34` extra monster summons, per-lane tower locks, and tactical camera zoom (`X`).
 - **4-Ally Sanctuary Squad**: **Hero Kai**, **Sage Lin** (Lotus-Bamboo Guardian), **Ironwood Tank**, and **Sunpetal Archer**, with live tactical stances (`Z` Guard · `C` Push · `V` Hunt).
 - **7 Bug King Bosses**: **Void** (bare obsidian carapace & dark obsidian eyes — strict canon), **Frost Mantis**, **Clockwork Brass Emperor**, **Solar Ember Sovereign**, **Abyssal Phantom Lord**, **Venom Stag King**, and **Storm Tempest King**.
+- **Slot-1 Chooseable Status Skill**: Pick **Frost Lotus Slow**, **Nightshade Poison**, or **Thorn Petal Bleed** (`0 MP · 12s CD`, `265px` pulse around Kai, persisted in `localStorage`) before entering battle. **Channel Lotus Recall** stays inside the Atelier Shop.
+- **Strict All-Towers-Before-Base Lock & Active Base Defense (`390px`)**: Neither base (`Heart` / `Rift`) takes damage until **all** of that team's towers fall. Both bases fire at enemies within `390px` with range rings, lock-on sightlines, and cannon beams — overcharged with ramping damage and knockback (`95px`/`120px`) while towers still stand.
+- **Progressive Hero Respawn (`+3s` per death)**: Every death extends respawn time by `+3s` for **Hero Kai** (`7.5s` → `10.5s` → `13.5s`…), **Ally Partners** (`8.5s` + `3s`/death), and **Enemy Bug Kings** (`10s` + `3s`/death).
+- **Keyboard Shortcut Settings (`#keybinds-dialog`)**: Remap all **24 actions** across Movement, Combat & Skills, and Utility/Partner/Inventory from **Start Setup**, **Sanctuary Menu**, or **Atelier Shop**. Saved in `localStorage`, swaps duplicates automatically, and live-syncs HUD key badges, tooltips, and Skills Guide.
+- **AI Enemy HP Slider (`70%`–`200%`)**: Synchronized slider + quick presets (`70%`, `100%`, `150%`, `200%`) in Start Setup & Sanctuary Menu, persisted in `localStorage`, rescaling enemy Bug Kings, minions, and Colossus live with zero rounding drift (`baseMaxHp`).
+- **WC3 6-Slot Inventory with Drag-and-Drop & Inline Keybinds**: Drag to swap slots on both the **Atelier Shop rack** (`#shop-inv-bar`) and the **bottom HUD strip** (`#equipped-strip`), click inline key badges in the shop, or toggle **`⌨`** mode (or right-click any HUD slot) to rebind inventory shortcuts directly.
+- **Fullscreen Toggle & Mobile Landscape HUD**: Dedicated Fullscreen button (topbar & Menu) using the native Fullscreen API with automatic `.immersive-hud` fallback for iPhone Safari (plus `apple-mobile-web-app-capable` meta tags for Add-to-Home-Screen). Single-row topbar, compact horizontal ally card clear of the joystick, top-docked Atelier CTA, and ultra-low horizontal bottom dock keep the center arena unobstructed even on `844×390` phones.
 - **Dual-Ult `VS` Clash & Co-Op Twin-Ult**: 11 bespoke `4.0H` anime-comic Ultimate cut-in portraits (`PORTRAIT_01–11`), playable Clash Break prompts, manga comic callouts, and `2×`–`5×+` Multi-Purification streaks.
 - **Living Terrain & Combat Systems**: River drag & rapids, burn-extinguish `STEAM!`, vaultable bridge railings, Dew Fruit Buds, Breeze Wind Runes, Northern River Shrine, Void Fissure Vents, `Lotus Mark` combos, S2 graze parry, and elemental status reactions.
-- **WC3 6-Slot Inventory & Mythic Crafting**: Botanical consumables + Tier-2 Mythic relics (`F1–F6`).
 - **Dual-Track Studio BGM & Hardened Audio**: Seamless switching between *Sanctuary Calm* and *Arena Battle* with voice-limited Web Audio SFX.
 - **6 Anti-Hang Performance Guards + PixiJS v8 Adapter**: Fixed-timestep loop clamping (`src/engine/loop.ts`), deferred combat queue (`src/engine/eventQueue.ts`), spatial hash grid & staggered AI (`src/engine/spatialGrid.ts`), fixed pools & entity caps (`src/engine/pool.ts`), dirty-checked HUD bridge (`src/engine/hudBridge.ts`), and PixiJS v8 GPU adapter (`src/render/rendererPixi.ts`, `src/modules/pixiRenderAdapter.ts`).
 
-## Controls
-| Action | Keyboard | Mobile / Touch |
+## Controls *(all shortcuts customizable in Keyboard Shortcuts)*
+| Action | Default Keyboard | Mobile / Touch |
 | :--- | :--- | :--- |
 | Move | `WASD` / Arrows | Left virtual joystick |
 | Basic Melee Attack (3-hit) | `7` / `Space` / Click | Right Attack button |
 | Skills (`S1` / `S2` / `Ult`) | `8` / `9` / `0` | Drag-to-aim skill wheel |
-| Utility (`Recall` / `Regen` / `Spell`) | `1` / `2` / `3` | Utility buttons |
+| Status Skill / Regen / Spell | `1` (Slow/Poison/Bleed) / `2` / `3` | Utility buttons |
 | Overdrive (`Bloom`) | `Q` | Bloom pill |
 | Tactical Camera Zoom | `X` | Zoom chip |
 | Partner Stance | `Z` Guard / `C` Push / `V` Hunt | Partner HUD buttons |
 | Botanical Atelier Shop | `B` (at Base) | Atelier button |
-| WC3 6-Slot Inventory | `F1–F6` | Tap slots `1–6` |
+| WC3 6-Slot Inventory | `F1–F6` (rebind inline or via `⌨`) | Tap to use · Drag to swap |
+| Fullscreen / Immersive HUD | `⛶` button (Topbar / Menu) | Tap `⛶` |
 | Terrain Debug Overlay | `F9` | — |
 | Menu / Pause | `M` / `Esc` | Menu button |
 
@@ -43,10 +50,10 @@ npm run dev
 *(On Windows PowerShell, use `npm.cmd` / `npx.cmd` if script execution policy blocks `.ps1` shims.)*
 
 ## Architecture & Deployment
-- `index.html` & `src/main.ts` — App shell, anti-hang runtime wiring, lazy PixiJS bridge, and sequential boot.
-- `src/css/theme.css` — Sunlit Botanical palette, responsive 3-viewport layout, WCAG AA contrast, and `>=44px` touch targets.
+- `index.html` & `src/main.ts` — App shell, web-app fullscreen tags, anti-hang runtime wiring, lazy PixiJS bridge, and sequential boot.
+- `src/css/theme.css` — Sunlit Botanical palette, responsive 3-viewport layout (including ultra-low horizontal mobile landscape HUD), WCAG AA contrast, and drag-and-drop / keybind / slider styles.
 - `src/engine/` (5 modules) — `loop.ts`, `eventQueue.ts`, `spatialGrid.ts`, `pool.ts`, `hudBridge.ts`.
-- `src/modules/` (11 modules) — `atelierShop.ts`, `combatActions.ts`, `engineTypes.ts`, `hudHelpers.ts`, `hudSync.ts`, `inputControls.ts`, `overlayRenderer.ts`, `pixiRenderAdapter.ts`, `rivalAi.ts`, `simTick.ts`, `statusSystem.ts`.
+- `src/modules/` (12 modules) — `atelierShop.ts`, `combatActions.ts`, `engineTypes.ts`, `hudHelpers.ts`, `hudSync.ts`, `inputControls.ts`, `keybinds.ts`, `overlayRenderer.ts`, `pixiRenderAdapter.ts`, `rivalAi.ts`, `simTick.ts`, `statusSystem.ts`.
 - `src/render/rendererPixi.ts` — PixiJS v8 sprite-sheet slicing, frustum culling, and scene bridge.
 - `src/legacy/` (7 modules) — `data.ts`, `audio.ts`, `terrain.ts`, `banners.ts`, `combat.ts`, `squad.ts`, `engine.ts`.
 - `src/types/game.ts` — Shared TypeScript types and global `window.KaiMLBB` declarations.

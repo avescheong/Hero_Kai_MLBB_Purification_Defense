@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Hero Kai: Sanctuary of the Kind Heart — 1-Lane Brawl Showdown</title>
 </head>
 <body>
@@ -71,6 +74,7 @@
           <button id="btn-lore" type="button" class="hud-chip">Jing Si</button>
           <button id="btn-zoom-quick" type="button" class="hud-chip zoom-chip" aria-label="Toggle Camera Zoom (1x / 0.85x)" title="Toggle Camera Zoom (X)">1×</button>
           <button id="btn-orient-quick" type="button" class="hud-chip orient-chip" aria-label="Switch Portrait or Landscape" title="Switch Portrait / Landscape">⟲</button>
+          <button id="btn-fullscreen-quick" type="button" class="hud-chip fs-chip" aria-label="Toggle Fullscreen" aria-pressed="false" title="Toggle Fullscreen"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg></button>
           <button id="btn-pause" type="button" class="hud-chip">Menu</button>
         </div>
         <div id="enemy-squad-strip" class="enemy-squad-strip" aria-label="Enemy Boss Squad" hidden></div>
@@ -136,23 +140,24 @@
 
       <div class="hero-center-bar">
         <div id="kai-status-tray" class="kai-status-tray" aria-label="Active Status Effects" hidden></div>
+        <div id="hud-keybind-prompt" class="hud-keybind-prompt" role="status" aria-live="polite" hidden></div>
         <div id="skill-tooltip" class="skill-tooltip" role="status" aria-live="polite" hidden></div>
         <div class="utility-row">
-          <button id="btn-recall" type="button" class="util-btn" data-skill-tip="recall" aria-label="Lotus Recall to Base">
+          <button id="btn-recall" type="button" class="util-btn" data-skill-tip="recall" aria-label="Status Skill (Slow / Poison / Bleed)">
             <span id="icon-recall" class="sprite-icon"></span>
-            <span class="key-badge">1</span>
-            <span class="btn-tag" data-tag-key="tagRecall">Recall</span>
+            <span id="keybadge-recall" class="key-badge">1</span>
+            <span class="btn-tag">Slow</span>
             <span id="cd-recall" class="cd-overlay"></span>
           </button>
           <button id="btn-regen" type="button" class="util-btn" data-skill-tip="regen" aria-label="Dew Regen">
             <span id="icon-regen" class="sprite-icon"></span>
-            <span class="key-badge">2</span>
+            <span id="keybadge-regen" class="key-badge">2</span>
             <span class="btn-tag" data-tag-key="tagRegen">Regen</span>
             <span id="cd-regen" class="cd-overlay"></span>
           </button>
           <button id="btn-spell" type="button" class="util-btn" data-skill-tip="spell" aria-label="Battle Spell">
             <span id="icon-spell" class="sprite-icon"></span>
-            <span class="key-badge">3</span>
+            <span id="keybadge-spell" class="key-badge">3</span>
             <span class="btn-tag" data-tag-key="tagSpell">Spell</span>
             <span id="cd-spell" class="cd-overlay"></span>
           </button>
@@ -170,7 +175,10 @@
           <div class="bar-bg bar-mp-bg"><div id="bar-mp" class="bar-mp"></div></div>
           <div class="bar-bg bar-xp-bg"><div id="bar-xp" class="bar-xp"></div></div>
           <div class="bar-bg"><div id="bar-resonance" class="bar-resonance"></div></div>
-          <div id="equipped-strip" class="equipped-strip"></div>
+          <div class="equipped-strip-wrap">
+            <div id="equipped-strip" class="equipped-strip"></div>
+            <button id="btn-hud-inv-keys" type="button" class="hud-inv-keys-btn" aria-pressed="false" aria-label="Edit Inventory Shortcut Keys" title="Set Inventory Shortcut Keys">⌨</button>
+          </div>
         </div>
       </div>
 
@@ -178,27 +186,27 @@
         <button id="btn-s1" type="button" class="skill-btn" data-skill-tip="s1" aria-label="S1 Lotus Ripple (40 MP)">
           <span id="icon-s1" class="sprite-icon"></span>
           <span id="mp-s1" class="mp-badge">40</span>
-          <span class="key-badge">8</span>
+          <span id="keybadge-s1" class="key-badge">8</span>
           <span class="btn-tag" data-tag-key="tagWave">Wave</span>
           <span id="cd-s1" class="cd-overlay"></span>
         </button>
         <button id="btn-s2" type="button" class="skill-btn" data-skill-tip="s2" aria-label="S2 Petal Dash (50 MP)">
           <span id="icon-s2" class="sprite-icon"></span>
           <span id="mp-s2" class="mp-badge">50</span>
-          <span class="key-badge">9</span>
+          <span id="keybadge-s2" class="key-badge">9</span>
           <span class="btn-tag" data-tag-key="tagDash">Dash</span>
           <span id="cd-s2" class="cd-overlay"></span>
         </button>
         <button id="btn-ult" type="button" class="skill-btn" data-skill-tip="ult" aria-label="Ult Kind Heart Sanctuary (100 MP)">
           <span id="icon-ult" class="sprite-icon"></span>
           <span id="mp-ult" class="mp-badge">100</span>
-          <span class="key-badge">0</span>
+          <span id="keybadge-ult" class="key-badge">0</span>
           <span class="btn-tag" data-tag-key="tagUlt">Ult</span>
           <span id="cd-ult" class="cd-overlay"></span>
         </button>
         <button id="btn-attack" type="button" class="skill-btn" data-skill-tip="attack" aria-label="Basic Purification Attack">
           <span id="icon-attack" class="sprite-icon"></span>
-          <span class="key-badge">7</span>
+          <span id="keybadge-attack" class="key-badge">7</span>
           <span class="btn-tag" data-tag-key="tagHit">Hit</span>
         </button>
       </div>
@@ -228,12 +236,36 @@
             <button id="orient-landscape" type="button" class="seg-btn" data-orient="landscape" aria-pressed="false">Landscape</button>
           </div>
         </div>
+        <div class="ai-hp-control compact">
+          <div class="ai-hp-head">
+            <label id="start-ai-hp-label" for="start-ai-hp-slider" class="ai-hp-title">AI Enemy HP</label>
+            <span id="start-ai-hp-val" class="ai-hp-val-pill">100%</span>
+          </div>
+          <div class="ai-hp-slider-row">
+            <span class="ai-hp-bound">70%</span>
+            <input id="start-ai-hp-slider" class="ai-hp-slider" type="range" min="70" max="200" step="5" value="100" aria-label="AI Enemy HP Percentage">
+            <span class="ai-hp-bound">200%</span>
+          </div>
+          <div class="ai-hp-presets" role="group" aria-label="AI HP Presets">
+            <button type="button" class="ai-hp-preset-btn" data-ai-hp="70" aria-pressed="false">70%</button>
+            <button type="button" class="ai-hp-preset-btn" data-ai-hp="100" aria-pressed="true">100%</button>
+            <button type="button" class="ai-hp-preset-btn" data-ai-hp="150" aria-pressed="false">150%</button>
+            <button type="button" class="ai-hp-preset-btn" data-ai-hp="200" aria-pressed="false">200%</button>
+          </div>
+        </div>
       </div>
       <div class="setup-section">
-        <div id="start-pick-label" class="setup-section-label">4. Kindness Battle Spell</div>
+        <div id="sec-status-skill-label" class="setup-section-label">4. Status Skill (Slot 1)</div>
+        <div id="status-skill-grid" class="status-skill-grid"></div>
+      </div>
+      <div class="setup-section">
+        <div id="start-pick-label" class="setup-section-label">5. Kindness Battle Spell (Slot 3)</div>
         <div id="spell-grid" class="spell-grid"></div>
       </div>
-      <div id="start-controls" class="controls-note"></div>
+      <div class="start-controls-row">
+        <div id="start-controls" class="controls-note"></div>
+        <button id="btn-keybinds-start" type="button" class="btn-secondary keybinds-launch-btn">Keyboard Shortcuts</button>
+      </div>
       <div class="btn-row">
         <button id="btn-resume-from-start" type="button" class="btn-secondary" hidden>Resume Current Match</button>
         <button id="btn-start-game" type="button" class="btn-primary">Enter the Royal Causeway</button>
@@ -257,7 +289,11 @@
         <button id="tab-boosts" type="button" class="seg-btn" aria-pressed="false">Kingdom Boosts</button>
       </div>
       <div id="shop-inv-wrap" class="shop-inv-wrap">
-        <div id="shop-inv-title" class="shop-inv-title">6-Slot Inventory (Tap to Use in Lane · Sell at Base for 70%)</div>
+        <div class="shop-inv-head">
+          <div id="shop-inv-title" class="shop-inv-title">6-Slot Inventory (Drag to swap · Sell at Base +70%✨)</div>
+          <button id="btn-shop-open-keybinds" type="button" class="shop-inv-keys-link">⌨ Keys</button>
+        </div>
+        <div id="shop-inv-key-hint" class="shop-inv-key-hint" role="status" aria-live="polite" hidden></div>
         <div id="shop-inv-bar" class="shop-inv-bar"></div>
       </div>
       <div id="shop-grid" class="shop-grid" aria-live="polite"></div>
@@ -286,7 +322,26 @@
           <button id="btn-bgm" type="button" class="btn-secondary" aria-pressed="true">Music: On</button>
           <button id="btn-track-pause" type="button" class="btn-secondary">Track 2: Arena Battle</button>
           <button id="btn-zoom-pause" type="button" class="btn-secondary">Camera: 1.0×</button>
+          <button id="btn-fullscreen-pause" type="button" class="btn-secondary span-2" aria-pressed="false">Fullscreen: Off</button>
         </div>
+      </div>
+      <div class="menu-section">
+        <div class="ai-hp-head">
+          <label id="sec-aihp-label" for="pause-ai-hp-slider" class="menu-section-label" style="margin:0;">AI Enemy HP</label>
+          <span id="pause-ai-hp-val" class="ai-hp-val-pill">100%</span>
+        </div>
+        <div class="ai-hp-slider-row">
+          <span class="ai-hp-bound">70%</span>
+          <input id="pause-ai-hp-slider" class="ai-hp-slider" type="range" min="70" max="200" step="5" value="100" aria-label="AI Enemy HP Percentage">
+          <span class="ai-hp-bound">200%</span>
+        </div>
+        <div class="ai-hp-presets" role="group" aria-label="AI HP Presets">
+          <button type="button" class="ai-hp-preset-btn" data-ai-hp="70" aria-pressed="false">70%</button>
+          <button type="button" class="ai-hp-preset-btn" data-ai-hp="100" aria-pressed="true">100%</button>
+          <button type="button" class="ai-hp-preset-btn" data-ai-hp="150" aria-pressed="false">150%</button>
+          <button type="button" class="ai-hp-preset-btn" data-ai-hp="200" aria-pressed="false">200%</button>
+        </div>
+        <p id="pause-ai-hp-note" class="ai-hp-note">Scales enemy Bug Kings, minions &amp; Colossus live (70%–200%).</p>
       </div>
       <div class="menu-section">
         <div id="sec-controls-label" class="menu-section-label">Controls &amp; Display</div>
@@ -295,12 +350,26 @@
           <button id="btn-joy-mode" type="button" class="btn-secondary" aria-pressed="false">Joystick: Fixed</button>
           <button id="btn-calm" type="button" class="btn-secondary" aria-pressed="false">Calm Mode: Off</button>
           <button id="btn-orient-pause" type="button" class="btn-secondary">View: Auto</button>
+          <button id="btn-keybinds-pause" type="button" class="btn-secondary span-2">Keyboard Shortcuts</button>
           <button id="btn-pause-lore" type="button" class="btn-secondary span-2">Jing Si Aphorisms</button>
         </div>
       </div>
       <div class="btn-row">
         <button id="btn-resume" type="button" class="btn-primary">Resume Showdown</button>
         <button id="btn-restart" type="button" class="btn-secondary">Restart Same Match</button>
+      </div>
+    </dialog>
+
+    <dialog id="keybinds-dialog" class="kai-dialog" role="dialog" aria-modal="true" aria-labelledby="keybinds-title">
+      <div class="sanctuary-dialog-hero compact">
+        <h2 id="keybinds-title" class="dialog-title">Keyboard Shortcut Settings</h2>
+        <p id="keybinds-sub" class="dialog-sub"></p>
+      </div>
+      <div id="keybinds-status" class="keybinds-status" role="status" aria-live="polite" hidden></div>
+      <div id="keybinds-list" class="keybinds-list"></div>
+      <div class="btn-row">
+        <button id="btn-reset-keybinds" type="button" class="btn-secondary">Reset Defaults</button>
+        <button id="btn-close-keybinds" type="button" class="btn-primary">Done</button>
       </div>
     </dialog>
 

@@ -6,6 +6,7 @@ export interface RivalAiDeps {
   getWorld: () => WorldDef;
   getLang: () => LangCode;
   getDiff: () => DifficultyDef;
+  getAiHpMult: () => number;
   t: (key: string) => string;
   AUDIO: Record<string, any>;
   PARALLEL_KINGS: Record<string, any>;
@@ -81,7 +82,11 @@ export function createRivalAi(deps: RivalAiDeps) {
         rv.xp -= rv.nextXp;
         rv.level++;
         rv.nextXp = Math.round(rv.nextXp * 1.28);
-        rv.maxHp += 130; rv.hp = Math.min(rv.maxHp, rv.hp + 130);
+        rv.baseMaxHp = (rv.baseMaxHp || rv.maxHp) + 130;
+        const nextMax = Math.max(100, Math.round(rv.baseMaxHp * deps.getAiHpMult()));
+        const hpDelta = Math.max(1, nextMax - rv.maxHp);
+        rv.maxHp = nextMax;
+        rv.hp = Math.min(rv.maxHp, rv.hp + hpDelta);
         rv.atk += 8;
         addPopup(rv.x, rv.y - 54, `${PARALLEL_KINGS[rv.variantKey].short[deps.getLang()]} Lv.${rv.level}`, rv.color);
       }
@@ -102,7 +107,8 @@ export function createRivalAi(deps: RivalAiDeps) {
         rv.speed = pk.speed;
         rv.nextVariantKey = null;
         const lvlScale = Math.max(0, rv.level - 1);
-        rv.maxHp = Math.round((1220 * pk.hpMult + lvlScale * 135) * diff.multHp * hpScale);
+        rv.baseMaxHp = Math.round((1220 * pk.hpMult + lvlScale * 135) * diff.multHp * hpScale);
+        rv.maxHp = Math.max(100, Math.round(rv.baseMaxHp * deps.getAiHpMult()));
         rv.atk = Math.round((44 * pk.atkMult + lvlScale * 8) * diff.multAtk * (hpScale < 1 ? 0.90 : 1.0));
         rv.hp = rv.maxHp;
         rv.mp = rv.maxMp;

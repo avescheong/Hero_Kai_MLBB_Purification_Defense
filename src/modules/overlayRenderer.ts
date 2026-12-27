@@ -431,34 +431,78 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
       if (IMGS.shopPavilion && IMGS.shopPavilion.complete && IMGS.shopPavilion.naturalWidth > 0) {
         ctx.drawImage(IMGS.shopPavilion, sz.x - 105, sz.y - 142, 210, 245);
       }
-      ctx.save();
-      ctx.font = "800 12px system-ui, sans-serif";
-      ctx.textAlign = "center";
-      const tag = t("shopWorldTag");
-      const tw = ctx.measureText(tag).width + 20;
-      const tagY = Math.max(deps.getState()!.camera.y + 26, sz.y - 144);
-      ctx.fillStyle = atBaseNow ? "rgba(217, 119, 6, 0.92)" : "rgba(15, 23, 42, 0.76)";
-      ctx.beginPath(); ctx.roundRect(sz.x - tw / 2, tagY - 16, tw, 24, 12); ctx.fill();
-      ctx.fillStyle = "#fef9c3";
-      ctx.fillText(tag, sz.x, tagY);
-      ctx.restore();
-    }});
-    drawList.push({ y: deps.getState()!.heart.y, fn: () => {
-      drawShadow(deps.getState()!.heart.x, deps.getState()!.heart.y + 22, 66, 26);
-      drawSpriteCell(IMGS.structures, 0, 1, deps.getState()!.heart.x, deps.getState()!.heart.y - 18, 162, 162);
-      drawHpBar(deps.getState()!.heart.x, deps.getState()!.heart.y - 102, 114, 10, deps.getState()!.heart.hp / deps.getState()!.heart.maxHp, "#10b981");
-    }});
-    drawList.push({ y: deps.getState()!.rift.y, fn: () => {
-      drawShadow(deps.getState()!.rift.x, deps.getState()!.rift.y + 22, 68, 26);
-      drawSpriteCell(IMGS.structures, 0, 2, deps.getState()!.rift.x, deps.getState()!.rift.y - 14, 168, 168);
-      const riftLocked = deps.getState()!.towers.some((t: TowerUnit) => t.team === "enemy" && t.hp > 0);
-      if (riftLocked) {
+      if (!atBaseNow) {
         ctx.save();
-        ctx.beginPath(); ctx.arc(deps.getState()!.rift.x, deps.getState()!.rift.y - 14, 86, 0, Math.PI * 2);
-        ctx.strokeStyle = "rgba(56, 189, 248, 0.65)"; ctx.lineWidth = 3; ctx.setLineDash([8, 6]); ctx.stroke();
+        ctx.font = "800 12px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        const tag = t("shopWorldTag");
+        const tw = ctx.measureText(tag).width + 20;
+        const tagY = Math.max(deps.getState()!.camera.y + 84, sz.y - 144);
+        ctx.fillStyle = "rgba(15, 23, 42, 0.76)";
+        ctx.beginPath(); ctx.roundRect(sz.x - tw / 2, tagY - 16, tw, 24, 12); ctx.fill();
+        ctx.fillStyle = "#fef9c3";
+        ctx.fillText(tag, sz.x, tagY);
         ctx.restore();
       }
-      drawHpBar(deps.getState()!.rift.x, deps.getState()!.rift.y - 118, 118, 10, deps.getState()!.rift.hp / deps.getState()!.rift.maxHp, riftLocked ? "#38bdf8" : "#a855f7");
+    }});
+    drawList.push({ y: deps.getState()!.heart.y, fn: () => {
+      const hObj = deps.getState()!.heart;
+      const heartLocked = deps.getState()!.towers.some((t: TowerUnit) => t.team === "ally" && t.hp > 0);
+      const hRange = hObj.range || 390;
+      ctx.save();
+      ctx.beginPath(); ctx.arc(hObj.x, hObj.y, hRange, 0, Math.PI * 2);
+      ctx.strokeStyle = hObj.lockTarget ? "rgba(253, 224, 71, 0.42)" : "rgba(52, 211, 153, 0.16)";
+      ctx.lineWidth = hObj.lockTarget ? 2.5 : 1.5; ctx.stroke();
+      if (hObj.lockTarget) {
+        ctx.beginPath(); ctx.moveTo(hObj.x, hObj.y - 68); ctx.lineTo(hObj.lockTarget.x, hObj.lockTarget.y);
+        ctx.strokeStyle = "rgba(253, 224, 71, 0.72)"; ctx.lineWidth = 2.5; ctx.setLineDash([6, 4]); ctx.stroke();
+      }
+      if ((hObj.beamTimer || 0) > 0) {
+        ctx.setLineDash([]);
+        ctx.beginPath(); ctx.moveTo(hObj.x, hObj.y - 68); ctx.lineTo(hObj.beamX, hObj.beamY);
+        ctx.strokeStyle = "rgba(254, 240, 138, 0.92)"; ctx.lineWidth = 6; ctx.stroke();
+      }
+      ctx.restore();
+      drawShadow(hObj.x, hObj.y + 22, 66, 26);
+      drawSpriteCell(IMGS.structures, 0, 1, hObj.x, hObj.y - 18, 162, 162);
+      if (heartLocked) {
+        ctx.save();
+        ctx.beginPath(); ctx.arc(hObj.x, hObj.y - 14, 86, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(52, 211, 153, 0.65)"; ctx.lineWidth = 3; ctx.setLineDash([8, 6]); ctx.stroke();
+        ctx.restore();
+      }
+      drawHpBar(hObj.x, hObj.y - 102, 114, 10, hObj.hp / hObj.maxHp, heartLocked ? "#34d399" : "#10b981");
+    }});
+    drawList.push({ y: deps.getState()!.rift.y, fn: () => {
+      const rObj = deps.getState()!.rift;
+      const riftLocked = deps.getState()!.towers.some((t: TowerUnit) => t.team === "enemy" && t.hp > 0);
+      const rRange = rObj.range || 390;
+      const kInRift = deps.getState()!.kai && deps.getState()!.kai.respawnTimer <= 0 && Math.hypot(deps.getState()!.kai.x - rObj.x, deps.getState()!.kai.y - rObj.y) <= rRange;
+      ctx.save();
+      ctx.beginPath(); ctx.arc(rObj.x, rObj.y, rRange, 0, Math.PI * 2);
+      ctx.strokeStyle = (riftLocked && kInRift) ? "rgba(244, 63, 94, 0.72)" : (rObj.lockTarget ? "rgba(244, 63, 94, 0.45)" : "rgba(168, 85, 247, 0.2)");
+      ctx.lineWidth = (riftLocked && kInRift) ? 3.5 : 2; ctx.stroke();
+      if (rObj.lockTarget) {
+        ctx.beginPath(); ctx.moveTo(rObj.x, rObj.y - 68); ctx.lineTo(rObj.lockTarget.x, rObj.lockTarget.y);
+        ctx.strokeStyle = riftLocked ? "rgba(244, 63, 94, 0.88)" : "rgba(192, 132, 252, 0.75)";
+        ctx.lineWidth = 2.8; ctx.setLineDash([6, 4]); ctx.stroke();
+      }
+      if ((rObj.beamTimer || 0) > 0) {
+        ctx.setLineDash([]);
+        ctx.beginPath(); ctx.moveTo(rObj.x, rObj.y - 68); ctx.lineTo(rObj.beamX, rObj.beamY);
+        ctx.strokeStyle = riftLocked ? "rgba(251, 113, 133, 0.95)" : "rgba(216, 180, 254, 0.9)";
+        ctx.lineWidth = riftLocked ? 7.5 : 5.5; ctx.stroke();
+      }
+      ctx.restore();
+      drawShadow(rObj.x, rObj.y + 22, 68, 26);
+      drawSpriteCell(IMGS.structures, 0, 2, rObj.x, rObj.y - 14, 168, 168);
+      if (riftLocked) {
+        ctx.save();
+        ctx.beginPath(); ctx.arc(rObj.x, rObj.y - 14, 86, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.78)"; ctx.lineWidth = 3.5; ctx.setLineDash([8, 6]); ctx.stroke();
+        ctx.restore();
+      }
+      drawHpBar(rObj.x, rObj.y - 118, 118, 10, rObj.hp / rObj.maxHp, riftLocked ? "#38bdf8" : "#a855f7");
     }});
     deps.getState()!.towers.forEach((tw: TowerUnit) => {
       if (tw.hp <= 0) return;
