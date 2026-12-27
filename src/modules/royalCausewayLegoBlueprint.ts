@@ -24,7 +24,24 @@ export function getRoyalCausewayLegoAssembly(): MapLegoAssembly {
   let seq = 0;
   const pid = (prefix: string) => `rc_${prefix}_${++seq}`;
 
-  // 1. WEST SANCTUARY FOUNTAIN PLAZA (x: 260..920, y: 560..1120)
+  // 1. WEST SANCTUARY FOUNTAIN PLAZA & GRAND ATELIER COURTYARD (v7.7.0 Cinema Polish)
+  // Warm golden-cream flagstone courtyard terrace under the Botanical Atelier (SHOP_ZONE 910, 445)
+  groundStamps.push({
+    imgKey: "legoAtelierCourtyardFloor",
+    x: 920,
+    y: 485,
+    w: 760,
+    h: 440,
+  });
+  // Secondary connecting flagstone apron linking Atelier terrace cleanly into sunburst plaza
+  groundStamps.push({
+    imgKey: "legoAtelierCourtyardFloor",
+    x: 690,
+    y: 595,
+    w: 420,
+    h: 250,
+    alpha: 0.94,
+  });
   // Baked sunburst marble plaza floor with curved east steps
   groundStamps.push({
     imgKey: "legoPlazaMarbleCurved",
@@ -33,21 +50,42 @@ export function getRoyalCausewayLegoAssembly(): MapLegoAssembly {
     w: 560,
     h: 720,
   });
-  // Grand curved waterfall fountain wall at the west edge (visual landmark behind Heart)
+  // Grand curved white-and-gold marble colonnade rising behind the north fountain rim
+  props.push({
+    id: pid("colonnade_nw"),
+    kind: "lego_colonnade_arch_nw",
+    x: 525,
+    y: 515,
+    scale: 0.98,
+  });
+  // Grand curved waterfall fountain wall shifted slightly west for clean Heart crystal breathing room
   props.push({
     id: pid("fountain_w"),
     kind: "lego_fountain_wall_w",
-    x: 340,
+    x: 288,
     y: 840,
-    scale: 1.05,
+    scale: 1.02,
+  });
+  // Curved SW marble terrace balcony & arched sandstone retaining wall framing the south plaza edge
+  props.push({
+    id: pid("balcony_sw"),
+    kind: "lego_terrace_balcony_sw",
+    x: 520,
+    y: 1215,
+    scale: 0.96,
   });
 
-  // Atelier terrace marble balustrades (north courtyard x: 860..1460)
+  // Atelier terrace marble balustrades enclosing south & east courtyard edges
   for (const bx of [1040, 1270, 1460]) {
     props.push({ id: pid("bal_n"), kind: "lego_balustrade_h", x: bx, y: 695, scale: 0.72 });
   }
-  // Golden lotus fire-bowl pillars framing the causeway road & bridge entrance
+  props.push(
+    { id: pid("bal_atelier_e1"), kind: "lego_balustrade_diag", x: 1285, y: 455, scale: 0.68 },
+    { id: pid("bal_atelier_e2"), kind: "lego_balustrade_diag", x: 1320, y: 585, scale: 0.68 }
+  );
+  // Golden lotus fire-bowl pillars framing the Atelier courtyard, causeway road & bridge entrance
   const goldPillars: Array<[number, number]> = [
+    [1260, 685],
     [1475, 695],
     [1475, 995],
     [2035, 698],
@@ -84,8 +122,11 @@ export function getRoyalCausewayLegoAssembly(): MapLegoAssembly {
     h: 280,
     rotation: 0.30,
   });
-  // Riverbank cliffs along the diagonal river
-  groundStamps.push({ imgKey: "legoBankSanctuary", x: 1600, y: 420, w: 300, h: 170, rotation: 0.48 });
+  // Riverbank cliffs & mossy ridges lining the full NW & SW diagonal turquoise shoreline (zero harsh polygon edge)
+  groundStamps.push({ imgKey: "legoBankSanctuary", x: 1245, y: 125, w: 310, h: 175, rotation: 0.50 });
+  groundStamps.push({ imgKey: "legoRidgeMossy",    x: 1410, y: 245, w: 290, h: 165, rotation: 0.48 });
+  groundStamps.push({ imgKey: "legoBankSanctuary", x: 1585, y: 395, w: 320, h: 180, rotation: 0.48 });
+  groundStamps.push({ imgKey: "legoRidgeMossy",    x: 1745, y: 545, w: 290, h: 165, rotation: 0.45 });
   groundStamps.push({ imgKey: "legoBankSanctuary", x: 2210, y: 1240, w: 300, h: 170, rotation: 0.35 });
   groundStamps.push({ imgKey: "legoBankVoid", x: 2490, y: 540, w: 300, h: 170, rotation: 0.45, flipX: true });
   groundStamps.push({ imgKey: "legoBankVoid", x: 2820, y: 1260, w: 300, h: 170, rotation: 0.32, flipX: true });
@@ -163,13 +204,17 @@ export function getRoyalCausewayLegoAssembly(): MapLegoAssembly {
     props.push({ id: pid("vturret"), kind: "lego_void_bastion_tower", x, y, scale: 0.78 });
   }
 
-  // 7. NATURAL BORDER TREES, BUSHES, BOULDERS & VOID CRYSTALS
-  const trees: Array<[number, number, "tree" | "pine_tree" | "lego_void_tree_canopy", number]> = [
-    [180, 210, "tree", 1.15],
-    [480, 160, "tree", 1.10],
-    [760, 140, "pine_tree", 1.05],
-    [1380, 220, "tree", 1.05],
-    [1460, 480, "pine_tree", 0.92],
+  // 7. LUSH LAYERED SANCTUARY CANOPY, SHORELINE BUSHES, BOULDERS & VOID CRYSTALS
+  const trees: Array<[number, number, "tree" | "pine_tree" | "sakura_tree_b" | "lego_void_tree_canopy", number]> = [
+    [160, 190, "tree", 1.22],
+    [330, 155, "pine_tree", 1.12],
+    [515, 145, "tree", 1.18],
+    [710, 145, "sakura_tree_b", 1.08],
+    [915, 140, "tree", 1.14],
+    [1110, 150, "pine_tree", 1.06],
+    [1285, 225, "tree", 1.04],
+    [1445, 435, "pine_tree", 0.96],
+    [225, 395, "sakura_tree_b", 0.98],
     [190, 1470, "tree", 1.15],
     [540, 1520, "pine_tree", 1.10],
     [920, 1520, "tree", 1.08],
@@ -186,10 +231,15 @@ export function getRoyalCausewayLegoAssembly(): MapLegoAssembly {
   }
 
   const bushes: Array<[number, number]> = [
+    [1345, 295],
+    [1485, 375],
+    [1595, 515],
     [1620, 635],
     [1620, 1045],
     [1980, 635],
     [1980, 1045],
+    [665, 275],
+    [1160, 285],
   ];
   for (const [x, y] of bushes) {
     props.push({ id: pid("bush"), kind: "bush", x, y, scale: 1.05 });

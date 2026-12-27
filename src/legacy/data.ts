@@ -146,7 +146,88 @@ window.KaiMLBB.DATA = {
     legoVoidRampartDiag: "assets/webp/LEGO_VOID_RAMPART_DIAG.webp",
     legoVoidBastionTower: "assets/webp/LEGO_VOID_BASTION_TOWER.webp",
     legoVoidRiftFloor: "assets/webp/LEGO_VOID_RIFT_FLOOR.webp",
-    legoVoidTreeCanopy: "assets/webp/LEGO_VOID_TREE_CANOPY.webp"
+    legoVoidTreeCanopy: "assets/webp/LEGO_VOID_TREE_CANOPY.webp",
+    // v7.7.0 Grand Sanctuary Courtyard Architecture & Duo-Combo Comic Cut-Ins
+    legoColonnadeArchNw: "assets/webp/LEGO_COLONNADE_ARCH_NW.webp",
+    legoAtelierCourtyardFloor: "assets/webp/LEGO_ATELIER_COURTYARD_FLOOR.webp",
+    legoAtelierPergolaMain: "assets/webp/LEGO_ATELIER_PERGOLA_MAIN.webp",
+    legoTerraceBalconySw: "assets/webp/LEGO_TERRACE_BALCONY_SW.webp",
+    comicDuoSageLin: "assets/webp/COMIC_DUO_SAGE_LIN.webp",
+    comicDuoIronwood: "assets/webp/COMIC_DUO_IRONWOOD.webp",
+    comicDuoSunpetal: "assets/webp/COMIC_DUO_SUNPETAL.webp",
+    // v7.8.0 Luminous Mire · Whispering Fen (4th WOW Fantasy Marshland Realm)
+    tileMirePeatGround: "assets/webp/TILE_MIRE_PEAT_GROUND.webp",
+    legoMudBogPool: "assets/webp/LEGO_MUD_BOG_POOL.webp",
+    legoTimberBoardwalk: "assets/webp/LEGO_TIMBER_BOARDWALK.webp",
+    legoGlowMushroomGrove: "assets/webp/LEGO_GLOW_MUSHROOM_GROVE.webp",
+    legoReedStealthThicket: "assets/webp/LEGO_REED_STEALTH_THICKET.webp"
+  },
+
+  PLAYABLE_HEROES: [
+    {
+      key: "kai",
+      imgKey: "kai",
+      portraitKey: "portraitKai",
+      color: "#34d399",
+      name: { en: "Hero Kai", zh: "小凱英雄" },
+      role: { en: "Lotus Striker", zh: "蓮華戰士" },
+      tag: { en: "Balanced", zh: "均衡全能" },
+      hp: 1120, mp: 260, atk: 54, speed: 214, atkRange: 105, mpRegen: 8.0
+    },
+    {
+      key: "sage",
+      imgKey: "lotusSage",
+      portraitKey: "portraitSage",
+      color: "#2dd4bf",
+      name: { en: "Sage Lin", zh: "蓮竹行者·林" },
+      role: { en: "Mystic Healer", zh: "蓮露療癒" },
+      tag: { en: "+MP & Heal", zh: "魔力回春" },
+      hp: 1060, mp: 320, atk: 50, speed: 216, atkRange: 155, mpRegen: 10.2
+    },
+    {
+      key: "ironwood",
+      imgKey: "ironwoodTank",
+      portraitKey: "portraitIronwood",
+      color: "#f59e0b",
+      name: { en: "Ironwood", zh: "鐵木先鋒" },
+      role: { en: "Bastion Tank", zh: "蒼竹巨盾" },
+      tag: { en: "+25% HP", zh: "高防護盾" },
+      hp: 1400, mp: 240, atk: 49, speed: 204, atkRange: 100, mpRegen: 7.5
+    },
+    {
+      key: "sunpetal",
+      imgKey: "sunpetalArcher",
+      portraitKey: "portraitSunpetal",
+      color: "#fb7185",
+      name: { en: "Sunpetal", zh: "日瓣射手" },
+      role: { en: "Solar Archer", zh: "晨光神射" },
+      tag: { en: "+Range & Spd", zh: "遠程疾風" },
+      hp: 990, mp: 270, atk: 59, speed: 228, atkRange: 185, mpRegen: 8.4
+    }
+  ],
+
+  DUO_COMBOS: {
+    sage: {
+      key: "sage",
+      imgKey: "comicDuoSageLin",
+      accent: "#34d399",
+      title: { en: "TWIN LOTUS PURIFICATION WAVE!", zh: "雙蓮淨化波動！" },
+      sub: { en: "AoE Cleanse · +35% Heal · Radiant Wave", zh: "全異常淨化 · 回復35%生命 · 聖蓮衝擊" }
+    },
+    ironwood: {
+      key: "ironwood",
+      imgKey: "comicDuoIronwood",
+      accent: "#f59e0b",
+      title: { en: "AEGIS BAMBOO FORTRESS SLAM!", zh: "蒼竹神盾震擊！" },
+      sub: { en: "1.6s AoE Stun · +320 Sanctuary Shield", zh: "1.6秒群體暈眩 · 320聖域護盾" }
+    },
+    sunpetal: {
+      key: "sunpetal",
+      imgKey: "comicDuoSunpetal",
+      accent: "#fb7185",
+      title: { en: "GOLDEN DAWN PETAL VOLLEY!", zh: "金晨花雨連射！" },
+      sub: { en: "9-Arrow Solar Barrage · Haste Surge", zh: "九連晨光箭雨 · 疾風加速" }
+    }
   },
 
   /* Multi-Map Arena Definitions (Map 1: 1-Lane Causeway 3840x1646, Map 2: 2-Lane Valley 5120x2880 2x2 Tiled!) */
@@ -231,6 +312,58 @@ window.KaiMLBB.DATA = {
         { id: "msv_beetle_s", row: 3, x: 2060, y: 2560, maxHp: 760, atk: 20, spd: 106, shards: 115, xp: 120, buff: "jackpot", dropCol: 0, name: { en: "Golden Valley Beetle", zh: "黃金幽谷甲蟲" } },
         { id: "msv_golem_ne", row: 1, x: 3360, y: 1140, maxHp: 940, atk: 32, spd: 68, shards: 80, xp: 98, buff: "vitality", dropCol: 1, name: { en: "Obsidian Guard Golem", zh: "黑曜守衛石像" } },
         { id: "msv_deer_se", row: 2, x: 3360, y: 1740, maxHp: 740, atk: 26, spd: 100, shards: 75, xp: 90, buff: "mana", dropCol: 2, name: { en: "Twilight Spirit Stag", zh: "暮光靈鹿" } }
+      ]
+    },
+    luminous_mire_modular: {
+      id: "luminous_mire_modular",
+      useTilemap: true,
+      W: 4200,
+      H: 2100,
+      LANE_Y: 1050,
+      lanes: [560, 1540],
+      defaultZoom: 0.90,
+      tiles: null,
+      label: { en: "Luminous Mire · Whispering Fen", zh: "螢光迷沼 · 秘境濕地" },
+      minimapLabel: { en: "LUMINOUS MIRE · STEALTH FEN", zh: "螢光迷沼 · 潛行泥沼戰場" },
+      modularBadge: { en: "NEW · STEALTH FEN", zh: "新地圖·潛行泥沼" },
+      HEART: { x: 430, y: 1050, r: 76, maxHp: 7800 },
+      RIFT: { x: 3770, y: 1050, r: 78, maxHp: 7800 },
+      SHOP_ZONE: { x: 820, y: 740, r: 240 },
+      COLOSSUS_PIT: { x: 2100, y: 1050, r: 120 },
+      RELIC_BOSS_PIT: { x: 2100, y: 315, r: 106 },
+      ALLIED_TOWERS: [
+        { id: "lm_ally_top_in", lane: 0, requires: "lm_ally_top_out", x: 1120, y: 560, r: 46, maxHp: 5200 },
+        { id: "lm_ally_top_out", lane: 0, requires: null, x: 1620, y: 560, r: 46, maxHp: 4200 },
+        { id: "lm_ally_bot_in", lane: 1, requires: "lm_ally_bot_out", x: 1120, y: 1540, r: 46, maxHp: 5200 },
+        { id: "lm_ally_bot_out", lane: 1, requires: null, x: 1620, y: 1540, r: 46, maxHp: 4200 }
+      ],
+      ENEMY_TOWERS: [
+        { id: "lm_enemy_top_out", lane: 0, requires: null, x: 2580, y: 560, r: 46, maxHp: 4200 },
+        { id: "lm_enemy_top_in", lane: 0, requires: "lm_enemy_top_out", x: 3080, y: 560, r: 46, maxHp: 5200 },
+        { id: "lm_enemy_bot_out", lane: 1, requires: null, x: 2580, y: 1540, r: 46, maxHp: 4200 },
+        { id: "lm_enemy_bot_in", lane: 1, requires: "lm_enemy_bot_out", x: 3080, y: 1540, r: 46, maxHp: 5200 }
+      ],
+      BUSHES: [
+        { x: 1180, y: 445, r: 78 },
+        { x: 1640, y: 445, r: 80 },
+        { x: 2560, y: 445, r: 80 },
+        { x: 3020, y: 445, r: 78 },
+        { x: 1180, y: 1655, r: 78 },
+        { x: 1640, y: 1655, r: 80 },
+        { x: 2560, y: 1655, r: 80 },
+        { x: 3020, y: 1655, r: 78 },
+        { x: 1160, y: 1050, r: 84 },
+        { x: 1580, y: 910, r: 80 },
+        { x: 1580, y: 1190, r: 80 },
+        { x: 2620, y: 910, r: 80 },
+        { x: 2620, y: 1190, r: 80 },
+        { x: 3040, y: 1050, r: 84 }
+      ],
+      NEUTRAL_CAMPS: [
+        { id: "lm_crab", row: 0, x: 1380, y: 820, maxHp: 540, atk: 19, spd: 84, shards: 58, xp: 68, buff: "speed", dropCol: 0, name: { en: "Luminous Fen Crab", zh: "螢光沼蟹" } },
+        { id: "lm_golem", row: 1, x: 1380, y: 1280, maxHp: 840, atk: 27, spd: 64, shards: 74, xp: 88, buff: "vitality", dropCol: 1, name: { en: "Peat Moss Golem", zh: "泥苔石像" } },
+        { id: "lm_deer", row: 2, x: 2820, y: 820, maxHp: 660, atk: 23, spd: 96, shards: 68, xp: 80, buff: "mana", dropCol: 2, name: { en: "Whispering Marsh Stag", zh: "迷沼靈鹿" } },
+        { id: "lm_beetle", row: 3, x: 2820, y: 1280, maxHp: 740, atk: 19, spd: 104, shards: 110, xp: 115, buff: "jackpot", dropCol: 0, name: { en: "Glowcap Amber Beetle", zh: "螢菇琥珀甲蟲" } }
       ]
     },
     sakura_shrine_modular: {
@@ -909,6 +1042,7 @@ window.KaiMLBB.DATA = {
       mvpTowerDmg: "Tower & Rift Dmg",
       toastTag: "Jing Si Aphorism",
       terrainWet: "🌊 River Drag -28%",
+      terrainMud: "🟤 Muddy Bog -22%",
       terrainRapids: "🌊 Rapids Current",
       terrainRoad: "✨ Royal Stride +10%",
       terrainVoid: "☠ Void Haze (-25% MP)",
@@ -1142,6 +1276,7 @@ window.KaiMLBB.DATA = {
       mvpTowerDmg: "推塔傷害",
       toastTag: "靜思語祝福",
       terrainWet: "🌊 涉水減速 -28%",
+      terrainMud: "🟤 泥濘濕地 -22%",
       terrainRapids: "🌊 急流推移",
       terrainRoad: "✨ 蓮華大道 +10%",
       terrainVoid: "☠ 虛空瘴氣 (-25%回魔)",

@@ -294,8 +294,19 @@ export function createHudSync(deps: HudSyncDeps) {
     setHudText("hud-shards", `${k.shards}✨`);
     setHudText("hud-heart", `${t("rift")} ${Math.round((deps.getState()!.rift.hp / deps.getState()!.rift.maxHp) * 100)}%`);
 
-    const kaiTitle = deps.getLang() === "zh" ? "小凱英雄" : "Hero Kai";
+    const kaiTitle = (k.heroName && (k.heroName[deps.getLang()] || k.heroName.en)) || (deps.getLang() === "zh" ? "小凱英雄" : "Hero Kai");
     setHudText("vital-level-label", `${kaiTitle} · Lv.${k.level}${k.blessingTimer > 0 ? " ★" : ""}`);
+    const pPort = getEl("player-hud-portrait");
+    if (pPort) {
+      const pUrl = ASSETS[k.portraitKey || "portraitKai"] || ASSETS.portraitKai;
+      const pCol = k.heroColor || "#34d399";
+      const pKey = `${pUrl}|${pCol}`;
+      if (_hudCache._playerPortrait !== pKey) {
+        _hudCache._playerPortrait = pKey;
+        pPort.style.backgroundImage = `url('${pUrl}')`;
+        pPort.style.borderColor = pCol;
+      }
+    }
     setHudWidth("bar-hp", `${Math.max(0, Math.round((k.hp / k.maxHp) * 1000) / 10)}%`);
     setHudWidth("bar-mp", `${Math.max(0, Math.round((k.mp / Math.max(1, k.maxMp)) * 1000) / 10)}%`);
     setHudWidth("bar-xp", `${k.level >= 15 ? 100 : Math.min(100, Math.round((k.xp / Math.max(1, k.nextXp)) * 1000) / 10)}%`);
@@ -477,6 +488,26 @@ export function createHudSync(deps: HudSyncDeps) {
             : (exposedCnt > 0 ? `👁 Sweep(${exposedCnt})` : "👁 Sweep");
           setHudText("btn-stance-sweep", swLbl);
         }
+        const duoBtn = getEl("btn-duo-combo") as HTMLButtonElement | null;
+        if (duoBtn) {
+          const stAll = deps.getState() as any;
+          const syn = Math.floor(stAll.duoSynergy || 0);
+          const dCd = stAll.duoCd || 0;
+          const p0 = pList.find((ap: any) => ap && ap.respawnTimer <= 0) || pList[0];
+          const inRange = Boolean(p0 && p0.respawnTimer <= 0 && Math.hypot(p0.x - k.x, p0.y - k.y) <= 460);
+          const duoReady = Boolean(k.respawnTimer <= 0 && inRange && syn >= 100 && dCd <= 0);
+          setHudClass("btn-duo-combo", "ready", duoReady);
+          duoBtn.disabled = !duoReady;
+          const isZh = deps.getLang() === "zh";
+          const duoLbl = dCd > 0
+            ? (isZh ? `⚡ 合擊 ${Math.ceil(dCd)}s` : `⚡ Duo ${Math.ceil(dCd)}s`)
+            : duoReady
+              ? (isZh ? "⚡ 雙人合擊! (F)" : "⚡ DUO! (F)")
+              : syn >= 100
+                ? (isZh ? "⚡ 靠近夥伴" : "⚡ Move Closer")
+                : (isZh ? `⚡ 合擊 ${syn}%` : `⚡ Duo ${syn}%`);
+          setHudText("btn-duo-combo", duoLbl);
+        }
         const upgBtn = getEl("btn-upgrade-partner") as HTMLButtonElement | null;
         if (upgBtn) {
           const pTier = (deps.getState() as any).partnerUpgradeTier || 0;
@@ -513,6 +544,8 @@ export function createHudSync(deps: HudSyncDeps) {
       } else if (TERRAIN.isWaterZone(k.terrainZone)) {
         label = (k.terrainZone === "rapids_n" || k.terrainZone === "rapids_s") ? `${t("terrainWet")} · ${t("terrainRapids")}` : t("terrainWet");
         cls = "zone-water";
+      } else if (k.terrainZone === "mud") {
+        label = t("terrainMud"); cls = "zone-mud";
       } else if (k.terrainZone === "void") {
         label = t("terrainVoid"); cls = "zone-void";
       } else if ((k.terrainZone === "road" || k.terrainZone === "bridge") && (k.combatTimer || 0) <= 0) {

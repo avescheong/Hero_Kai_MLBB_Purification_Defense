@@ -678,36 +678,81 @@ export function createCombatActions(deps: CombatActionsDeps) {
       return true;
     };
 
+    const hKey = (k as any).heroKey || "kai";
     if (slot === "s1" && k.cds.s1 <= 0) {
       if (!spendMp(MANA_COST.s1)) return;
       const rk = k.skillRanks.s1;
       k.cds.s1 = 5.0 * k.cdMult * odCd;
       k.castAnimT = 0.32;
       AUDIO.sfx("s1");
-      addShockwave(k.x, k.y, 52, "#fb923c");
       const s1Ang = Math.atan2(ay, ax);
+      const s1Col = hKey === "sage" ? "#2dd4bf" : hKey === "ironwood" ? "#f59e0b" : hKey === "sunpetal" ? "#fb7185" : "#fb923c";
+      addShockwave(k.x, k.y, hKey === "ironwood" ? 72 : 54, s1Col);
       deps.getState()!.vfxBursts.push({ x: k.x + ax * 28, y: k.y + ay * 28, row: 1, rot: s1Ang, size: 112, life: 0.24, maxLife: 0.24 });
-      if (deps.getState()!.projectiles.length >= 250) { deps.getState()!.projectiles.shift(); if (window.KaiMLBB.ANTI_HANG) window.KaiMLBB.ANTI_HANG.perf.cappedProjectilesTotal++; }
+      if (hKey === "sunpetal") {
+        // Sunpetal S1: 3-Arrow Dawnstar Solar Volley
+        const spread = [-0.14, 0, 0.14];
+        spread.forEach((off, idx) => {
+          const ang = s1Ang + off;
+          if (deps.getState()!.projectiles.length >= 250) { deps.getState()!.projectiles.shift(); if (window.KaiMLBB.ANTI_HANG) window.KaiMLBB.ANTI_HANG.perf.cappedProjectilesTotal++; }
           deps.getState()!.projectiles.push({
-        x: k.x, y: k.y, vx: ax * 520, vy: ay * 520,
-        r: 19 + (rk - 1) * 3.5,
-        dmg: k.atk * (1.85 + (rk - 1) * 0.40),
-        pierce: true, hitIds: new Set(), skillSlot: "s1",
-        life: 1.04, maxLife: 1.04, color: "#fb923c", team: "ally", fromKai: true, slow: 1.5, statusType: "burn"
-      });
+            x: k.x, y: k.y, vx: Math.cos(ang) * 690, vy: Math.sin(ang) * 690,
+            r: idx === 1 ? 15 + (rk - 1) * 2.5 : 12 + (rk - 1) * 2,
+            dmg: k.atk * (idx === 1 ? 1.15 : 0.72) * (1 + (rk - 1) * 0.22),
+            pierce: idx === 1, hitIds: new Set(), skillSlot: "s1", heroStyle: "sunpetal",
+            life: 0.92, maxLife: 0.92, color: "#fb7185", team: "ally", fromKai: true, slow: 1.1, statusType: "burn"
+          });
+        });
+        spawnParticles(k.x + ax * 20, k.y + ay * 20, "#fda4af", 8);
+      } else if (hKey === "sage") {
+        // Sage Lin S1: Jade Lotus Orb (piercing + gentle self-heal)
+        k.hp = Math.min(k.maxHp, k.hp + 38 + rk * 12);
+        if (deps.getState()!.projectiles.length >= 250) { deps.getState()!.projectiles.shift(); if (window.KaiMLBB.ANTI_HANG) window.KaiMLBB.ANTI_HANG.perf.cappedProjectilesTotal++; }
+        deps.getState()!.projectiles.push({
+          x: k.x, y: k.y, vx: ax * 500, vy: ay * 500,
+          r: 22 + (rk - 1) * 3.8,
+          dmg: k.atk * (1.80 + (rk - 1) * 0.38),
+          pierce: true, hitIds: new Set(), skillSlot: "s1", heroStyle: "sage",
+          life: 1.14, maxLife: 1.14, color: "#2dd4bf", team: "ally", fromKai: true, slow: 1.8, statusType: "slow"
+        });
+        spawnParticles(k.x, k.y, "#5eead4", 8);
+      } else if (hKey === "ironwood") {
+        // Ironwood S1: Wide Bamboo Fortress Crescent Shockwave
+        if (deps.getState()!.projectiles.length >= 250) { deps.getState()!.projectiles.shift(); if (window.KaiMLBB.ANTI_HANG) window.KaiMLBB.ANTI_HANG.perf.cappedProjectilesTotal++; }
+        deps.getState()!.projectiles.push({
+          x: k.x, y: k.y, vx: ax * 460, vy: ay * 460,
+          r: 27 + (rk - 1) * 4.2,
+          dmg: k.atk * (1.92 + (rk - 1) * 0.40),
+          pierce: true, hitIds: new Set(), skillSlot: "s1", heroStyle: "ironwood",
+          life: 0.96, maxLife: 0.96, color: "#f59e0b", team: "ally", fromKai: true, slow: 2.2, statusType: "slow"
+        });
+        spawnParticles(k.x + ax * 18, k.y + ay * 18, "#fbbf24", 10);
+      } else {
+        if (deps.getState()!.projectiles.length >= 250) { deps.getState()!.projectiles.shift(); if (window.KaiMLBB.ANTI_HANG) window.KaiMLBB.ANTI_HANG.perf.cappedProjectilesTotal++; }
+        deps.getState()!.projectiles.push({
+          x: k.x, y: k.y, vx: ax * 520, vy: ay * 520,
+          r: 19 + (rk - 1) * 3.5,
+          dmg: k.atk * (1.85 + (rk - 1) * 0.40),
+          pierce: true, hitIds: new Set(), skillSlot: "s1", heroStyle: "kai",
+          life: 1.04, maxLife: 1.04, color: "#fb923c", team: "ally", fromKai: true, slow: 1.5, statusType: "burn"
+        });
+      }
     } else if (slot === "s2" && k.cds.s2 <= 0) {
       if (!spendMp(MANA_COST.s2)) return;
       const rk = k.skillRanks.s2;
       k.cds.s2 = 6.8 * k.cdMult * odCd;
       k.castAnimT = 0.28;
-      k.dashTimer = 0.26; k.dashVx = ax * 640; k.dashVy = ay * 640;
+      k.dashTimer = 0.26; k.dashVx = ax * (hKey === "sunpetal" ? 700 : 640); k.dashVy = ay * (hKey === "sunpetal" ? 700 : 640);
       k.parryWindow = 0.16;
       k._parriedThisDash = false;
       k.s2PendingBloom = { rk, ang: Math.atan2(ay, ax) };
-      k.shield = Math.max(k.shield, 95 * rk);
+      const bonusShield = hKey === "ironwood" ? 65 : 0;
+      k.shield = Math.max(k.shield, 95 * rk + bonusShield);
       AUDIO.sfx("s2");
+      const s2Col = hKey === "sage" ? "#2dd4bf" : hKey === "ironwood" ? "#f59e0b" : hKey === "sunpetal" ? "#fda4af" : "#fb7185";
+      addShockwave(k.x, k.y, hKey === "ironwood" ? 115 : 88, s2Col);
       deps.getState()!.vfxBursts.push({ x: k.x + ax * 36, y: k.y + ay * 36, row: 1, rot: Math.atan2(ay, ax), size: 132, life: 0.28, maxLife: 0.28 });
-      spawnParticles(k.x, k.y, "#fb7185", 10);
+      spawnParticles(k.x, k.y, s2Col, 12);
     } else if (slot === "ult" && k.cds.ult <= 0) {
       if (!spendMp(MANA_COST.ult)) return;
       const rk = k.skillRanks.ult;
@@ -715,10 +760,11 @@ export function createCombatActions(deps: CombatActionsDeps) {
       k.castAnimT = 0.42;
       k.ultTimer = 3.8 + (rk - 1) * 0.9;
       k.ultTickCd = 0; // immediate first pulse, then deterministic 0.50s pulses!
-      k.shield = Math.max(k.shield, 340 + (rk - 1) * 90);
+      k.shield = Math.max(k.shield, (hKey === "ironwood" ? 440 : 340) + (rk - 1) * 90);
       AUDIO.sfx("ult");
-      triggerComicEdge("#fde047", 0.36);
-      showUltComicBanner("kai");
+      const ultCol = hKey === "sage" ? "#2dd4bf" : hKey === "ironwood" ? "#f59e0b" : hKey === "sunpetal" ? "#fb7185" : "#fde047";
+      triggerComicEdge(ultCol, 0.36);
+      showUltComicBanner(hKey);
       // Schedule Reactive Boss Counter-Ult (VS Clash) or Sage Lin Co-Op Twin-Ult!
       const nearBosses = (deps.getState()!.enemyHeroes || [deps.getState()!.rival]).filter((rv) =>
         rv && rv.respawnTimer <= 0 && rv.hp > 0 &&
@@ -739,9 +785,10 @@ export function createCombatActions(deps: CombatActionsDeps) {
         );
         if (readyAlly) deps.getState()!.pendingPartnerUlt = { partner: readyAlly, timer: 0.34 };
       }
-      addShockwave(k.x, k.y, 170, "#fde047");
+      const ultFxCol = hKey === "sage" ? "#2dd4bf" : hKey === "ironwood" ? "#f59e0b" : hKey === "sunpetal" ? "#fb7185" : "#fde047";
+      addShockwave(k.x, k.y, 175, ultFxCol);
       deps.getState()!.vfxBursts.push({ x: k.x, y: k.y, row: 2, rot: 0, size: 340, life: 0.45, maxLife: 0.45 });
-      spawnParticles(k.x, k.y, "#fde047", 20);
+      spawnParticles(k.x, k.y, ultFxCol, 22);
     } else if (slot === "spell" && k.cds.spell <= 0) {
       const sp = BATTLE_SPELLS.find((s: any) => s.id === deps.getSelectedSpellId()) || BATTLE_SPELLS[0];
       k.cds.spell = sp.cd * k.cdMult;

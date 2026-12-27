@@ -87,7 +87,9 @@ window.KaiMLBB.ENGINE = (function () {
   } catch (_) {}
   let selectedSpellId = "flicker";
   let selectedDiffId = "balanced";
-  let selectedMatchMode = "1v2_trio";
+  let selectedMatchMode = "2v4_squad";
+  let selectedHeroKey = "kai";
+  let selectedPartnerKey = "sage";
   const PARALLEL_ROTATION = ["frost", "clockwork", "solar"];
   let activeShopTab = "relics"; // relics | skills | boosts
   let targetLock = "auto";
@@ -336,8 +338,13 @@ window.KaiMLBB.ENGINE = (function () {
         rv.y = clamp(lanes[rv.laneIndex] + (rv.laneOffsetY * 0.3), 240, WORLD.H - 220);
       });
     }
+    const heroDefs: any[] = (window.KaiMLBB.DATA && window.KaiMLBB.DATA.PLAYABLE_HEROES) || [];
+    const chosenHero = heroDefs.find((h: any) => h.key === selectedHeroKey) || heroDefs[0] || {
+      key: "kai", imgKey: "kai", portraitKey: "portraitKai", color: "#34d399",
+      name: { en: "Hero Kai", zh: "小凱英雄" }, hp: 1120, mp: 260, atk: 54, speed: 214, atkRange: 105, mpRegen: 8
+    };
     const allyPartners = (SQUAD && typeof SQUAD.createAllySquad === "function")
-      ? SQUAD.createAllySquad(selectedMatchMode, WORLD, diff)
+      ? SQUAD.createAllySquad(selectedMatchMode, WORLD, diff, selectedPartnerKey, chosenHero.key)
       : [];
     const allyPartner = allyPartners[0] || null;
     const mapAdv = getMapAiAdv();
@@ -363,6 +370,8 @@ window.KaiMLBB.ENGINE = (function () {
       bossPurifications: { void: 0, frost: 0, clockwork: 0, solar: 0, phantom: 0, venom: 0, storm: 0 },
       partnerAssists: 0,
       partnerUpgradeTier: 0,
+      duoSynergy: 60,
+      duoCd: 0,
       lastVictory: false,
       sunlitFrontX: WORLD.W * 0.48,
       unlockedAphorisms: [],
@@ -372,19 +381,25 @@ window.KaiMLBB.ENGINE = (function () {
       rift: { ...structuredClone(WORLD.RIFT), team: "enemy", hp: WORLD.RIFT.maxHp, cd: 0, range: 390, ramp: 0, lockTarget: null, beamTimer: 0, beamX: 0, beamY: 0 },
       towers: [...allyTowers, ...enemyTowers],
       kai: {
+        heroKey: chosenHero.key,
+        imgKey: chosenHero.imgKey,
+        portraitKey: chosenHero.portraitKey,
+        heroColor: chosenHero.color,
+        heroName: chosenHero.name,
+        atkRange: chosenHero.atkRange || 105,
         x: WORLD.HEART.x + 215,
         y: WORLD.LANE_Y,
         vx: 0, vy: 0,
         facing: 1,
-        r: 22,
+        r: chosenHero.key === "ironwood" ? 25 : 22,
         level: 1, xp: 0, nextXp: 130,
-        hp: 1120, maxHp: 1120,
-        mp: 260, maxMp: 260, mpRegen: 8,
+        hp: chosenHero.hp || 1120, maxHp: chosenHero.hp || 1120,
+        mp: chosenHero.mp || 260, maxMp: chosenHero.mp || 260, mpRegen: chosenHero.mpRegen || 8,
         shield: 0,
-        atk: 54,
+        atk: chosenHero.atk || 54,
         atkCd: 0, atkCdMult: 1,
         cdMult: 1,
-        speed: 214,
+        speed: chosenHero.speed || 214,
         shards: 60,
         relics: [],
         itemCds: {},
@@ -1487,6 +1502,7 @@ window.KaiMLBB.ENGINE = (function () {
     if (kbDlgOpen && kbDlgOpen.open && typeof renderKeybindsRef === "function") renderKeybindsRef();
     updatePauseMatchCard();
     renderDiffPicker();
+    renderHeroPartnerPickers();
     renderMapPicker();
     renderModePicker();
     renderStatusSkillPicker();
@@ -1498,6 +1514,65 @@ window.KaiMLBB.ENGINE = (function () {
     const shopDlgOpen = (document.getElementById("shop-dialog") as HTMLDialogElement | null);
     if (shopDlgOpen && shopDlgOpen.open) renderShopDialog();
     syncHud();
+  }
+
+  function renderHeroPartnerPickers() {
+    const heroRow = document.getElementById("hero-picker-row");
+    const partnerRow = document.getElementById("partner-picker-row");
+    const roster: any[] = (window.KaiMLBB.DATA && window.KaiMLBB.DATA.PLAYABLE_HEROES) || [];
+    if (!roster.length) return;
+    const isZh = lang === "zh";
+    const secLbl = document.getElementById("sec-hero-partner-label");
+    if (secLbl) secLbl.textContent = isZh ? "1. 選擇你的英雄與夥伴" : "1. Choose Your Hero & Partner";
+    const hSub = document.getElementById("hero-pick-sub");
+    if (hSub) hSub.textContent = isZh ? "出戰英雄" : "Your Hero";
+    const pSub = document.getElementById("partner-pick-sub");
+    if (pSub) pSub.textContent = isZh ? "首選夥伴" : "Primary Partner";
+    const mapLbl = document.getElementById("sec-map-label");
+    if (mapLbl) mapLbl.textContent = isZh ? "2. 選擇戰場地圖" : "2. Arena Map";
+
+    if (heroRow) {
+      heroRow.innerHTML = "";
+      roster.forEach((h: any) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "roster-card";
+        btn.setAttribute("aria-pressed", String(h.key === selectedHeroKey));
+        const pImg = ASSETS[h.portraitKey] || ASSETS.portraitKai;
+        btn.innerHTML = `<span class="roster-thumb" style="background-image:url('${pImg}');border-color:${h.color}" aria-hidden="true"></span><span class="roster-meta"><span class="roster-name">${escapeHtml(h.name[lang] || h.name.en)}</span><span class="roster-role">${escapeHtml(h.role[lang] || h.role.en)} · ${escapeHtml(h.tag[lang] || h.tag.en)}</span></span>`;
+        btn.addEventListener("click", () => {
+          if (selectedPartnerKey === h.key) {
+            selectedPartnerKey = selectedHeroKey;
+          }
+          selectedHeroKey = h.key;
+          renderHeroPartnerPickers();
+        });
+        heroRow.appendChild(btn);
+      });
+    }
+    if (partnerRow) {
+      partnerRow.innerHTML = "";
+      roster.forEach((h: any) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "roster-card";
+        btn.setAttribute("aria-pressed", String(h.key === selectedPartnerKey));
+        const pImg = ASSETS[h.portraitKey] || ASSETS.portraitKai;
+        btn.innerHTML = `<span class="roster-thumb" style="background-image:url('${pImg}');border-color:${h.color}" aria-hidden="true"></span><span class="roster-meta"><span class="roster-name">${escapeHtml(h.name[lang] || h.name.en)}</span><span class="roster-role">${escapeHtml(h.role[lang] || h.role.en)}</span></span>`;
+        btn.addEventListener("click", () => {
+          if (selectedHeroKey === h.key) {
+            selectedHeroKey = selectedPartnerKey;
+          }
+          selectedPartnerKey = h.key;
+          if (selectedMatchMode.startsWith("1v")) {
+            selectedMatchMode = "2v4_squad";
+            renderModePicker();
+          }
+          renderHeroPartnerPickers();
+        });
+        partnerRow.appendChild(btn);
+      });
+    }
   }
 
   function renderDiffPicker() {
@@ -1727,6 +1802,7 @@ window.KaiMLBB.ENGINE = (function () {
     }
     const resBtn = document.getElementById("btn-resume-from-start");
     if (resBtn) resBtn.hidden = !(S && S.running && !S.ended);
+    renderHeroPartnerPickers();
     renderMapPicker();
     renderModePicker();
     renderDiffPicker();
@@ -1964,6 +2040,14 @@ window.KaiMLBB.ENGINE = (function () {
       const dt = Math.min(0.05, rawDt);
       lastTs = safeTs;
       update(dt, rawDt);
+      if (S && S.running && !S.paused && !S.ended) {
+        if (S.duoCd > 0) S.duoCd = Math.max(0, S.duoCd - dt);
+        const hasPartner = Boolean((S.allyPartners && S.allyPartners.length) || S.allyPartner);
+        if (hasPartner && S.duoCd <= 0 && (S.duoSynergy || 0) < 100) {
+          const chargeRate = (S.kai && S.kai.combatTimer > 0) ? 5.2 : 2.6;
+          S.duoSynergy = Math.min(100, (S.duoSynergy || 0) + chargeRate * dt);
+        }
+      }
       render();
       _consecutiveLoopErrors = 0;
     } catch (err) {
@@ -2017,6 +2101,15 @@ window.KaiMLBB.ENGINE = (function () {
     });
     const upgPartnerBtn = document.getElementById("btn-upgrade-partner");
     if (upgPartnerBtn) upgPartnerBtn.addEventListener("click", () => upgradeAllyPartners());
+    const duoBtn = document.getElementById("btn-duo-combo");
+    if (duoBtn) duoBtn.addEventListener("click", () => triggerPartnerDuoCombo());
+    window.addEventListener("keydown", (ev: KeyboardEvent) => {
+      if (ev.code === "KeyF" && !ev.repeat) {
+        const tag = (ev.target as HTMLElement | null)?.tagName;
+        if (tag === "INPUT" || tag === "TEXTAREA" || document.querySelector("dialog[open]")) return;
+        triggerPartnerDuoCombo();
+      }
+    });
     ["btn-aphorism-mute", "btn-aphorism-mute-start"].forEach((id) => {
       const btn = document.getElementById(id);
       if (btn) btn.addEventListener("click", () => toggleAphorismMute());
@@ -2068,6 +2161,120 @@ window.KaiMLBB.ENGINE = (function () {
   }
 
   window.addEventListener("load", init);
+  let duoStripTimer: number | null = null;
+  function showDuoComicStrip(comboKey: string) {
+    const strip = document.getElementById("duo-comic-strip");
+    const imgEl = document.getElementById("duo-comic-img") as HTMLImageElement | null;
+    const tagEl = document.getElementById("duo-comic-tag");
+    const titleEl = document.getElementById("duo-comic-title");
+    const subEl = document.getElementById("duo-comic-sub");
+    if (!strip || !imgEl) return;
+    const combos = (window.KaiMLBB.DATA && window.KaiMLBB.DATA.DUO_COMBOS) || {};
+    const def = combos[comboKey] || combos.sage;
+    if (!def) return;
+    const srcUrl = ASSETS[def.imgKey] || ASSETS.comicDuoSageLin;
+    if (imgEl.src !== srcUrl) imgEl.src = srcUrl;
+    strip.style.borderColor = def.accent || "#fde047";
+    if (tagEl) {
+      tagEl.textContent = lang === "zh" ? "⚡ 雙人合擊" : "⚡ DUO COMBO";
+      tagEl.style.background = def.accent || "#fde047";
+    }
+    if (titleEl) titleEl.textContent = (def.title && (def.title[lang] || def.title.en)) || "DUO COMBO!";
+    if (subEl) subEl.textContent = (def.sub && (def.sub[lang] || def.sub.en)) || "";
+    strip.hidden = false;
+    strip.classList.remove("show");
+    void strip.offsetWidth;
+    strip.classList.add("show");
+    if (duoStripTimer) window.clearTimeout(duoStripTimer);
+    duoStripTimer = window.setTimeout(() => {
+      strip.classList.remove("show");
+      window.setTimeout(() => { strip.hidden = true; }, 220);
+    }, 1050);
+  }
+
+  function triggerPartnerDuoCombo(forceDebug = false) {
+    if (!S || (!forceDebug && (!S.running || S.paused || S.ended))) return false;
+    const list = (S.allyPartners || (S.allyPartner ? [S.allyPartner] : [])).filter((p: any) => p && p.respawnTimer <= 0);
+    if (!list.length) return false;
+    const k = S.kai;
+    if (!forceDebug && k.respawnTimer > 0) return false;
+    let partner = list[0];
+    let bestD = Math.hypot(partner.x - k.x, partner.y - k.y);
+    for (let i = 1; i < list.length; i++) {
+      const d = Math.hypot(list[i].x - k.x, list[i].y - k.y);
+      if (d < bestD) { bestD = d; partner = list[i]; }
+    }
+    if (!forceDebug) {
+      if ((S.duoCd || 0) > 0 || (S.duoSynergy || 0) < 100) return false;
+      if (bestD > 460) {
+        addPopup(k.x, k.y - 54, lang === "zh" ? "靠近夥伴發動合擊！" : "Move closer to Partner!", "#fde047");
+        return false;
+      }
+    }
+    S.duoSynergy = 0;
+    S.duoCd = 20;
+    const comboKey = (partner.archetypeKey && partner.archetypeKey !== "kai")
+      ? partner.archetypeKey
+      : ((k.heroKey && k.heroKey !== "kai") ? k.heroKey : "sage");
+    showDuoComicStrip(comboKey);
+    AUDIO && typeof AUDIO.ult === "function" && AUDIO.ult();
+
+    const midX = (k.x + partner.x) * 0.5;
+    const midY = (k.y + partner.y) * 0.5;
+    const enemies = [...(S.enemyHeroes || [S.rival]), ...S.enemies, ...(S.neutrals || [])].filter((e: any) => e && e.hp > 0 && (e.respawnTimer || 0) <= 0);
+
+    if (comboKey === "ironwood") {
+      k.shield = Math.min(k.maxHp * 0.65, (k.shield || 0) + 320);
+      partner.shield = Math.min(partner.maxHp * 0.65, (partner.shield || 0) + 320);
+      addShockwave(midX, midY, 290, "#f59e0b");
+      addPopup(midX, midY - 68, lang === "zh" ? "⚡ 蒼竹神盾震擊!" : "⚡ AEGIS FORTRESS SLAM!", "#fbbf24");
+      enemies.forEach((e: any) => {
+        if (Math.hypot(e.x - midX, e.y - midY) <= 310) {
+          e.hp = Math.max(0, e.hp - 260);
+          e.slowTimer = Math.max(e.slowTimer || 0, 1.6);
+          e.hitAnimT = 0.3;
+          addPopup(e.x, e.y - 42, "-260 STUN!", "#fbbf24");
+        }
+      });
+    } else if (comboKey === "sunpetal") {
+      k.hasteTimer = Math.max(k.hasteTimer || 0, 4.0);
+      addShockwave(midX, midY, 240, "#fb7185");
+      addPopup(midX, midY - 68, lang === "zh" ? "⚡ 金晨花雨連射!" : "⚡ GOLDEN DAWN VOLLEY!", "#fda4af");
+      const sorted = enemies.slice().sort((a: any, b: any) => Math.hypot(a.x - midX, a.y - midY) - Math.hypot(b.x - midX, b.y - midY));
+      const baseAng = sorted[0] ? Math.atan2(sorted[0].y - midY, sorted[0].x - midX) : (k.facing < 0 ? Math.PI : 0);
+      for (let i = 0; i < 9; i++) {
+        const ang = baseAng + (i - 4) * 0.14;
+        if (S.projectiles.length < 250) {
+          S.projectiles.push({
+            team: "ally", x: midX, y: midY,
+            vx: Math.cos(ang) * 760, vy: Math.sin(ang) * 760,
+            r: 14, dmg: 115, life: 0.95, color: "#fb7185",
+            hitIds: new Set(), fromHero: true
+          });
+        }
+      }
+    } else {
+      const healK = Math.round(k.maxHp * 0.35);
+      const healP = Math.round(partner.maxHp * 0.35);
+      k.hp = Math.min(k.maxHp, k.hp + healK);
+      partner.hp = Math.min(partner.maxHp, partner.hp + healP);
+      k.statuses = {}; k.slowTimer = 0;
+      partner.statuses = {}; partner.slowTimer = 0;
+      addShockwave(midX, midY, 320, "#34d399");
+      addPopup(k.x, k.y - 54, `+${healK} CLEANSE!`, "#34d399");
+      addPopup(partner.x, partner.y - 54, `+${healP} CLEANSE!`, "#2dd4bf");
+      enemies.forEach((e: any) => {
+        if (Math.hypot(e.x - midX, e.y - midY) <= 330) {
+          e.hp = Math.max(0, e.hp - 220);
+          e.hitAnimT = 0.25;
+          addPopup(e.x, e.y - 42, "-220 PURIFY!", "#6ee7b7");
+        }
+      });
+    }
+    syncHud();
+    return true;
+  }
+
   function upgradeAllyPartners() {
     if (!S || !S.running || S.ended) return false;
     const list = (S.allyPartners || (S.allyPartner ? [S.allyPartner] : [])).filter(Boolean);
@@ -2102,7 +2309,7 @@ window.KaiMLBB.ENGINE = (function () {
     return true;
   }
 
-  return { init, startNewMatch, openShopDialog, closeShopDialog, openPauseDialog, openBattleSetupFromPause, resumeFromPause, toggleTerrainDebug, getState, castUltDebug, triggerClashDebug, tryDetonateLotusMark, setPartnerStance, upgradeAllyPartners, toggleAphorismMute, isAphorismMuted: () => aphorismMuted, selectMap, toggleCameraZoom, getKeybinds: () => ({ ...keybinds }), getAiHpPct, setAiHpPct, getLazyLoaderStats: () => getLazyLoaderStats(selectedMapId, IMGS), getActiveMapProps: () => getActiveMapProps(selectedMapId), getMapAiAdvantage: () => getMapAiAdv(), getTilemapTelemetry: () => getTilemapTelemetry(selectedMapId) };
+  return { init, startNewMatch, openShopDialog, closeShopDialog, openPauseDialog, openBattleSetupFromPause, resumeFromPause, toggleTerrainDebug, getState, castUltDebug, triggerClashDebug, triggerPartnerDuoCombo, tryDetonateLotusMark, setPartnerStance, upgradeAllyPartners, toggleAphorismMute, isAphorismMuted: () => aphorismMuted, selectMap, toggleCameraZoom, getKeybinds: () => ({ ...keybinds }), getAiHpPct, setAiHpPct, getLazyLoaderStats: () => getLazyLoaderStats(selectedMapId, IMGS), getActiveMapProps: () => getActiveMapProps(selectedMapId), getMapAiAdvantage: () => getMapAiAdv(), getTilemapTelemetry: () => getTilemapTelemetry(selectedMapId) };
 })();
 
 export {};

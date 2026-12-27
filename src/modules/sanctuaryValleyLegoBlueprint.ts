@@ -1,9 +1,9 @@
 /**
- * Sanctuary Valley — Modular 9-Slice Lego Blueprint (v7.6.0, 5120x2880, 2-Lane)
- * Assembles the 5K Sanctuary Valley arena from shared Lego pieces matching the original
- * 2x2 tiled backdrop: west waterfall fountain plaza branching via 45-deg marble arms into
- * Top & Bot lanes, twin arched lotus bridges across a vertical turquoise river with rapids
- * & glowing central island pool, 4 mossy jungle camp clearings, and spiked eastern Void bastion.
+ * Sanctuary Valley — Modular 9-Slice Lego Blueprint (v7.8.0 Cinema Polish, 5120x2880, 2-Lane)
+ * Commercial-grade polish matching ref_sanctuary_valley.png:
+ * - Fixed rotated ±1.4 rad mud-slug dirt patches overlapping the Sanctuary Golem pad
+ * - Rich layered Sanctuary woodland canopy, sakura accents, mossy boulders & organic stealth bushes
+ * - Clean Grand Atelier Courtyard, Curved Colonnade, Terrace Balcony & Twin Arched Lotus Bridges
  */
 
 import type { PlacedProp } from "./mapProps";
@@ -20,7 +20,14 @@ export function getSanctuaryValleyLegoAssembly(): MapLegoAssembly {
   let seq = 0;
   const pid = (prefix: string) => `sv_${prefix}_${++seq}`;
 
-  // 1. WEST SANCTUARY FOUNTAIN PLAZA (x: 180..980, y: 1020..1860)
+  // 1. WEST SANCTUARY FOUNTAIN PLAZA & GRAND ATELIER COURTYARD (v7.7.0 / v7.8.0 Polished)
+  groundStamps.push({
+    imgKey: "legoAtelierCourtyardFloor",
+    x: 860,
+    y: 1120,
+    w: 720,
+    h: 420,
+  });
   groundStamps.push({
     imgKey: "legoPlazaMarbleCurved",
     x: 680,
@@ -29,11 +36,25 @@ export function getSanctuaryValleyLegoAssembly(): MapLegoAssembly {
     h: 860,
   });
   props.push({
+    id: pid("colonnade_nw"),
+    kind: "lego_colonnade_arch_nw",
+    x: 525,
+    y: 1065,
+    scale: 1.02,
+  });
+  props.push({
     id: pid("fountain_w"),
     kind: "lego_fountain_wall_w",
-    x: 340,
+    x: 292,
     y: 1440,
-    scale: 1.18,
+    scale: 1.14,
+  });
+  props.push({
+    id: pid("balcony_sw"),
+    kind: "lego_terrace_balcony_sw",
+    x: 525,
+    y: 1850,
+    scale: 1.0,
   });
 
   // 45-deg diagonal marble balustrade arms branching from West Plaza to Top (y=760) & Bot (y=2120)
@@ -56,10 +77,10 @@ export function getSanctuaryValleyLegoAssembly(): MapLegoAssembly {
       props.push({ id: pid("hedge_out"), kind: "lego_hedge_trim_h", x: hx, y: outerY + (isTop ? 12 : -12), scale: 0.74 });
       props.push({ id: pid("hedge_in"), kind: "lego_hedge_trim_h", x: hx, y: innerY, scale: 0.74 });
     }
-    // Golden lotus fire-bowl pillars at lane junctions & bridge entries
+    // Golden lotus fire-bowl pillars at lane junctions & bridge entries (grounded shadow)
     for (const px of [1810, 2235, 2885]) {
-      props.push({ id: pid("brazier_n"), kind: "lego_brazier_gold_pillar", x: px, y: ly - 128, scale: 0.84 });
-      props.push({ id: pid("brazier_s"), kind: "lego_brazier_gold_pillar", x: px, y: ly + 128, scale: 0.84 });
+      props.push({ id: pid("brazier_n"), kind: "lego_brazier_gold_pillar", x: px, y: ly - 126, scale: 0.82 });
+      props.push({ id: pid("brazier_s"), kind: "lego_brazier_gold_pillar", x: px, y: ly + 126, scale: 0.82 });
     }
   }
 
@@ -105,7 +126,21 @@ export function getSanctuaryValleyLegoAssembly(): MapLegoAssembly {
     });
   }
 
-  // 4. 4 JUNGLE CAMP STONE PADS & WOODLAND TRAILS
+  // 4. JUNGLE CAMP STONE PADS & NATURAL GENTLE WOODLAND TRAILS (v7.8.0: zero ±1.4 rad mud-slugs!)
+  const dirtPaths: Array<[number, number, number]> = [
+    [1380, 1440, 0.04],
+    [1940, 1440, -0.05],
+    [3180, 1440, 0.04],
+    [3680, 1440, -0.04],
+    [1940, 1140, 0.14],
+    [1940, 1740, -0.14],
+    [3120, 1140, -0.14],
+    [3120, 1740, 0.14],
+  ];
+  for (const [dx, dy, rot] of dirtPaths) {
+    groundStamps.push({ imgKey: "legoDirtTrailPatch", x: dx, y: dy, w: 320, h: 120, rotation: rot, alpha: 0.88 });
+  }
+  // Stamp stone camp pads ON TOP of gentle woodland dirt trails so pads sit crisp & unobstructed
   const campPads: Array<[number, number]> = [
     [1680, 1140],
     [1680, 1740],
@@ -115,19 +150,7 @@ export function getSanctuaryValleyLegoAssembly(): MapLegoAssembly {
     [2060, 2560],
   ];
   for (const [cx, cy] of campPads) {
-    groundStamps.push({ imgKey: "legoJunglePadStone", x: cx, y: cy, w: 235, h: 235, alpha: 0.92 });
-  }
-  const dirtPaths: Array<[number, number, number]> = [
-    [1420, 1440, 0],
-    [1940, 1440, 0],
-    [3180, 1440, 0],
-    [1680, 960, 1.4],
-    [1680, 1920, -1.4],
-    [3360, 960, -1.4],
-    [3360, 1920, 1.4],
-  ];
-  for (const [dx, dy, rot] of dirtPaths) {
-    groundStamps.push({ imgKey: "legoDirtTrailPatch", x: dx, y: dy, w: 380, h: 145, rotation: rot });
+    groundStamps.push({ imgKey: "legoJunglePadStone", x: cx, y: cy, w: 235, h: 235, alpha: 0.94 });
   }
 
   // 5. EAST OBSIDIAN VOID BASTION & DIAGONAL ARMS (x: 4050..5040)
@@ -168,29 +191,70 @@ export function getSanctuaryValleyLegoAssembly(): MapLegoAssembly {
     props.push({ id: pid("vturret"), kind: "lego_void_bastion_tower", x, y, scale: 0.82 });
   }
 
-  // 6. PERIMETER FOREST CANOPY (Sanctuary Green West + Corrupted Purple Void East)
-  for (let x = 220; x <= 2160; x += 280) {
-    const kind = (x / 280) % 2 === 0 ? "tree" : "pine_tree";
-    props.push({ id: pid("top_tree"), kind, x, y: 160, scale: 1.12 });
-    props.push({ id: pid("bot_tree"), kind, x, y: 2720, scale: 1.12 });
+  // 6. COMMERCIAL-GRADE LAYERED PERIMETER & WOODLAND CANOPY (v7.8.0 Cinema Visual Polish)
+  for (let x = 200; x <= 2200; x += 245) {
+    const kind = (x / 245) % 3 === 0 ? "sakura_tree" : (x / 245) % 2 === 0 ? "tree" : "pine_tree";
+    props.push({ id: pid("top_tree"), kind, x, y: 165, scale: 1.14 });
+    props.push({ id: pid("bot_tree"), kind, x, y: 2715, scale: 1.14, flipX: true });
   }
-  for (let x = 2960; x <= 4880; x += 300) {
-    const kind = x >= 3600 ? "lego_void_tree_canopy" : "pine_tree";
-    props.push({ id: pid("top_vtree"), kind, x, y: 165, scale: 1.12 });
-    props.push({ id: pid("bot_vtree"), kind, x, y: 2715, scale: 1.12 });
+  for (let x = 2940; x <= 4900; x += 265) {
+    const kind = x >= 3550 ? "lego_void_tree_canopy" : "pine_tree";
+    props.push({ id: pid("top_vtree"), kind, x, y: 170, scale: 1.14 });
+    props.push({ id: pid("bot_vtree"), kind, x, y: 2710, scale: 1.14, flipX: true });
   }
-  // Mid-jungle woodland clusters & Void crystals
-  const midTrees: Array<[number, number, "tree" | "pine_tree" | "lego_void_tree_canopy"]> = [
-    [1420, 1340, "pine_tree"],
-    [1940, 1180, "tree"],
-    [1940, 1700, "tree"],
-    [3180, 1180, "pine_tree"],
-    [3180, 1700, "pine_tree"],
-    [3620, 1440, "lego_void_tree_canopy"],
+
+  // Lush West Courtyard Framing (Sakura & Pine canopy flanking the Grand Colonnade & Balcony)
+  props.push(
+    { id: pid("west_sak_n1"), kind: "sakura_tree", x: 380, y: 690, scale: 1.06 },
+    { id: pid("west_sak_n2"), kind: "sakura_tree_b", x: 740, y: 580, scale: 0.98, flipX: true },
+    { id: pid("west_pine_n"), kind: "pine_tree", x: 1080, y: 460, scale: 1.02 },
+    { id: pid("west_sak_s1"), kind: "sakura_tree", x: 380, y: 2190, scale: 1.06, flipX: true },
+    { id: pid("west_sak_s2"), kind: "sakura_tree_b", x: 740, y: 2300, scale: 0.98 },
+    { id: pid("west_pine_s"), kind: "pine_tree", x: 1080, y: 2420, scale: 1.02, flipX: true }
+  );
+
+  // Layered Mid-Jungle Woodland Clusters around the 4 Golem/Spirit Pads (zero empty green voids!)
+  const midWoodland: Array<[number, number, "tree" | "pine_tree" | "sakura_tree_b" | "lego_void_tree_canopy", number]> = [
+    [1380, 1170, "pine_tree", 1.02],
+    [1460, 1320, "tree", 0.96],
+    [1380, 1710, "pine_tree", 1.02],
+    [1460, 1560, "tree", 0.96],
+    [1940, 1080, "tree", 1.04],
+    [1940, 1800, "tree", 1.04],
+    [2140, 1270, "pine_tree", 0.96],
+    [2140, 1610, "pine_tree", 0.96],
+    [1640, 470, "sakura_tree_b", 0.98],
+    [1640, 2410, "sakura_tree_b", 0.98],
+    [3060, 1120, "pine_tree", 1.02],
+    [3060, 1760, "pine_tree", 1.02],
+    [3620, 1140, "lego_void_tree_canopy", 0.98],
+    [3620, 1740, "lego_void_tree_canopy", 0.98],
+    [3640, 1440, "lego_void_tree_canopy", 1.04],
   ];
-  for (const [x, y, kind] of midTrees) {
-    props.push({ id: pid("mid_tree"), kind, x, y, scale: 1.0 });
+  for (const [x, y, kind, sc] of midWoodland) {
+    props.push({ id: pid("mid_tree"), kind, x, y, scale: sc });
   }
+
+  // Mossy Jungle Boulders, Lotus Ponds & Organic Stealth Bushes framing the pads
+  const boulders: Array<[number, number, "boulder" | "boulder_b", number]> = [
+    [1480, 1030, "boulder", 0.94],
+    [1480, 1850, "boulder_b", 0.94],
+    [2160, 1080, "boulder_b", 0.92],
+    [2160, 1800, "boulder", 0.92],
+    [2960, 1080, "boulder", 0.92],
+    [2960, 1800, "boulder_b", 0.92],
+  ];
+  for (const [bx, by, kind, sc] of boulders) {
+    props.push({ id: pid("rock"), kind, x: bx, y: by, scale: sc });
+  }
+  props.push(
+    { id: pid("pond_w"), kind: "lotus_pond", x: 1680, y: 1440, scale: 1.06 },
+    { id: pid("bush_nw"), kind: "bush", x: 1840, y: 970, scale: 1.04 },
+    { id: pid("bush_sw"), kind: "bush", x: 1840, y: 1910, scale: 1.04, flipX: true },
+    { id: pid("bush_ne"), kind: "bush", x: 3240, y: 970, scale: 1.04, flipX: true },
+    { id: pid("bush_se"), kind: "bush", x: 3240, y: 1910, scale: 1.04 }
+  );
+
   for (const [x, y] of [[3860, 420], [4340, 520], [3860, 2460], [4340, 2360], [4620, 960], [4620, 1920]]) {
     props.push({ id: pid("vcrystal"), kind: "crystal_cluster", x, y, scale: 0.96 });
   }

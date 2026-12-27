@@ -2164,7 +2164,8 @@ dialog.kai-dialog::backdrop {
   pointer-events: none;
 }
 .terrain-badge[hidden] { display: none !important; }
-.terrain-badge.zone-water {
+.terrain-badge.zone-mud { background: rgba(66, 42, 22, 0.88); border-color: #d97706; color: #fde68a; }
+.zone-water {
   color: #bae6fd;
   border-color: rgba(56, 189, 248, 0.72);
   background: rgba(12, 74, 110, 0.88);
@@ -3915,5 +3916,330 @@ dialog.kai-dialog * {
   #game-shell.force-landscape #btn-enter-atelier.enter-atelier-fab {
     top: auto !important;
     bottom: 96px !important;
+  }
+}
+
+
+/* ============================================================================
+   v7.7.0: PLAYER PORTRAIT VITALS CARD (TOP-LEFT), FLAT 1-ROW ITEM BAR,
+   PRE-GAME HERO & PARTNER PICKER, AND DUO-COMBO COMIC CUT-IN STRIP
+   ============================================================================ */
+
+/* Top-Left Player Portrait & Vitals Card (matches Image 2 Partner Card aesthetic) */
+#player-hud-card.player-hud-card {
+  position: static !important;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 224px !important;
+  max-width: 236px;
+  padding: 6px 8px !important;
+  margin-top: 4px;
+  border-radius: 12px;
+  background: linear-gradient(155deg, rgba(10, 34, 30, 0.92), rgba(7, 22, 24, 0.94));
+  border: 1.5px solid rgba(52, 211, 153, 0.65);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  pointer-events: auto;
+}
+.player-hud-portrait {
+  flex: 0 0 46px;
+  width: 46px;
+  height: 46px;
+  border-radius: 9px;
+  border: 2px solid #34d399;
+  background-color: #0b241f;
+  background-size: cover;
+  background-position: center top;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+.player-hud-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+#player-hud-card .vital-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px;
+  margin-bottom: 1px;
+  font-size: 11px;
+  line-height: 1.1;
+  font-weight: 800;
+}
+#player-hud-card #vital-level-label {
+  color: #6ee7b7;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#player-hud-card #vital-hp-text {
+  color: #f8fafc;
+  font-size: 10px;
+  white-space: nowrap;
+}
+#player-hud-card .bar-bg {
+  height: 5px !important;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.78);
+  overflow: hidden;
+  margin: 0 !important;
+}
+#player-hud-card .bar-xp-bg {
+  height: 3.5px !important;
+}
+#player-hud-card .bar-res-bg {
+  height: 4px !important;
+}
+
+/* Partner Card sits neatly right beneath Player Card */
+#partner-hud-card {
+  width: 224px !important;
+  margin-top: 4px !important;
+}
+.partner-action-row {
+  display: flex;
+  gap: 4px;
+  width: 100%;
+  margin-top: 2px;
+}
+.partner-duo-btn {
+  flex: 0 0 auto;
+  padding: 4px 7px;
+  border-radius: 8px;
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  background: rgba(30, 41, 59, 0.85);
+  color: #cbd5e1;
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.14s ease, box-shadow 0.18s ease, background 0.18s ease;
+}
+.partner-duo-btn.ready {
+  background: linear-gradient(135deg, #f59e0b, #fbbf24 55%, #fde047);
+  color: #1c1917;
+  border-color: #fef08a;
+  box-shadow: 0 0 14px rgba(251, 191, 36, 0.75);
+  animation: duoPulse 1.15s ease-in-out infinite;
+}
+.partner-duo-btn.ready:hover {
+  transform: scale(1.05);
+}
+.partner-duo-btn:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+.partner-action-row .partner-shop-btn {
+  flex: 1 1 auto;
+  margin-top: 0 !important;
+  font-size: 10px !important;
+  padding: 4px 6px !important;
+}
+@keyframes duoPulse {
+  0%, 100% { box-shadow: 0 0 8px rgba(251, 191, 36, 0.6); }
+  50% { box-shadow: 0 0 18px rgba(253, 224, 71, 0.95); }
+}
+
+/* Flat 1-Row Bottom Item Bar (clean, zero bulky dark box) */
+.equipped-strip-wrap.flat-item-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 5px 8px;
+  margin-top: 4px;
+  border-radius: 12px;
+  background: rgba(9, 25, 22, 0.76);
+  border: 1px solid rgba(250, 204, 21, 0.34);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+.equipped-strip-wrap.flat-item-row .equipped-strip {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 5px;
+  margin-top: 0 !important;
+}
+
+/* Pre-Game Hero & Partner Roster Picker inside #start-dialog */
+.hero-partner-setup {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+.hp-col {
+  background: rgba(15, 36, 32, 0.65);
+  border: 1px solid rgba(52, 211, 153, 0.28);
+  border-radius: 12px;
+  padding: 8px;
+}
+.hp-sub-label {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #fde68a;
+  margin-bottom: 6px;
+}
+.roster-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.roster-card {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 6px;
+  border-radius: 9px;
+  border: 1.5px solid rgba(148, 163, 184, 0.26);
+  background: rgba(15, 23, 42, 0.72);
+  color: #f8fafc;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.14s ease, background 0.14s ease;
+}
+.roster-card:hover {
+  border-color: rgba(250, 204, 21, 0.65);
+  background: rgba(20, 48, 42, 0.85);
+}
+.roster-card[aria-pressed="true"] {
+  border-color: #fde047;
+  background: linear-gradient(135deg, rgba(16, 94, 72, 0.88), rgba(15, 42, 38, 0.92));
+  box-shadow: 0 0 0 1px rgba(253, 224, 71, 0.45), 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+.roster-thumb {
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  border-radius: 7px;
+  border: 1.5px solid rgba(255, 255, 255, 0.35);
+  background-size: cover;
+  background-position: center top;
+}
+.roster-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.roster-name {
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.roster-role {
+  font-size: 9.5px;
+  color: #94a3b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.roster-card[aria-pressed="true"] .roster-role {
+  color: #a7f3d0;
+}
+
+/* Duo-Combo Anime-Manga Comic Cut-In Strip (GPU-only transform, zero hitStop, zero hang) */
+.duo-comic-strip {
+  position: fixed;
+  left: 50%;
+  top: 23%;
+  width: min(760px, 92vw);
+  height: clamp(112px, 18vw, 176px);
+  transform: translate3d(-50%, -50%, 0) skewX(-5deg) scale(0.96);
+  z-index: 46;
+  pointer-events: none;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 2.5px solid #fde047;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.68), 0 0 28px rgba(253, 224, 71, 0.55);
+  opacity: 0;
+  will-change: transform, opacity;
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.18s ease;
+}
+.duo-comic-strip.show {
+  opacity: 1;
+  transform: translate3d(-50%, -50%, 0) skewX(-5deg) scale(1);
+}
+.duo-comic-strip[hidden] {
+  display: none !important;
+}
+.duo-comic-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transform: skewX(5deg) scale(1.06);
+}
+.duo-comic-caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 6px 16px 7px;
+  background: linear-gradient(90deg, rgba(6, 20, 18, 0.92), rgba(6, 20, 18, 0.72) 65%, rgba(6, 20, 18, 0.25));
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+  transform: skewX(5deg);
+}
+.duo-comic-tag {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #fde047;
+  color: #1c1917;
+}
+.duo-comic-title {
+  font-size: clamp(13px, 2.2vw, 19px);
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  color: #ffffff;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85);
+}
+.duo-comic-sub {
+  font-size: 11px;
+  font-weight: 700;
+  color: #a7f3d0;
+}
+
+/* Mobile & Compact Viewport Adjustments for v7.7.0 Top-Left Cards + Flat Item Row */
+@media (max-width: 680px) {
+  .roster-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .partner-action-row {
+    flex-direction: column;
+  }
+  #player-hud-card.player-hud-card,
+  #partner-hud-card {
+    width: 176px !important;
+    padding: 4px 6px !important;
+  }
+  .player-hud-portrait {
+    flex: 0 0 36px;
+    width: 36px;
+    height: 36px;
+  }
+  #player-hud-card .vital-head {
+    font-size: 9.5px;
+  }
+  #player-hud-card #vital-hp-text {
+    font-size: 9px;
+  }
+  .equipped-strip-wrap.flat-item-row {
+    padding: 3px 5px;
+    gap: 3px;
   }
 }

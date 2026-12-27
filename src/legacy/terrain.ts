@@ -101,6 +101,67 @@ window.KaiMLBB.TERRAIN = (function () {
         { id: "v_vent_4", x: 4160, y: 1700, r: 48, timer: 2.0, phase: "idle", purified: false }
       ]
     },
+    luminous_mire: {
+      W: 4200,
+      H: 2100,
+      bridgeDecks: [
+        { x1: 1790, y1: 480, x2: 2410, y2: 640 },
+        { x1: 1790, y1: 1460, x2: 2410, y2: 1620 },
+        { x1: 1320, y1: 490, x2: 1600, y2: 630 },
+        { x1: 2600, y1: 490, x2: 2880, y2: 630 },
+        { x1: 1320, y1: 1470, x2: 1600, y2: 1610 },
+        { x1: 2600, y1: 1470, x2: 2880, y2: 1610 },
+        { x1: 1700, y1: 980, x2: 2500, y2: 1120 }
+      ],
+      mudZones: [
+        { x: 1360, y: 1050, rx: 195, ry: 115 },
+        { x: 1680, y: 740, rx: 175, ry: 100 },
+        { x: 1680, y: 1360, rx: 175, ry: 100 },
+        { x: 2520, y: 740, rx: 175, ry: 100 },
+        { x: 2520, y: 1360, rx: 175, ry: 100 },
+        { x: 2840, y: 1050, rx: 195, ry: 115 }
+      ],
+      roads: [
+        { x1: 860, y1: 490, x2: 3340, y2: 630 },
+        { x1: 860, y1: 1470, x2: 3340, y2: 1610 }
+      ],
+      fountainPlaza: { x1: 180, y1: 720, x2: 880, y2: 1380 },
+      fountainWall: { y1: 720, y2: 1380, minX: 200 },
+      voidBastion: { x1: 3360, y1: 520, x2: 4140, y2: 1580 },
+      woodlandZone: { x1: 940, y1: 660, x2: 1900, y2: 1440 },
+      waterPolys: [
+        [[1920, 0], [2280, 0], [2280, 480], [1920, 480]],
+        [[1920, 640], [2280, 640], [2280, 980], [1920, 980]],
+        [[1920, 1120], [2280, 1120], [2280, 1460], [1920, 1460]],
+        [[1920, 1620], [2280, 1620], [2280, 2100], [1920, 2100]]
+      ],
+      rapidsN: [[1930, 90], [2270, 90], [2270, 340], [1930, 340]],
+      rapidsS: [[1930, 1760], [2270, 1760], [2270, 2010], [1930, 2010]],
+      rapidStreaks: [
+        { bx: 2100, by: 115, dx: 0, dy: 210 },
+        { bx: 2100, by: 1785, dx: 0, dy: 210 }
+      ],
+      obstacles: [],
+      dewBuds: [
+        { id: "lm_bud_1", x: 1520, y: 690, r: 30, ready: false, respawnTimer: 10 },
+        { id: "lm_bud_2", x: 1520, y: 1410, r: 30, ready: false, respawnTimer: 10 },
+        { id: "lm_bud_3", x: 2680, y: 690, r: 30, ready: false, respawnTimer: 12 },
+        { id: "lm_bud_4", x: 2680, y: 1410, r: 30, ready: false, respawnTimer: 12 }
+      ],
+      breezePads: [
+        { id: "lm_brz_nw", x: 1040, y: 860, r: 44, cd: 0 },
+        { id: "lm_brz_sw", x: 1040, y: 1240, r: 44, cd: 0 },
+        { id: "lm_brz_ne", x: 3160, y: 860, r: 44, cd: 0 },
+        { id: "lm_brz_se", x: 3160, y: 1240, r: 44, cd: 0 }
+      ],
+      riverShrine: { x: 2100, y: 820, r: 92, active: false, cooldown: 16, progress: 0, capturer: null },
+      voidVents: [
+        { id: "lm_vent_1", x: 3180, y: 560, r: 48, timer: 1.5, phase: "idle", purified: false },
+        { id: "lm_vent_2", x: 3180, y: 1540, r: 48, timer: 2.6, phase: "idle", purified: false },
+        { id: "lm_vent_3", x: 3440, y: 920, r: 48, timer: 0.7, phase: "idle", purified: false },
+        { id: "lm_vent_4", x: 3440, y: 1180, r: 48, timer: 2.1, phase: "idle", purified: false }
+      ]
+    },
     sakura_lotus_shrine: {
       W: 3840,
       H: 2160,
@@ -170,6 +231,7 @@ window.KaiMLBB.TERRAIN = (function () {
       sakura_shrine_modular: "sakura_lotus_shrine",
       royal_causeway_modular: "royal_causeway",
       sanctuary_valley_modular: "sanctuary_valley",
+      luminous_mire_modular: "luminous_mire",
     };
     const resolvedId = MODULAR_BASE_MAP[mapId] || mapId;
     activeMapId = TERRAIN_PROFILES[resolvedId] ? mapId : "royal_causeway";
@@ -221,6 +283,14 @@ window.KaiMLBB.TERRAIN = (function () {
     for (let i = 0; i < active.waterPolys.length; i++) {
       if (pointInPoly(x, y, active.waterPolys[i])) return "water";
     }
+    if (active.mudZones) {
+      for (let i = 0; i < active.mudZones.length; i++) {
+        const m = active.mudZones[i];
+        const nx = (x - m.x) / m.rx;
+        const ny = (y - m.y) / m.ry;
+        if (nx * nx + ny * ny <= 1.0) return "mud";
+      }
+    }
     for (let i = 0; i < active.roads.length; i++) {
       if (pointInRect(x, y, active.roads[i])) return "road";
     }
@@ -248,6 +318,8 @@ window.KaiMLBB.TERRAIN = (function () {
           currVy = RAPIDS_CURRENT[zone].vy;
         }
       }
+    } else if (zone === "mud") {
+      speedMult = 0.78;
     } else if ((zone === "road" || zone === "bridge") && (unit.combatTimer || 0) <= 0) {
       speedMult = 1.10;
     } else if (zone === "void") {

@@ -420,16 +420,19 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
       const kaiInside = deps.getState()!.kai.respawnTimer <= 0 && Math.hypot(deps.getState()!.kai.x - b.x, deps.getState()!.kai.y - b.y) <= b.r;
       const sway = Math.sin(deps.getState()!.time * 2.2 + bi * 1.3) * 2.5;
       ctx.save();
-      ctx.globalAlpha = kaiInside ? 0.56 : 0.88;
-      ctx.fillStyle = "rgba(6, 32, 20, 0.42)";
-      ctx.beginPath(); ctx.ellipse(b.x, b.y + 18, b.r * 0.92, b.r * 0.45, 0, 0, Math.PI * 2); ctx.fill();
-      const tufts = [[-26, 4, 34], [26, 6, 32], [0, -14, 38], [-14, -8, 28], [16, -6, 28], [0, 8, 34]];
-      tufts.forEach(([ox, oy, tr], ti) => {
-        ctx.fillStyle = ti % 2 === 0 ? "#166534" : "#15803d";
-        ctx.beginPath(); ctx.arc(b.x + ox + sway * 0.5, b.y + oy, tr, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "rgba(110, 231, 183, 0.28)";
-        ctx.beginPath(); ctx.arc(b.x + ox - 5 + sway * 0.5, b.y + oy - 6, tr * 0.55, 0, Math.PI * 2); ctx.fill();
-      });
+      const isLuminousMire = deps.getSelectedMapId && deps.getSelectedMapId() === "luminous_mire_modular";
+      if (!isLuminousMire) {
+        ctx.globalAlpha = kaiInside ? 0.56 : 0.88;
+        ctx.fillStyle = "rgba(6, 32, 20, 0.42)";
+        ctx.beginPath(); ctx.ellipse(b.x, b.y + 18, b.r * 0.92, b.r * 0.45, 0, 0, Math.PI * 2); ctx.fill();
+        const tufts = [[-26, 4, 34], [26, 6, 32], [0, -14, 38], [-14, -8, 28], [16, -6, 28], [0, 8, 34]];
+        tufts.forEach(([ox, oy, tr], ti) => {
+          ctx.fillStyle = ti % 2 === 0 ? "#166534" : "#15803d";
+          ctx.beginPath(); ctx.arc(b.x + ox + sway * 0.5, b.y + oy, tr, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "rgba(110, 231, 183, 0.28)";
+          ctx.beginPath(); ctx.arc(b.x + ox - 5 + sway * 0.5, b.y + oy - 6, tr * 0.55, 0, Math.PI * 2); ctx.fill();
+        });
+      }
       if (kaiInside) {
         ctx.strokeStyle = "rgba(110, 231, 183, 0.85)"; ctx.lineWidth = 2.5; ctx.setLineDash([6, 5]);
         ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.stroke();
@@ -454,7 +457,11 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
     const drawList = [];
     drawList.push({ y: sz.y + 52, fn: () => {
       drawShadow(sz.x, sz.y + 52, 96, 36);
-      if (IMGS.shopPavilion && IMGS.shopPavilion.complete && IMGS.shopPavilion.naturalWidth > 0) {
+      const curMapId = deps.getSelectedMapId ? deps.getSelectedMapId() : "";
+      const usePergola = curMapId !== "sakura_shrine_modular" && IMGS.legoAtelierPergolaMain && IMGS.legoAtelierPergolaMain.complete && IMGS.legoAtelierPergolaMain.naturalWidth > 0;
+      if (usePergola) {
+        ctx.drawImage(IMGS.legoAtelierPergolaMain, sz.x - 168, sz.y - 178, 336, 344);
+      } else if (IMGS.shopPavilion && IMGS.shopPavilion.complete && IMGS.shopPavilion.naturalWidth > 0) {
         ctx.drawImage(IMGS.shopPavilion, sz.x - 105, sz.y - 142, 210, 245);
       }
       if (!atBaseNow) {
@@ -868,16 +875,88 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         ctx.scale(kSquashX, kSquashY);
         const kHidden = k.inBush && k.stealthRevealT <= 0;
         const kAlpha = kHidden ? 0.55 : (k.hitAnimT > 0 ? 0.72 : 1);
-        if (staticCol !== null) drawSpriteCell(IMGS.kai, staticCol, row, 0, 0, 88, 88, k.facing < 0, kAlpha);
-        else drawSmoothSpriteCell(IMGS.kai, phase, row, 0, 0, 88, 88, k.facing < 0, kAlpha, 4, 0);
+        const heroImg = (k.imgKey && IMGS[k.imgKey]) || IMGS.kai;
+        if (staticCol !== null) drawSpriteCell(heroImg, staticCol, row, 0, 0, 88, 88, k.facing < 0, kAlpha);
+        else drawSmoothSpriteCell(heroImg, phase, row, 0, 0, 88, 88, k.facing < 0, kAlpha, 4, 0);
         ctx.restore();
         renderUnitStatuses(k, k.x, k.y - 4, 74);
         if (k.ultTimer > 0) {
-          if (COMBAT) COMBAT.renderUltSanctuaryAct2(ctx, k, deps.getState()!.time, IMGS, drawSpriteCell);
-          else {
+          const hKey = (k as any).heroKey || "kai";
+          const tU = deps.getState()!.time;
+          if (hKey === "sage") {
+            // Sage Lin: Spinning Emerald-Jade Botanical Mandala + 8 Orbiting Jade Lotus Petals
             ctx.save();
             ctx.translate(k.x, k.y);
-            ctx.rotate(deps.getState()!.time * 0.9);
+            ctx.fillStyle = "rgba(45, 212, 191, 0.14)";
+            ctx.beginPath(); ctx.arc(0, 0, 172, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = "rgba(94, 234, 212, 0.85)";
+            ctx.lineWidth = 3.5;
+            ctx.beginPath(); ctx.arc(0, 0, 172, 0, Math.PI * 2); ctx.stroke();
+            ctx.rotate(tU * 1.15);
+            for (let i = 0; i < 8; i++) {
+              const a = (i * Math.PI) / 4;
+              ctx.save();
+              ctx.rotate(a);
+              ctx.translate(154, 0);
+              ctx.fillStyle = i % 2 === 0 ? "rgba(52, 211, 153, 0.88)" : "rgba(167, 243, 208, 0.88)";
+              ctx.beginPath(); ctx.ellipse(0, 0, 18, 8, 0, 0, Math.PI * 2); ctx.fill();
+              ctx.restore();
+            }
+            ctx.restore();
+          } else if (hKey === "ironwood") {
+            // Ironwood: Rotating Hexagonal Golden-Bamboo Fortress Dome + 6 Shield Pillars
+            ctx.save();
+            ctx.translate(k.x, k.y);
+            ctx.fillStyle = "rgba(245, 158, 11, 0.14)";
+            ctx.beginPath(); ctx.arc(0, 0, 176, 0, Math.PI * 2); ctx.fill();
+            ctx.rotate(tU * 0.72);
+            ctx.strokeStyle = "rgba(251, 191, 36, 0.90)";
+            ctx.lineWidth = 4.5;
+            ctx.beginPath();
+            for (let i = 0; i <= 6; i++) {
+              const a = (i * Math.PI) / 3;
+              const px = Math.cos(a) * 172, py = Math.sin(a) * 172;
+              if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            }
+            ctx.stroke();
+            for (let i = 0; i < 6; i++) {
+              const a = (i * Math.PI) / 3;
+              ctx.save();
+              ctx.rotate(a);
+              ctx.fillStyle = "#fde68a";
+              ctx.strokeStyle = "#065f46";
+              ctx.lineWidth = 2;
+              ctx.fillRect(156, -12, 16, 24);
+              ctx.strokeRect(156, -12, 16, 24);
+              ctx.restore();
+            }
+            ctx.restore();
+          } else if (hKey === "sunpetal") {
+            // Sunpetal: Spinning Dawnstar Solar Halo + 8 Outward-Pointing Golden Arrows
+            ctx.save();
+            ctx.translate(k.x, k.y);
+            ctx.fillStyle = "rgba(251, 113, 133, 0.14)";
+            ctx.beginPath(); ctx.arc(0, 0, 174, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = "rgba(253, 164, 175, 0.90)";
+            ctx.lineWidth = 3.2;
+            ctx.beginPath(); ctx.arc(0, 0, 170, 0, Math.PI * 2); ctx.stroke();
+            ctx.rotate(-tU * 1.45);
+            for (let i = 0; i < 8; i++) {
+              ctx.save();
+              ctx.rotate((i * Math.PI) / 4);
+              ctx.fillStyle = i % 2 === 0 ? "#fde047" : "#fb7185";
+              ctx.beginPath();
+              ctx.moveTo(182, 0); ctx.lineTo(154, -9); ctx.lineTo(160, 0); ctx.lineTo(154, 9);
+              ctx.closePath(); ctx.fill();
+              ctx.restore();
+            }
+            ctx.restore();
+          } else if (COMBAT) {
+            COMBAT.renderUltSanctuaryAct2(ctx, k, tU, IMGS, drawSpriteCell);
+          } else {
+            ctx.save();
+            ctx.translate(k.x, k.y);
+            ctx.rotate(tU * 0.9);
             ctx.beginPath(); ctx.arc(0, 0, 170, 0, Math.PI * 2);
             ctx.strokeStyle = "rgba(253, 224, 71, 0.72)";
             ctx.lineWidth = 3.5; ctx.stroke();
@@ -973,7 +1052,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
     // Z=4.8: Golden Petal & Void Dash Afterimages + Animated Cleanse Bursts
     deps.getState()!.afterimages.forEach((ai: any) => {
       const a = Math.max(0, (ai.life / ai.maxLife) * 0.45);
-      if (ai.kind === "kai") drawSpriteCell(IMGS.kai, 1, 1, ai.x, ai.y - 6, 76, 76, ai.facing < 0, a);
+      if (ai.kind === "kai") { const hi = (deps.getState()!.kai.imgKey && IMGS[deps.getState()!.kai.imgKey]) || IMGS.kai; drawSpriteCell(hi, 1, 1, ai.x, ai.y - 6, 76, 76, ai.facing < 0, a); }
       else if (ai.kind === "parallel" && IMGS[ai.imgKey]) drawSpriteCell(IMGS[ai.imgKey], 2, 2, ai.x, ai.y - 8, 92, 92, ai.facing < 0, a);
       else drawSpriteCell(IMGS.bugKing, 1, 0, ai.x, ai.y - 8, 92, 92, ai.facing > 0, a);
     });
@@ -1040,16 +1119,74 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
     // Z=5..7: Bespoke S1 Golden Petal Comet + Optical Glow Projectiles
     deps.getState()!.projectiles.forEach((p: any) => {
       if (!inView(p.x, p.y, Math.max(90, (p.r || 12) * 3))) return;
-      if (p.skillSlot === "s1" && IMGS.vfx && IMGS.vfx.complete && IMGS.vfx.naturalWidth > 0) {
+      if (p.skillSlot === "s1") {
         const ang = Math.atan2(p.vy, p.vx);
-        const frame = Math.floor(deps.getState()!.time * 12) % 3; // Row 0 cols 0-2 streaking golden petal comet
-        const drawSz = Math.round(p.r * 3.6);
-        ctx.save();
-        ctx.translate(p.x, p.y);
-        ctx.rotate(ang);
-        drawSpriteCell(IMGS.vfx, frame, 0, 0, 0, drawSz, drawSz, false, 0.96);
-        ctx.restore();
-        return;
+        const tP = deps.getState()!.time;
+        if (p.heroStyle === "sage") {
+          // Sage Lin: Luminous Jade Lotus Orb with 4 Orbiting Petals + Turquoise Wake
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(ang);
+          ctx.fillStyle = "rgba(45, 212, 191, 0.28)";
+          ctx.beginPath(); ctx.ellipse(-18, 0, p.r * 1.9, p.r * 0.82, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.rotate(tP * 7.5);
+          for (let i = 0; i < 4; i++) {
+            ctx.rotate(Math.PI / 2);
+            ctx.fillStyle = "rgba(110, 231, 183, 0.88)";
+            ctx.beginPath(); ctx.ellipse(p.r * 0.78, 0, p.r * 0.58, p.r * 0.28, 0, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.fillStyle = "#ecfdf5";
+          ctx.beginPath(); ctx.arc(0, 0, p.r * 0.55, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+          return;
+        }
+        if (p.heroStyle === "ironwood") {
+          // Ironwood: Heavy Golden-Bamboo Shield Crescent Shockwave
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(ang);
+          ctx.strokeStyle = "rgba(245, 158, 11, 0.42)";
+          ctx.lineWidth = 14;
+          ctx.lineCap = "round";
+          ctx.beginPath(); ctx.arc(-10, 0, p.r * 1.18, -1.05, 1.05); ctx.stroke();
+          ctx.strokeStyle = "#fde68a";
+          ctx.lineWidth = 6;
+          ctx.beginPath(); ctx.arc(-6, 0, p.r * 1.15, -1.0, 1.0); ctx.stroke();
+          ctx.strokeStyle = "#34d399";
+          ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(-14, 0, p.r * 0.85, -0.85, 0.85); ctx.stroke();
+          ctx.restore();
+          return;
+        }
+        if (p.heroStyle === "sunpetal") {
+          // Sunpetal: Razor-Sharp Dawnstar Solar-Rose Arrow + Golden Ribbon Trail
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(ang);
+          ctx.strokeStyle = "rgba(251, 113, 133, 0.42)";
+          ctx.lineWidth = 7;
+          ctx.lineCap = "round";
+          ctx.beginPath(); ctx.moveTo(-p.r * 3.1, 0); ctx.lineTo(p.r * 0.6, 0); ctx.stroke();
+          ctx.strokeStyle = "#fef08a";
+          ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.moveTo(-p.r * 2.2, 0); ctx.lineTo(p.r * 0.9, 0); ctx.stroke();
+          ctx.fillStyle = "#fffbeb";
+          ctx.beginPath();
+          ctx.moveTo(p.r * 1.5, 0); ctx.lineTo(p.r * 0.2, -p.r * 0.55); ctx.lineTo(p.r * 0.5, 0); ctx.lineTo(p.r * 0.2, p.r * 0.55);
+          ctx.closePath(); ctx.fill();
+          ctx.restore();
+          return;
+        }
+        if (IMGS.vfx && IMGS.vfx.complete && IMGS.vfx.naturalWidth > 0) {
+          const frame = Math.floor(tP * 12) % 3;
+          const drawSz = Math.round(p.r * 3.6);
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(ang);
+          drawSpriteCell(IMGS.vfx, frame, 0, 0, 0, drawSz, drawSz, false, 0.96);
+          ctx.restore();
+          return;
+        }
       }
       if (p.elemRow !== undefined && IMGS.elemVfx && IMGS.elemVfx.complete && IMGS.elemVfx.naturalWidth > 0) {
         const ang = Math.atan2(p.vy, p.vx);
@@ -1160,6 +1297,122 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         if (!inView(mx, my, 24)) continue;
         ctx.fillStyle = mx < wW * 0.58 ? "#fef08a" : "#d8b4fe";
         ctx.beginPath(); ctx.arc(mx, my, m.size, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // v7.7.1: Subtle Animated Waterfall Foam Sparkles & Warm Courtyard/Pergola Fireflies (0-alloc, frustum-culled)
+      const mapId = deps.getSelectedMapId ? deps.getSelectedMapId() : "";
+      if (mapId === "royal_causeway_modular" || mapId === "sanctuary_valley_modular") {
+        const isSV = mapId === "sanctuary_valley_modular";
+        const fX = isSV ? 305 : 298;
+        const fY = isSV ? 1440 : 840;
+        const sz = deps.getWorld().SHOP_ZONE || { x: isSV ? 860 : 910, y: isSV ? 1090 : 445 };
+        const colX = 525;
+        const colY = isSV ? 1065 : 515;
+
+        // 1) Waterfall Fountain Basin Ripples & Cascading Foam Sparkles
+        if (inView(fX, fY, 240)) {
+          // Gentle expanding turquoise-white basin ripples
+          for (let rIdx = 0; rIdx < 3; rIdx++) {
+            const prog = (tNow * 0.42 + rIdx * 0.333) % 1;
+            const rad = 18 + prog * 68;
+            ctx.globalAlpha = (1 - prog) * 0.34;
+            ctx.strokeStyle = "#e0f7ff";
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.ellipse(fX + 12, fY + 12, rad, rad * 0.62, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          // Cascading waterfall foam droplets + diamond surface glints
+          for (let i = 0; i < 16; i++) {
+            const cycle = (tNow * (0.72 + (i % 4) * 0.14) + i * 0.19) % 1;
+            const laneOff = ((i % 5) - 2) * 14 + Math.sin(tNow * 2.2 + i) * 4;
+            const fx = fX - 38 + cycle * 64 + laneOff * 0.55;
+            const fy = fY - 68 + cycle * 116 + Math.sin(cycle * Math.PI) * 8;
+            const twinkle = 0.35 + 0.65 * Math.abs(Math.sin(tNow * 3.6 + i * 1.7));
+            const alpha = Math.sin(cycle * Math.PI) * twinkle * 0.78;
+            if (alpha < 0.05) continue;
+            const rad = 1.6 + (i % 3) * 0.95;
+            // Soft cyan mist halo
+            ctx.globalAlpha = alpha * 0.38;
+            ctx.fillStyle = "#7dd3fc";
+            ctx.beginPath(); ctx.arc(fx, fy, rad * 2.6, 0, Math.PI * 2); ctx.fill();
+            // Crisp white foam sparkle core
+            ctx.globalAlpha = alpha;
+            ctx.fillStyle = "#f0fdff";
+            ctx.beginPath(); ctx.arc(fx, fy, rad, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+
+        // 2) Warm Floating Fireflies around the Botanical Apothecary Pergola & Grand Colonnade Courtyard
+        const clusters: Array<[number, number, number, number]> = [
+          [sz.x, sz.y - 24, 175, 130],     // Botanical Apothecary Pergola & herb wheelbarrow
+          [colX + 40, colY - 10, 195, 115], // Grand Curved Marble Colonnade
+          [sz.x - 165, sz.y + 110, 140, 95] // Courtyard flagstone terrace walkway
+        ];
+        for (let c = 0; c < clusters.length; c++) {
+          const [cx, cy, rx, ry] = clusters[c];
+          if (!inView(cx, cy, rx + 40)) continue;
+          const count = c === 0 ? 11 : 7;
+          for (let i = 0; i < count; i++) {
+            const seed = c * 17 + i * 2.37;
+            const sx = cx + Math.sin(tNow * (0.42 + (i % 3) * 0.11) + seed) * rx * (0.45 + (i % 4) * 0.16);
+            const sy = cy + Math.cos(tNow * (0.34 + (i % 4) * 0.09) + seed * 1.3) * ry * (0.42 + ((i + 1) % 3) * 0.22);
+            const pulse = 0.22 + 0.78 * (0.5 + 0.5 * Math.sin(tNow * (2.1 + (i % 3) * 0.55) + seed * 2.1));
+            const coreR = 1.7 + (i % 3) * 0.55;
+            const isJadeGold = (i % 4) === 0;
+            // Warm outer glow halo (no shadowBlur, no gradient alloc)
+            ctx.globalAlpha = pulse * 0.26;
+            ctx.fillStyle = isJadeGold ? "#6ee7b7" : "#fbbf24";
+            ctx.beginPath(); ctx.arc(sx, sy, coreR * 3.6, 0, Math.PI * 2); ctx.fill();
+            // Bright firefly core
+            ctx.globalAlpha = pulse * 0.88;
+            ctx.fillStyle = isJadeGold ? "#ecfdf5" : "#fef9c3";
+            ctx.beginPath(); ctx.arc(sx, sy, coreR, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+      } else if (mapId === "luminous_mire_modular") {
+        // v7.8.0: Luminous Mire Twilight Bioluminescent Will-o'-Wisps & Drifting Swamp Mist Ribbons (0-alloc, frustum-culled)
+        const wispAnchors: Array<[number, number, number, number]> = [
+          [820, 740, 180, 120],
+          [1360, 1050, 260, 175],
+          [1680, 740, 220, 150],
+          [1680, 1360, 220, 150],
+          [2100, 1050, 280, 210],
+          [2520, 740, 220, 150],
+          [2520, 1360, 220, 150],
+          [2840, 1050, 250, 170],
+        ];
+        for (let c = 0; c < wispAnchors.length; c++) {
+          const [cx, cy, rx, ry] = wispAnchors[c];
+          if (!inView(cx, cy, rx + 50)) continue;
+          ctx.globalAlpha = 0.08 + 0.04 * Math.sin(tNow * 0.55 + c * 1.4);
+          ctx.fillStyle = "#5eead4";
+          ctx.beginPath();
+          ctx.ellipse(
+            cx + Math.sin(tNow * 0.25 + c) * 28,
+            cy + Math.cos(tNow * 0.2 + c) * 14,
+            rx * 0.72,
+            ry * 0.42,
+            0,
+            0,
+            Math.PI * 2
+          );
+          ctx.fill();
+          for (let i = 0; i < 6; i++) {
+            const seed = c * 19 + i * 2.71;
+            const wx = cx + Math.sin(tNow * (0.36 + (i % 3) * 0.09) + seed) * rx * 0.78;
+            const wy = cy + Math.cos(tNow * (0.29 + (i % 4) * 0.08) + seed * 1.2) * ry * 0.74;
+            const pulse = 0.28 + 0.72 * (0.5 + 0.5 * Math.sin(tNow * (1.8 + (i % 3) * 0.5) + seed * 1.9));
+            const coreR = 2.0 + (i % 3) * 0.65;
+            const isGold = (i % 3) === 0;
+            ctx.globalAlpha = pulse * 0.28;
+            ctx.fillStyle = isGold ? "#fcd34d" : "#2dd4bf";
+            ctx.beginPath(); ctx.arc(wx, wy, coreR * 4.0, 0, Math.PI * 2); ctx.fill();
+            ctx.globalAlpha = pulse * 0.92;
+            ctx.fillStyle = isGold ? "#fef9c3" : "#ccfbf1";
+            ctx.beginPath(); ctx.arc(wx, wy, coreR, 0, Math.PI * 2); ctx.fill();
+          }
+        }
       }
       ctx.restore();
     }

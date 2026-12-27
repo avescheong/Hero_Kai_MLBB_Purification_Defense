@@ -4,6 +4,14 @@ window.KaiMLBB.SQUAD = (function () {
   const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
 
   const DEFAULT_ARCHETYPES: Record<string, any> = {
+    kai: {
+      key: "kai", imgKey: "kai", portraitKey: "portraitKai",
+      color: "#34d399", ringColor: "rgba(52, 211, 153, 0.78)",
+      name: { en: "Hero Kai", zh: "小凱英雄" },
+      role: "striker", lanePref: 0, range: 145,
+      hp: 1320, mp: 260, atk: 52, speed: 218,
+      spawnOffX: 175, spawnOffY: 64
+    },
     sage: {
       key: "sage", imgKey: "lotusSage", portraitKey: "portraitSage",
       color: "#2dd4bf", ringColor: "rgba(45, 212, 191, 0.72)",
@@ -104,24 +112,24 @@ window.KaiMLBB.SQUAD = (function () {
     return createAllyHero("sage", WORLD, diff, 0);
   }
 
-  function createAllySquad(modeId: string, WORLD: any, diff: any): any[] {
-    if (modeId === "4v5_sanctuary" || modeId === "4v7_omega") {
-      return [
-        createAllyHero("sage", WORLD, diff, 0),
-        createAllyHero("ironwood", WORLD, diff, 1),
-        createAllyHero("sunpetal", WORLD, diff, 2)
-      ];
+  function createAllySquad(modeId: string, WORLD: any, diff: any, preferredPartnerKey?: string, excludedHeroKey?: string): any[] {
+    const baseOrder = ["sage", "ironwood", "sunpetal", "kai"].filter((k) => k !== (excludedHeroKey || "kai"));
+    const ordered: string[] = [];
+    if (preferredPartnerKey && preferredPartnerKey !== excludedHeroKey && baseOrder.includes(preferredPartnerKey)) {
+      ordered.push(preferredPartnerKey);
     }
-    if (modeId === "3v5_vanguard") {
-      return [
-        createAllyHero("sage", WORLD, diff, 0),
-        createAllyHero("ironwood", WORLD, diff, 1)
-      ];
+    for (const k of baseOrder) {
+      if (!ordered.includes(k)) ordered.push(k);
     }
-    if (modeId === "2v4_squad" || modeId === "2v5_legend" || modeId === "2v7_swarm") {
-      return [createAllyHero("sage", WORLD, diff, 0)];
+    let count = 0;
+    if (modeId === "4v5_sanctuary" || modeId === "4v7_omega") count = 3;
+    else if (modeId === "3v5_vanguard") count = 2;
+    else if (modeId === "2v4_squad" || modeId === "2v5_legend" || modeId === "2v7_swarm") count = 1;
+    const out: any[] = [];
+    for (let i = 0; i < count && i < ordered.length; i++) {
+      out.push(createAllyHero(ordered[i], WORLD, diff, i));
     }
-    return [];
+    return out;
   }
 
   /* Anti-Dogpile Fairness System: spreads enemy bosses across Kai, Ally Partners & Lanes */

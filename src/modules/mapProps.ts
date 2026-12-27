@@ -1,6 +1,7 @@
 import { getSakuraLegoAssembly } from "./sakuraLegoBlueprint";
 import { getRoyalCausewayLegoAssembly } from "./royalCausewayLegoBlueprint";
 import { getSanctuaryValleyLegoAssembly } from "./sanctuaryValleyLegoBlueprint";
+import { getLuminousMireLegoAssembly } from "./luminousMireLegoBlueprint";
 export type PropKind =
   | "bridge"
   | "lamp"
@@ -40,6 +41,8 @@ export type PropKind =
   | "lego_ridge_void"
   | "lego_island_sunken_ring"
   | "lego_fountain_wall_w"
+  | "lego_colonnade_arch_nw"
+  | "lego_terrace_balcony_sw"
   | "lego_balustrade_h"
   | "lego_balustrade_diag"
   | "lego_hedge_trim_h"
@@ -47,7 +50,9 @@ export type PropKind =
   | "lego_void_gatehouse_e"
   | "lego_void_rampart_diag"
   | "lego_void_bastion_tower"
-  | "lego_void_tree_canopy";
+  | "lego_void_tree_canopy"
+  | "lego_glow_mushroom_grove"
+  | "lego_reed_stealth_thicket";
 
 export interface PropDef {
   imgKey: string;
@@ -363,14 +368,19 @@ export const PROP_CATALOG: Record<PropKind, PropDef> = {
   lego_island_sunken_ring:   { imgKey: "legoIslandSunkenRing",  w: 440, h: 416, anchorY: 224, solid: false, colliderR: 0,  vaultable: false, shadowRx: 190, shadowRy: 64 },
   // v7.6.0 Royal Causeway & Sanctuary Valley Shared Modular Lego Kit
   lego_fountain_wall_w:      { imgKey: "legoFountainWallW",     w: 390, h: 400, anchorY: 200, solid: true,  colliderR: 88, vaultable: false, shadowRx: 155, shadowRy: 58, glowColor: "rgba(96, 225, 255, 0.24)", glowR: 165 },
+  lego_colonnade_arch_nw:    { imgKey: "legoColonnadeArchNw",   w: 620, h: 342, anchorY: 245, solid: false, colliderR: 0,  vaultable: false, shadowRx: 0, shadowRy: 0 },
+  lego_terrace_balcony_sw:   { imgKey: "legoTerraceBalconySw",  w: 510, h: 318, anchorY: 168, solid: false, colliderR: 0,  vaultable: false, shadowRx: 0, shadowRy: 0 },
   lego_balustrade_h:         { imgKey: "legoBalustradeH",       w: 290, h: 84,  anchorY: 44,  solid: true,  colliderR: 32, vaultable: true,  shadowRx: 120, shadowRy: 16 },
   lego_balustrade_diag:      { imgKey: "legoBalustradeDiag",    w: 240, h: 260, anchorY: 132, solid: true,  colliderR: 48, vaultable: true,  shadowRx: 94,  shadowRy: 32 },
   lego_hedge_trim_h:         { imgKey: "legoHedgeTrimH",        w: 248, h: 90,  anchorY: 48,  solid: true,  colliderR: 28, vaultable: true,  shadowRx: 108, shadowRy: 18 },
-  lego_brazier_gold_pillar:  { imgKey: "legoBrazierGoldPillar", w: 108, h: 146, anchorY: 88,  solid: true,  colliderR: 24, vaultable: true,  shadowRx: 42,  shadowRy: 16, glowColor: "rgba(255, 198, 72, 0.30)", glowR: 92 },
+  lego_brazier_gold_pillar:  { imgKey: "legoBrazierGoldPillar", w: 108, h: 146, anchorY: 72,  solid: true,  colliderR: 22, vaultable: true,  shadowRx: 24,  shadowRy: 9,  glowColor: "rgba(255, 198, 72, 0.28)", glowR: 88 },
   lego_void_gatehouse_e:     { imgKey: "legoVoidGatehouseE",    w: 370, h: 410, anchorY: 205, solid: true,  colliderR: 92, vaultable: false, shadowRx: 148, shadowRy: 58, glowColor: "rgba(168, 85, 247, 0.28)", glowR: 175 },
   lego_void_rampart_diag:    { imgKey: "legoVoidRampartDiag",   w: 256, h: 272, anchorY: 138, solid: true,  colliderR: 54, vaultable: false, shadowRx: 102, shadowRy: 34 },
   lego_void_bastion_tower:   { imgKey: "legoVoidBastionTower",  w: 136, h: 206, anchorY: 132, solid: true,  colliderR: 36, vaultable: false, shadowRx: 54,  shadowRy: 22, glowColor: "rgba(168, 85, 247, 0.30)", glowR: 105 },
   lego_void_tree_canopy:     { imgKey: "legoVoidTreeCanopy",    w: 232, h: 224, anchorY: 82,  solid: true,  colliderR: 36, vaultable: false, shadowRx: 78,  shadowRy: 28 },
+  // v7.8.0 Luminous Mire · Whispering Fen Props
+  lego_glow_mushroom_grove:  { imgKey: "legoGlowMushroomGrove", w: 196, h: 204, anchorY: 74,  solid: true,  colliderR: 34, vaultable: false, shadowRx: 66,  shadowRy: 24, glowColor: "rgba(45, 212, 191, 0.30)", glowR: 138 },
+  lego_reed_stealth_thicket: { imgKey: "legoReedStealthThicket", w: 178, h: 152, anchorY: 46, solid: false, colliderR: 0,  stealth: true, stealthR: 72, shadowRx: 64, shadowRy: 22, glowColor: "rgba(52, 211, 153, 0.16)", glowR: 95 },
 };
 
 /* === DATA-DRIVEN MODULAR MAP BLUEPRINTS (Easy to author new maps via JSON!) === */
@@ -416,7 +426,6 @@ export const MAP_PROP_LAYOUTS: Record<string, PlacedProp[]> = {
     // v7.2.1 Variety Pack: Sakura Trees, Jade Gazebo, Archway, Lotus Pond, Banners, Ruins, Void Braziers & Mana Crystals
     { id: "rc_sakura_1", kind: "sakura_tree", x: 640, y: 520, scale: 1.05 },
     { id: "rc_sakura_2", kind: "sakura_tree", x: 640, y: 1185, scale: 1.02, flipX: true },
-    { id: "rc_gazebo_1", kind: "gazebo", x: 540, y: 310, scale: 0.96 },
     { id: "rc_arch_1", kind: "stone_arch", x: 920, y: 860, scale: 1.04 },
     { id: "rc_pond_1", kind: "lotus_pond", x: 1580, y: 420, scale: 1.0 },
     { id: "rc_pond_2", kind: "lotus_pond", x: 1700, y: 1410, scale: 0.96, flipX: true },
@@ -466,7 +475,6 @@ export const MAP_PROP_LAYOUTS: Record<string, PlacedProp[]> = {
     // v7.2.1 Variety Pack on Sanctuary Valley
     { id: "sv_sakura_1", kind: "sakura_tree", x: 740, y: 940, scale: 1.08 },
     { id: "sv_sakura_2", kind: "sakura_tree", x: 740, y: 1940, scale: 1.08, flipX: true },
-    { id: "sv_gazebo_1", kind: "gazebo", x: 520, y: 1040, scale: 1.0 },
     { id: "sv_arch_n", kind: "stone_arch", x: 1060, y: 760, scale: 1.02 },
     { id: "sv_arch_s", kind: "stone_arch", x: 1060, y: 2120, scale: 1.02 },
     { id: "sv_pond_1", kind: "lotus_pond", x: 1700, y: 1440, scale: 1.12 },
@@ -539,6 +547,7 @@ export const MAP_PROP_LAYOUTS: Record<string, PlacedProp[]> = {
   sakura_shrine_modular: getSakuraLegoAssembly().props,
   royal_causeway_modular: getRoyalCausewayLegoAssembly().props,
   sanctuary_valley_modular: getSanctuaryValleyLegoAssembly().props,
+  luminous_mire_modular: getLuminousMireLegoAssembly().props,
 };
 
 export function getActiveMapProps(mapId: string): PlacedProp[] {
@@ -698,8 +707,9 @@ export function pushMapPropsToDrawList(
           ctx.translate(p.x, p.y - def.anchorY * sc);
           if (p.flipX) ctx.scale(-1, 1);
           // Subtle living sway for trees and bushes
-          if (p.kind === "bush" || p.kind === "tree" || p.kind === "sakura_tree" || p.kind === "sakura_tree_b" || p.kind === "pine_tree" || p.kind === "bamboo_grove" || p.kind === "lego_void_tree_canopy" || p.kind === "banner") {
-            const sway = Math.sin(time * (p.kind === "bush" ? 2.4 : 1.5) + i * 1.3) * (p.kind === "bush" ? 0.024 : 0.012);
+          if (p.kind === "bush" || p.kind === "lego_reed_stealth_thicket" || p.kind === "tree" || p.kind === "sakura_tree" || p.kind === "sakura_tree_b" || p.kind === "pine_tree" || p.kind === "bamboo_grove" || p.kind === "lego_void_tree_canopy" || p.kind === "banner") {
+            const isReedOrBush = p.kind === "bush" || p.kind === "lego_reed_stealth_thicket";
+            const sway = Math.sin(time * (isReedOrBush ? 2.3 : 1.5) + i * 1.3) * (isReedOrBush ? 0.022 : 0.012);
             ctx.rotate(sway);
           }
           ctx.drawImage(img, -w / 2, -h / 2, w, h);

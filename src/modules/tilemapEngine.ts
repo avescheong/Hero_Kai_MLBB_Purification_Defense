@@ -1,6 +1,7 @@
 import { getSakuraLegoAssembly } from "./sakuraLegoBlueprint";
 import { getRoyalCausewayLegoAssembly } from "./royalCausewayLegoBlueprint";
 import { getSanctuaryValleyLegoAssembly } from "./sanctuaryValleyLegoBlueprint";
+import { getLuminousMireLegoAssembly } from "./luminousMireLegoBlueprint";
 /**
  * Modular Tilemap Engine — Single-Bake Ground Texture + Unified Colliders (v7.6.0)
  * Stamps seamless 256x256 ground/water tiles + modular 9-slice Lego ground pieces +
@@ -25,6 +26,7 @@ export interface TilemapDef {
   H: number;
   bakeScale: number;
   tileSize: number; // 256 world px
+  baseGroundTileKey?: string;
   lanes: number[];
   laneX1?: number;
   laneX2?: number;
@@ -163,6 +165,47 @@ export const MODULAR_TILEMAPS: Record<string, TilemapDef> = {
     ],
   },
 
+  luminous_mire_modular: {
+    id: "luminous_mire_modular",
+    W: 4200,
+    H: 2100,
+    bakeScale: 0.5,
+    tileSize: 256,
+    baseGroundTileKey: "tileMirePeatGround",
+    lanes: [560, 1540],
+    laneX1: 860,
+    laneX2: 3340,
+    laneHalfW: 86,
+    diagLanes: [
+      [[640, 820], [920, 480], [1080, 620], [780, 990]],
+      [[640, 1280], [780, 1110], [1080, 1480], [920, 1620]],
+      [[3180, 480], [3520, 860], [3380, 1000], [3080, 640]],
+      [[3080, 1460], [3380, 1100], [3520, 1240], [3180, 1620]],
+    ],
+    riverX1: 1920,
+    riverX2: 2280,
+    voidStartX: 2880,
+    centerIsland: { x: 2100, y: 1050, r: 145 },
+    centerBasinR: 325,
+    westPlaza: { x1: 180, y1: 720, x2: 880, y2: 1380 },
+    skipWestPlazaRect: true,
+    eastPlaza: { x1: 3360, y1: 520, x2: 4140, y2: 1580 },
+    decals: [
+      { assetKey: "decalLilyPads", x: 2020, y: 180, size: 185, rotDeg: 22, alpha: 0.96 },
+      { assetKey: "decalLilyPads", x: 2180, y: 390, size: 175, rotDeg: 148, alpha: 0.96 },
+      { assetKey: "decalLilyPads", x: 2010, y: 760, size: 190, rotDeg: 78, alpha: 0.96 },
+      { assetKey: "decalLilyPads", x: 2190, y: 1340, size: 190, rotDeg: 252, alpha: 0.96 },
+      { assetKey: "decalLilyPads", x: 2020, y: 1740, size: 180, rotDeg: 115, alpha: 0.96 },
+      { assetKey: "decalLilyPads", x: 2180, y: 1930, size: 185, rotDeg: 305, alpha: 0.96 },
+      { assetKey: "decalMossStones", x: 1120, y: 840, size: 200, rotDeg: 35, alpha: 0.88 },
+      { assetKey: "decalMossStones", x: 1120, y: 1260, size: 200, rotDeg: 155, alpha: 0.88 },
+      { assetKey: "decalMossStones", x: 1720, y: 1050, size: 195, rotDeg: 84, alpha: 0.86 },
+      { assetKey: "decalMossStones", x: 2480, y: 1050, size: 195, rotDeg: 264, alpha: 0.86 },
+      { assetKey: "decalVoidCracks", x: 3180, y: 760, size: 205, rotDeg: 18, alpha: 0.90 },
+      { assetKey: "decalVoidCracks", x: 3180, y: 1340, size: 205, rotDeg: 196, alpha: 0.90 },
+      { assetKey: "decalVoidCracks", x: 3620, y: 1050, size: 225, rotDeg: 68, alpha: 0.90 },
+    ],
+  },
   sanctuary_valley_modular: {
     id: "sanctuary_valley_modular",
     W: 5120,
@@ -252,6 +295,17 @@ const EXTRA_MAP_REQUIRED_KEYS: Record<string, readonly string[]> = {
     "legoRapidsWaterfall",
     "legoShrineRuneRing",
     "legoDirtTrailPatch",
+    "legoJunglePadStone",
+    "legoVoidRiftFloor",
+  ],
+  luminous_mire_modular: [
+    "tileMirePeatGround",
+    "legoMudBogPool",
+    "legoTimberBoardwalk",
+    "legoPlazaMarbleCurved",
+    "legoAtelierCourtyardFloor",
+    "legoRapidsWaterfall",
+    "legoIslandPoolCenter",
     "legoJunglePadStone",
     "legoVoidRiftFloor",
   ],
@@ -360,6 +414,7 @@ function fillTiledPoly(
 function getLegoAssemblyForMap(mapId: string) {
   if (mapId === "royal_causeway_modular") return getRoyalCausewayLegoAssembly();
   if (mapId === "sanctuary_valley_modular") return getSanctuaryValleyLegoAssembly();
+  if (mapId === "luminous_mire_modular") return getLuminousMireLegoAssembly();
   return getSakuraLegoAssembly();
 }
 
@@ -402,7 +457,8 @@ export function getOrBakeTilemapCanvas(
   }
 
   // 1. Base Ground Biomes: Western Sanctuary Meadow + Eastern Void Courtyard
-  fillTiledRect(ctx, IMGS.tileGrassMeadow, 0, 0, Math.round(def.voidStartX * s), ch, tPx);
+  const baseGroundImg = (def.baseGroundTileKey && IMGS[def.baseGroundTileKey]) || IMGS.tileGrassMeadow;
+  fillTiledRect(ctx, baseGroundImg, 0, 0, Math.round(def.voidStartX * s), ch, tPx);
   fillTiledRect(ctx, IMGS.tileVoidGround, Math.round(def.voidStartX * s), 0, cw - Math.round(def.voidStartX * s), ch, tPx);
 
   // 2. Stone Road Lanes + Diagonal / Vertical Connectors

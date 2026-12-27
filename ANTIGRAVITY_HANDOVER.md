@@ -99,3 +99,17 @@ Scanned all 7 JS modules before migrating:
   - `package.json` bumped to `7.6.0`.
 - **Archives:** Previous `v7.5.1` tracked snapshot archived to `99_Archive_Superseded/mlbb_kai_purification_defense_v7_5_1.zip` (159 files, 10,791,364 bytes); incoming source zip moved to `99_Archive_Superseded/Hero_Kai_MLBB_Purification_Defense_v7_6_0.zip` (18,519,480 bytes).
 - **Verification (`v7.6.0`):** `npx.cmd tsc --noEmit` → **exit 0** (0 errors); `npm.cmd run build` → **PASS** (`dist/index.html 25.56 kB / 25,630 bytes`, 798 modules, 2.51s); `npm.cmd run verify` (`scripts/verify_dist.mjs` threshold raised to `118` WebP) → **`DIST VERIFY PASS: 118 WebP + 2 MP3, relative ./ paths confirmed, 0 CDN links across HTML/JS/CSS.`**
+
+## 9. v7.8.0 Luminous Mire Arena, Playable Hero Picker, Duo-Combo Cut-Ins & Valley Polish
+- **New Blueprint Module (1, bringing `src/modules/` to 22):**
+  - `src/modules/luminousMireLegoBlueprint.ts` — Adds the 4th 0-BG modular arena **Luminous Mire · Whispering Fen** (`luminous_mire_modular`, `NEW · STEALTH FEN`, 2-lane `4200×2100`) using `baseGroundTileKey: "tileMirePeatGround"` (`TILE_MIRE_PEAT_GROUND.webp`), 6 muddy bog slow zones (`mudZones`, `LEGO_MUD_BOG_POOL.webp`), elevated weathered timber boardwalks (`LEGO_TIMBER_BOARDWALK.webp`), glowing turquoise-gold mushroom groves (`LEGO_GLOW_MUSHROOM_GROVE.webp`), and 14 swaying stealth reed ambush thickets (`LEGO_REED_STEALTH_THICKET.webp`).
+- **New Assets (`+12 WebP`, total `130 WebP + 2 MP3`):**
+  - 3 Duo-Combo comic cut-ins: `COMIC_DUO_IRONWOOD.webp`, `COMIC_DUO_SAGE_LIN.webp`, `COMIC_DUO_SUNPETAL.webp`.
+  - 4 Grand Sanctuary Courtyard / Atelier Lego pieces: `LEGO_ATELIER_COURTYARD_FLOOR.webp`, `LEGO_ATELIER_PERGOLA_MAIN.webp`, `LEGO_COLONNADE_ARCH_NW.webp`, `LEGO_TERRACE_BALCONY_SW.webp`.
+  - 5 Luminous Mire biome assets: `LEGO_GLOW_MUSHROOM_GROVE.webp`, `LEGO_MUD_BOG_POOL.webp`, `LEGO_REED_STEALTH_THICKET.webp`, `LEGO_TIMBER_BOARDWALK.webp`, `TILE_MIRE_PEAT_GROUND.webp`.
+- **Gameplay, Architecture & UI Upgrades (`v7.7.0 / v7.8.0`):**
+  - Playable 4-hero picker (`selectedHeroKey` across **Hero Kai**, **Sage Lin**, **Ironwood Tank**, **Sunpetal Archer** with hero-specific stats, S1/combat VFX, and `#player-hud-card` portrait HUD) and **Duo-Combo synergy system** (`DUO_COMBOS`, `duoSynergy`, `#btn-duo-combo` within `460px`, `#duo-comic-strip` cut-in overlay).
+  - Grand Sanctuary Courtyard architectural upgrade & Sanctuary Valley/Causeway cinema polish (curved marble colonnade, Atelier pergola, terrace balcony, fixed rotated Golem-pad mud patches, richer canopy/boulders/stealth bushes).
+  - `package.json` bumped to `7.8.0`; `scripts/verify_dist.mjs` updated directly from the zip (`webps.length < 130`).
+- **Archives:** Previous `v7.6.0` tracked snapshot archived to `99_Archive_Superseded/mlbb_kai_purification_defense_v7_6_0.zip` (171 files, 9,240,540 bytes); incoming source zip moved to `99_Archive_Superseded/Hero_Kai_Sanctuary_v7_8_0_Luminous_Mire_And_Valley_Polish.zip` (20,710,338 bytes).
+- **Verification (`v7.8.0`):** `npx.cmd tsc --noEmit` → **exit 0** (0 errors); `npm.cmd run build` → **PASS** (`dist/index.html 27.17 kB / 27,245 bytes`, 799 modules, 2.51s); `npm.cmd run verify` (`130` WebP threshold) → **`DIST VERIFY PASS: 130 WebP + 2 MP3, relative ./ paths confirmed, 0 CDN links across HTML/JS/CSS.`**

@@ -7,6 +7,7 @@ export const MAP_EXCLUSIVE_ASSETS: Record<string, string[]> = {
   royal_causeway_modular: [],
   sanctuary_valley_modular: [],
   sakura_shrine_modular: [],
+  luminous_mire_modular: [],
 };
 
 const ALL_MAP_EXCLUSIVE_KEYS: string[] = [];

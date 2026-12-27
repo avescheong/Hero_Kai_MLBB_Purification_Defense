@@ -19,6 +19,19 @@
           <span id="minimap-badge" class="minimap-badge">LOTUS BRIDGE · RIVER SHRINE</span>
         </div>
         <span id="terrain-badge" class="terrain-badge" hidden></span>
+        <div id="player-hud-card" class="hero-vitals player-hud-card" aria-label="Player Hero Vitals">
+          <span id="player-hud-portrait" class="player-hud-portrait" aria-hidden="true"></span>
+          <div class="player-hud-body">
+            <div class="vital-head">
+              <span id="vital-level-label">Hero Kai · Lv.1</span>
+              <span id="vital-hp-text">1120 · 260MP</span>
+            </div>
+            <div class="bar-bg"><div id="bar-hp" class="bar-hp"></div></div>
+            <div class="bar-bg bar-mp-bg"><div id="bar-mp" class="bar-mp"></div></div>
+            <div class="bar-bg bar-xp-bg"><div id="bar-xp" class="bar-xp"></div></div>
+            <div class="bar-bg bar-res-bg"><div id="bar-resonance" class="bar-resonance"></div></div>
+          </div>
+        </div>
         <div id="partner-hud-card" class="partner-hud-card" hidden>
           <div id="partner-hud-list" class="partner-hud-list"></div>
           <div class="partner-stance-row" role="group" aria-label="Partner Tactical Stance">
@@ -27,7 +40,10 @@
             <button id="btn-stance-hunt" type="button" class="stance-btn" data-stance="hunt" aria-pressed="false">Hunt</button>
             <button id="btn-stance-sweep" type="button" class="stance-btn" data-stance="sweep" aria-pressed="false">👁 Sweep</button>
           </div>
-          <button id="btn-upgrade-partner" type="button" class="partner-shop-btn">⬆ Upgrade (140✨)</button>
+          <div class="partner-action-row">
+            <button id="btn-duo-combo" type="button" class="partner-duo-btn" disabled>⚡ Duo 0%</button>
+            <button id="btn-upgrade-partner" type="button" class="partner-shop-btn">⬆ Upgrade (140✨)</button>
+          </div>
         </div>
       </div>
 
@@ -115,6 +131,15 @@
       </div>
     </div>
 
+    <div id="duo-comic-strip" class="duo-comic-strip" aria-live="polite" hidden>
+      <img id="duo-comic-img" class="duo-comic-img" alt="" decoding="async" />
+      <div class="duo-comic-caption">
+        <span id="duo-comic-tag" class="duo-comic-tag">⚡ DUO COMBO</span>
+        <strong id="duo-comic-title" class="duo-comic-title">TWIN LOTUS PURIFICATION WAVE!</strong>
+        <span id="duo-comic-sub" class="duo-comic-sub">AoE Cleanse · +35% Heal · Radiant Wave</span>
+      </div>
+    </div>
+
     <div id="ult-vs-badge" class="ult-vs-badge" aria-hidden="true" hidden>VS</div>
     <div id="clash-prompt-pill" class="clash-prompt-pill" role="status" aria-live="polite" hidden></div>
 
@@ -168,19 +193,9 @@
           </button>
         </div>
 
-        <div class="hero-vitals">
-          <div class="vital-head">
-            <span id="vital-level-label">Hero Kai · Lv.1</span>
-            <span id="vital-hp-text">1020/1020</span>
-          </div>
-          <div class="bar-bg"><div id="bar-hp" class="bar-hp"></div></div>
-          <div class="bar-bg bar-mp-bg"><div id="bar-mp" class="bar-mp"></div></div>
-          <div class="bar-bg bar-xp-bg"><div id="bar-xp" class="bar-xp"></div></div>
-          <div class="bar-bg"><div id="bar-resonance" class="bar-resonance"></div></div>
-          <div class="equipped-strip-wrap">
-            <div id="equipped-strip" class="equipped-strip"></div>
-            <button id="btn-hud-inv-keys" type="button" class="hud-inv-keys-btn" aria-pressed="false" aria-label="Edit Inventory Shortcut Keys" title="Set Inventory Shortcut Keys">⌨</button>
-          </div>
+        <div class="equipped-strip-wrap flat-item-row" aria-label="Equipped Items">
+          <div id="equipped-strip" class="equipped-strip"></div>
+          <button id="btn-hud-inv-keys" type="button" class="hud-inv-keys-btn" aria-pressed="false" aria-label="Edit Inventory Shortcut Keys" title="Set Inventory Shortcut Keys">⌨</button>
         </div>
       </div>
 
@@ -221,15 +236,28 @@
         <p id="start-sub" class="dialog-sub"></p>
       </div>
       <div class="setup-section">
-        <div id="sec-map-label" class="setup-section-label">1. Arena Map</div>
+        <div id="sec-hero-partner-label" class="setup-section-label">1. Choose Your Hero &amp; Partner</div>
+        <div class="hero-partner-setup">
+          <div class="hp-col">
+            <div id="hero-pick-sub" class="hp-sub-label">Your Hero</div>
+            <div id="hero-picker-row" class="roster-grid" aria-label="Choose Playable Hero"></div>
+          </div>
+          <div class="hp-col">
+            <div id="partner-pick-sub" class="hp-sub-label">Primary Partner</div>
+            <div id="partner-picker-row" class="roster-grid" aria-label="Choose Partner"></div>
+          </div>
+        </div>
+      </div>
+      <div class="setup-section">
+        <div id="sec-map-label" class="setup-section-label">2. Arena Map</div>
         <div id="map-row" class="seg-row map-row" aria-label="Arena Map"></div>
       </div>
       <div class="setup-section">
-        <div id="sec-mode-label" class="setup-section-label">2. Battle Mode &amp; Bug Count</div>
+        <div id="sec-mode-label" class="setup-section-label">3. Battle Mode &amp; Bug Count</div>
         <div id="mode-row" class="seg-row mode-row" aria-label="Match Mode (1v1, 1v2, 1v3, 2v4, 2v5, 3v5, 4v5, 2v7, 4v7)"></div>
       </div>
       <div class="setup-section">
-        <div id="sec-diffview-label" class="setup-section-label">3. AI Difficulty &amp; Screen View</div>
+        <div id="sec-diffview-label" class="setup-section-label">4. AI Difficulty &amp; Screen View</div>
         <div class="setup-split-row">
           <div id="diff-row" class="seg-row" aria-label="AI Rival Difficulty"></div>
           <div id="orient-row" class="seg-row" aria-label="Screen Orientation Mode">
@@ -257,11 +285,11 @@
         </div>
       </div>
       <div class="setup-section">
-        <div id="sec-status-skill-label" class="setup-section-label">4. Status Skill (Slot 1)</div>
+        <div id="sec-status-skill-label" class="setup-section-label">5. Status Skill (Slot 1)</div>
         <div id="status-skill-grid" class="status-skill-grid"></div>
       </div>
       <div class="setup-section">
-        <div id="start-pick-label" class="setup-section-label">5. Kindness Battle Spell (Slot 3)</div>
+        <div id="start-pick-label" class="setup-section-label">6. Kindness Battle Spell (Slot 3)</div>
         <div id="spell-grid" class="spell-grid"></div>
       </div>
       <div class="start-controls-row">
