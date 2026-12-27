@@ -1,3 +1,4 @@
+import { drawBakedTilemap2D, isModularTilemap } from "./tilemapEngine";
 import { pushMapPropsToDrawList } from "./mapProps";
 import { isPointInAllyVision, refreshAlliedVisionCircles, renderFogOfWarOverlay, renderSpyWardsWorld } from "./fogAndWards";
 import type { AllyPartner, GameState, LangCode, MinionUnit, TowerUnit, WorldDef } from "./engineTypes";
@@ -205,7 +206,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
     if (pixiGpuFrameActive && pixiBridge) {
       ctx.clearRect(0, 0, vw, vh);
       pixiBridge.beginFrame(activeCamBounds, curZ);
-      pixiBackdropReady = syncPixiBackdropTiles(deps.getSelectedMapId(), deps.getWorld(), ASSETS, activeCamBounds);
+      pixiBackdropReady = syncPixiBackdropTiles(deps.getSelectedMapId(), deps.getWorld(), ASSETS, activeCamBounds, IMGS);
       if (deps.getState()!.heart && deps.getState()!.heart.hp > 0) emitGpuGlow(deps.getState()!.heart.x, deps.getState()!.heart.y, 130, "#34d399", 0.36, activeCamBounds);
       if (deps.getState()!.rift && deps.getState()!.rift.hp > 0) emitGpuGlow(deps.getState()!.rift.x, deps.getState()!.rift.y, 135, "#a855f7", 0.36, activeCamBounds);
       if (deps.getState()!.kai && deps.getState()!.kai.respawnTimer <= 0) {
@@ -258,6 +259,8 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
           ctx.fillRect(ix, iy, iw, ih);
         }
       }
+    } else if (isModularTilemap(deps.getSelectedMapId())) {
+      drawBakedTilemap2D(ctx, deps.getSelectedMapId(), IMGS, viewL, viewT, viewR, viewB);
     } else if (IMGS.backdrop && IMGS.backdrop.complete && IMGS.backdrop.naturalWidth > 0) {
       const visX = viewL;
       const visY = viewT;

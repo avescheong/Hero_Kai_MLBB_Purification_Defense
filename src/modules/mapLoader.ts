@@ -8,6 +8,7 @@ export const MAP_EXCLUSIVE_KEYS: Record<string, string[]> = {
   royal_causeway: ["backdrop"],
   sanctuary_valley: ["valleyTL", "valleyTR", "valleyBL", "valleyBR", "valleyProps"],
   sakura_lotus_shrine: ["sakuraBackdrop"],
+  sakura_shrine_modular: [],
 };
 
 const ALL_MAP_EXCLUSIVE_SET = new Set<string>(

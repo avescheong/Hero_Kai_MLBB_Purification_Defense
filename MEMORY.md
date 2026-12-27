@@ -1,6 +1,11 @@
-# MEMORY.md — Hero Kai: Sanctuary of the Kind Heart (v7.3.0)
+# MEMORY.md — Hero Kai: Sanctuary of the Kind Heart (v7.5.1)
 
-- **Exact Resume Pointer**: **v7.3.0 Sakura Lotus Shrine, Fog/Spy Wards, Obsidian Warden Boss, T2 Siege Waves, Solid Map Props & Lazy Texture Loader** built atop v6.8.1 (strict TypeScript, Vite 5 `base: './'`, PixiJS v8, 6 anti-hang guards, zero `@ts-nocheck`). `72 WebP + 2 MP3` in `public/assets/`, 16 `src/modules/`.
+- **Exact Resume Pointer**: **v7.5.1 Sakura Shrine 0-BG Modular Tilemap, 9-Slice Lego Builder, PixiJS v8 Shader Warmup & Rate-Limited Hit-Stop** built atop v7.3.0 & v6.8.1 (strict TypeScript, Vite 5 `base: './'`, PixiJS v8, 6 anti-hang guards, zero `@ts-nocheck`). `108 WebP + 2 MP3` in `public/assets/`, 19 `src/modules/`.
+- **v7.5.1 Features Added**:
+  1. **`sakura_shrine_modular` (`0-BG TILEMAP`) (`src/modules/tilemapEngine.ts`)**: Single-bake offscreen ground canvas (`bakeScale: 0.5`, 1 GPU draw call, zero legacy backdrop image / ~59 MB VRAM saved) stamping seamless `256×256` tiles and freely-rotated decals.
+  2. **9-Slice Lego Builder & Sakura Blueprint (`src/modules/legoBuilder.ts`, `src/modules/sakuraLegoBlueprint.ts`)**: Scalable bridges, `~82–86°` courtyard walls/gates, riverbanks, and ridges with unified automatic colliders using **+36 WebP** assets (`20 LEGO_*.webp`, `4 TILE_*.webp`, `4 DECAL_*.webp`, `4 STRUCT_*.webp`, `4` new `PROP_*.webp`: `PROP_BAMBOO_GROVE`, `PROP_BOULDER_B`, `PROP_PINE_TREE`, `PROP_SAKURA_TREE_B`).
+  3. **PixiJS v8 Shader Warmup & Staggered GPU Upload (`src/render/rendererPixi.ts`, `src/modules/pixiRenderAdapter.ts`)**: Pre-warms normal/additive/glow sprite and batched + `no-batch` Graphics shaders at startup, staggers GPU texture uploads on a 12ms queue, and adds `setCanvasTile` for baked tilemap canvas textures.
+  4. **Frame-Pacing & Reflow Hygiene (`src/modules/simTick.ts`, `src/modules/combatActions.ts`, `src/legacy/engine.ts`, `src/legacy/banners.ts`)**: Rate-limited `triggerHitStop` (55ms cap, 0.45s cooldown, real-time `rawDt` decay so 4v7 team fights cannot chain-freeze) and reflow-free CSS banner animation restarts via `requestAnimationFrame`.
 - **v7.3.0 Features Added**:
   1. **Sakura Lotus Shrine (`sakura_lotus_shrine`, AI Advantage trial)**: 3rd map (`3840×2160`, 3 lanes, `MAP_SAKURA_SHRINE_2560x1440.webp`) with `aiAdvantage` modifiers (`1.18×` HP, `1.15×` ATK, `1.12×` SPD, `1.20×` XP, `0.85×` wave cadence, `0.70×` enemy ward CD, max 3 enemy wards, `0.88×` player vision), 4 ally vs 5 enemy towers, 6 jungle camps, and 4 secret shrines/caches.
   2. **Per-Map Lazy Texture Loader (`src/modules/mapLoader.ts`)**: Loads only the active map's heavy backdrop tiles and releases inactive textures on map switch to bound mobile VRAM.
@@ -17,9 +22,11 @@
   - v6.8.0 source archive preserved at `99_Archive_Superseded/mlbb_kai_purification_defense_v6_8_0_hardened_optimized_antigravity.zip`.
   - v6.8.1 tracked snapshot archived to `99_Archive_Superseded/mlbb_kai_purification_defense_v6_8_1.zip` (89 files).
   - v7.3.0 source zip moved to `99_Archive_Superseded/Hero_Kai_MLBB_Purification_Defense_v7_3_0.zip` (19.2 MB).
+  - v7.3.0 tracked snapshot archived to `99_Archive_Superseded/mlbb_kai_purification_defense_v7_3_0.zip` (120 files, 9.6 MB).
+  - v7.5.1 source zip moved to `99_Archive_Superseded/Hero_Kai_MLBB_Purification_Defense_v7_5_1.zip` (21.6 MB).
 - **Architecture Summary**:
   - `src/engine/` (5): `loop.ts`, `eventQueue.ts`, `spatialGrid.ts`, `pool.ts`, `hudBridge.ts`.
-  - `src/modules/` (16): `atelierShop.ts`, `combatActions.ts`, `engineTypes.ts`, `fogAndWards.ts`, `hudHelpers.ts`, `hudSync.ts`, `inputControls.ts`, `keybinds.ts`, `mapLoader.ts`, `mapProps.ts`, `neutralBoss.ts`, `overlayRenderer.ts`, `pixiRenderAdapter.ts`, `rivalAi.ts`, `simTick.ts`, `statusSystem.ts`.
+  - `src/modules/` (19): `atelierShop.ts`, `combatActions.ts`, `engineTypes.ts`, `fogAndWards.ts`, `hudHelpers.ts`, `hudSync.ts`, `inputControls.ts`, `keybinds.ts`, `legoBuilder.ts`, `mapLoader.ts`, `mapProps.ts`, `neutralBoss.ts`, `overlayRenderer.ts`, `pixiRenderAdapter.ts`, `rivalAi.ts`, `sakuraLegoBlueprint.ts`, `simTick.ts`, `statusSystem.ts`, `tilemapEngine.ts`.
   - `src/render/rendererPixi.ts`, `src/types/game.ts`, `src/main.ts`, `src/css/theme.css`.
   - `src/legacy/` (7): `data.ts`, `audio.ts`, `terrain.ts`, `banners.ts`, `combat.ts`, `squad.ts`, `engine.ts`.
 - **Bug King Canon Lock**: Default Void Bug King = bare black-obsidian carapace + dark glossy obsidian eyes (`CUSTOM_04` + `PORTRAIT_02`). `CUSTOM_16` = **Abyssal Phantom Lord** (`phantom`, `nativeFacing: -1`, `PORTRAIT_07`).

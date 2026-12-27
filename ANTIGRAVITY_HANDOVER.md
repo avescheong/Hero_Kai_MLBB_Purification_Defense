@@ -64,3 +64,22 @@ Scanned all 7 JS modules before migrating:
   - All 15 `v6.8.1` features (`keybinds-dialog`, `kai_mlbb_ai_hp_pct`, `baseMaxHp`, `STATUS_SKILLS`, fullscreen/mobile landscape HUD, drag-drop inventory, active base defense, `+3s` respawn) verified preserved intact.
 - **Archives:** Previous `v6.8.1` snapshot saved to `99_Archive_Superseded/mlbb_kai_purification_defense_v6_8_1.zip` (89 files); source archive moved to `99_Archive_Superseded/Hero_Kai_MLBB_Purification_Defense_v7_3_0.zip`.
 - **Verification (`v7.3.0`):** `npm.cmd ci` → **exit 0** (26 packages audited); `npx.cmd tsc --noEmit` → **0 errors**; `npm.cmd run build` → **PASS** (`dist/index.html 25.56 kB / 25,630 bytes`, 793 modules, 2.57s); `npm.cmd run verify` (`scripts/verify_dist.mjs` threshold raised to `72` WebP) → **`DIST VERIFY PASS: 72 WebP + 2 MP3, relative ./ paths confirmed, 0 CDN links across HTML/JS/CSS.`**
+
+## 7. v7.5.1 Sakura Shrine Modular Tilemap, 9-Slice Lego Builder & Frame-Pacing Hardening
+- **New Modules (3, bringing `src/modules/` to 19):**
+  - `src/modules/tilemapEngine.ts` — Single-bake offscreen ground canvas (`bakeScale: 0.5`, 1 GPU draw call, zero legacy backdrop image / ~59 MB VRAM saved) stamping seamless `256×256` tiles and freely-rotated decals for `sakura_shrine_modular` (`0-BG TILEMAP`).
+  - `src/modules/legoBuilder.ts` — 9-slice modular Lego piece assembler (`buildLegoBridge`, `buildLegoGate86`, `buildLegoWallRun`) emitting flat `LegoGroundStamp[]` for single-bake floor rendering and elevated `PlacedProp[]` with unified automatic colliders.
+  - `src/modules/sakuraLegoBlueprint.ts` — Blueprint reconstructing the 3-lane `3840×2160` Sakura Lotus Shrine using modular tiles, decals, structures, flora props, and `~82–86°` Lego kit pieces.
+- **New Assets (+36 WebP, total `108 WebP + 2 MP3`):**
+  - 4 seamless tiles: `TILE_GRASS_MEADOW.webp`, `TILE_KOI_WATER.webp`, `TILE_STONE_ROAD.webp`, `TILE_VOID_GROUND.webp`.
+  - 4 ground decals: `DECAL_LILY_PADS.webp`, `DECAL_MOSS_STONES.webp`, `DECAL_SAKURA_PETALS.webp`, `DECAL_VOID_CRACKS.webp`.
+  - 4 structures: `STRUCT_ARCH_H.webp`, `STRUCT_BRIDGE_H.webp`, `STRUCT_VOID_WALL_H.webp`, `STRUCT_WALL_H.webp`.
+  - 4 flora/terrain props: `PROP_BAMBOO_GROVE.webp`, `PROP_BOULDER_B.webp`, `PROP_PINE_TREE.webp`, `PROP_SAKURA_TREE_B.webp`.
+  - 20 9-slice Lego kit assets: `LEGO_BANK_SANCTUARY`, `LEGO_BANK_VOID`, `LEGO_BRIDGE_DECK_MID`, `LEGO_BRIDGE_END_CAP`, `LEGO_BRIDGE_RAIL_BOT_ARCH`, `LEGO_BRIDGE_RAIL_TOP`, `LEGO_GATE_JADE_86`, `LEGO_GATE_VOID_86`, `LEGO_ISLAND_SUNKEN_RING`, `LEGO_MEDALLION_GOLD_LOTUS`, `LEGO_MEDALLION_VOID_RUNE`, `LEGO_RIDGE_MOSSY`, `LEGO_RIDGE_VOID`, `LEGO_STAIRS_STONE`, `LEGO_WALL_JADE_CORNER`, `LEGO_WALL_JADE_H`, `LEGO_WALL_JADE_V86`, `LEGO_WALL_VOID_CORNER`, `LEGO_WALL_VOID_H`, `LEGO_WALL_VOID_V86` (`.webp`).
+- **GPU & Frame-Pacing Hardening (`src/render/rendererPixi.ts`, `src/modules/pixiRenderAdapter.ts`, `src/modules/simTick.ts`, `src/modules/combatActions.ts`, `src/legacy/engine.ts`, `src/legacy/banners.ts`):**
+  - PixiJS v8 startup WebGL shader warmup (normal, additive, and glow sprites plus batched and `no-batch` Graphics shaders) to prevent synchronous mid-fight shader stalls, plus 12ms staggered GPU texture upload queue and `setCanvasTile` support for baked tilemap canvases.
+  - Rate-limited `triggerHitStop` (55ms single-freeze cap, 0.45s cooldown, real-time `rawDt` decay) so simultaneous 4v7 team-fight ults/kills cannot chain-freeze simulation.
+  - Reflow-free CSS banner animation restarts via `requestAnimationFrame` (`restartCssAnimation` in `src/legacy/banners.ts`).
+  - `sakura_shrine_modular` map entry added in `src/legacy/data.ts`, `src/legacy/terrain.ts`, `src/modules/mapLoader.ts`, `src/modules/mapProps.ts`, and `src/modules/overlayRenderer.ts`; `package.json` bumped to `7.5.1`.
+- **Archives:** Previous `v7.3.0` tracked snapshot archived to `99_Archive_Superseded/mlbb_kai_purification_defense_v7_3_0.zip` (120 files, 9,568,042 bytes); incoming source zip moved to `99_Archive_Superseded/Hero_Kai_MLBB_Purification_Defense_v7_5_1.zip` (21,632,670 bytes).
+- **Verification (`v7.5.1`):** `npx.cmd tsc --noEmit` → **exit 0** (0 errors); `npm.cmd run build` → **PASS** (`dist/index.html 25.56 kB / 25,630 bytes`, 796 modules, 2.52s); `npm.cmd run verify` (`scripts/verify_dist.mjs` threshold raised to `108` WebP) → **`DIST VERIFY PASS: 108 WebP + 2 MP3, relative ./ paths confirmed, 0 CDN links across HTML/JS/CSS.`**

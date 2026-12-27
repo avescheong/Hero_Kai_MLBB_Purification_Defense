@@ -140,6 +140,8 @@ export class PixiSceneBridge {
   private lastGlowCount = 0;
   private lastCulledCount = 0;
   private warnedKeys = new Set<string>();
+  private gpuUploadQueue: Texture[] = [];
+  private gpuUploadTimer: ReturnType<typeof setTimeout> | null = null;
   private onContextLost: ((ev: Event) => void) | null = null;
   private onContextRestored: (() => void) | null = null;
 
@@ -175,6 +177,44 @@ export class PixiSceneBridge {
       this.worldLayer.addChild(this.backdropLayer, this.spriteLayer, this.glowLayer, this.hpGraphics);
       app.stage.addChild(this.worldLayer);
       this.glowTex = createGlowTexture(128);
+      // v7.5.1: Warm up Normal Sprite, Additive Glow/Sprite, and Graphics WebGL shader programs
+      // at startup so PixiJS v8 never compiles shaders synchronously mid-team-fight (~600ms stall).
+      try {
+        const warmNormal = new Sprite(this.glowTex);
+        warmNormal.alpha = 0.01;
+        warmNormal.width = 2;
+        warmNormal.height = 2;
+        const warmAdd = new Sprite(this.glowTex);
+        warmAdd.blendMode = "add";
+        warmAdd.alpha = 0.01;
+        warmAdd.width = 2;
+        warmAdd.height = 2;
+        const warmGlow = new Sprite(this.glowTex);
+        warmGlow.blendMode = "add";
+        warmGlow.alpha = 0.01;
+        warmGlow.width = 2;
+        warmGlow.height = 2;
+        this.spriteLayer.addChild(warmNormal, warmAdd);
+        this.glowLayer.addChild(warmGlow);
+        this.hpGraphics.rect(0, 0, 2, 2).fill({ color: 0xffffff, alpha: 0.01 });
+        // Also warm up PixiJS v8 standalone `graphics-vertex/fragment` shader (triggered when
+        // 4v7 team-fight HP bars exceed Graphics batchMode vertex limit ~100 verts).
+        const warmNonBatchGfx = new Graphics();
+        warmNonBatchGfx.context.batchMode = "no-batch";
+        warmNonBatchGfx.rect(0, 0, 2, 2).fill({ color: 0xffffff, alpha: 0.01 });
+        this.worldLayer.addChild(warmNonBatchGfx);
+        app.render();
+        this.spriteLayer.removeChild(warmNormal, warmAdd);
+        this.glowLayer.removeChild(warmGlow);
+        this.worldLayer.removeChild(warmNonBatchGfx);
+        warmNormal.destroy(false);
+        warmAdd.destroy(false);
+        warmGlow.destroy(false);
+        warmNonBatchGfx.destroy(true);
+        this.hpGraphics.clear();
+      } catch (_warmErr) {
+        // Non-fatal: fallback to lazy shader compile
+      }
       const glCanvas = app.canvas as HTMLCanvasElement;
       this.onContextLost = (ev: Event) => {
         ev.preventDefault();
@@ -235,11 +275,41 @@ export class PixiSceneBridge {
     }
   }
 
+  private drainGpuUploadQueue(): void {
+    this.gpuUploadTimer = null;
+    if (!this.active || !this.app || this.gpuUploadQueue.length === 0) return;
+    const tex = this.gpuUploadQueue.shift();
+    if (tex && tex.source) {
+      try {
+        const renderer = this.app.renderer as unknown as {
+          texture?: { initSource?: (s: unknown) => void };
+          prepare?: { upload?: (t: unknown) => Promise<void> | void };
+        };
+        if (renderer.texture && typeof renderer.texture.initSource === "function") {
+          renderer.texture.initSource(tex.source);
+        } else if (renderer.prepare && typeof renderer.prepare.upload === "function") {
+          void renderer.prepare.upload(tex);
+        }
+      } catch (_err) {
+        // Ignore if context lost mid-warmup
+      }
+    }
+    if (this.gpuUploadQueue.length > 0 && this.active) {
+      this.gpuUploadTimer = setTimeout(() => this.drainGpuUploadQueue(), 12);
+    }
+  }
+
   preloadSheet(key: string, url: string, cols = 4, rows = 4, insetPx = 2): void {
     if (!this.active || keyFrameCache.has(key)) return;
     sliceWebpSheet(url, cols, rows, insetPx)
       .then((frames) => {
         keyFrameCache.set(key, frames);
+        if (frames.length > 0 && this.active) {
+          this.gpuUploadQueue.push(frames[0]);
+          if (this.gpuUploadTimer === null) {
+            this.gpuUploadTimer = setTimeout(() => this.drainGpuUploadQueue(), 12);
+          }
+        }
       })
       .catch((err) => {
         this.warnOnce(`sheet:${key}`, err);
@@ -258,6 +328,29 @@ export class PixiSceneBridge {
     }
     this.backdropSprites.clear();
     this.loadingTiles.clear();
+    this.canvasTileVersions.clear();
+  }
+
+  private canvasTileVersions = new Map<string, number>();
+
+  setCanvasTile(key: string, canvas: HTMLCanvasElement, version: number, x: number, y: number, w: number, h: number): void {
+    if (!this.backdropLayer) return;
+    const prevVer = this.canvasTileVersions.get(key);
+    if (prevVer === version && this.backdropSprites.has(key)) return;
+    const old = this.backdropSprites.get(key);
+    if (old) {
+      this.backdropLayer.removeChild(old);
+      old.destroy({ texture: true });
+      this.backdropSprites.delete(key);
+    }
+    const tex = Texture.from(canvas);
+    const spr = new Sprite(tex);
+    spr.position.set(x, y);
+    spr.width = w;
+    spr.height = h;
+    this.backdropSprites.set(key, spr);
+    this.canvasTileVersions.set(key, version);
+    this.backdropLayer.addChild(spr);
   }
 
   hasTile(key: string): boolean {
@@ -388,6 +481,11 @@ export class PixiSceneBridge {
   }
 
   destroy(): void {
+    if (this.gpuUploadTimer !== null) {
+      clearTimeout(this.gpuUploadTimer);
+      this.gpuUploadTimer = null;
+    }
+    this.gpuUploadQueue = [];
     if (this.app) {
       const glCanvas = this.app.canvas as HTMLCanvasElement;
       if (this.onContextLost) glCanvas.removeEventListener("webglcontextlost", this.onContextLost);

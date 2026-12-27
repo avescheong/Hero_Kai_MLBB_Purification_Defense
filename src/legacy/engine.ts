@@ -1,3 +1,4 @@
+import { getTilemapTelemetry } from "../modules/tilemapEngine";
 import { isMapExclusiveKey, loadMapExclusiveAssets, getLazyLoaderStats } from "../modules/mapLoader";
 import { getActiveMapProps } from "../modules/mapProps";
 import { clamp, escapeHtml, iconBgPos } from "../modules/hudHelpers";
@@ -8,7 +9,7 @@ import { createRivalAi } from "../modules/rivalAi";
 import { createCombatActions } from "../modules/combatActions";
 import { createOverlayRenderer } from "../modules/overlayRenderer";
 import { createNeutralBossState } from "../modules/neutralBoss";
-import { createSimTick } from "../modules/simTick";
+import { createSimTick, triggerHitStop } from "../modules/simTick";
 import { createInputControls } from "../modules/inputControls";
 import { buildControlsHint, formatKeyCode, loadKeybinds, type KeybindMap } from "../modules/keybinds";
 import type { AllyPartner, DifficultyDef, GameState, MinionUnit, RivalHero, WorldDef } from "../modules/engineTypes";
@@ -170,7 +171,7 @@ window.KaiMLBB.ENGINE = (function () {
       addShockwave, spawnParticles, spawnButterfly,
       onUltStart: () => {
         if (!calmMode && S) {
-          S.hitStop = Math.max(S.hitStop || 0, 0.10);
+          triggerHitStop(S, 0.055, calmMode);
           S.camera.zoomTarget = 1.06;
           S.camera.zoomTimer = 0.55;
         }
@@ -178,7 +179,7 @@ window.KaiMLBB.ENGINE = (function () {
       onClash: (mode: any) => {
         const isCoop = mode === "coop";
         if (!calmMode && S) {
-          S.hitStop = Math.max(S.hitStop || 0, 0.11);
+          triggerHitStop(S, 0.055, calmMode);
           S.camera.zoomTarget = 1.08;
           S.camera.zoomTimer = 0.72;
           S.camera.shake = Math.max(S.camera.shake || 0, isCoop ? 7 : 9);
@@ -710,7 +711,7 @@ window.KaiMLBB.ENGINE = (function () {
     S.kai.shield = (S.kai.shield || 0) + 120;
     addResonance(25);
     if (!calmMode) {
-      S.hitStop = Math.max(S.hitStop || 0, 0.07);
+      triggerHitStop(S, 0.05, calmMode);
       S.camera.shake = Math.max(S.camera.shake || 0, 10);
     }
     addShockwave(bx, by, 220, "#fde047");
@@ -1515,7 +1516,9 @@ window.KaiMLBB.ENGINE = (function () {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "seg-btn";
-      if (mp.aiAdvantage && mp.aiAdvantage.enabled) {
+      if (mp.modularBadge) {
+        btn.innerHTML = `${escapeHtml(mp.label[lang] || mp.label.en)} <span style="display:inline-block;margin-left:5px;padding:1px 6px;border-radius:999px;background:#047857;border:1px solid #064e3b;color:#ffffff;font-size:10px;font-weight:800;letter-spacing:0.04em;vertical-align:middle;">${escapeHtml(mp.modularBadge[lang] || mp.modularBadge.en)}</span>`;
+      } else if (mp.aiAdvantage && mp.aiAdvantage.enabled) {
         btn.innerHTML = `${escapeHtml(mp.label[lang] || mp.label.en)} <span style="display:inline-block;margin-left:5px;padding:1px 6px;border-radius:999px;background:#be123c;border:1px solid #881337;color:#ffffff;font-size:10px;font-weight:800;letter-spacing:0.04em;vertical-align:middle;">${escapeHtml(mp.aiAdvantage.badge[lang] || mp.aiAdvantage.badge.en)}</span>`;
       } else {
         btn.textContent = mp.label[lang] || mp.label.en;
@@ -1946,9 +1949,10 @@ window.KaiMLBB.ENGINE = (function () {
   }
 
   function loop(ts: number) {
-    const dt = Math.min(0.05, Math.max(0, (ts - lastTs) / 1000));
+    const rawDt = Math.max(0, (ts - lastTs) / 1000);
+    const dt = Math.min(0.05, rawDt);
     lastTs = ts;
-    update(dt);
+    update(dt, rawDt);
     render();
     rafId = requestAnimationFrame(loop);
   }
@@ -2073,7 +2077,7 @@ window.KaiMLBB.ENGINE = (function () {
     return true;
   }
 
-  return { init, startNewMatch, openShopDialog, closeShopDialog, openPauseDialog, openBattleSetupFromPause, resumeFromPause, toggleTerrainDebug, getState, castUltDebug, triggerClashDebug, tryDetonateLotusMark, setPartnerStance, upgradeAllyPartners, toggleAphorismMute, isAphorismMuted: () => aphorismMuted, selectMap, toggleCameraZoom, getKeybinds: () => ({ ...keybinds }), getAiHpPct, setAiHpPct, getLazyLoaderStats: () => getLazyLoaderStats(selectedMapId, IMGS), getActiveMapProps: () => getActiveMapProps(selectedMapId), getMapAiAdvantage: () => getMapAiAdv() };
+  return { init, startNewMatch, openShopDialog, closeShopDialog, openPauseDialog, openBattleSetupFromPause, resumeFromPause, toggleTerrainDebug, getState, castUltDebug, triggerClashDebug, tryDetonateLotusMark, setPartnerStance, upgradeAllyPartners, toggleAphorismMute, isAphorismMuted: () => aphorismMuted, selectMap, toggleCameraZoom, getKeybinds: () => ({ ...keybinds }), getAiHpPct, setAiHpPct, getLazyLoaderStats: () => getLazyLoaderStats(selectedMapId, IMGS), getActiveMapProps: () => getActiveMapProps(selectedMapId), getMapAiAdvantage: () => getMapAiAdv(), getTilemapTelemetry: () => getTilemapTelemetry(selectedMapId) };
 })();
 
 export {};

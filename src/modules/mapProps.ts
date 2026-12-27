@@ -1,3 +1,4 @@
+import { getSakuraLegoAssembly } from "./sakuraLegoBlueprint";
 export type PropKind =
   | "bridge"
   | "lamp"
@@ -14,7 +15,28 @@ export type PropKind =
   | "banner"
   | "ruin_pillar"
   | "void_brazier"
-  | "crystal_cluster";
+  | "crystal_cluster"
+  | "struct_bridge_h"
+  | "struct_wall_h"
+  | "struct_arch_h"
+  | "struct_void_wall_h"
+  | "sakura_tree_b"
+  | "pine_tree"
+  | "boulder_b"
+  | "bamboo_grove"
+  | "lego_bridge_rail_top"
+  | "lego_bridge_rail_bot_arch"
+  | "lego_wall_jade_h"
+  | "lego_wall_jade_v86"
+  | "lego_gate_jade_86"
+  | "lego_wall_jade_corner"
+  | "lego_wall_void_h"
+  | "lego_wall_void_v86"
+  | "lego_gate_void_86"
+  | "lego_wall_void_corner"
+  | "lego_ridge_mossy"
+  | "lego_ridge_void"
+  | "lego_island_sunken_ring";
 
 export interface PropDef {
   imgKey: string;
@@ -224,6 +246,110 @@ export const PROP_CATALOG: Record<PropKind, PropDef> = {
     shadowRx: 44,
     shadowRy: 18,
   },
+  struct_bridge_h: {
+    imgKey: "structBridgeH",
+    w: 310,
+    h: 208,
+    anchorY: 4,
+    colliderR: 0,
+    solid: false,
+    vaultable: false,
+    shadowRx: 0,
+    shadowRy: 0,
+  },
+  struct_wall_h: {
+    imgKey: "structWallH",
+    w: 224,
+    h: 166,
+    anchorY: 42,
+    colliderR: 54,
+    solid: true,
+    vaultable: true,
+    shadowRx: 92,
+    shadowRy: 24,
+  },
+  struct_arch_h: {
+    imgKey: "structArchH",
+    w: 256,
+    h: 210,
+    anchorY: 74,
+    colliderR: 0,
+    solid: false,
+    vaultable: false,
+    shadowRx: 94,
+    shadowRy: 22,
+  },
+  struct_void_wall_h: {
+    imgKey: "structVoidWallH",
+    w: 224,
+    h: 156,
+    anchorY: 40,
+    colliderR: 54,
+    solid: true,
+    vaultable: true,
+    shadowRx: 92,
+    shadowRy: 24,
+    glowColor: "rgba(168, 85, 247, 0.22)",
+    glowR: 92,
+  },
+  sakura_tree_b: {
+    imgKey: "propSakuraTreeB",
+    w: 228,
+    h: 222,
+    anchorY: 76,
+    colliderR: 34,
+    solid: true,
+    vaultable: false,
+    shadowRx: 72,
+    shadowRy: 26,
+  },
+  pine_tree: {
+    imgKey: "propPineTree",
+    w: 224,
+    h: 218,
+    anchorY: 74,
+    colliderR: 34,
+    solid: true,
+    vaultable: false,
+    shadowRx: 70,
+    shadowRy: 26,
+  },
+  boulder_b: {
+    imgKey: "propBoulderB",
+    w: 164,
+    h: 168,
+    anchorY: 48,
+    colliderR: 48,
+    solid: true,
+    vaultable: true,
+    shadowRx: 66,
+    shadowRy: 24,
+  },
+  bamboo_grove: {
+    imgKey: "propBambooGrove",
+    w: 192,
+    h: 228,
+    anchorY: 78,
+    colliderR: 32,
+    solid: true,
+    vaultable: false,
+    shadowRx: 58,
+    shadowRy: 22,
+  },
+  // v7.5.0 Modular 9-Slice Lego Kit (~82-86 deg 3D overhead structures)
+  lego_bridge_rail_top:      { imgKey: "legoBridgeRailTop",     w: 196, h: 56,  anchorY: 38,  solid: true,  colliderR: 22, vaultable: true,  shadowRx: 78, shadowRy: 10 },
+  lego_bridge_rail_bot_arch: { imgKey: "legoBridgeRailBotArch", w: 196, h: 122, anchorY: 42,  solid: true,  colliderR: 24, vaultable: true,  shadowRx: 82, shadowRy: 18 },
+  lego_wall_jade_h:          { imgKey: "legoWallJadeH",         w: 204, h: 112, anchorY: 84,  solid: true,  colliderR: 48, vaultable: false, shadowRx: 88, shadowRy: 22 },
+  lego_wall_jade_v86:        { imgKey: "legoWallJadeV86",       w: 84,  h: 214, anchorY: 162, solid: true,  colliderR: 40, vaultable: false, shadowRx: 36, shadowRy: 44 },
+  lego_gate_jade_86:         { imgKey: "legoGateJade86",        w: 112, h: 280, anchorY: 132, solid: false, colliderR: 0,  vaultable: false, shadowRx: 44, shadowRy: 26 },
+  lego_wall_jade_corner:     { imgKey: "legoWallJadeCorner",    w: 164, h: 196, anchorY: 146, solid: true,  colliderR: 54, vaultable: false, shadowRx: 68, shadowRy: 26 },
+  lego_wall_void_h:          { imgKey: "legoWallVoidH",         w: 204, h: 124, anchorY: 92,  solid: true,  colliderR: 50, vaultable: false, shadowRx: 88, shadowRy: 24 },
+  lego_wall_void_v86:        { imgKey: "legoWallVoidV86",       w: 92,  h: 214, anchorY: 162, solid: true,  colliderR: 42, vaultable: false, shadowRx: 40, shadowRy: 44 },
+  lego_gate_void_86:         { imgKey: "legoGateVoid86",        w: 112, h: 286, anchorY: 138, solid: false, colliderR: 0,  vaultable: false, shadowRx: 42, shadowRy: 24 },
+  lego_wall_void_corner:     { imgKey: "legoWallVoidCorner",    w: 176, h: 196, anchorY: 146, solid: true,  colliderR: 56, vaultable: false, shadowRx: 72, shadowRy: 28 },
+  lego_ridge_mossy:          { imgKey: "legoRidgeMossy",        w: 280, h: 244, anchorY: 172, solid: true,  colliderR: 64, vaultable: false, shadowRx: 106, shadowRy: 36 },
+  lego_ridge_void:           { imgKey: "legoRidgeVoid",         w: 280, h: 266, anchorY: 184, solid: true,  colliderR: 64, vaultable: false, shadowRx: 106, shadowRy: 38 },
+  lego_island_sunken_ring:   { imgKey: "legoIslandSunkenRing",  w: 440, h: 416, anchorY: 224, solid: false, colliderR: 0,  vaultable: false, shadowRx: 190, shadowRy: 64 },
 };
 
 /* === DATA-DRIVEN MODULAR MAP BLUEPRINTS (Easy to author new maps via JSON!) === */
@@ -389,6 +515,7 @@ export const MAP_PROP_LAYOUTS: Record<string, PlacedProp[]> = {
     { id: "sl_crystal_3", kind: "crystal_cluster", x: 3180, y: 740, scale: 0.92 },
     { id: "sl_crystal_4", kind: "crystal_cluster", x: 3180, y: 1420, scale: 0.92 },
   ],
+  sakura_shrine_modular: getSakuraLegoAssembly().props,
 };
 
 export function getActiveMapProps(mapId: string): PlacedProp[] {
@@ -548,7 +675,7 @@ export function pushMapPropsToDrawList(
           ctx.translate(p.x, p.y - def.anchorY * sc);
           if (p.flipX) ctx.scale(-1, 1);
           // Subtle living sway for trees and bushes
-          if (p.kind === "bush" || p.kind === "tree" || p.kind === "sakura_tree" || p.kind === "banner") {
+          if (p.kind === "bush" || p.kind === "tree" || p.kind === "sakura_tree" || p.kind === "sakura_tree_b" || p.kind === "pine_tree" || p.kind === "bamboo_grove" || p.kind === "banner") {
             const sway = Math.sin(time * (p.kind === "bush" ? 2.4 : 1.5) + i * 1.3) * (p.kind === "bush" ? 0.024 : 0.012);
             ctx.rotate(sway);
           }

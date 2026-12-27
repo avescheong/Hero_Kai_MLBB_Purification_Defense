@@ -166,8 +166,9 @@ window.KaiMLBB.TERRAIN = (function () {
   };
 
   function setActiveMap(mapId: string) {
-    activeMapId = TERRAIN_PROFILES[mapId] ? mapId : "royal_causeway";
-    active = TERRAIN_PROFILES[activeMapId];
+    const resolvedId = mapId === "sakura_shrine_modular" ? "sakura_lotus_shrine" : mapId;
+    activeMapId = TERRAIN_PROFILES[resolvedId] ? mapId : "royal_causeway";
+    active = TERRAIN_PROFILES[resolvedId] || TERRAIN_PROFILES.royal_causeway;
   }
   function getActiveMapId() { return activeMapId; }
 

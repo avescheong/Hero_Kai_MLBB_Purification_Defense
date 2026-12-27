@@ -1,3 +1,4 @@
+import { triggerHitStop } from "./simTick";
 import { isPointInPropBush } from "./mapProps";
 import type { DifficultyDef, GameState, LangCode, MinionUnit, RivalHero, TowerUnit, WorldDef } from "./engineTypes";
 import type { EnemyTargetHit } from "./atelierShop";
@@ -341,7 +342,7 @@ export function createCombatActions(deps: CombatActionsDeps) {
         k.shards += ((deps.getSelectedMatchMode() === "1v3_gauntlet" || deps.getSelectedMatchMode() === "2v4_squad" || deps.getSelectedMatchMode() === "2v5_legend" || deps.getSelectedMatchMode() === "3v5_vanguard" || deps.getSelectedMatchMode() === "4v5_sanctuary" || deps.getSelectedMatchMode() === "2v7_swarm" || deps.getSelectedMatchMode() === "4v7_omega") ? 132 : 115);
         if (fromKai || Math.hypot(k.x - ref.x, k.y - ref.y) <= 560) gainKaiXp(140);
         addResonance(45);
-        if (!deps.getCalmMode()) deps.getState()!.hitStop = 0.038;
+        triggerHitStop(deps.getState(), 0.038, deps.getCalmMode());
         if (ref.level >= k.level + 2 || (deps.getState()!.rivalKills >= 2 && deps.getState()!.kaiKills === 1)) {
           k.shards += 40;
           addPopup(ref.x, ref.y - 68, t("popShutdown"), "#fbbf24");
@@ -416,7 +417,7 @@ export function createCombatActions(deps: CombatActionsDeps) {
         gainKaiXp(165);
         addResonance(35);
         deps.getState()!.sunlitFrontX = Math.max(deps.getState()!.sunlitFrontX, ref.x + 260);
-        if (!deps.getCalmMode()) deps.getState()!.hitStop = 0.04;
+        triggerHitStop(deps.getState(), 0.04, deps.getCalmMode());
         AUDIO.sfx("colossus");
         addShockwave(ref.x, ref.y, 210, "#fde047");
         spawnParticles(ref.x, ref.y, "#fde047", 34);
@@ -629,7 +630,7 @@ export function createCombatActions(deps: CombatActionsDeps) {
       k.mp = Math.min(k.maxMp, k.mp + mpGain);
       addResonance(empowered ? 6 : 3);
       if (empowered) {
-        if (hitHeavy && !deps.getCalmMode()) deps.getState()!.hitStop = Math.max(deps.getState()!.hitStop || 0, 0.04);
+        if (hitHeavy) triggerHitStop(deps.getState(), 0.04, deps.getCalmMode());
         addShockwave(k.x + Math.cos(ang) * 70, k.y + Math.sin(ang) * 70, 90, "#fde047");
         deps.getState()!.vfxBursts.push({ x: k.x + Math.cos(ang) * 58, y: k.y + Math.sin(ang) * 58, row: 1, rot: ang, size: 148, life: 0.26, maxLife: 0.26 });
         addPopup(k.x, k.y - 46, `+${mpGain} MP`, "#38bdf8");

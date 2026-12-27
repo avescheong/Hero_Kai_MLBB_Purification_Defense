@@ -1,3 +1,4 @@
+import { getOrBakeTilemapCanvas, isModularTilemap } from "./tilemapEngine";
 import type { CameraBounds } from "../types/game";
 import type { PixiSceneBridge } from "../render/rendererPixi";
 
@@ -5,7 +6,7 @@ const SPRITE_SHEET_KEYS = [
   "kai", "bugKing", "bugKingCaped", "swarm", "vfx", "statusVfx",
   "neutrals", "secrets", "voidVfx", "frostKing", "clockworkKing",
   "solarKing", "lotusSage", "ironwoodTank", "sunpetalArcher",
-  "elemVfx", "mapProps", "venomKing", "stormKing", "valleyProps", "extraSummons"
+  "elemVfx", "mapProps", "venomKing", "stormKing", "extraSummons"
 ] as const;
 
 let currentMapKey = "";
@@ -71,13 +72,23 @@ export function syncPixiBackdropTiles(
   mapId: string,
   world: { W: number; H: number; tiles?: Array<{ key: string; x: number; y: number; w: number; h: number }> | null },
   assets: Record<string, string>,
-  cam: CameraBounds
+  cam: CameraBounds,
+  imgs?: Record<string, HTMLImageElement>
 ): boolean {
   const bridge = getBridge();
   if (!bridge || !bridge.isActive()) return false;
   if (currentMapKey !== mapId) {
     bridge.clearTiles();
     currentMapKey = mapId;
+  }
+  if (isModularTilemap(mapId) && imgs) {
+    const baked = getOrBakeTilemapCanvas(mapId, imgs);
+    if (baked) {
+      bridge.setCanvasTile(`tilemap:${mapId}`, baked.canvas, baked.version, 0, 0, world.W, world.H);
+      bridge.cullBackdropTiles(cam, 128);
+      return true;
+    }
+    return false;
   }
   if (world.tiles && world.tiles.length > 0) {
     let allLoaded = true;

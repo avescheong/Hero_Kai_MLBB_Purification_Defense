@@ -26,7 +26,7 @@ const webpDir = path.join(distDir, "assets", "webp");
 const audioDir = path.join(distDir, "assets", "audio");
 const webps = fs.readdirSync(webpDir).filter(f => f.endsWith(".webp"));
 const mp3s = fs.readdirSync(audioDir).filter(f => f.endsWith(".mp3"));
-if (webps.length < 72 || mp3s.length < 2) {
+if (webps.length < 108 || mp3s.length < 2) {
   throw new Error(`Unexpected asset count: ${webps.length} WebP, ${mp3s.length} MP3`);
 }
 console.log(`DIST VERIFY PASS: ${webps.length} WebP + ${mp3s.length} MP3, relative ./ paths confirmed, 0 CDN links across HTML/JS/CSS.`);

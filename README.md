@@ -1,4 +1,4 @@
-# Hero Kai: Sanctuary of the Kind Heart (v7.3.0)
+# Hero Kai: Sanctuary of the Kind Heart (v7.5.1)
 
 An MLBB-inspired, non-violent **Kind Heart Purification Defense** MOBA built with **strict TypeScript, Vite 5, and PixiJS v8** — offline-first, zero-CDN, bilingual (`EN / 繁體中文`), and hardened for WCAG AA contrast & mobile landscape ergonomics.
 
@@ -6,10 +6,12 @@ An MLBB-inspired, non-violent **Kind Heart Purification Defense** MOBA built wit
 
 ## Key Features
 - **Full Squad Progression (`1v1` through `2v7` / `4v7`)**: From classic `1v1` duels and `1v2`/`1v3` rotations up to **`2v7` / `4v7` Seven Kings** squad battles.
-- **3 Maps**:
+- **4 Maps**:
   - **Royal Causeway** — classic 1-lane Lotus Bridge showdown.
   - **Sanctuary Valley** — 2-lane `5120×2880` painted 4-tile valley (`MAP_VALLEY_TL/TR/BL/BR_2560x1440.webp`) with `CUSTOM_33` valley props, `CUSTOM_34` extra monster summons, per-lane tower locks, and tactical camera zoom (`X`).
   - **Sakura Lotus Shrine (AI Advantage Trial)** — 3-lane `3840×2160` painted shrine (`MAP_SAKURA_SHRINE_2560x1440.webp`) with `aiAdvantage` modifiers (`1.18×` HP, `1.15×` ATK, `1.12×` SPD, `1.20×` XP, `0.85×` wave cadence, `0.70×` enemy ward cooldown, up to 3 enemy wards, `0.88×` player vision), 4 ally towers vs 5 enemy towers, 6 jungle camps, and 4 secret shrines/caches.
+  - **Sakura Shrine · Modular (`0-BG TILEMAP`)** — 3-lane `3840×2160` zero-backdrop modular tilemap (`src/modules/tilemapEngine.ts`, `src/modules/legoBuilder.ts`, `src/modules/sakuraLegoBlueprint.ts`) reconstructing Sakura Lotus Shrine from 4 seamless `256×256` ground/water tiles (`TILE_*.webp`), 4 freely-rotated ground decals (`DECAL_*.webp`), 4 modular structures (`STRUCT_*.webp`), 4 new flora/terrain props (`PROP_BAMBOO_GROVE`, `PROP_BOULDER_B`, `PROP_PINE_TREE`, `PROP_SAKURA_TREE_B`), and 20 9-slice `~82–86°` Lego pieces (`LEGO_*.webp`), baking the floor into a single offscreen canvas (~59 MB VRAM saved) with unified automatic colliders.
+- **v7.5.1 Frame-Pacing & GPU Hardening**: PixiJS v8 startup WebGL shader warmup (normal, additive, and glow sprites plus batched and `no-batch` Graphics shaders) and 12ms staggered GPU texture upload queue (`src/render/rendererPixi.ts`), rate-limited hit-stop (`triggerHitStop` — 55ms cap, 0.45s cooldown, real-time `rawDt` decay in `src/modules/simTick.ts`), and reflow-free CSS banner animation restarts via `requestAnimationFrame` (`src/legacy/banners.ts`).
 - **Fog of War, Sanctuary Spy Wards & Companion Sweep Stance**: Allied vision circles drive world and minimap fog of war (`src/modules/fogAndWards.ts`). Purchase **Sanctuary Spy Wards** (`75✨`, max stack 3, 5m lifespan, 90s stealth/invulnerability window, `440px` vision, max 5 active; `CUSTOM_08d_Spy_Ward.webp`) while rival AI counter-wards near the Warden pit. Toggle companions to **`👁 Sweep`** (`#btn-stance-sweep`) to hunt exposed enemy wards.
 - **Ancient Obsidian Warden Boss & Relic Altar**: Neutral pit boss (`src/modules/neutralBoss.ts`, `CUSTOM_08a–c`) guarded by Obsidian Lackeys (damage reduction while lackeys live) drops a 10s contestable **Relic Altar** granting **Heart of Sanctuary** (`+55 Power, +450 HP, +15% Spd, +15% Lifesteal`, limit 1/hero), tracked on the minimap with a boss icon and radial claim ring.
 - **Tier-2 Post-Tower Siege Minions**: Mixed melee/ranged T2 waves (`CUSTOM_09a–d`) unlock after a tower falls — Ally **Ironbark Vanguard** + **Sunpetal Marksman** and Enemy **Void Carapace Juggernaut** + **Void Spore-Bolt Artillery**.
@@ -60,10 +62,10 @@ npm run dev
 - `index.html` & `src/main.ts` — App shell, web-app fullscreen tags, anti-hang runtime wiring, lazy PixiJS bridge, and sequential boot.
 - `src/css/theme.css` — Sunlit Botanical palette, responsive 3-viewport layout (including ultra-low horizontal mobile landscape HUD), WCAG AA contrast, and drag-and-drop / keybind / slider styles.
 - `src/engine/` (5 modules) — `loop.ts`, `eventQueue.ts`, `spatialGrid.ts`, `pool.ts`, `hudBridge.ts`.
-- `src/modules/` (16 modules) — `atelierShop.ts`, `combatActions.ts`, `engineTypes.ts`, `fogAndWards.ts`, `hudHelpers.ts`, `hudSync.ts`, `inputControls.ts`, `keybinds.ts`, `mapLoader.ts`, `mapProps.ts`, `neutralBoss.ts`, `overlayRenderer.ts`, `pixiRenderAdapter.ts`, `rivalAi.ts`, `simTick.ts`, `statusSystem.ts`.
+- `src/modules/` (19 modules) — `atelierShop.ts`, `combatActions.ts`, `engineTypes.ts`, `fogAndWards.ts`, `hudHelpers.ts`, `hudSync.ts`, `inputControls.ts`, `keybinds.ts`, `legoBuilder.ts`, `mapLoader.ts`, `mapProps.ts`, `neutralBoss.ts`, `overlayRenderer.ts`, `pixiRenderAdapter.ts`, `rivalAi.ts`, `sakuraLegoBlueprint.ts`, `simTick.ts`, `statusSystem.ts`, `tilemapEngine.ts`.
 - `src/render/rendererPixi.ts` — PixiJS v8 sprite-sheet slicing, frustum culling, and scene bridge.
 - `src/legacy/` (7 modules) — `data.ts`, `audio.ts`, `terrain.ts`, `banners.ts`, `combat.ts`, `squad.ts`, `engine.ts`.
 - `src/types/game.ts` — Shared TypeScript types and global `window.KaiMLBB` declarations.
-- `public/assets/` — `72` WebP assets (`public/assets/webp/`) and `2` Studio MP3 BGM tracks (`public/assets/audio/`).
+- `public/assets/` — `108` WebP assets (`public/assets/webp/`) and `2` Studio MP3 BGM tracks (`public/assets/audio/`).
 - `scripts/verify_dist.mjs` — Validates `dist/` asset counts, relative `./` paths, and zero external CDN links.
 - `netlify.toml` & `.github/workflows/deploy-pages.yml` — Automated Vite builds; GitHub Actions deploys `dist/` to GitHub Pages on pushes to `main`.

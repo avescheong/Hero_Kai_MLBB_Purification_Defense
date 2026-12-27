@@ -64,6 +64,18 @@ export interface SimTickDeps {
   finishMatch: (victory: boolean) => void;
 }
 
+/**
+ * Rate-limited hit-stop trigger (v7.5.1): caps single freeze at 55ms and enforces
+ * a 0.45s cooldown so simultaneous 4v7 team-fight ults/kills never chain-freeze.
+ */
+export function triggerHitStop(state: any, duration: number, calmMode: boolean): void {
+  if (!state || calmMode) return;
+  if ((state.hitStopCd || 0) > 0) return;
+  const capped = Math.min(0.055, Math.max(0, duration));
+  state.hitStop = Math.max(state.hitStop || 0, capped);
+  state.hitStopCd = 0.45;
+}
+
 export function createSimTick(deps: SimTickDeps) {
   const {
     t,
@@ -109,12 +121,14 @@ export function createSimTick(deps: SimTickDeps) {
 
   let hudAcc = 0;
 
-  function update(dt: number) {
+  function update(dt: number, rawDt?: number) {
     const st0 = deps.getState();
     if (!st0 || !st0.running || st0.paused || st0.ended) return;
     const ah = window.KaiMLBB.ANTI_HANG;
     if (ah) { ah.eventQueue.beginTick(); ah.perf.tickCount++; }
-    if (deps.getState()!.hitStop > 0) { deps.getState()!.hitStop -= dt; return; }
+    const realStep = Math.max(dt, Math.min(0.25, typeof rawDt === "number" ? rawDt : dt));
+    if ((st0 as any).hitStopCd > 0) { (st0 as any).hitStopCd = Math.max(0, (st0 as any).hitStopCd - realStep); }
+    if (st0.hitStop > 0) { st0.hitStop = Math.max(0, st0.hitStop - realStep); return; }
 
     deps.getState()!.time += dt;
     const k = deps.getState()!.kai;
@@ -837,7 +851,7 @@ export function createSimTick(deps: SimTickDeps) {
               k.shield += 90;
               k.mp = Math.min(k.maxMp, k.mp + 18);
               addResonance(12);
-              if (!deps.getCalmMode()) deps.getState()!.hitStop = Math.max(deps.getState()!.hitStop || 0, 0.045);
+              triggerHitStop(deps.getState(), 0.045, deps.getCalmMode());
               addShockwave(k.x, k.y, 92, "#fde047");
               addPopup(k.x, k.y - 52, t("popClutchParry"), "#fde047");
               addComicCallout(k.x, k.y - 72, t("comicParry"), "#fde047", "#065f46", 1.15);

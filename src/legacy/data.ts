@@ -98,7 +98,44 @@ window.KaiMLBB.DATA = {
     portraitStorm: "assets/webp/PORTRAIT_11_StormKing_Ult.webp",
     valleyProps: "assets/webp/CUSTOM_33_Sanctuary_Valley_Props_4x4.webp",
     extraSummons: "assets/webp/CUSTOM_34_Extra_Monster_Summons_4x4.webp",
-    sakuraBackdrop: "assets/webp/MAP_SAKURA_SHRINE_2560x1440.webp"
+    sakuraBackdrop: "assets/webp/MAP_SAKURA_SHRINE_2560x1440.webp",
+    tileGrassMeadow: "assets/webp/TILE_GRASS_MEADOW.webp",
+    tileStoneRoad: "assets/webp/TILE_STONE_ROAD.webp",
+    tileVoidGround: "assets/webp/TILE_VOID_GROUND.webp",
+    tileKoiWater: "assets/webp/TILE_KOI_WATER.webp",
+    decalSakuraPetals: "assets/webp/DECAL_SAKURA_PETALS.webp",
+    decalLilyPads: "assets/webp/DECAL_LILY_PADS.webp",
+    decalMossStones: "assets/webp/DECAL_MOSS_STONES.webp",
+    decalVoidCracks: "assets/webp/DECAL_VOID_CRACKS.webp",
+    structBridgeH: "assets/webp/STRUCT_BRIDGE_H.webp",
+    structWallH: "assets/webp/STRUCT_WALL_H.webp",
+    structArchH: "assets/webp/STRUCT_ARCH_H.webp",
+    structVoidWallH: "assets/webp/STRUCT_VOID_WALL_H.webp",
+    propSakuraTreeB: "assets/webp/PROP_SAKURA_TREE_B.webp",
+    propPineTree: "assets/webp/PROP_PINE_TREE.webp",
+    propBoulderB: "assets/webp/PROP_BOULDER_B.webp",
+    propBambooGrove: "assets/webp/PROP_BAMBOO_GROVE.webp",
+    // v7.5.0 Modular 9-Slice Lego Kit (20 hand-painted ~82-86 deg pieces)
+    legoBridgeDeckMid: "assets/webp/LEGO_BRIDGE_DECK_MID.webp",
+    legoBridgeRailTop: "assets/webp/LEGO_BRIDGE_RAIL_TOP.webp",
+    legoBridgeRailBotArch: "assets/webp/LEGO_BRIDGE_RAIL_BOT_ARCH.webp",
+    legoBridgeEndCap: "assets/webp/LEGO_BRIDGE_END_CAP.webp",
+    legoWallJadeH: "assets/webp/LEGO_WALL_JADE_H.webp",
+    legoWallJadeV86: "assets/webp/LEGO_WALL_JADE_V86.webp",
+    legoGateJade86: "assets/webp/LEGO_GATE_JADE_86.webp",
+    legoWallJadeCorner: "assets/webp/LEGO_WALL_JADE_CORNER.webp",
+    legoStairsStone: "assets/webp/LEGO_STAIRS_STONE.webp",
+    legoBankSanctuary: "assets/webp/LEGO_BANK_SANCTUARY.webp",
+    legoRidgeMossy: "assets/webp/LEGO_RIDGE_MOSSY.webp",
+    legoMedallionGoldLotus: "assets/webp/LEGO_MEDALLION_GOLD_LOTUS.webp",
+    legoWallVoidH: "assets/webp/LEGO_WALL_VOID_H.webp",
+    legoWallVoidV86: "assets/webp/LEGO_WALL_VOID_V86.webp",
+    legoGateVoid86: "assets/webp/LEGO_GATE_VOID_86.webp",
+    legoWallVoidCorner: "assets/webp/LEGO_WALL_VOID_CORNER.webp",
+    legoBankVoid: "assets/webp/LEGO_BANK_VOID.webp",
+    legoRidgeVoid: "assets/webp/LEGO_RIDGE_VOID.webp",
+    legoMedallionVoidRune: "assets/webp/LEGO_MEDALLION_VOID_RUNE.webp",
+    legoIslandSunkenRing: "assets/webp/LEGO_ISLAND_SUNKEN_RING.webp"
   },
 
   /* Multi-Map Arena Definitions (Map 1: 1-Lane Causeway 3840x1646, Map 2: 2-Lane Valley 5120x2880 2x2 Tiled!) */
@@ -270,6 +307,69 @@ window.KaiMLBB.DATA = {
         { id: "sl_altar_n", row: 1, x: 1920, y: 150, maxHp: 960, shards: 150, xp: 175, reward: "crown", name: { en: "North Koi Canal Altar", zh: "北錦鯉渠秘壇" } },
         { id: "sl_vault_s", row: 2, x: 1920, y: 2010, maxHp: 1020, shards: 170, xp: 195, reward: "vault", name: { en: "South Lotus Basin Vault", zh: "南蓮池黑曜秘庫" } },
         { id: "sl_chest_e", row: 0, x: 3080, y: 420, maxHp: 960, shards: 185, xp: 210, reward: "power", name: { en: "Void Citadel Relic Cache", zh: "虛空聖殿秘寶匣" } }
+      ]
+    },
+    sakura_shrine_modular: {
+      id: "sakura_shrine_modular",
+      useTilemap: true,
+      W: 3840,
+      H: 2160,
+      LANE_Y: 1080,
+      lanes: [360, 1080, 1800],
+      defaultZoom: 0.90,
+      tiles: null,
+      label: { en: "Sakura Shrine · Modular", zh: "櫻蓮古社 · 模組化地圖" },
+      minimapLabel: { en: "SAKURA SHRINE · 0-BG MODULAR TILEMAP", zh: "櫻蓮古社 · 零底圖模組戰場" },
+      modularBadge: { en: "0-BG TILEMAP", zh: "零底圖" },
+      aiAdvantage: {
+        enabled: true,
+        hpMult: 1.18,
+        atkMult: 1.15,
+        spdMult: 1.12,
+        xpMult: 1.20,
+        waveCadenceMult: 0.85,
+        enemyWardCdMult: 0.70,
+        maxEnemyWards: 3,
+        playerVisionMult: 0.88,
+        badge: { en: "AI ADV", zh: "AI 優勢" }
+      },
+      HEART: { x: 420, y: 1080, r: 76, maxHp: 7400 },
+      RIFT: { x: 3420, y: 1080, r: 80, maxHp: 8800 },
+      SHOP_ZONE: { x: 480, y: 520, r: 245 },
+      COLOSSUS_PIT: { x: 1920, y: 1080, r: 128 },
+      RELIC_BOSS_PIT: { x: 1920, y: 1520, r: 112 },
+      ALLIED_TOWERS: [
+        { id: "msl_ally_mid_inner", lane: 1, requires: "msl_ally_mid_outer", x: 1040, y: 1080, r: 46, maxHp: 5000 },
+        { id: "msl_ally_mid_outer", lane: 1, requires: null, x: 1460, y: 1080, r: 46, maxHp: 4000 },
+        { id: "msl_ally_top", lane: 0, requires: null, x: 1380, y: 360, r: 44, maxHp: 4000 },
+        { id: "msl_ally_bot", lane: 2, requires: null, x: 1380, y: 1800, r: 44, maxHp: 4000 }
+      ],
+      ENEMY_TOWERS: [
+        { id: "msl_enemy_mid_vanguard", lane: 1, requires: null, x: 2380, y: 1080, r: 46, maxHp: 4800 },
+        { id: "msl_enemy_mid_inner", lane: 1, requires: "msl_enemy_mid_vanguard", x: 2860, y: 1080, r: 48, maxHp: 5800 },
+        { id: "msl_enemy_top_outer", lane: 0, requires: null, x: 2440, y: 360, r: 46, maxHp: 4800 },
+        { id: "msl_enemy_bot_outer", lane: 2, requires: null, x: 2440, y: 1800, r: 46, maxHp: 4800 },
+        { id: "msl_enemy_citadel_guard", lane: 1, requires: "msl_enemy_mid_inner", x: 3140, y: 1080, r: 48, maxHp: 6200 }
+      ],
+      BUSHES: [
+        { x: 1480, y: 690, r: 74 },
+        { x: 1480, y: 1470, r: 74 },
+        { x: 2320, y: 690, r: 76 },
+        { x: 2320, y: 1470, r: 76 }
+      ],
+      NEUTRAL_CAMPS: [
+        { id: "msl_crab_n", row: 0, x: 1340, y: 740, maxHp: 580, atk: 20, spd: 84, shards: 60, xp: 70, buff: "speed", dropCol: 0, name: { en: "Sakura Dew Crab", zh: "櫻露水晶蟹" } },
+        { id: "msl_deer_s", row: 2, x: 1340, y: 1420, maxHp: 720, atk: 24, spd: 98, shards: 70, xp: 85, buff: "mana", dropCol: 2, name: { en: "Lotus Spirit Deer", zh: "蓮華靈鹿" } },
+        { id: "msl_golem_nw", row: 1, x: 1120, y: 480, maxHp: 900, atk: 30, spd: 66, shards: 75, xp: 95, buff: "vitality", dropCol: 1, name: { en: "Shrine Moss Golem", zh: "古社青苔巨像" } },
+        { id: "msl_beetle_sw", row: 3, x: 1120, y: 1680, maxHp: 800, atk: 20, spd: 106, shards: 115, xp: 120, buff: "jackpot", dropCol: 0, name: { en: "Lantern Chest Beetle", zh: "燈籠秘寶甲蟲" } },
+        { id: "msl_golem_e", row: 1, x: 2660, y: 680, maxHp: 980, atk: 34, spd: 70, shards: 85, xp: 105, buff: "vitality", dropCol: 1, name: { en: "Void Shrine Golem", zh: "虛空古社巨像" } },
+        { id: "msl_crab_e", row: 0, x: 2660, y: 1480, maxHp: 680, atk: 24, spd: 90, shards: 70, xp: 80, buff: "speed", dropCol: 0, name: { en: "Twilight Koi Crab", zh: "暮色錦鯉蟹" } }
+      ],
+      SECRET_SHRINES: [
+        { id: "msl_chest_w", row: 0, x: 760, y: 1840, maxHp: 600, shards: 120, xp: 125, reward: "power", name: { en: "Sakura Courtyard Chest", zh: "櫻庭金蓮寶箱" } },
+        { id: "msl_altar_n", row: 1, x: 1920, y: 150, maxHp: 960, shards: 150, xp: 175, reward: "crown", name: { en: "North Koi Canal Altar", zh: "北錦鯉渠秘壇" } },
+        { id: "msl_vault_s", row: 2, x: 1920, y: 2010, maxHp: 1020, shards: 170, xp: 195, reward: "vault", name: { en: "South Lotus Basin Vault", zh: "南蓮池黑曜秘庫" } },
+        { id: "msl_chest_e", row: 0, x: 3080, y: 420, maxHp: 960, shards: 185, xp: 210, reward: "power", name: { en: "Void Citadel Relic Cache", zh: "虛空聖殿秘寶匣" } }
       ]
     }
   },

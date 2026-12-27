@@ -155,6 +155,12 @@ window.KaiMLBB.BANNERS = (function () {
   let clashBannerTimer: ReturnType<typeof setTimeout> | null = null;
   let multiKillBannerTimer: ReturnType<typeof setTimeout> | null = null;
   const isCompactMobileViewport = () => typeof window !== "undefined" && Math.min(window.innerWidth, window.innerHeight) <= 500;
+  function restartCssAnimation(el: HTMLElement): void {
+    el.style.animation = "none";
+    requestAnimationFrame(() => {
+      el.style.animation = "";
+    });
+  }
 
   function applyProfileToBanner(el: HTMLElement | null, porEl: HTMLElement | null, tagEl: HTMLElement | null, titleEl: HTMLElement | null, actorEl: HTMLElement | null, prof: UltComicProfile | undefined, sideClass: string, ASSETS: Record<string, string> | undefined, lang: string) {
     if (!el || !prof) return;
@@ -168,9 +174,7 @@ window.KaiMLBB.BANNERS = (function () {
     el.style.setProperty("--ult-color", prof.color);
     el.style.setProperty("--ult-accent", prof.accent);
     el.hidden = false;
-    el.style.animation = "none";
-    void el.offsetWidth;
-    el.style.animation = "";
+    restartCssAnimation(el);
   }
 
   function hideClash() {
@@ -205,9 +209,7 @@ window.KaiMLBB.BANNERS = (function () {
     el.style.borderColor = pk.color;
     el.style.boxShadow = `0 12px 30px rgba(0,0,0,0.52), 0 0 22px ${pk.aura}`;
     el.hidden = false;
-    el.style.animation = "none";
-    void el.offsetWidth;
-    el.style.animation = "";
+    restartCssAnimation(el);
     if (bossBannerTimer !== null) { clearTimeout(bossBannerTimer); bossBannerTimer = null; }
     bossBannerTimer = setTimeout(() => { flushBossIntroBanner(ctx); }, isCompactMobileViewport() ? 1200 : 1950);
   }
@@ -243,9 +245,7 @@ window.KaiMLBB.BANNERS = (function () {
       vsEl.hidden = false;
       vsEl.classList.toggle("is-coop", isCoop);
       vsEl.textContent = isCoop ? ((ctx.t && ctx.t("coopBadge")) || "CO-OP!") : "VS";
-      vsEl.style.animation = "none";
-      void vsEl.offsetWidth;
-      vsEl.style.animation = "";
+      restartCssAnimation(vsEl);
     }
     clashBannerActive = true;
     if (ctx.AUDIO) ctx.AUDIO.sfx(isCoop ? "twin_ult" : "ult_clash");
@@ -331,9 +331,7 @@ window.KaiMLBB.BANNERS = (function () {
       if (title) title.textContent = lang === "zh" ? meta.zh : meta.en;
       if (sub) sub.textContent = lang === "zh" ? meta.subZh : meta.subEn;
       el.hidden = false;
-      el.style.animation = "none";
-      void el.offsetWidth;
-      el.style.animation = "";
+      restartCssAnimation(el);
       if (multiKillBannerTimer !== null) { clearTimeout(multiKillBannerTimer); multiKillBannerTimer = null; }
       multiKillBannerTimer = setTimeout(() => { el.hidden = true; }, 2400);
     }
