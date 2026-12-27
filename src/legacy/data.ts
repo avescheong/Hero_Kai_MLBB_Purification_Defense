@@ -160,7 +160,18 @@ window.KaiMLBB.DATA = {
     legoMudBogPool: "assets/webp/LEGO_MUD_BOG_POOL.webp",
     legoTimberBoardwalk: "assets/webp/LEGO_TIMBER_BOARDWALK.webp",
     legoGlowMushroomGrove: "assets/webp/LEGO_GLOW_MUSHROOM_GROVE.webp",
-    legoReedStealthThicket: "assets/webp/LEGO_REED_STEALTH_THICKET.webp"
+    legoReedStealthThicket: "assets/webp/LEGO_REED_STEALTH_THICKET.webp",
+    // v7.9.0 Unified Whole-Piece West Sanctuary Citadel & Multi-Tier Botanical Grove Kit
+    sanctuaryCitadelWhole: "assets/webp/SANCTUARY_CITADEL_WHOLE.webp",
+    propCypressTall: "assets/webp/PROP_CYPRESS_TALL.webp",
+    propCanopyGiant: "assets/webp/PROP_CANOPY_GIANT.webp",
+    propShortShrubBloom: "assets/webp/PROP_SHORT_SHRUB_BLOOM.webp",
+    // v8.0.0 Unique Per-Map Civilizations (Sylvan Valley + Twilight Stilt Mire + Biome Tiles)
+    valleySylvanCitadelWhole: "assets/webp/VALLEY_SYLVAN_CITADEL_WHOLE.webp",
+    mireStiltCitadelWhole: "assets/webp/MIRE_STILT_CITADEL_WHOLE.webp",
+    tileValleyGoldenMeadow: "assets/webp/TILE_VALLEY_GOLDEN_MEADOW.webp",
+    tileValleyMossFlagstone: "assets/webp/TILE_VALLEY_MOSS_FLAGSTONE.webp",
+    tileMireBoardwalkRoad: "assets/webp/TILE_MIRE_BOARDWALK_ROAD.webp"
   },
 
   PLAYABLE_HEROES: [
@@ -244,9 +255,9 @@ window.KaiMLBB.DATA = {
       label: { en: "Royal Causeway · Modular", zh: "皇家大道 · 模組化地圖" },
       minimapLabel: { en: "ROYAL CAUSEWAY · 0-BG MODULAR", zh: "皇家大道 · 零底圖模組戰場" },
       modularBadge: { en: "0-BG TILEMAP", zh: "零底圖" },
-      HEART: { x: 360, y: 840, r: 74, maxHp: 7200 },
+      HEART: { x: 503, y: 840, r: 74, maxHp: 7200 },
       RIFT: { x: 3500, y: 840, r: 76, maxHp: 7200 },
-      SHOP_ZONE: { x: 910, y: 445, r: 240 },
+      SHOP_ZONE: { x: 758, y: 639, r: 165 },
       COLOSSUS_PIT: { x: 1920, y: 345, r: 115 },
       RELIC_BOSS_PIT: { x: 1920, y: 1355, r: 108 },
       ALLIED_TOWERS: [
@@ -282,9 +293,9 @@ window.KaiMLBB.DATA = {
       label: { en: "Sanctuary Valley · Modular", zh: "聖殿雙谷 · 模組化地圖" },
       minimapLabel: { en: "SANCTUARY VALLEY · 0-BG MODULAR", zh: "聖殿雙谷 · 零底圖模組戰場" },
       modularBadge: { en: "0-BG TILEMAP", zh: "零底圖" },
-      HEART: { x: 460, y: 1440, r: 78, maxHp: 8400 },
+      HEART: { x: 535, y: 1440, r: 78, maxHp: 8400 },
       RIFT: { x: 4660, y: 1440, r: 80, maxHp: 8400 },
-      SHOP_ZONE: { x: 860, y: 1090, r: 250 },
+      SHOP_ZONE: { x: 816, y: 1221, r: 175 },
       COLOSSUS_PIT: { x: 2560, y: 1440, r: 135 },
       RELIC_BOSS_PIT: { x: 2560, y: 2180, r: 116 },
       ALLIED_TOWERS: [
@@ -326,9 +337,9 @@ window.KaiMLBB.DATA = {
       label: { en: "Luminous Mire · Whispering Fen", zh: "螢光迷沼 · 秘境濕地" },
       minimapLabel: { en: "LUMINOUS MIRE · STEALTH FEN", zh: "螢光迷沼 · 潛行泥沼戰場" },
       modularBadge: { en: "NEW · STEALTH FEN", zh: "新地圖·潛行泥沼" },
-      HEART: { x: 430, y: 1050, r: 76, maxHp: 7800 },
+      HEART: { x: 488, y: 1050, r: 76, maxHp: 7800 },
       RIFT: { x: 3770, y: 1050, r: 78, maxHp: 7800 },
-      SHOP_ZONE: { x: 820, y: 740, r: 240 },
+      SHOP_ZONE: { x: 704, y: 854, r: 165 },
       COLOSSUS_PIT: { x: 2100, y: 1050, r: 120 },
       RELIC_BOSS_PIT: { x: 2100, y: 315, r: 106 },
       ALLIED_TOWERS: [
@@ -464,9 +475,9 @@ window.KaiMLBB.DATA = {
     W: 3840,
     H: 1646,
     LANE_Y: 840,
-    HEART: { x: 360, y: 840, r: 74, maxHp: 7200 },
+    HEART: { x: 503, y: 840, r: 74, maxHp: 7200 },
     RIFT: { x: 3500, y: 840, r: 76, maxHp: 7200 },
-    SHOP_ZONE: { x: 910, y: 445, r: 240 },
+    SHOP_ZONE: { x: 758, y: 639, r: 165 },
     COLOSSUS_PIT: { x: 1920, y: 345, r: 115 },
     RELIC_BOSS_PIT: { x: 1920, y: 1355, r: 108 },
     ALLIED_TOWERS: [

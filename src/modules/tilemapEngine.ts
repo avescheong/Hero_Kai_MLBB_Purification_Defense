@@ -27,6 +27,9 @@ export interface TilemapDef {
   bakeScale: number;
   tileSize: number; // 256 world px
   baseGroundTileKey?: string;
+  roadTileKey?: string;
+  roadBorderColor?: string;
+  roadShadowColor?: string;
   lanes: number[];
   laneX1?: number;
   laneX2?: number;
@@ -120,6 +123,8 @@ export const MODULAR_TILEMAPS: Record<string, TilemapDef> = {
     H: 1646,
     bakeScale: 0.5,
     tileSize: 256,
+    roadBorderColor: "rgba(222, 206, 162, 0.55)",
+    roadShadowColor: "rgba(18, 30, 22, 0.34)",
     lanes: [844],
     laneX1: 880,
     laneX2: 3480,
@@ -153,9 +158,9 @@ export const MODULAR_TILEMAPS: Record<string, TilemapDef> = {
       { assetKey: "decalLilyPads", x: 2320, y: 590, size: 170, rotDeg: 274, alpha: 0.95 },
       { assetKey: "decalLilyPads", x: 2420, y: 1135, size: 185, rotDeg: 85, alpha: 0.96 },
       { assetKey: "decalLilyPads", x: 2680, y: 1510, size: 175, rotDeg: 210, alpha: 0.94 },
-      // Scattered petals near west Sanctuary fountain plaza
-      { assetKey: "decalSakuraPetals", x: 540, y: 490, size: 185, rotDeg: 45, alpha: 0.82 },
-      { assetKey: "decalSakuraPetals", x: 540, y: 1200, size: 185, rotDeg: 195, alpha: 0.82 },
+      // Scattered petals near west Sanctuary Citadel garden fringes
+      { assetKey: "decalSakuraPetals", x: 1020, y: 495, size: 175, rotDeg: 45, alpha: 0.72 },
+      { assetKey: "decalSakuraPetals", x: 640, y: 1215, size: 180, rotDeg: 195, alpha: 0.76 },
       // Glowing Void cracks in East Obsidian Bastion
       { assetKey: "decalVoidCracks", x: 2940, y: 640, size: 215, rotDeg: 18, alpha: 0.92 },
       { assetKey: "decalVoidCracks", x: 2940, y: 1050, size: 215, rotDeg: 195, alpha: 0.92 },
@@ -172,15 +177,18 @@ export const MODULAR_TILEMAPS: Record<string, TilemapDef> = {
     bakeScale: 0.5,
     tileSize: 256,
     baseGroundTileKey: "tileMirePeatGround",
+    roadTileKey: "tileMireBoardwalkRoad",
+    roadBorderColor: "rgba(30, 58, 56, 0.52)",
+    roadShadowColor: "rgba(8, 18, 22, 0.48)",
     lanes: [560, 1540],
     laneX1: 860,
     laneX2: 3340,
     laneHalfW: 86,
     diagLanes: [
-      [[640, 820], [920, 480], [1080, 620], [780, 990]],
-      [[640, 1280], [780, 1110], [1080, 1480], [920, 1620]],
-      [[3180, 480], [3520, 860], [3380, 1000], [3080, 640]],
-      [[3080, 1460], [3380, 1100], [3520, 1240], [3180, 1620]],
+      [[690, 960], [920, 474], [1080, 646], [850, 1120]],
+      [[690, 1140], [850, 980], [1080, 1454], [920, 1626]],
+      [[3180, 474], [3520, 860], [3380, 1000], [3080, 646]],
+      [[3080, 1454], [3380, 1100], [3520, 1240], [3180, 1626]],
     ],
     riverX1: 1920,
     riverX2: 2280,
@@ -212,19 +220,23 @@ export const MODULAR_TILEMAPS: Record<string, TilemapDef> = {
     H: 2880,
     bakeScale: 0.5, // 2560x1440 single-bake texture vs four 2560x1440 legacy tiles!
     tileSize: 256,
+    baseGroundTileKey: "tileValleyGoldenMeadow",
+    roadTileKey: "tileValleyMossFlagstone",
+    roadBorderColor: "rgba(88, 114, 72, 0.42)",
+    roadShadowColor: "rgba(18, 30, 18, 0.30)",
     lanes: [760, 2120],
     laneX1: 1120,
     laneX2: 4000,
     laneHalfW: 110,
     diagLanes: [
-      // West Plaza -> Top Lane (45-deg marble connector)
-      [[840, 1140], [1160, 650], [1340, 820], [980, 1340]],
-      // West Plaza -> Bot Lane (45-deg marble connector)
-      [[840, 1740], [980, 1540], [1340, 2060], [1160, 2230]],
+      // West Citadel Stairs -> Top Lane (extends cleanly under east stairs)
+      [[740, 1340], [1160, 650], [1340, 870], [920, 1500]],
+      // West Citadel Stairs -> Bot Lane (extends cleanly under east stairs)
+      [[740, 1540], [920, 1380], [1340, 2010], [1160, 2230]],
       // Top Lane -> East Void Bastion (45-deg obsidian connector)
-      [[3820, 650], [4280, 1180], [4120, 1340], [3720, 860]],
+      [[3820, 650], [4280, 1180], [4120, 1340], [3720, 870]],
       // Bot Lane -> East Void Bastion (45-deg obsidian connector)
-      [[3720, 2020], [4120, 1540], [4280, 1700], [3820, 2230]],
+      [[3720, 2010], [4120, 1540], [4280, 1700], [3820, 2230]],
     ],
     riverX1: 2320,
     riverX2: 2800,
@@ -248,9 +260,9 @@ export const MODULAR_TILEMAPS: Record<string, TilemapDef> = {
       { assetKey: "decalMossStones", x: 1960, y: 1440, size: 220, rotDeg: 78, alpha: 0.90 },
       { assetKey: "decalMossStones", x: 1820, y: 460, size: 190, rotDeg: 240, alpha: 0.85 },
       { assetKey: "decalMossStones", x: 1820, y: 2420, size: 190, rotDeg: 112, alpha: 0.85 },
-      // Scattered petals near West Fountain Plaza
-      { assetKey: "decalSakuraPetals", x: 540, y: 920, size: 210, rotDeg: 35, alpha: 0.82 },
-      { assetKey: "decalSakuraPetals", x: 540, y: 1960, size: 210, rotDeg: 215, alpha: 0.82 },
+      // Scattered petals near West Sanctuary Citadel garden fringes
+      { assetKey: "decalSakuraPetals", x: 480, y: 865, size: 195, rotDeg: 35, alpha: 0.76 },
+      { assetKey: "decalSakuraPetals", x: 610, y: 1920, size: 195, rotDeg: 215, alpha: 0.76 },
       // Glowing Void cracks across East Jungle & Void Bastion
       { assetKey: "decalVoidCracks", x: 3180, y: 960, size: 220, rotDeg: 15, alpha: 0.88 },
       { assetKey: "decalVoidCracks", x: 3180, y: 1920, size: 220, rotDeg: 188, alpha: 0.88 },
@@ -291,7 +303,7 @@ const BASE_REQUIRED_TILE_KEYS = [
 const EXTRA_MAP_REQUIRED_KEYS: Record<string, readonly string[]> = {
   sakura_shrine_modular: ["legoStairsStone", "legoMedallionVoidRune", "legoIslandSunkenRing"],
   royal_causeway_modular: [
-    "legoPlazaMarbleCurved",
+    "sanctuaryCitadelWhole",
     "legoRapidsWaterfall",
     "legoShrineRuneRing",
     "legoDirtTrailPatch",
@@ -299,18 +311,20 @@ const EXTRA_MAP_REQUIRED_KEYS: Record<string, readonly string[]> = {
     "legoVoidRiftFloor",
   ],
   luminous_mire_modular: [
+    "mireStiltCitadelWhole",
     "tileMirePeatGround",
+    "tileMireBoardwalkRoad",
     "legoMudBogPool",
     "legoTimberBoardwalk",
-    "legoPlazaMarbleCurved",
-    "legoAtelierCourtyardFloor",
     "legoRapidsWaterfall",
     "legoIslandPoolCenter",
     "legoJunglePadStone",
     "legoVoidRiftFloor",
   ],
   sanctuary_valley_modular: [
-    "legoPlazaMarbleCurved",
+    "valleySylvanCitadelWhole",
+    "tileValleyGoldenMeadow",
+    "tileValleyMossFlagstone",
     "legoRapidsWaterfall",
     "legoIslandPoolCenter",
     "legoDirtTrailPatch",
@@ -461,49 +475,74 @@ export function getOrBakeTilemapCanvas(
   fillTiledRect(ctx, baseGroundImg, 0, 0, Math.round(def.voidStartX * s), ch, tPx);
   fillTiledRect(ctx, IMGS.tileVoidGround, Math.round(def.voidStartX * s), 0, cw - Math.round(def.voidStartX * s), ch, tPx);
 
-  // 2. Stone Road Lanes + Diagonal / Vertical Connectors
-  const drawStoneLane = (x1: number, y1: number, x2: number, y2: number) => {
-    const rx = Math.round(x1 * s);
-    const ry = Math.round(y1 * s);
-    const rw = Math.round((x2 - x1) * s);
-    const rh = Math.round((y2 - y1) * s);
-    ctx.save();
-    ctx.fillStyle = "rgba(18, 30, 22, 0.34)";
-    ctx.fillRect(rx - 4, ry - 4, rw + 8, rh + 8);
-    ctx.restore();
-    fillTiledRect(ctx, IMGS.tileStoneRoad, rx, ry, rw, rh, tPx);
-    ctx.save();
-    ctx.strokeStyle = "rgba(214, 198, 154, 0.55)";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(rx + 1, ry + 1, rw - 2, rh - 2);
-    ctx.restore();
-  };
-
+  // 2. Unified Two-Pass Road Network (Zero internal intersection seams or harsh square joints!)
+  const roadImg = (def.roadTileKey && IMGS[def.roadTileKey]) || IMGS.tileStoneRoad;
+  const roadBorder = def.roadBorderColor ?? "rgba(214, 198, 154, 0.55)";
+  const roadShadow = def.roadShadowColor ?? "rgba(18, 30, 22, 0.34)";
   const laneX1 = def.laneX1 ?? 420;
   const laneX2 = def.laneX2 ?? (def.W - 420);
   const laneHalfW = def.laneHalfW ?? 78;
 
-  for (const ly of def.lanes) {
-    drawStoneLane(laneX1, ly - laneHalfW, def.riverX1 + 12, ly + laneHalfW);
-    drawStoneLane(def.riverX2 - 12, ly - laneHalfW, laneX2, ly + laneHalfW);
-  }
-  if (def.verticalConnectors) {
-    for (const vc of def.verticalConnectors) {
-      const hw = vc.halfW ?? 68;
-      drawStoneLane(vc.x - hw, vc.y1, vc.x + hw, vc.y2);
+  const traceRoundRect = (x1: number, y1: number, x2: number, y2: number, rad = 18) => {
+    const rx = Math.round(x1 * s);
+    const ry = Math.round(y1 * s);
+    const rw = Math.round((x2 - x1) * s);
+    const rh = Math.round((y2 - y1) * s);
+    const rr = Math.min(Math.round(rad * s), rw * 0.5, rh * 0.5);
+    ctx.roundRect(rx, ry, rw, rh, rr);
+  };
+  const tracePoly = (poly: Array<[number, number]>) => {
+    for (let i = 0; i < poly.length; i++) {
+      const px = Math.round(poly[i][0] * s);
+      const py = Math.round(poly[i][1] * s);
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
     }
-  }
-  if (def.diagLanes) {
-    for (const poly of def.diagLanes) {
-      fillTiledPoly(ctx, IMGS.tileStoneRoad, poly, s, tPx, "rgba(214, 198, 154, 0.52)");
+    ctx.closePath();
+  };
+  const traceAllRoads = () => {
+    ctx.beginPath();
+    for (const ly of def.lanes) {
+      traceRoundRect(laneX1, ly - laneHalfW, def.riverX1 + 12, ly + laneHalfW, 20);
+      traceRoundRect(def.riverX2 - 12, ly - laneHalfW, laneX2, ly + laneHalfW, 20);
     }
-  }
+    if (def.verticalConnectors) {
+      for (const vc of def.verticalConnectors) {
+        const hw = vc.halfW ?? 68;
+        traceRoundRect(vc.x - hw, vc.y1, vc.x + hw, vc.y2, 16);
+      }
+    }
+    if (def.diagLanes) {
+      for (const poly of def.diagLanes) {
+        tracePoly(poly);
+      }
+    }
+    if (!def.skipWestPlazaRect) {
+      traceRoundRect(def.westPlaza.x1, def.westPlaza.y1, def.westPlaza.x2, def.westPlaza.y2, 18);
+    }
+    traceRoundRect(def.eastPlaza.x1, def.eastPlaza.y1, def.eastPlaza.x2, def.eastPlaza.y2, 18);
+  };
 
-  // Western Sanctuary Plaza & Eastern Void Citadel Plaza
-  if (!def.skipWestPlazaRect) {
-    drawStoneLane(def.westPlaza.x1, def.westPlaza.y1, def.westPlaza.x2, def.westPlaza.y2);
-  }
-  drawStoneLane(def.eastPlaza.x1, def.eastPlaza.y1, def.eastPlaza.x2, def.eastPlaza.y2);
+  // Pass 1: Soft outer shadow + subtle outer curb border
+  ctx.save();
+  ctx.lineJoin = "round";
+  traceAllRoads();
+  ctx.strokeStyle = roadShadow;
+  ctx.lineWidth = 12;
+  ctx.stroke();
+  ctx.strokeStyle = roadBorder;
+  ctx.lineWidth = 3.5;
+  ctx.stroke();
+  ctx.restore();
+
+  // Pass 2: Single unified non-zero clip filled seamlessly with biome road texture
+  ctx.save();
+  traceAllRoads();
+  ctx.clip("nonzero");
+  fillTiledRect(ctx, roadImg, 0, 0, cw, ch, tPx);
+  ctx.restore();
+
+  // Tint Eastern Void Citadel Plaza
   ctx.save();
   ctx.fillStyle = "rgba(38, 20, 62, 0.58)";
   ctx.fillRect(

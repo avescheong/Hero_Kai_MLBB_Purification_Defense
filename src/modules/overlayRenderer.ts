@@ -9,6 +9,7 @@ import {
   emitGpuGlow,
   getBridge,
   syncPixiBackdropTiles,
+  syncPixiOverlayTile,
   tryDrawGpuHpBar,
   tryDrawGpuSprite,
 } from "./pixiRenderAdapter";
@@ -314,6 +315,42 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
       TERRAIN.renderTerrainGround(ctx, deps.getState()!, deps.getCalmMode(), deps.getLang(), t, IMGS);
     }
 
+    // Z=1.5: Unique Per-Map Whole-Piece West Citadel & Integrated Atelier (v8.0.0)
+    // Drawn into PixiJS backdropLayer (zIndex=1, strictly behind spriteLayer/glowLayer) when Pixi is active,
+    // or directly on Canvas 2D fallback so Sage Lin & all Pixi units always render cleanly in front!
+    const curMapForCitadel = deps.getSelectedMapId ? deps.getSelectedMapId() : "";
+    const citadelLayout =
+      curMapForCitadel === "royal_causeway_modular"
+        ? { assetKey: "sanctuaryCitadelWhole", x: 18, y: 370, w: 980, h: 758, waterX: 268, waterY: 677, courtyardX: 545, courtyardY: 855 }
+        : curMapForCitadel === "sanctuary_valley_modular"
+          ? { assetKey: "valleySylvanCitadelWhole", x: 20, y: 964, w: 1040, h: 772, waterX: 280, waterY: 1249, courtyardX: 575, courtyardY: 1440 }
+          : curMapForCitadel === "luminous_mire_modular"
+            ? { assetKey: "mireStiltCitadelWhole", x: 18, y: 625, w: 960, h: 740, waterX: 268, waterY: 917, courtyardX: 530, courtyardY: 1055 }
+            : null;
+    let pixiCitadelReady = false;
+    const citadelImg = citadelLayout ? IMGS[citadelLayout.assetKey] : undefined;
+    if (citadelLayout && pixiGpuFrameActive) {
+      pixiCitadelReady = syncPixiOverlayTile(
+        `citadel:${curMapForCitadel}`,
+        citadelImg,
+        citadelLayout.x,
+        citadelLayout.y,
+        citadelLayout.w,
+        citadelLayout.h,
+        activeCamBounds
+      );
+    }
+    if (
+      citadelLayout &&
+      !pixiCitadelReady &&
+      citadelImg &&
+      citadelImg.complete &&
+      citadelImg.naturalWidth > 0 &&
+      inView(citadelLayout.x + citadelLayout.w * 0.5, citadelLayout.y + citadelLayout.h * 0.5, Math.max(citadelLayout.w, citadelLayout.h) * 0.65)
+    ) {
+      ctx.drawImage(citadelImg, citadelLayout.x, citadelLayout.y, citadelLayout.w, citadelLayout.h);
+    }
+
     // Z=2: Telegraphs, Shockwaves, Aim Indicator, Revitalize Spring
     deps.getState()!.telegraphs.forEach((tg: any) => {
       if (COMBAT) { COMBAT.renderElementalTelegraph(ctx, tg, deps.getState()!.time); return; }
@@ -387,6 +424,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
       ];
       const viewX0 = camX - 160, viewX1 = camX + effW + 160;
       propList.forEach(([pc, pr, px, py, psz]) => {
+        if (citadelLayout && px < 1220) return;
         if (px < viewX0 || px > viewX1 || py < camY - 160 || py > camY + effH + 160) return;
         drawShadow(px, py + psz * 0.24, psz * 0.34, psz * 0.14);
         drawSpriteCell(IMGS.valleyProps, pc, pr, px, py, psz, psz);
@@ -445,7 +483,9 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
     ctx.save();
     const sz = deps.getWorld().SHOP_ZONE;
     const pulse = 1 + Math.sin(deps.getState()!.time * 3.2) * 0.03;
-    ctx.beginPath(); ctx.arc(sz.x, sz.y + 42, (sz.r - 22) * pulse, 0, Math.PI * 2);
+    const shopRingR = citadelLayout ? sz.r - 48 : sz.r - 22;
+    const shopRingY = citadelLayout ? sz.y + 4 : sz.y + 42;
+    ctx.beginPath(); ctx.arc(sz.x, shopRingY, shopRingR * pulse, 0, Math.PI * 2);
     ctx.fillStyle = atBaseNow ? "rgba(253, 224, 71, 0.14)" : "rgba(52, 211, 153, 0.08)";
     ctx.fill();
     ctx.strokeStyle = atBaseNow ? "rgba(251, 191, 36, 0.85)" : "rgba(110, 231, 183, 0.45)";
@@ -456,13 +496,15 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
     // Z=3 & Z=4: Contact Shadows + Y-Sorted Architectural Props & Entities
     const drawList = [];
     drawList.push({ y: sz.y + 52, fn: () => {
-      drawShadow(sz.x, sz.y + 52, 96, 36);
-      const curMapId = deps.getSelectedMapId ? deps.getSelectedMapId() : "";
-      const usePergola = curMapId !== "sakura_shrine_modular" && IMGS.legoAtelierPergolaMain && IMGS.legoAtelierPergolaMain.complete && IMGS.legoAtelierPergolaMain.naturalWidth > 0;
-      if (usePergola) {
-        ctx.drawImage(IMGS.legoAtelierPergolaMain, sz.x - 168, sz.y - 178, 336, 344);
-      } else if (IMGS.shopPavilion && IMGS.shopPavilion.complete && IMGS.shopPavilion.naturalWidth > 0) {
-        ctx.drawImage(IMGS.shopPavilion, sz.x - 105, sz.y - 142, 210, 245);
+      if (!citadelLayout) {
+        drawShadow(sz.x, sz.y + 52, 96, 36);
+        const curMapId = deps.getSelectedMapId ? deps.getSelectedMapId() : "";
+        const usePergola = curMapId !== "sakura_shrine_modular" && IMGS.legoAtelierPergolaMain && IMGS.legoAtelierPergolaMain.complete && IMGS.legoAtelierPergolaMain.naturalWidth > 0;
+        if (usePergola) {
+          ctx.drawImage(IMGS.legoAtelierPergolaMain, sz.x - 168, sz.y - 178, 336, 344);
+        } else if (IMGS.shopPavilion && IMGS.shopPavilion.complete && IMGS.shopPavilion.naturalWidth > 0) {
+          ctx.drawImage(IMGS.shopPavilion, sz.x - 105, sz.y - 142, 210, 245);
+        }
       }
       if (!atBaseNow) {
         ctx.save();
@@ -470,7 +512,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         ctx.textAlign = "center";
         const tag = t("shopWorldTag");
         const tw = ctx.measureText(tag).width + 20;
-        const tagY = Math.max(deps.getState()!.camera.y + 84, sz.y - 144);
+        const tagY = Math.max(deps.getState()!.camera.y + 84, citadelLayout ? sz.y - 118 : sz.y - 144);
         ctx.fillStyle = "rgba(15, 23, 42, 0.76)";
         ctx.beginPath(); ctx.roundRect(sz.x - tw / 2, tagY - 16, tw, 24, 12); ctx.fill();
         ctx.fillStyle = "#fef9c3";
@@ -1299,15 +1341,13 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         ctx.beginPath(); ctx.arc(mx, my, m.size, 0, Math.PI * 2); ctx.fill();
       }
 
-      // v7.7.1: Subtle Animated Waterfall Foam Sparkles & Warm Courtyard/Pergola Fireflies (0-alloc, frustum-culled)
-      const mapId = deps.getSelectedMapId ? deps.getSelectedMapId() : "";
-      if (mapId === "royal_causeway_modular" || mapId === "sanctuary_valley_modular") {
-        const isSV = mapId === "sanctuary_valley_modular";
-        const fX = isSV ? 305 : 298;
-        const fY = isSV ? 1440 : 840;
-        const sz = deps.getWorld().SHOP_ZONE || { x: isSV ? 860 : 910, y: isSV ? 1090 : 445 };
-        const colX = 525;
-        const colY = isSV ? 1065 : 515;
+      // v7.9.0: Animated Waterfall Foam Sparkles & Warm Citadel/Atelier Fireflies (0-alloc, frustum-culled)
+      if (citadelLayout) {
+        const fX = citadelLayout.waterX;
+        const fY = citadelLayout.waterY;
+        const sz = deps.getWorld().SHOP_ZONE;
+        const colX = citadelLayout.courtyardX;
+        const colY = citadelLayout.courtyardY;
 
         // 1) Waterfall Fountain Basin Ripples & Cascading Foam Sparkles
         if (inView(fX, fY, 240)) {
@@ -1359,18 +1399,20 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
             const sy = cy + Math.cos(tNow * (0.34 + (i % 4) * 0.09) + seed * 1.3) * ry * (0.42 + ((i + 1) % 3) * 0.22);
             const pulse = 0.22 + 0.78 * (0.5 + 0.5 * Math.sin(tNow * (2.1 + (i % 3) * 0.55) + seed * 2.1));
             const coreR = 1.7 + (i % 3) * 0.55;
-            const isJadeGold = (i % 4) === 0;
+            const isMire = curMapForCitadel === "luminous_mire_modular";
+            const isCyanOrJade = (i % 4) === 0 || (isMire && (i % 2) === 0);
             // Warm outer glow halo (no shadowBlur, no gradient alloc)
             ctx.globalAlpha = pulse * 0.26;
-            ctx.fillStyle = isJadeGold ? "#6ee7b7" : "#fbbf24";
+            ctx.fillStyle = isMire ? (isCyanOrJade ? "#2dd4bf" : "#fbbf24") : (isCyanOrJade ? "#6ee7b7" : "#fbbf24");
             ctx.beginPath(); ctx.arc(sx, sy, coreR * 3.6, 0, Math.PI * 2); ctx.fill();
             // Bright firefly core
             ctx.globalAlpha = pulse * 0.88;
-            ctx.fillStyle = isJadeGold ? "#ecfdf5" : "#fef9c3";
+            ctx.fillStyle = isCyanOrJade ? "#ecfeff" : "#fef9c3";
             ctx.beginPath(); ctx.arc(sx, sy, coreR, 0, Math.PI * 2); ctx.fill();
           }
         }
-      } else if (mapId === "luminous_mire_modular") {
+      }
+      if (curMapForCitadel === "luminous_mire_modular") {
         // v7.8.0: Luminous Mire Twilight Bioluminescent Will-o'-Wisps & Drifting Swamp Mist Ribbons (0-alloc, frustum-culled)
         const wispAnchors: Array<[number, number, number, number]> = [
           [820, 740, 180, 120],

@@ -1,4 +1,4 @@
-import { Application, Assets, Container, Graphics, Rectangle, Sprite, Texture } from "pixi.js";
+import { Application, Assets, Container, Graphics, ImageSource, Rectangle, Sprite, Texture } from "pixi.js";
 import type { CameraBounds } from "../types/game";
 
 export interface PixiDrawSpriteItem {
@@ -323,19 +323,29 @@ export class PixiSceneBridge {
 
   clearTiles(): void {
     if (!this.backdropLayer) return;
-    for (const spr of this.backdropSprites.values()) {
+    for (const [k, spr] of this.backdropSprites.entries()) {
       this.backdropLayer.removeChild(spr);
-      spr.destroy(false);
+      if (this.canvasTileKeys.has(k)) {
+        spr.destroy({ texture: true });
+      } else {
+        spr.destroy(false);
+      }
     }
     this.backdropSprites.clear();
     this.loadingTiles.clear();
     this.canvasTileVersions.clear();
+    this.canvasTileKeys.clear();
+    this.tileEpoch++;
   }
 
   private canvasTileVersions = new Map<string, number>();
+  private canvasTileKeys = new Set<string>();
+  private imgTexCache = new WeakMap<HTMLImageElement, Texture>();
+  private tileEpoch = 0;
 
   setCanvasTile(key: string, canvas: HTMLCanvasElement, version: number, x: number, y: number, w: number, h: number): void {
     if (!this.backdropLayer) return;
+    this.backdropLayer.sortableChildren = true;
     const prevVer = this.canvasTileVersions.get(key);
     if (prevVer === version && this.backdropSprites.has(key)) return;
     const old = this.backdropSprites.get(key);
@@ -349,35 +359,66 @@ export class PixiSceneBridge {
     spr.position.set(x, y);
     spr.width = w;
     spr.height = h;
+    spr.zIndex = 0;
     this.backdropSprites.set(key, spr);
     this.canvasTileVersions.set(key, version);
+    this.canvasTileKeys.add(key);
     this.backdropLayer.addChild(spr);
+  }
+
+  setImageTile(key: string, img: HTMLImageElement, x: number, y: number, w: number, h: number, zIndex = 1): boolean {
+    if (!this.backdropLayer || !img || !img.complete || img.naturalWidth <= 0) return false;
+    this.backdropLayer.sortableChildren = true;
+    const existing = this.backdropSprites.get(key);
+    if (existing) {
+      existing.position.set(x, y);
+      existing.width = w;
+      existing.height = h;
+      existing.zIndex = zIndex;
+      return true;
+    }
+    let tex = this.imgTexCache.get(img);
+    if (!tex) {
+      tex = new Texture({ source: new ImageSource({ resource: img }) });
+      this.imgTexCache.set(img, tex);
+    }
+    const spr = new Sprite(tex);
+    spr.position.set(x, y);
+    spr.width = w;
+    spr.height = h;
+    spr.zIndex = zIndex;
+    this.backdropSprites.set(key, spr);
+    this.backdropLayer.addChild(spr);
+    return true;
   }
 
   hasTile(key: string): boolean {
     return this.backdropSprites.has(key);
   }
 
-  async ensureTile(key: string, url: string, x: number, y: number, w: number, h: number): Promise<void> {
+  async ensureTile(key: string, url: string, x: number, y: number, w: number, h: number, zIndex = 0): Promise<void> {
     if (!this.backdropLayer || this.backdropSprites.has(key) || this.loadingTiles.has(key)) return;
+    this.backdropLayer.sortableChildren = true;
     this.loadingTiles.add(key);
+    const myEpoch = this.tileEpoch;
     try {
       let tex = singleTexCache.get(url);
       if (!tex) {
         tex = await Assets.load<Texture>(url);
         singleTexCache.set(url, tex);
       }
-      if (!this.backdropLayer || this.backdropSprites.has(key)) return;
+      if (!this.backdropLayer || myEpoch !== this.tileEpoch || this.backdropSprites.has(key)) return;
       const spr = new Sprite(tex);
       spr.position.set(x, y);
       spr.width = w;
       spr.height = h;
+      spr.zIndex = zIndex;
       this.backdropSprites.set(key, spr);
       this.backdropLayer.addChild(spr);
     } catch (err) {
       this.warnOnce(`tile:${key}`, err);
     } finally {
-      this.loadingTiles.delete(key);
+      if (myEpoch === this.tileEpoch) this.loadingTiles.delete(key);
     }
   }
 

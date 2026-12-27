@@ -52,7 +52,10 @@ export type PropKind =
   | "lego_void_bastion_tower"
   | "lego_void_tree_canopy"
   | "lego_glow_mushroom_grove"
-  | "lego_reed_stealth_thicket";
+  | "lego_reed_stealth_thicket"
+  | "cypress_tall"
+  | "canopy_giant"
+  | "short_shrub_bloom";
 
 export interface PropDef {
   imgKey: string;
@@ -370,17 +373,21 @@ export const PROP_CATALOG: Record<PropKind, PropDef> = {
   lego_fountain_wall_w:      { imgKey: "legoFountainWallW",     w: 390, h: 400, anchorY: 200, solid: true,  colliderR: 88, vaultable: false, shadowRx: 155, shadowRy: 58, glowColor: "rgba(96, 225, 255, 0.24)", glowR: 165 },
   lego_colonnade_arch_nw:    { imgKey: "legoColonnadeArchNw",   w: 620, h: 342, anchorY: 245, solid: false, colliderR: 0,  vaultable: false, shadowRx: 0, shadowRy: 0 },
   lego_terrace_balcony_sw:   { imgKey: "legoTerraceBalconySw",  w: 510, h: 318, anchorY: 168, solid: false, colliderR: 0,  vaultable: false, shadowRx: 0, shadowRy: 0 },
-  lego_balustrade_h:         { imgKey: "legoBalustradeH",       w: 290, h: 84,  anchorY: 44,  solid: true,  colliderR: 32, vaultable: true,  shadowRx: 120, shadowRy: 16 },
-  lego_balustrade_diag:      { imgKey: "legoBalustradeDiag",    w: 240, h: 260, anchorY: 132, solid: true,  colliderR: 48, vaultable: true,  shadowRx: 94,  shadowRy: 32 },
+  lego_balustrade_h:         { imgKey: "legoBalustradeH",       w: 290, h: 84,  anchorY: 44,  solid: true,  colliderR: 32, vaultable: true,  shadowRx: 0,  shadowRy: 0 },
+  lego_balustrade_diag:      { imgKey: "legoBalustradeDiag",    w: 240, h: 260, anchorY: 132, solid: true,  colliderR: 48, vaultable: true,  shadowRx: 0,  shadowRy: 0 },
   lego_hedge_trim_h:         { imgKey: "legoHedgeTrimH",        w: 248, h: 90,  anchorY: 48,  solid: true,  colliderR: 28, vaultable: true,  shadowRx: 108, shadowRy: 18 },
   lego_brazier_gold_pillar:  { imgKey: "legoBrazierGoldPillar", w: 108, h: 146, anchorY: 72,  solid: true,  colliderR: 22, vaultable: true,  shadowRx: 24,  shadowRy: 9,  glowColor: "rgba(255, 198, 72, 0.28)", glowR: 88 },
   lego_void_gatehouse_e:     { imgKey: "legoVoidGatehouseE",    w: 370, h: 410, anchorY: 205, solid: true,  colliderR: 92, vaultable: false, shadowRx: 148, shadowRy: 58, glowColor: "rgba(168, 85, 247, 0.28)", glowR: 175 },
-  lego_void_rampart_diag:    { imgKey: "legoVoidRampartDiag",   w: 256, h: 272, anchorY: 138, solid: true,  colliderR: 54, vaultable: false, shadowRx: 102, shadowRy: 34 },
+  lego_void_rampart_diag:    { imgKey: "legoVoidRampartDiag",   w: 256, h: 272, anchorY: 138, solid: true,  colliderR: 54, vaultable: false, shadowRx: 0,  shadowRy: 0 },
   lego_void_bastion_tower:   { imgKey: "legoVoidBastionTower",  w: 136, h: 206, anchorY: 132, solid: true,  colliderR: 36, vaultable: false, shadowRx: 54,  shadowRy: 22, glowColor: "rgba(168, 85, 247, 0.30)", glowR: 105 },
   lego_void_tree_canopy:     { imgKey: "legoVoidTreeCanopy",    w: 232, h: 224, anchorY: 82,  solid: true,  colliderR: 36, vaultable: false, shadowRx: 78,  shadowRy: 28 },
   // v7.8.0 Luminous Mire · Whispering Fen Props
   lego_glow_mushroom_grove:  { imgKey: "legoGlowMushroomGrove", w: 196, h: 204, anchorY: 74,  solid: true,  colliderR: 34, vaultable: false, shadowRx: 66,  shadowRy: 24, glowColor: "rgba(45, 212, 191, 0.30)", glowR: 138 },
   lego_reed_stealth_thicket: { imgKey: "legoReedStealthThicket", w: 178, h: 152, anchorY: 46, solid: false, colliderR: 0,  stealth: true, stealthR: 72, shadowRx: 64, shadowRy: 22, glowColor: "rgba(52, 211, 153, 0.16)", glowR: 95 },
+  // v7.9.0 Multi-Tier Botanical Grove Kit (tall spires + ancient giants + ground-hugging shrubs)
+  cypress_tall:              { imgKey: "propCypressTall",       w: 112, h: 326, anchorY: 148, solid: true,  colliderR: 20, vaultable: false, shadowRx: 42, shadowRy: 14 },
+  canopy_giant:              { imgKey: "propCanopyGiant",       w: 256, h: 339, anchorY: 148, solid: true,  colliderR: 38, vaultable: false, shadowRx: 88, shadowRy: 28 },
+  short_shrub_bloom:         { imgKey: "propShortShrubBloom",   w: 138, h: 84,  anchorY: 28,  solid: false, colliderR: 0,  vaultable: false, shadowRx: 44, shadowRy: 14 },
 };
 
 /* === DATA-DRIVEN MODULAR MAP BLUEPRINTS (Easy to author new maps via JSON!) === */
@@ -694,28 +701,62 @@ export function pushMapPropsToDrawList(
           ctx.fill();
           ctx.restore();
         }
-        // Contact shadow
-        ctx.save();
-        ctx.fillStyle = "rgba(7, 15, 11, 0.30)";
-        ctx.beginPath();
-        ctx.ellipse(p.x, p.y + 8 * sc, def.shadowRx * sc, def.shadowRy * sc, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
+        // Contact shadow (suppressed when shadowRx/Ry are 0, e.g. diagonal balustrades)
+        if (def.shadowRx > 0 && def.shadowRy > 0) {
+          ctx.save();
+          ctx.fillStyle = "rgba(7, 15, 11, 0.30)";
+          ctx.beginPath();
+          ctx.ellipse(p.x, p.y + 8 * sc, def.shadowRx * sc, def.shadowRy * sc, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
 
         if (img && img.complete && img.naturalWidth > 0) {
           ctx.save();
           ctx.translate(p.x, p.y - def.anchorY * sc);
           if (p.flipX) ctx.scale(-1, 1);
-          // Subtle living sway for trees and bushes
-          if (p.kind === "bush" || p.kind === "lego_reed_stealth_thicket" || p.kind === "tree" || p.kind === "sakura_tree" || p.kind === "sakura_tree_b" || p.kind === "pine_tree" || p.kind === "bamboo_grove" || p.kind === "lego_void_tree_canopy" || p.kind === "banner") {
-            const isReedOrBush = p.kind === "bush" || p.kind === "lego_reed_stealth_thicket";
-            const sway = Math.sin(time * (isReedOrBush ? 2.3 : 1.5) + i * 1.3) * (isReedOrBush ? 0.022 : 0.012);
+          // Subtle living sway for trees, spires, and low flowering shrubs
+          if (p.kind === "bush" || p.kind === "short_shrub_bloom" || p.kind === "lego_reed_stealth_thicket" || p.kind === "tree" || p.kind === "sakura_tree" || p.kind === "sakura_tree_b" || p.kind === "pine_tree" || p.kind === "bamboo_grove" || p.kind === "lego_void_tree_canopy" || p.kind === "cypress_tall" || p.kind === "canopy_giant" || p.kind === "banner") {
+            const isSmall = p.kind === "bush" || p.kind === "short_shrub_bloom" || p.kind === "lego_reed_stealth_thicket";
+            const isTall = p.kind === "cypress_tall" || p.kind === "canopy_giant";
+            const amp = isSmall ? 0.018 : isTall ? 0.010 : 0.012;
+            const freq = isSmall ? 2.2 : isTall ? 1.3 : 1.5;
+            const sway = Math.sin(time * freq + i * 1.3) * amp;
             ctx.rotate(sway);
           }
           ctx.drawImage(img, -w / 2, -h / 2, w, h);
           ctx.restore();
         }
       },
+    });
+  }
+}
+
+export interface GroveMemberSpec {
+  dx: number;
+  dy: number;
+  kind: PropKind;
+  scale?: number;
+  flipX?: boolean;
+}
+
+/** Compose an asymmetric multi-tier botanical grove (tall anchor + mid canopy + ground-hugging shrubs). */
+export function pushBotanicalGrove(
+  props: PlacedProp[],
+  pid: (prefix: string) => string,
+  cx: number,
+  cy: number,
+  members: GroveMemberSpec[]
+): void {
+  for (let i = 0; i < members.length; i++) {
+    const m = members[i];
+    props.push({
+      id: pid("grove"),
+      kind: m.kind,
+      x: Math.round(cx + m.dx),
+      y: Math.round(cy + m.dy),
+      scale: m.scale ?? 1,
+      flipX: Boolean(m.flipX),
     });
   }
 }

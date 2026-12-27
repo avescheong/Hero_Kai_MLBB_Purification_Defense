@@ -30,7 +30,7 @@ window.KaiMLBB.ENGINE = (function () {
   const SQUAD = window.KaiMLBB.SQUAD!;
 
   let selectedMapId = "royal_causeway_modular";
-  let WORLD: WorldDef = (MAPS && MAPS.royal_causeway) || window.KaiMLBB.DATA!.WORLD;
+  let WORLD: WorldDef = (MAPS && (MAPS.royal_causeway_modular || MAPS.royal_causeway)) || window.KaiMLBB.DATA!.WORLD;
   let userSetZoom = false;
   function getDefaultViewportZoom() {
     const worldDef = WORLD.defaultZoom || 1.0;

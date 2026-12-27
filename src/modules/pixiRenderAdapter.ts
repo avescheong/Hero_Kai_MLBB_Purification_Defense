@@ -115,6 +115,23 @@ export function syncPixiBackdropTiles(
   return false;
 }
 
+export function syncPixiOverlayTile(
+  key: string,
+  img: HTMLImageElement | undefined,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  cam: CameraBounds
+): boolean {
+  if (!img || !img.complete || img.naturalWidth <= 0) return false;
+  const bridge = getBridge();
+  if (!bridge || !bridge.isActive()) return false;
+  const ok = bridge.setImageTile(key, img, x, y, w, h, 1);
+  if (ok) bridge.cullBackdropTiles(cam, 128);
+  return ok;
+}
+
 export function tryDrawGpuSprite(
   img: HTMLImageElement | null | undefined,
   col: number,

@@ -15,7 +15,7 @@ window.KaiMLBB.TERRAIN = (function () {
       bridgeDecks: [{ x1: 2040, y1: 720, x2: 2700, y2: 978 }],
       roads: [{ x1: 880, y1: 755, x2: 2045, y2: 970 }],
       fountainPlaza: { x1: 260, y1: 560, x2: 920, y2: 1120 },
-      fountainWall: { y1: 560, y2: 1120, minX: 245 },
+      fountainWall: { y1: 560, y2: 1120, minX: 350 },
       voidBastion: { x1: 2710, y1: 430, x2: 3780, y2: 1230 },
       woodlandZone: { x1: 860, y1: 1020, x2: 2080, y2: 1560 },
       waterPolys: [
@@ -60,7 +60,7 @@ window.KaiMLBB.TERRAIN = (function () {
         { x1: 920, y1: 2030, x2: 4200, y2: 2210 }
       ],
       fountainPlaza: { x1: 180, y1: 1020, x2: 980, y2: 1860 },
-      fountainWall: { y1: 1020, y2: 1860, minX: 205 },
+      fountainWall: { y1: 1020, y2: 1860, minX: 385 },
       voidBastion: { x1: 4050, y1: 600, x2: 5040, y2: 2280 },
       woodlandZone: { x1: 1080, y1: 960, x2: 2260, y2: 1920 },
       waterPolys: [
@@ -126,7 +126,7 @@ window.KaiMLBB.TERRAIN = (function () {
         { x1: 860, y1: 1470, x2: 3340, y2: 1610 }
       ],
       fountainPlaza: { x1: 180, y1: 720, x2: 880, y2: 1380 },
-      fountainWall: { y1: 720, y2: 1380, minX: 200 },
+      fountainWall: { y1: 720, y2: 1380, minX: 340 },
       voidBastion: { x1: 3360, y1: 520, x2: 4140, y2: 1580 },
       woodlandZone: { x1: 940, y1: 660, x2: 1900, y2: 1440 },
       waterPolys: [
