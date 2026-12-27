@@ -7,7 +7,7 @@ export interface LocalizedText {
 }
 
 export interface InventorySlot {
-  kind: "relic" | "mythic" | "consumable";
+  kind: "relic" | "mythic" | "consumable" | "boss_relic";
   id: string;
   qty: number;
   cd?: number;

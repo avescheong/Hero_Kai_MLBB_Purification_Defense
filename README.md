@@ -1,4 +1,4 @@
-# Hero Kai: Sanctuary of the Kind Heart (v6.8.1)
+# Hero Kai: Sanctuary of the Kind Heart (v7.3.0)
 
 An MLBB-inspired, non-violent **Kind Heart Purification Defense** MOBA built with **strict TypeScript, Vite 5, and PixiJS v8** — offline-first, zero-CDN, bilingual (`EN / 繁體中文`), and hardened for WCAG AA contrast & mobile landscape ergonomics.
 
@@ -6,9 +6,16 @@ An MLBB-inspired, non-violent **Kind Heart Purification Defense** MOBA built wit
 
 ## Key Features
 - **Full Squad Progression (`1v1` through `2v7` / `4v7`)**: From classic `1v1` duels and `1v2`/`1v3` rotations up to **`2v7` / `4v7` Seven Kings** squad battles.
-- **2 Maps**:
+- **3 Maps**:
   - **Royal Causeway** — classic 1-lane Lotus Bridge showdown.
   - **Sanctuary Valley** — 2-lane `5120×2880` painted 4-tile valley (`MAP_VALLEY_TL/TR/BL/BR_2560x1440.webp`) with `CUSTOM_33` valley props, `CUSTOM_34` extra monster summons, per-lane tower locks, and tactical camera zoom (`X`).
+  - **Sakura Lotus Shrine (AI Advantage Trial)** — 3-lane `3840×2160` painted shrine (`MAP_SAKURA_SHRINE_2560x1440.webp`) with `aiAdvantage` modifiers (`1.18×` HP, `1.15×` ATK, `1.12×` SPD, `1.20×` XP, `0.85×` wave cadence, `0.70×` enemy ward cooldown, up to 3 enemy wards, `0.88×` player vision), 4 ally towers vs 5 enemy towers, 6 jungle camps, and 4 secret shrines/caches.
+- **Fog of War, Sanctuary Spy Wards & Companion Sweep Stance**: Allied vision circles drive world and minimap fog of war (`src/modules/fogAndWards.ts`). Purchase **Sanctuary Spy Wards** (`75✨`, max stack 3, 5m lifespan, 90s stealth/invulnerability window, `440px` vision, max 5 active; `CUSTOM_08d_Spy_Ward.webp`) while rival AI counter-wards near the Warden pit. Toggle companions to **`👁 Sweep`** (`#btn-stance-sweep`) to hunt exposed enemy wards.
+- **Ancient Obsidian Warden Boss & Relic Altar**: Neutral pit boss (`src/modules/neutralBoss.ts`, `CUSTOM_08a–c`) guarded by Obsidian Lackeys (damage reduction while lackeys live) drops a 10s contestable **Relic Altar** granting **Heart of Sanctuary** (`+55 Power, +450 HP, +15% Spd, +15% Lifesteal`, limit 1/hero), tracked on the minimap with a boss icon and radial claim ring.
+- **Tier-2 Post-Tower Siege Minions**: Mixed melee/ranged T2 waves (`CUSTOM_09a–d`) unlock after a tower falls — Ally **Ironbark Vanguard** + **Sunpetal Marksman** and Enemy **Void Carapace Juggernaut** + **Void Spore-Bolt Artillery**.
+- **Data-Driven Solid Map Props & Per-Map Lazy Texture Loader**: 16 collidable, depth-sorted prop sprites (`PROP_*.webp`, `src/modules/mapProps.ts`) with prop-bush stealth and AI steering (`steerAroundProps`, `resolvePropAndTowerColliders`). `src/modules/mapLoader.ts` loads only the active map's heavy backdrop tiles and releases inactive textures on map switch to bound mobile VRAM.
+- **Companion Shop Upgrades, Jing Si Toasts & Martial VFX**: Upgrade companion partners from the Atelier Shop (`#btn-upgrade-partner`, `140✨`), browse **Jing Si Aphorisms** from the Pause menu (`#btn-pause-lore`), toggle toast notifications (`#btn-aphorism-mute-start`, `#btn-aphorism-mute`), and enjoy grounded melee martial thrust & crescent wave VFX plus updated `CUSTOM_07_Botanical_Skill_Icons_4x4.webp` skill icons.
+- **Mobile Anti-Zoom Guard & Atelier FAB Clearance**: Global iOS Safari pinch/double-tap anti-zoom guard (`viewport` meta + `src/modules/inputControls.ts`) keeps dialogs scrollable while `#enter-atelier-fab` docks cleanly above the bottom hero bar on mobile.
 - **4-Ally Sanctuary Squad**: **Hero Kai**, **Sage Lin** (Lotus-Bamboo Guardian), **Ironwood Tank**, and **Sunpetal Archer**, with live tactical stances (`Z` Guard · `C` Push · `V` Hunt).
 - **7 Bug King Bosses**: **Void** (bare obsidian carapace & dark obsidian eyes — strict canon), **Frost Mantis**, **Clockwork Brass Emperor**, **Solar Ember Sovereign**, **Abyssal Phantom Lord**, **Venom Stag King**, and **Storm Tempest King**.
 - **Slot-1 Chooseable Status Skill**: Pick **Frost Lotus Slow**, **Nightshade Poison**, or **Thorn Petal Bleed** (`0 MP · 12s CD`, `265px` pulse around Kai, persisted in `localStorage`) before entering battle. **Channel Lotus Recall** stays inside the Atelier Shop.
@@ -32,7 +39,7 @@ An MLBB-inspired, non-violent **Kind Heart Purification Defense** MOBA built wit
 | Status Skill / Regen / Spell | `1` (Slow/Poison/Bleed) / `2` / `3` | Utility buttons |
 | Overdrive (`Bloom`) | `Q` | Bloom pill |
 | Tactical Camera Zoom | `X` | Zoom chip |
-| Partner Stance | `Z` Guard / `C` Push / `V` Hunt | Partner HUD buttons |
+| Partner Stance | `Z` Guard / `C` Push / `V` Hunt | Partner HUD buttons (`👁 Sweep` to hunt wards) |
 | Botanical Atelier Shop | `B` (at Base) | Atelier button |
 | WC3 6-Slot Inventory | `F1–F6` (rebind inline or via `⌨`) | Tap to use · Drag to swap |
 | Fullscreen / Immersive HUD | `⛶` button (Topbar / Menu) | Tap `⛶` |
@@ -53,10 +60,10 @@ npm run dev
 - `index.html` & `src/main.ts` — App shell, web-app fullscreen tags, anti-hang runtime wiring, lazy PixiJS bridge, and sequential boot.
 - `src/css/theme.css` — Sunlit Botanical palette, responsive 3-viewport layout (including ultra-low horizontal mobile landscape HUD), WCAG AA contrast, and drag-and-drop / keybind / slider styles.
 - `src/engine/` (5 modules) — `loop.ts`, `eventQueue.ts`, `spatialGrid.ts`, `pool.ts`, `hudBridge.ts`.
-- `src/modules/` (12 modules) — `atelierShop.ts`, `combatActions.ts`, `engineTypes.ts`, `hudHelpers.ts`, `hudSync.ts`, `inputControls.ts`, `keybinds.ts`, `overlayRenderer.ts`, `pixiRenderAdapter.ts`, `rivalAi.ts`, `simTick.ts`, `statusSystem.ts`.
+- `src/modules/` (16 modules) — `atelierShop.ts`, `combatActions.ts`, `engineTypes.ts`, `fogAndWards.ts`, `hudHelpers.ts`, `hudSync.ts`, `inputControls.ts`, `keybinds.ts`, `mapLoader.ts`, `mapProps.ts`, `neutralBoss.ts`, `overlayRenderer.ts`, `pixiRenderAdapter.ts`, `rivalAi.ts`, `simTick.ts`, `statusSystem.ts`.
 - `src/render/rendererPixi.ts` — PixiJS v8 sprite-sheet slicing, frustum culling, and scene bridge.
 - `src/legacy/` (7 modules) — `data.ts`, `audio.ts`, `terrain.ts`, `banners.ts`, `combat.ts`, `squad.ts`, `engine.ts`.
 - `src/types/game.ts` — Shared TypeScript types and global `window.KaiMLBB` declarations.
-- `public/assets/` — `45` WebP assets (`public/assets/webp/`) and `2` Studio MP3 BGM tracks (`public/assets/audio/`).
+- `public/assets/` — `72` WebP assets (`public/assets/webp/`) and `2` Studio MP3 BGM tracks (`public/assets/audio/`).
 - `scripts/verify_dist.mjs` — Validates `dist/` asset counts, relative `./` paths, and zero external CDN links.
 - `netlify.toml` & `.github/workflows/deploy-pages.yml` — Automated Vite builds; GitHub Actions deploys `dist/` to GitHub Pages on pushes to `main`.

@@ -1,3 +1,4 @@
+import { deploySpyWard } from "./fogAndWards";
 import type { DifficultyDef, GameState, LangCode, RivalHero, WorldDef } from "./engineTypes";
 import { clamp } from "./hudHelpers";
 
@@ -189,7 +190,13 @@ export function createRivalAi(deps: RivalAiDeps) {
     let tx = deps.getWorld().HEART.x + 260, ty = deps.getWorld().LANE_Y + rv.laneOffsetY;
     let targetUnit = null;
     if (rv.engageSlot === "lane") {
-      const nearAlly = deps.getState()!.allies.slice().sort((a, b) => Math.hypot(a.x - rv.x, a.y - rv.y) - Math.hypot(b.x - rv.x, b.y - rv.y))[0];
+      let nearAlly: any = null, bestAllySq = Infinity;
+      const alliesL = deps.getState()!.allies;
+      for (let ai = 0; ai < alliesL.length; ai++) {
+        const al = alliesL[ai];
+        const dSq = (al.x - rv.x) * (al.x - rv.x) + (al.y - rv.y) * (al.y - rv.y);
+        if (dSq < bestAllySq) { bestAllySq = dSq; nearAlly = al; }
+      }
       if (nearAlly) {
         tx = nearAlly.x + 90; ty = nearAlly.y + rv.laneOffsetY * 0.4; targetUnit = nearAlly;
       } else {
@@ -205,13 +212,29 @@ export function createRivalAi(deps: RivalAiDeps) {
       ty = clamp(k.y + rv.laneOffsetY * 0.8, 250, deps.getWorld().H - 210);
       targetUnit = k;
     } else {
-      const nearAlly = deps.getState()!.allies.slice().sort((a, b) => Math.hypot(a.x - rv.x, a.y - rv.y) - Math.hypot(b.x - rv.x, b.y - rv.y))[0];
-      if (nearAlly && Math.hypot(nearAlly.x - rv.x, nearAlly.y - rv.y) < 580) {
+      let nearAlly: any = null, bestAllySq = 580 * 580;
+      const alliesR = deps.getState()!.allies;
+      for (let ai = 0; ai < alliesR.length; ai++) {
+        const al = alliesR[ai];
+        const dSq = (al.x - rv.x) * (al.x - rv.x) + (al.y - rv.y) * (al.y - rv.y);
+        if (dSq < bestAllySq) { bestAllySq = dSq; nearAlly = al; }
+      }
+      if (nearAlly) {
         tx = nearAlly.x + 85; ty = nearAlly.y + rv.laneOffsetY * 0.45;
         targetUnit = nearAlly;
       } else if (deps.getState()!.rival && deps.getState()!.rival.respawnTimer <= 0) {
         tx = clamp(deps.getState()!.rival.x + (isArtillery ? 110 : -40), 420, deps.getWorld().W - 260);
         ty = clamp(deps.getState()!.rival.y + rv.laneOffsetY, 250, deps.getWorld().H - 210);
+      }
+    }
+
+    // AI Hero Relic Altar Contest/Claim Priority (if altar active, healthy, and doesn't already hold 1 Special Relic)
+    const nbAi = (deps.getState() as any).neutralBoss;
+    if (nbAi && nbAi.altar && nbAi.altar.active && !rv.hasSpecialRelic && hpPct > 0.45) {
+      const dAlt = Math.hypot(nbAi.altar.x - rv.x, nbAi.altar.y - rv.y);
+      if (dAlt < 1200) {
+        tx = nbAi.altar.x;
+        ty = nbAi.altar.y;
       }
     }
 
@@ -626,6 +649,27 @@ export function createRivalAi(deps: RivalAiDeps) {
       }
     }
 
+    // v7.1.0 AI Rival Counter-Warding: periodically deploy Enemy Void Eye Wards near Obsidian Warden pit
+    const stW = deps.getState()!;
+    if (stW.time >= 25 && rv.respawnTimer <= 0) {
+      if (typeof (stW as any)._enemyWardCd !== "number") (stW as any)._enemyWardCd = 8;
+      (stW as any)._enemyWardCd -= dt;
+      const activeEnemyWards = (stW.wards || []).filter((w: any) => w.team === "enemy");
+      const _advW = (deps.getWorld() as any).aiAdvantage;
+      const _maxEW = (_advW && _advW.enabled && _advW.maxEnemyWards) ? _advW.maxEnemyWards : 2;
+      if ((stW as any)._enemyWardCd <= 0 && activeEnemyWards.length < _maxEW) {
+        const pit = (stW.neutralBoss && stW.neutralBoss.pitX)
+          ? { x: stW.neutralBoss.pitX, y: stW.neutralBoss.pitY }
+          : deps.getWorld().COLOSSUS_PIT;
+        const offAng = activeEnemyWards.length === 0 ? -0.65 : 2.35;
+        const wx = pit.x + Math.cos(offAng) * 145;
+        const wy = pit.y + Math.sin(offAng) * 115;
+        deploySpyWard(stW, "enemy", wx, wy, deps.getWorld());
+        (stW as any)._enemyWardCd = Math.round(55 * (_advW && _advW.enabled ? (_advW.enemyWardCdMult || 0.70) : 1.0));
+        deps.spawnParticles(wx, wy, "#c084fc", 10);
+      }
+    }
+
     const colossus = deps.getState()!.enemies.find((e) => e.isColossus);
     const kaiNearRiver = colossus && kaiVisible && Math.hypot(k.x - deps.getWorld().COLOSSUS_PIT.x, k.y - deps.getWorld().COLOSSUS_PIT.y) < 330;
     let goalX = deps.getWorld().W * 0.52, goalY = deps.getWorld().LANE_Y, combatTarget = null;
@@ -698,7 +742,7 @@ export function createRivalAi(deps: RivalAiDeps) {
             damageTarget(combatTarget, rv.atk, false, "melee");
           } else if (combatTarget.type === "ally") {
             ref.hp -= rv.atk;
-            if (ref.hp <= 0) { const aIdx = deps.getState()!.allies.indexOf(ref); if (aIdx !== -1) deps.getState()!.allies.splice(aIdx, 1); rv.shards += 15; gainRivalXp(40); }
+            if (ref.hp <= 0) { const aIdx = deps.getState()!.allies.indexOf(ref); if (aIdx !== -1) deps.getState()!.allies.splice(aIdx, 1); rv.shards += 15; if (Math.hypot(rv.x - ref.x, rv.y - ref.y) <= 560) gainRivalXp(40); }
           } else if (combatTarget.type === "tower") {
             const allyOuterAlive = ref.requires ? deps.getState()!.towers.some((t) => t.id === ref.requires && t.hp > 0) : false;
             if (!allyOuterAlive) {

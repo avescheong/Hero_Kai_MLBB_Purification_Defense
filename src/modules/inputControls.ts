@@ -117,7 +117,7 @@ export function createInputControls(deps: InputControlsDeps) {
   function bindControls() {
     ([
       ["icon-attack", 0, 0], ["icon-s1", 1, 0], ["icon-s2", 2, 0], ["icon-ult", 3, 0],
-      ["icon-recall", 0, 2], ["icon-regen", 1, 2]
+      ["icon-recall", 0, 1], ["icon-regen", 1, 1]
     ] as [string, number, number][]).forEach(([id, c, r]) => {
       const el = document.getElementById(id);
       if (el) {
@@ -130,6 +130,8 @@ export function createInputControls(deps: InputControlsDeps) {
     const base = document.getElementById("joy-base")!;
     const knob = document.getElementById("joy-knob")!;
     jz.addEventListener("pointerdown", e => {
+      e.preventDefault();
+      if (joy.active && joy.pointerId !== e.pointerId) return;
       AUDIO.arm(); try { jz.setPointerCapture(e.pointerId); } catch (_) {}
       const loc = clientToLocal(jz, e.clientX, e.clientY);
       joy.active = true; joy.pointerId = e.pointerId;
@@ -140,12 +142,19 @@ export function createInputControls(deps: InputControlsDeps) {
     });
     jz.addEventListener("pointermove", e => {
       if (!joy.active || e.pointerId !== joy.pointerId) return;
+      e.preventDefault();
       const loc = clientToLocal(jz, e.clientX, e.clientY);
       updateJoy(loc.x, loc.y);
     });
     const endJoy = (e: any) => {
       if (!joy.active || e.pointerId !== joy.pointerId) return;
-      joy.active = false; joy.pointerId = null; joy.coyote = 0.12;
+      const isAbort = e.type === "pointercancel" || e.type === "lostpointercapture";
+      joy.active = false; joy.pointerId = null;
+      if (isAbort) {
+        joy.vx = 0; joy.vy = 0; joy.coyote = 0;
+      } else {
+        joy.coyote = 0.12;
+      }
       knob.style.left = `${joy.originX - 25}px`; knob.style.top = `${joy.originY - 25}px`;
     };
     jz.addEventListener("pointerup", endJoy);
@@ -165,6 +174,8 @@ export function createInputControls(deps: InputControlsDeps) {
     ["s1", "s2", "ult"].forEach(slot => {
       const btn = document.getElementById(`btn-${slot}`)!;
       btn.addEventListener("pointerdown", e => {
+        e.preventDefault();
+        if (aim.active && aim.pointerId !== e.pointerId) return;
         AUDIO.arm(); try { btn.setPointerCapture(e.pointerId); } catch (_) {}
         aim.active = true; aim.pointerId = e.pointerId; aim.skill = slot;
         aim.dx = 0; aim.dy = 0; aim.canceled = false;
@@ -172,6 +183,7 @@ export function createInputControls(deps: InputControlsDeps) {
       });
       btn.addEventListener("pointermove", e => {
         if (!aim.active || e.pointerId !== aim.pointerId) return;
+        e.preventDefault();
         const loc = clientToLocal(btn, e.clientX, e.clientY);
         const dx = loc.x - loc.w / 2, dy = loc.y - loc.h / 2;
         const d = Math.hypot(dx, dy) || 1;
@@ -183,7 +195,8 @@ export function createInputControls(deps: InputControlsDeps) {
       });
       const finishAim = (e: any) => {
         if (!aim.active || e.pointerId !== aim.pointerId) return;
-        if (!aim.canceled && aim.skill) castSkill(aim.skill, aim.dx, aim.dy);
+        const isAbort = e.type === "pointercancel" || e.type === "lostpointercapture";
+        if (!isAbort && !aim.canceled && aim.skill) castSkill(aim.skill, aim.dx, aim.dy);
         aim.active = false; aim.pointerId = null; aim.skill = null;
         cz.classList.remove("visible", "armed");
       };
@@ -192,10 +205,33 @@ export function createInputControls(deps: InputControlsDeps) {
       btn.addEventListener("lostpointercapture", finishAim);
     });
 
-    document.getElementById("btn-attack")!.addEventListener("pointerdown", () => { AUDIO.arm(); castBasicAttack(); });
-    document.getElementById("btn-spell")!.addEventListener("pointerdown", () => { AUDIO.arm(); castSkill("spell", 0, 0); });
-    document.getElementById("btn-regen")!.addEventListener("pointerdown", () => { AUDIO.arm(); castSkill("regen", 0, 0); });
-    document.getElementById("btn-recall")!.addEventListener("pointerdown", () => { AUDIO.arm(); castSkill("status_hex", 0, 0); });
+    document.getElementById("btn-attack")!.addEventListener("pointerdown", e => { e.preventDefault(); AUDIO.arm(); castBasicAttack(); });
+    document.getElementById("btn-spell")!.addEventListener("pointerdown", e => { e.preventDefault(); AUDIO.arm(); castSkill("spell", 0, 0); });
+    document.getElementById("btn-regen")!.addEventListener("pointerdown", e => { e.preventDefault(); AUDIO.arm(); castSkill("regen", 0, 0); });
+    document.getElementById("btn-recall")!.addEventListener("pointerdown", e => { e.preventDefault(); AUDIO.arm(); castSkill("status_hex", 0, 0); });
+
+    // v6.9.1 Global Mobile Anti-Zoom Guard (blocks iOS Safari gesture pinch-zoom & rapid double-tap zoom while keeping dialogs scrollable)
+    const gameShellEl = document.getElementById("game-shell");
+    if (gameShellEl && !(gameShellEl as any).__antiZoomBound) {
+      (gameShellEl as any).__antiZoomBound = true;
+      const isInsideOpenDialog = (target: EventTarget | null) => {
+        const el = target as HTMLElement | null;
+        return Boolean(el && el.closest && el.closest("dialog.kai-dialog[open]"));
+      };
+      ["gesturestart", "gesturechange", "gestureend"].forEach(evName => {
+        document.addEventListener(evName, (ev: Event) => { ev.preventDefault(); }, { passive: false });
+      });
+      gameShellEl.addEventListener("dblclick", (ev: Event) => {
+        if (!isInsideOpenDialog(ev.target)) ev.preventDefault();
+      }, { passive: false });
+      let lastTouchEndMs = 0;
+      gameShellEl.addEventListener("touchend", (ev: TouchEvent) => {
+        if (isInsideOpenDialog(ev.target)) return;
+        const now = performance.now();
+        if (now - lastTouchEndMs < 320) ev.preventDefault();
+        lastTouchEndMs = now;
+      }, { passive: false });
+    }
     document.getElementById("btn-overdrive")!.addEventListener("click", () => { AUDIO.arm(); triggerOverdrive(); });
     document.getElementById("btn-fullscreen-quick")?.addEventListener("click", () => deps.toggleFullscreen());
     document.getElementById("btn-fullscreen-pause")?.addEventListener("click", () => deps.toggleFullscreen());

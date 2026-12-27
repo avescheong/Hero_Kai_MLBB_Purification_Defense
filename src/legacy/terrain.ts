@@ -1,3 +1,4 @@
+import { resolvePropAndTowerColliders, steerAroundProps } from "../modules/mapProps";
 type Point2D = [number, number];
 interface Rect2D { x1: number; y1: number; x2: number; y2: number; }
 
@@ -98,6 +99,61 @@ window.KaiMLBB.TERRAIN = (function () {
         { id: "v_vent_2", x: 3820, y: 2120, r: 48, timer: 2.8, phase: "idle", purified: false },
         { id: "v_vent_3", x: 4160, y: 1180, r: 48, timer: 0.4, phase: "idle", purified: false },
         { id: "v_vent_4", x: 4160, y: 1700, r: 48, timer: 2.0, phase: "idle", purified: false }
+      ]
+    },
+    sakura_lotus_shrine: {
+      W: 3840,
+      H: 2160,
+      bridgeDecks: [
+        { x1: 1680, y1: 250, x2: 2160, y2: 455 },
+        { x1: 1460, y1: 960, x2: 2380, y2: 1200 },
+        { x1: 1680, y1: 1705, x2: 2160, y2: 1910 }
+      ],
+      roads: [
+        { x1: 720, y1: 290, x2: 3120, y2: 430 },
+        { x1: 720, y1: 1000, x2: 3120, y2: 1160 },
+        { x1: 720, y1: 1730, x2: 3120, y2: 1870 }
+      ],
+      fountainPlaza: { x1: 160, y1: 720, x2: 820, y2: 1440 },
+      fountainWall: { y1: 720, y2: 1440, minX: 185 },
+      voidBastion: { x1: 2880, y1: 320, x2: 3780, y2: 1840 },
+      woodlandZone: { x1: 860, y1: 480, x2: 1640, y2: 1680 },
+      waterPolys: [
+        [[1710, 0], [2130, 0], [2130, 250], [1710, 250]],
+        [[1710, 455], [2130, 455], [2130, 820], [1710, 820]],
+        [[1710, 1340], [2130, 1340], [2130, 1705], [1710, 1705]],
+        [[1710, 1910], [2130, 1910], [2130, 2160], [1710, 2160]]
+      ],
+      rapidsN: [[1720, 480], [2120, 480], [2120, 780], [1720, 780]],
+      rapidsS: [[1720, 1380], [2120, 1380], [2120, 1680], [1720, 1680]],
+      rapidStreaks: [
+        { bx: 1920, by: 510, dx: 0, dy: 240 },
+        { bx: 1920, by: 1410, dx: 0, dy: 240 }
+      ],
+      obstacles: [
+        { id: "sl_rail_tn", x1: 1700, y1: 245, x2: 2140, y2: 245, r: 16, vaultable: true },
+        { id: "sl_rail_ts", x1: 1700, y1: 460, x2: 2140, y2: 460, r: 16, vaultable: true },
+        { id: "sl_rail_bn", x1: 1700, y1: 1700, x2: 2140, y2: 1700, r: 16, vaultable: true },
+        { id: "sl_rail_bs", x1: 1700, y1: 1915, x2: 2140, y2: 1915, r: 16, vaultable: true }
+      ],
+      dewBuds: [
+        { id: "sl_bud_nw", x: 1440, y: 660, r: 30, ready: false, respawnTimer: 11 },
+        { id: "sl_bud_sw", x: 1440, y: 1500, r: 30, ready: false, respawnTimer: 11 },
+        { id: "sl_bud_ne", x: 2400, y: 660, r: 30, ready: false, respawnTimer: 13 },
+        { id: "sl_bud_se", x: 2400, y: 1500, r: 30, ready: false, respawnTimer: 13 }
+      ],
+      breezePads: [
+        { id: "sl_brz_w1", x: 1060, y: 780, r: 44, cd: 0 },
+        { id: "sl_brz_w2", x: 1060, y: 1380, r: 44, cd: 0 },
+        { id: "sl_brz_e1", x: 2780, y: 780, r: 44, cd: 0 },
+        { id: "sl_brz_e2", x: 2780, y: 1380, r: 44, cd: 0 }
+      ],
+      riverShrine: { x: 1920, y: 840, r: 92, active: false, cooldown: 16, progress: 0, capturer: null },
+      voidVents: [
+        { id: "sl_vent_1", x: 2820, y: 520, r: 48, timer: 1.2, phase: "idle", purified: false },
+        { id: "sl_vent_2", x: 2820, y: 1640, r: 48, timer: 2.4, phase: "idle", purified: false },
+        { id: "sl_vent_3", x: 3080, y: 840, r: 48, timer: 0.6, phase: "idle", purified: false },
+        { id: "sl_vent_4", x: 3080, y: 1320, r: 48, timer: 1.8, phase: "idle", purified: false }
       ]
     }
   };
@@ -226,6 +282,10 @@ window.KaiMLBB.TERRAIN = (function () {
       }
     }
 
+    // v7.2.0 Data-Driven Solid Map Props + Standing Tower Colliders
+    const liveTowers = (window as any).KaiMLBB?.ENGINE?.getState?.()?.towers;
+    resolvePropAndTowerColliders(unit, isDashing, activeMapId, liveTowers);
+
     unit.x = clamp(unit.x, 60, worldW - 60);
     unit.y = clamp(unit.y, 85, worldH - 85);
     const fw = active.fountainWall;
@@ -245,7 +305,7 @@ window.KaiMLBB.TERRAIN = (function () {
         return { x: unit.x < midX ? o.x1 - 65 : o.x2 + 65, y: unit.y };
       }
     }
-    return { x: goalX, y: goalY };
+    return steerAroundProps(unit, goalX, goalY, activeMapId);
   }
 
   function createTerrainState() {

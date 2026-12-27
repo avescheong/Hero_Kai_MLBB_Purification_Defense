@@ -159,11 +159,13 @@ export class PixiSceneBridge {
         width: Math.max(1, width),
         height: Math.max(1, height),
         backgroundAlpha: 0,
-        antialias: true,
+        antialias: false,
+        autoStart: false,
         resolution: targetDpr,
         autoDensity: true,
         preference: "webgl",
       });
+      if (app.ticker) app.ticker.stop();
       this.app = app;
       this.worldLayer = new Container();
       this.backdropLayer = new Container();
@@ -226,6 +228,11 @@ export class PixiSceneBridge {
       this.app.renderer.resolution = dpr;
     }
     this.app.renderer.resize(Math.max(1, width), Math.max(1, height));
+    const pixiCanvas = this.getCanvas();
+    if (pixiCanvas) {
+      pixiCanvas.style.width = "100%";
+      pixiCanvas.style.height = "100%";
+    }
   }
 
   preloadSheet(key: string, url: string, cols = 4, rows = 4, insetPx = 2): void {
@@ -309,7 +316,7 @@ export class PixiSceneBridge {
     if (!this.spriteLayer || !frameTex) return false;
     if (!isInCamera(item.x, item.y, cam, Math.max(160, Math.max(item.w, item.h)))) {
       this.lastCulledCount++;
-      return false;
+      return true;
     }
     let spr = this.spritePool[this.lastSpriteCount];
     if (!spr) {
@@ -374,6 +381,9 @@ export class PixiSceneBridge {
     }
     for (let i = this.lastGlowCount; i < this.glowPool.length; i++) {
       this.glowPool[i].visible = false;
+    }
+    if (this.app && this.active) {
+      this.app.render();
     }
   }
 

@@ -1,5 +1,7 @@
+import { isPointInPropBush } from "./mapProps";
 import type { DifficultyDef, GameState, LangCode, MinionUnit, RivalHero, TowerUnit, WorldDef } from "./engineTypes";
 import type { EnemyTargetHit } from "./atelierShop";
+import { getBossDamageMultiplier, onNeutralBossDefeated } from "./neutralBoss";
 
 export interface CombatActionsDeps {
   getState: () => GameState | null;
@@ -71,40 +73,62 @@ export function createCombatActions(deps: CombatActionsDeps) {
   } = deps;
 
   function getEnemyTargetsInRange(x: number, y: number, range: number): EnemyTargetHit[] {
+    const st = deps.getState()!;
     const list: any[] = [];
-    const eHeroes = (deps.getState()!.enemyHeroes && deps.getState()!.enemyHeroes.length) ? deps.getState()!.enemyHeroes : [deps.getState()!.rival, deps.getState()!.rival2, deps.getState()!.rival3];
+    const rSq = range * range;
+    const eHeroes = (st.enemyHeroes && st.enemyHeroes.length) ? st.enemyHeroes : [st.rival, st.rival2, st.rival3];
     for (let i = 0; i < eHeroes.length; i++) {
       const rv = eHeroes[i];
       if (rv && rv.respawnTimer <= 0) {
-        const d = Math.hypot(rv.x - x, rv.y - y);
-        if (d <= range) list.push({ type: "rival", ref: rv, dist: d });
+        const dx = rv.x - x, dy = rv.y - y, dSq = dx * dx + dy * dy;
+        if (dSq <= rSq) list.push({ type: "rival", ref: rv, dist: Math.sqrt(dSq) });
       }
     }
-    deps.getState()!.enemies.forEach((e: MinionUnit) => {
-      const d = Math.hypot(e.x - x, e.y - y);
-      if (d <= range) list.push({ type: "enemy", ref: e, dist: d });
-    });
-    deps.getState()!.towers.forEach((tw: TowerUnit) => {
+    const enemies = st.enemies;
+    for (let i = 0; i < enemies.length; i++) {
+      const e: MinionUnit = enemies[i];
+      const dx = e.x - x, dy = e.y - y, dSq = dx * dx + dy * dy;
+      if (dSq <= rSq) list.push({ type: "enemy", ref: e, dist: Math.sqrt(dSq) });
+    }
+    const towers = st.towers;
+    for (let i = 0; i < towers.length; i++) {
+      const tw: TowerUnit = towers[i];
       if (tw.team === "enemy" && tw.hp > 0) {
-        const d = Math.hypot(tw.x - x, tw.y - y);
-        if (d <= range) list.push({ type: "tower", ref: tw, dist: d });
+        const dx = tw.x - x, dy = tw.y - y, dSq = dx * dx + dy * dy;
+        if (dSq <= rSq) list.push({ type: "tower", ref: tw, dist: Math.sqrt(dSq) });
       }
-    });
-    deps.getState()!.neutrals.forEach((n) => {
+    }
+    const neutrals = st.neutrals;
+    for (let i = 0; i < neutrals.length; i++) {
+      const n = neutrals[i];
       if (n.respawnTimer <= 0 && n.hp > 0) {
-        const d = Math.hypot(n.x - x, n.y - y);
-        if (d <= range) list.push({ type: "neutral", ref: n, dist: d });
+        const dx = n.x - x, dy = n.y - y, dSq = dx * dx + dy * dy;
+        if (dSq <= rSq) list.push({ type: "neutral", ref: n, dist: Math.sqrt(dSq) });
       }
-    });
-    deps.getState()!.secrets.forEach((sc: { x: number; y: number; hp: number; claimed?: boolean }) => {
+    }
+    const secrets = st.secrets;
+    for (let i = 0; i < secrets.length; i++) {
+      const sc = secrets[i];
       if (!sc.claimed && sc.hp > 0) {
-        const d = Math.hypot(sc.x - x, sc.y - y);
-        if (d <= range) list.push({ type: "secret", ref: sc, dist: d });
+        const dx = sc.x - x, dy = sc.y - y, dSq = dx * dx + dy * dy;
+        if (dSq <= rSq) list.push({ type: "secret", ref: sc, dist: Math.sqrt(dSq) });
       }
-    });
-    if (deps.getState()!.rift.hp > 0) {
-      const d = Math.hypot(deps.getState()!.rift.x - x, deps.getState()!.rift.y - y);
-      if (d <= range) list.push({ type: "rift", ref: deps.getState()!.rift, dist: d });
+    }
+    const nb = (st as any).neutralBoss;
+    if (nb && nb.hp > 0) {
+      const dx = nb.x - x, dy = nb.y - y, dSq = dx * dx + dy * dy;
+      if (dSq <= rSq) list.push({ type: "neutral_boss", ref: nb, dist: Math.sqrt(dSq) });
+      for (let i = 0; i < nb.lackies.length; i++) {
+        const lk = nb.lackies[i];
+        if (lk.hp > 0) {
+          const ldx = lk.x - x, ldy = lk.y - y, ldSq = ldx * ldx + ldy * ldy;
+          if (ldSq <= rSq) list.push({ type: "boss_lackey", ref: lk, dist: Math.sqrt(ldSq) });
+        }
+      }
+    }
+    if (st.rift.hp > 0) {
+      const dx = st.rift.x - x, dy = st.rift.y - y, dSq = dx * dx + dy * dy;
+      if (dSq <= rSq) list.push({ type: "rift", ref: st.rift, dist: Math.sqrt(dSq) });
     }
     return list;
   }
@@ -131,6 +155,7 @@ export function createCombatActions(deps: CombatActionsDeps) {
   }
 
   function isPointInBush(x: number, y: number): boolean {
+    if (isPointInPropBush(x, y, (deps.getWorld() as any).id || "royal_causeway")) return true;
     return (deps.getWorld().BUSHES || []).some((b) => Math.hypot(x - b.x, y - b.y) <= b.r);
   }
   function isKaiHiddenFromRival() {
@@ -157,6 +182,34 @@ export function createCombatActions(deps: CombatActionsDeps) {
     const k = deps.getState()!.kai;
     const ref = tObj.ref;
     if (ref.hp <= 0) return;
+    if ((tObj.type as string) === "neutral_boss") {
+      const nbRef = ref;
+      const bMult = getBossDamageMultiplier(nbRef);
+      const finalDmg = Math.max(1, Math.round(rawAmount * bMult));
+      nbRef.hp -= finalDmg;
+      nbRef.flashTimer = 0.14;
+      if (fromKai) nbRef.aggroTarget = k;
+      addPopup(nbRef.x + (Math.random() - 0.5) * 28, nbRef.y - 46, `-${finalDmg}`, "#d8b4fe");
+      if (nbRef.hp <= 0) {
+        if (fromKai) { k.shards += 180; gainKaiXp(180); addResonance(40); updateShopUI(); }
+        onNeutralBossDefeated(nbRef, { AUDIO, addShockwave, spawnParticles, showAnnouncer, lang: deps.getLang() });
+      }
+      return;
+    }
+    if ((tObj.type as string) === "boss_lackey") {
+      const finalDmg = Math.max(1, Math.round(rawAmount));
+      ref.hp -= finalDmg;
+      ref.flashTimer = 0.14;
+      const nbParent = (deps.getState() as any).neutralBoss;
+      if (nbParent && fromKai) nbParent.aggroTarget = k;
+      addPopup(ref.x, ref.y - 26, `-${finalDmg}`, "#e9d5ff");
+      if (ref.hp <= 0) {
+        ref.hp = 0;
+        if (fromKai) { k.shards += 45; gainKaiXp(45); updateShopUI(); }
+        spawnParticles(ref.x, ref.y, "#c084fc", 12);
+      }
+      return;
+    }
     let mult = fromKai ? ((k.blessingTimer > 0 ? 1.35 : 1.0) * (k.overdriveTimer > 0 ? 1.25 : 1.0)) : 1.0;
     if (fromKai && k.statuses && k.statuses.blind) mult *= 0.65;
     if (ref.statuses && ref.statuses.shred) mult *= 1.18;
@@ -286,7 +339,7 @@ export function createCombatActions(deps: CombatActionsDeps) {
         deps.getState()!.multiKillTimer = 14.0;
         if (deps.getState()!.multiKillCount >= 2) triggerMultiKillFx(deps.getState()!.multiKillCount, ref.x, ref.y);
         k.shards += ((deps.getSelectedMatchMode() === "1v3_gauntlet" || deps.getSelectedMatchMode() === "2v4_squad" || deps.getSelectedMatchMode() === "2v5_legend" || deps.getSelectedMatchMode() === "3v5_vanguard" || deps.getSelectedMatchMode() === "4v5_sanctuary" || deps.getSelectedMatchMode() === "2v7_swarm" || deps.getSelectedMatchMode() === "4v7_omega") ? 132 : 115);
-        gainKaiXp(140);
+        if (fromKai || Math.hypot(k.x - ref.x, k.y - ref.y) <= 560) gainKaiXp(140);
         addResonance(45);
         if (!deps.getCalmMode()) deps.getState()!.hitStop = 0.038;
         if (ref.level >= k.level + 2 || (deps.getState()!.rivalKills >= 2 && deps.getState()!.kaiKills === 1)) {
@@ -325,7 +378,7 @@ export function createCombatActions(deps: CombatActionsDeps) {
         if (fromKai) {
           if (ref.isColossus) {
             k.shards += ref.shards;
-            gainKaiXp(165);
+            if (fromKai || Math.hypot(k.x - ref.x, k.y - ref.y) <= 560) gainKaiXp(165);
             addResonance(50);
           } else {
             const totalCoins = ref.shards + (ref.lastHitBonus || 14);
@@ -418,7 +471,7 @@ export function createCombatActions(deps: CombatActionsDeps) {
           updateShopUI();
         } else {
           deps.getState()!.rival.shards += ref.shards;
-          gainRivalXp(ref.xp);
+          if (deps.getState()!.rival.respawnTimer <= 0 && Math.hypot(deps.getState()!.rival.x - ref.x, deps.getState()!.rival.y - ref.y) <= 560) gainRivalXp(ref.xp);
           deps.getState()!.rival.atk += 18;
         }
         AUDIO.sfx("colossus");
@@ -473,7 +526,7 @@ export function createCombatActions(deps: CombatActionsDeps) {
       deps.getState()!.rivalKills++;
       const killer = atkHero || deps.getState()!.rival;
       if (killer) killer.shards = (killer.shards || 0) + 110;
-      gainRivalXp(220);
+      if (killer && killer.respawnTimer <= 0 && Math.hypot(killer.x - k.x, killer.y - k.y) <= 560) (gainRivalXp as any)(220, killer);
       addPopup(k.x, k.y - 30, `${t("respawning")} (${Math.ceil(k.respawnTimer)}s)`, "#fda4af");
     }
   }
@@ -519,8 +572,10 @@ export function createCombatActions(deps: CombatActionsDeps) {
     const comboStep = k.passiveStacks === 0 ? 3 : k.passiveStacks;
     const empowered = comboStep === 3 || k.overdriveTimer > 0;
     k.attackAnimT = empowered ? 0.28 : 0.22;
+    (k as any).attackAnimMax = k.attackAnimT;
+    (k as any).comboStepAnim = comboStep;
     k.swingAng = ang;
-    if (empowered) k.spinAnimT = 0.30;
+    k.spinAnimT = 0;
     const reach = empowered ? 138 : 112;
     const coneHalf = empowered ? Math.PI * 0.29 : Math.PI * 0.19;
     k.stealthRevealT = 1.25;

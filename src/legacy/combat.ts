@@ -10,37 +10,42 @@ window.KaiMLBB.COMBAT = (function () {
     ctx.translate(sl.x, sl.y);
 
     if (step === 3) {
-      // 360-deg Golden Lotus Finisher + tapered inner arc + spinning petals
-      const rOuter = sl.reach * (0.72 + tProg * 0.28);
-      ctx.globalAlpha = alpha * 0.85;
+      // v7.1.0 Grounded Golden Lotus Martial Thrust & Wide Frontal Crescent Wave (no 360° flip ring)
+      const rOuter = sl.reach * (0.76 + tProg * 0.30);
+      const wideHalf = sl.halfArc * 1.45;
+      ctx.globalAlpha = alpha * 0.92;
       ctx.beginPath();
-      ctx.arc(0, 0, rOuter, 0, Math.PI * 2);
+      ctx.arc(0, 0, rOuter, sl.ang - wideHalf, sl.ang + wideHalf);
       ctx.strokeStyle = "#fde047";
-      ctx.lineWidth = 10 * alpha;
-      ctx.stroke();
-
-      ctx.globalAlpha = alpha * 0.96;
-      ctx.beginPath();
-      ctx.arc(0, 0, rOuter * 0.94, sl.ang - sl.halfArc * 1.15, sl.ang + sl.halfArc * 1.15);
-      ctx.strokeStyle = "#fef9c3";
-      ctx.lineWidth = 16 * alpha;
+      ctx.lineWidth = 14 * alpha;
       ctx.lineCap = "round";
       ctx.stroke();
 
+      ctx.globalAlpha = alpha * 0.98;
       ctx.beginPath();
-      ctx.arc(0, 0, rOuter * 0.88, sl.ang - sl.halfArc * 0.9, sl.ang + sl.halfArc * 0.9);
-      ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = 5 * alpha;
+      ctx.arc(0, 0, rOuter * 0.92, sl.ang - wideHalf * 0.85, sl.ang + wideHalf * 0.85);
+      ctx.strokeStyle = "#fef9c3";
+      ctx.lineWidth = 8 * alpha;
       ctx.stroke();
 
-      // Orbiting petal flecks
-      for (let i = 0; i < 6; i++) {
-        const a = sl.ang + (i * Math.PI * 2) / 6 + tProg * 2.1;
-        const px = Math.cos(a) * (rOuter + 6);
-        const py = Math.sin(a) * (rOuter + 6);
-        ctx.fillStyle = i % 2 === 0 ? "#fde047" : "#fb7185";
+      // Directional Golden Staff Thrust Lance Flare
+      const tx = Math.cos(sl.ang) * (rOuter * 1.08);
+      const ty = Math.sin(sl.ang) * (rOuter * 1.08);
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(sl.ang) * 18, Math.sin(sl.ang) * 18);
+      ctx.lineTo(tx, ty);
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 6 * alpha;
+      ctx.stroke();
+
+      // Forward directional lotus petal flecks along the crescent
+      for (let i = -2; i <= 2; i++) {
+        const a = sl.ang + i * (wideHalf * 0.42);
+        const px = Math.cos(a) * (rOuter + 8);
+        const py = Math.sin(a) * (rOuter + 8);
+        ctx.fillStyle = i % 2 === 0 ? "#fde047" : "#34d399";
         ctx.beginPath();
-        ctx.ellipse(px, py, 6.5 * alpha, 3.2 * alpha, a + 0.6, 0, Math.PI * 2);
+        ctx.ellipse(px, py, 6.5 * alpha, 3.0 * alpha, a, 0, Math.PI * 2);
         ctx.fill();
       }
     } else if (step === 2) {

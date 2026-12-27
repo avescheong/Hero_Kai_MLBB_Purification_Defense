@@ -57,6 +57,9 @@ export async function initAndMountPixi(
   const bridge = getBridge();
   if (!ok || !bridge) return false;
   bridge.mountBehind(targetCanvas);
+  if (targetCanvas) {
+    bridge.resize(targetCanvas.clientWidth || vw, targetCanvas.clientHeight || vh, dpr);
+  }
   for (const key of SPRITE_SHEET_KEYS) {
     const url = assets[key];
     if (url) bridge.preloadSheet(key, url, 4, 4, 2);

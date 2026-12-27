@@ -1,5 +1,7 @@
+import { updateSpyWards } from "./fogAndWards";
 import type { AllyPartner, DifficultyDef, GameState, LangCode, MinionUnit, RivalHero, TowerUnit, WorldDef } from "./engineTypes";
 import { isMovementPressed, type KeybindMap } from "./keybinds";
+import { updateNeutralBoss } from "./neutralBoss";
 
 export interface SimTickDeps {
   getState: () => GameState | null;
@@ -41,7 +43,7 @@ export interface SimTickDeps {
   spawnMinionWave: (empowered?: boolean) => void;
   spawnColossus: () => void;
   gainKaiXp: (amount: number) => void;
-  gainRivalXp: (amount: number) => void;
+  gainRivalXp: (amount: number, targetRival?: any) => void;
   addResonance: (amount: number) => void;
   addPopup: (x: number, y: number, text: string, color?: string) => void;
   addShockwave: (x: number, y: number, r: number, color: string) => void;
@@ -382,7 +384,8 @@ export function createSimTick(deps: SimTickDeps) {
     }
 
     deps.getState()!.waveTimer -= dt;
-    if (deps.getState()!.waveTimer <= 0) { deps.getState()!.waveTimer = 16.5; spawnMinionWave(false); }
+    if (deps.getState()!.waveTimer <= 0) { const _adv = (deps.getWorld() as any).aiAdvantage; deps.getState()!.waveTimer = 16.5 * (_adv && _adv.enabled ? (_adv.waveCadenceMult || 0.85) : 1.0); spawnMinionWave(false); }
+    updateSpyWards(dt, deps.getState()!, { lang: deps.getLang(), spawnParticles, addPopup, showAnnouncer, AUDIO });
     if (!deps.getState()!.enemies.some((e: MinionUnit) => e.isColossus)) {
       deps.getState()!.colossusTimer -= dt;
       if (deps.getState()!.colossusTimer <= 0) spawnColossus();
@@ -405,6 +408,8 @@ export function createSimTick(deps: SimTickDeps) {
     deps.getState()!.towers.forEach((tw: TowerUnit) => {
       if (tw.hp <= 0) { tw.lockTarget = null; tw.heroAggroTarget = null; return; }
       tw.cd = Math.max(0, tw.cd - dt);
+      (tw as any).beamTimer = Math.max(0, ((tw as any).beamTimer || 0) - dt);
+      (tw as any).fireFlashT = Math.max(0, ((tw as any).fireFlashT || 0) - dt);
       if (tw.heroAggroTimer > 0) tw.heroAggroTimer = Math.max(0, tw.heroAggroTimer - dt);
       else tw.heroAggroTarget = null;
       let tgt = null;
@@ -436,14 +441,48 @@ export function createSimTick(deps: SimTickDeps) {
       tw.ramp = isHeroTgt ? Math.min(4, tw.ramp + 1) : 0;
       const baseDmg = isHeroTgt ? (tw.team === "ally" ? 255 : 245) : 115;
       const dmg = Math.round(baseDmg * (1 + tw.ramp * 0.45));
-      tw.cd = 0.88;
-      const ang = Math.atan2(tgt.y - (tw.y - 68), tgt.x - tw.x);
-      if (deps.getState()!.projectiles.length >= 250) { deps.getState()!.projectiles.shift(); if (window.KaiMLBB.ANTI_HANG) window.KaiMLBB.ANTI_HANG.perf.cappedProjectilesTotal++; }
-          deps.getState()!.projectiles.push({
-        x: tw.x, y: tw.y - 68, vx: Math.cos(ang) * 440, vy: Math.sin(ang) * 440,
-        r: 11, dmg, pierce: false, hitIds: new Set(), life: 0.85,
-        color: tw.team === "ally" ? "#fde047" : "#c084fc", team: tw.team, fromKai: false
-      });
+      const stT = deps.getState()!;
+      const anyOuterFallen = stT.towers.some((ot: TowerUnit) => ot.team === tw.team && !ot.requires && ot.hp <= 0);
+      const twLv = (tw as any).tier === 3 || (Boolean(tw.requires) && anyOuterFallen) ? 3 : (tw.requires ? 2 : 1);
+      (tw as any).towerLevel = twLv;
+      (tw as any).fireFlashT = 0.18;
+      tw.cd = twLv === 3 ? 0.78 : (twLv === 2 ? 0.84 : 0.90);
+
+      if (twLv >= 3) {
+        // Level 3 Tower: Sure-Hit Lock-On Laser Beam (instant guaranteed hit inside fire zone!)
+        (tw as any).beamTimer = 0.28;
+        (tw as any).beamX = tgt.x;
+        (tw as any).beamY = tgt.y;
+        const laserDmg = Math.round(dmg * 1.15);
+        if (tgt === k) {
+          applyDamageToKai(laserDmg, false, null);
+        } else if (stT.allyPartners && stT.allyPartners.includes(tgt)) {
+          applyDamageToAllyPartner(tgt, laserDmg);
+        } else if (eHeroes.includes(tgt)) {
+          damageTarget({ type: "rival", ref: tgt }, laserDmg, false, "tower");
+        } else if (tw.team === "ally") {
+          damageTarget({ type: "enemy", ref: tgt }, laserDmg, false, "tower");
+        } else {
+          tgt.hp = Math.max(0, tgt.hp - laserDmg);
+          if (tgt.hp <= 0) {
+            const aIdx = stT.allies.indexOf(tgt);
+            if (aIdx !== -1) stT.allies.splice(aIdx, 1);
+          }
+        }
+        spawnParticles(tgt.x, tgt.y, tw.team === "ally" ? "#38bdf8" : "#f43f5e", 10);
+        addShockwave(tgt.x, tgt.y, 44, tw.team === "ally" ? "#7dd3fc" : "#fb7185");
+      } else {
+        const ang = Math.atan2(tgt.y - (tw.y - 68), tgt.x - tw.x);
+        const shotSpd = twLv === 2 ? 540 : 455;
+        const shotType = twLv === 2 ? "electric" : "fireball";
+        const shotCol = twLv === 2 ? (tw.team === "ally" ? "#38bdf8" : "#e879f9") : (tw.team === "ally" ? "#fb923c" : "#f43f5e");
+        if (stT.projectiles.length >= 250) { stT.projectiles.shift(); if (window.KaiMLBB.ANTI_HANG) window.KaiMLBB.ANTI_HANG.perf.cappedProjectilesTotal++; }
+        stT.projectiles.push({
+          x: tw.x, y: tw.y - 68, vx: Math.cos(ang) * shotSpd, vy: Math.sin(ang) * shotSpd,
+          r: twLv === 2 ? 11 : 13, dmg, pierce: false, hitIds: new Set(), life: 0.90,
+          color: shotCol, team: tw.team, fromKai: false, towerShotType: shotType, towerLevel: twLv
+        });
+      }
     });
 
     // Base Defense Turrets (Heart Sanctuary & Enemy Obsidian Rift — range 390px, overcharged while any tower stands!)
@@ -535,10 +574,50 @@ export function createSimTick(deps: SimTickDeps) {
       const a = deps.getState()!.allies[i];
       if (a.hp <= 0) { deps.getState()!.allies.splice(i, 1); continue; }
       a.animT += dt; a.atkCd = Math.max(0, a.atkCd - dt);
-      const tgt = getEnemyTargetsInRange(a.x, a.y, 175)[0];
+      let tgt: any = null;
+      const stA = deps.getState()!;
+      const aSearchR = (a as any).isRanged ? 265 : 175;
+      const rSqA = aSearchR * aSearchR;
+      const eH = (stA.enemyHeroes && stA.enemyHeroes.length) ? stA.enemyHeroes : [stA.rival, stA.rival2, stA.rival3];
+      for (let j = 0; j < eH.length && !tgt; j++) {
+        const rv = eH[j];
+        if (rv && rv.respawnTimer <= 0) {
+          const dx = rv.x - a.x, dy = rv.y - a.y, dSq = dx * dx + dy * dy;
+          if (dSq <= rSqA) tgt = { type: "rival", ref: rv, dist: Math.sqrt(dSq) };
+        }
+      }
+      for (let j = 0; j < stA.enemies.length && !tgt; j++) {
+        const en = stA.enemies[j];
+        const dx = en.x - a.x, dy = en.y - a.y, dSq = dx * dx + dy * dy;
+        if (dSq <= rSqA) tgt = { type: "enemy", ref: en, dist: Math.sqrt(dSq) };
+      }
+      for (let j = 0; j < stA.towers.length && !tgt; j++) {
+        const tw = stA.towers[j];
+        if (tw.team === "enemy" && tw.hp > 0) {
+          const dx = tw.x - a.x, dy = tw.y - a.y, dSq = dx * dx + dy * dy;
+          if (dSq <= rSqA) tgt = { type: "tower", ref: tw, dist: Math.sqrt(dSq) };
+        }
+      }
+      if (!tgt && stA.rift.hp > 0) {
+        const dx = stA.rift.x - a.x, dy = stA.rift.y - a.y, dSq = dx * dx + dy * dy;
+        if (dSq <= rSqA) tgt = { type: "rift", ref: stA.rift, dist: Math.sqrt(dSq) };
+      }
       const spd = a.spd * (k.overdriveTimer > 0 ? 1.25 : 1.0);
-      if (tgt && tgt.dist < 56) {
-        if (a.atkCd <= 0) { a.atkCd = 1.0; damageTarget(tgt, a.atk, false); }
+      const aAtkRange = (a as any).isRanged ? ((a as any).atkRange || 235) : 56;
+      if (tgt && tgt.dist < aAtkRange) {
+        if (a.atkCd <= 0) {
+          a.atkCd = (a as any).isRanged ? 1.15 : 1.0;
+          if ((a as any).isRanged) {
+            const dx = tgt.ref.x - a.x, dy = tgt.ref.y - a.y, d = Math.hypot(dx, dy) || 1;
+            stA.projectiles.push({
+              x: a.x, y: a.y - 8, vx: (dx / d) * 520, vy: (dy / d) * 520,
+              r: 6, dmg: a.atk, color: "#fde047", life: 0.65, fromAlly: true, fromMinion: true
+            });
+            damageTarget(tgt, a.atk, false);
+          } else {
+            damageTarget(tgt, a.atk, false);
+          }
+        }
       } else if (tgt) {
         const dx = tgt.ref.x - a.x, dy = tgt.ref.y - a.y, d = Math.hypot(dx, dy) || 1;
         a.x += (dx / d) * spd * dt; a.y += (dy / d) * spd * dt;
@@ -577,23 +656,33 @@ export function createSimTick(deps: SimTickDeps) {
         continue;
       }
 
+      const eRanged = Boolean((e as any).isRanged);
+      const eSearchR = eRanged ? 250 : 120;
+      const eAtkRange = eRanged ? ((e as any).atkRange || 235) : 62;
       let target = null, kind = null;
-      const nearAlly = deps.getState()!.allies.find((a) => a.hp > 0 && Math.hypot(a.x - e.x, a.y - e.y) < 120);
+      const nearAlly = deps.getState()!.allies.find((a) => a.hp > 0 && Math.hypot(a.x - e.x, a.y - e.y) < eSearchR);
       if (nearAlly) { target = nearAlly; kind = "ally"; }
       if (!target && deps.getState()!.allyPartners) {
-        const nearPartner = deps.getState()!.allyPartners.find((ap) => ap && ap.respawnTimer <= 0 && ap.hp > 0 && Math.hypot(ap.x - e.x, ap.y - e.y) < 115);
+        const nearPartner = deps.getState()!.allyPartners.find((ap) => ap && ap.respawnTimer <= 0 && ap.hp > 0 && Math.hypot(ap.x - e.x, ap.y - e.y) < eSearchR);
         if (nearPartner) { target = nearPartner; kind = "partner"; }
       }
       if (!target) {
-        const tw = deps.getState()!.towers.find((t2) => t2.team === "ally" && t2.hp > 0 && Math.hypot(t2.x - e.x, t2.y - e.y) < 62);
+        const tw = deps.getState()!.towers.find((t2) => t2.team === "ally" && t2.hp > 0 && Math.hypot(t2.x - e.x, t2.y - e.y) < Math.max(62, eAtkRange));
         if (tw) { target = tw; kind = "tower"; }
       }
-      if (!target && Math.hypot(deps.getState()!.heart.x - e.x, deps.getState()!.heart.y - e.y) < 82) { target = deps.getState()!.heart; kind = "heart"; }
-      if (!target && k.respawnTimer <= 0 && Math.hypot(k.x - e.x, k.y - e.y) < 58) { target = k; kind = "kai"; }
+      if (!target && Math.hypot(deps.getState()!.heart.x - e.x, deps.getState()!.heart.y - e.y) < Math.max(82, eAtkRange)) { target = deps.getState()!.heart; kind = "heart"; }
+      if (!target && k.respawnTimer <= 0 && Math.hypot(k.x - e.x, k.y - e.y) < (eRanged ? eAtkRange : 58)) { target = k; kind = "kai"; }
 
-      if (target && Math.hypot(target.x - e.x, target.y - e.y) < 62) {
+      if (target && Math.hypot(target.x - e.x, target.y - e.y) < eAtkRange) {
         if (e.atkCd <= 0) {
-          e.atkCd = 1.05;
+          e.atkCd = eRanged ? 1.2 : 1.05;
+          if (eRanged) {
+            const dx = target.x - e.x, dy = target.y - e.y, d = Math.hypot(dx, dy) || 1;
+            deps.getState()!.projectiles.push({
+              x: e.x, y: e.y - 8, vx: (dx / d) * 480, vy: (dy / d) * 480,
+              r: 6, dmg: 0, color: "#c084fc", life: 0.65, fromRival: true, cosmetic: true
+            });
+          }
           if (kind === "kai") applyDamageToKai(e.atk);
           else if (kind === "partner") applyDamageToAllyPartner(target, e.atk);
           else if (kind === "ally") {
@@ -601,7 +690,8 @@ export function createSimTick(deps: SimTickDeps) {
             if (target.hp <= 0) {
               const aIdx = deps.getState()!.allies.indexOf(target);
               if (aIdx !== -1) deps.getState()!.allies.splice(aIdx, 1);
-              if (deps.getState()!.rival.respawnTimer <= 0 && Math.hypot(deps.getState()!.rival.x - target.x, deps.getState()!.rival.y - target.y) < 520) gainRivalXp(38);
+              const eHXp = (deps.getState()!.enemyHeroes && deps.getState()!.enemyHeroes.length) ? deps.getState()!.enemyHeroes : [deps.getState()!.rival];
+              eHXp.forEach((rvx: any) => { if (rvx && rvx.respawnTimer <= 0 && Math.hypot(rvx.x - target.x, rvx.y - target.y) <= 560) gainRivalXp(38, rvx); });
             }
           }
           else if (kind === "tower") {
@@ -810,7 +900,7 @@ export function createSimTick(deps: SimTickDeps) {
                 if (p.fromRival) {
                   const killOwner = p.fromRivalRef || deps.getState()!.rival;
                   if (killOwner) killOwner.shards = (killOwner.shards || 0) + 15;
-                  if (!p.fromRivalRef || p.fromRivalRef === deps.getState()!.rival) gainRivalXp(38);
+                  if (killOwner && killOwner.respawnTimer <= 0 && Math.hypot(killOwner.x - a.x, killOwner.y - a.y) <= 560) gainRivalXp(38, killOwner);
                 }
               }
               consumed = true; break;
@@ -957,6 +1047,28 @@ export function createSimTick(deps: SimTickDeps) {
       pop.y -= 32 * dt; pop.life -= dt;
       if (pop.life <= 0) deps.getState()!.popups.splice(i, 1);
     }
+
+    updateNeutralBoss(dt, deps.getState()!, {
+      AUDIO,
+      lang: deps.getLang(),
+      addShockwave,
+      spawnParticles,
+      addPopup,
+      showAnnouncer,
+      applyDamageToKai,
+      renderEquippedStrip,
+      updateShopUI,
+    });
+
+    // Hard-cap previously unbounded VFX arrays to prevent massive-fight GC/render stalls
+    const stCap = deps.getState()!;
+    if (stCap.afterimages.length > 40) stCap.afterimages.splice(0, stCap.afterimages.length - 40);
+    if (stCap.slashes.length > 36) stCap.slashes.splice(0, stCap.slashes.length - 36);
+    if (stCap.statusBursts.length > 48) stCap.statusBursts.splice(0, stCap.statusBursts.length - 48);
+    if (stCap.elemBursts.length > 40) stCap.elemBursts.splice(0, stCap.elemBursts.length - 40);
+    if (stCap.voidBursts.length > 40) stCap.voidBursts.splice(0, stCap.voidBursts.length - 40);
+    if (stCap.vfxBursts.length > 48) stCap.vfxBursts.splice(0, stCap.vfxBursts.length - 48);
+    if (stCap.telegraphs.length > 32) stCap.telegraphs.splice(0, stCap.telegraphs.length - 32);
 
     const leadX = (k.vx || 0) * 0.14;
     const leadY = (k.vy || 0) * 0.10;

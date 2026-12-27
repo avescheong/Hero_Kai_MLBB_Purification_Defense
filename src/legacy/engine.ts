@@ -1,3 +1,5 @@
+import { isMapExclusiveKey, loadMapExclusiveAssets, getLazyLoaderStats } from "../modules/mapLoader";
+import { getActiveMapProps } from "../modules/mapProps";
 import { clamp, escapeHtml, iconBgPos } from "../modules/hudHelpers";
 import { createStatusSystem } from "../modules/statusSystem";
 import { createAtelierShop } from "../modules/atelierShop";
@@ -5,6 +7,7 @@ import { createHudSync } from "../modules/hudSync";
 import { createRivalAi } from "../modules/rivalAi";
 import { createCombatActions } from "../modules/combatActions";
 import { createOverlayRenderer } from "../modules/overlayRenderer";
+import { createNeutralBossState } from "../modules/neutralBoss";
 import { createSimTick } from "../modules/simTick";
 import { createInputControls } from "../modules/inputControls";
 import { buildControlsHint, formatKeyCode, loadKeybinds, type KeybindMap } from "../modules/keybinds";
@@ -27,7 +30,12 @@ window.KaiMLBB.ENGINE = (function () {
 
   let selectedMapId = "royal_causeway";
   let WORLD: WorldDef = (MAPS && MAPS.royal_causeway) || window.KaiMLBB.DATA!.WORLD;
-  let baseZoom = WORLD.defaultZoom || 1.0;
+  let userSetZoom = false;
+  function getDefaultViewportZoom() {
+    const worldDef = WORLD.defaultZoom || 1.0;
+    return (typeof window !== "undefined" && Math.min(window.innerWidth, window.innerHeight) <= 460) ? Math.min(worldDef, 0.82) : worldDef;
+  }
+  let baseZoom = getDefaultViewportZoom();
 
   const IMGS: Record<string, HTMLImageElement> = {};
   const MAX_PARTICLES = 150;
@@ -63,7 +71,12 @@ window.KaiMLBB.ENGINE = (function () {
   } catch (_) {}
   const getAiHpPct = () => aiHpPct;
   const getAiHpMult = () => aiHpPct / 100;
+  const getMapAiAdv = () => (WORLD && (WORLD as any).aiAdvantage && (WORLD as any).aiAdvantage.enabled)
+    ? (WORLD as any).aiAdvantage
+    : { enabled: false, hpMult: 1, atkMult: 1, spdMult: 1, xpMult: 1, waveCadenceMult: 1, enemyWardCdMult: 1, maxEnemyWards: 2, playerVisionMult: 1 };
   let calmMode = false;
+  let aphorismMuted = false;
+  try { aphorismMuted = localStorage.getItem("kai_aphorism_muted") === "1"; } catch { /* ignore */ }
   let joyFloating = false;
   let orientationMode = "auto"; // auto | portrait | landscape
   let selectedStatusSkillId = "frost_slow";
@@ -100,9 +113,10 @@ window.KaiMLBB.ENGINE = (function () {
     if (!MAPS || !MAPS[mapId]) return;
     selectedMapId = mapId;
     WORLD = MAPS[mapId];
-    baseZoom = WORLD.defaultZoom || 1.0;
+    if (!userSetZoom) baseZoom = getDefaultViewportZoom();
     if (typeof invalidateMinimapCache === "function") invalidateMinimapCache();
     if (TERRAIN && typeof TERRAIN.setActiveMap === "function") TERRAIN.setActiveMap(mapId);
+    loadMapExclusiveAssets(mapId, IMGS, ASSETS as Record<string, string>);
     ambientMotes.forEach((m, i) => {
       m.x = (i * 131) % WORLD.W;
       m.y = (i * 89) % WORLD.H;
@@ -121,7 +135,8 @@ window.KaiMLBB.ENGINE = (function () {
   }
 
   function toggleCameraZoom() {
-    baseZoom = baseZoom < 0.95 ? 1.0 : 0.85;
+    userSetZoom = true;
+    baseZoom = baseZoom < 0.95 ? 1.0 : 0.82;
     updateZoomButtons();
     if (S && S.kai) addPopup(S.kai.x, S.kai.y - 68, baseZoom < 0.95 ? "0.85×" : "1.0×", "#7dd3fc");
   }
@@ -134,10 +149,12 @@ window.KaiMLBB.ENGINE = (function () {
 
   function loadImages() {
     Object.entries(ASSETS as Record<string, string>).forEach(([k, src]) => {
+      if (isMapExclusiveKey(k)) return; // v7.2.0: Lazily loaded per active map!
       const img = new Image();
       img.src = src;
       IMGS[k] = img;
     });
+    loadMapExclusiveAssets(selectedMapId, IMGS, ASSETS as Record<string, string>);
     registerImageKeys(IMGS);
   }
 
@@ -199,9 +216,10 @@ window.KaiMLBB.ENGINE = (function () {
   function createParallelRival(variantKey: string, diff: any, level = 1, slotId = 99998, hpScale = 1.0, laneSign = 1): any {
     const pk = PARALLEL_KINGS[variantKey] || PARALLEL_KINGS.frost;
     const lvlScale = Math.max(0, level - 1);
-    const baseMaxHp = Math.round((1220 * pk.hpMult + lvlScale * 135) * diff.multHp * hpScale);
+    const mapAdv = getMapAiAdv();
+    const baseMaxHp = Math.round((1220 * pk.hpMult + lvlScale * 135) * diff.multHp * hpScale * mapAdv.hpMult);
     const maxHp = Math.max(100, Math.round(baseMaxHp * getAiHpMult()));
-    const atk = Math.round((44 * pk.atkMult + lvlScale * 8) * diff.multAtk * (hpScale < 1 ? 0.90 : 1.0));
+    const atk = Math.round((44 * pk.atkMult + lvlScale * 8) * diff.multAtk * (hpScale < 1 ? 0.90 : 1.0) * mapAdv.atkMult);
     const offsetY = pk.laneOffsetY * laneSign;
     return {
       id: slotId,
@@ -224,7 +242,7 @@ window.KaiMLBB.ENGINE = (function () {
       relicsOwned: 0, relics: [], shards: 60,
       hp: maxHp, maxHp, baseMaxHp, deaths: 0,
       mp: 240, maxMp: 240, mpRegen: 8.0,
-      atk, speed: pk.speed, cdMult: 1.0,
+      atk, speed: Math.round(pk.speed * mapAdv.spdMult), cdMult: 1.0,
       attackAnimT: 0, castAnimT: 0, ultAnimT: 0, hitAnimT: 0,
       statuses: {}, freezeImmuneTimer: 0, reactionCd: 0, meleeResist: 0, skillResist: 0, lifesteal: 0,
       atkCd: 0, s1Cd: 3.5, s2Cd: 7.5, ultCd: 16.0,
@@ -315,7 +333,8 @@ window.KaiMLBB.ENGINE = (function () {
       ? SQUAD.createAllySquad(selectedMatchMode, WORLD, diff)
       : [];
     const allyPartner = allyPartners[0] || null;
-    const rivalBaseMaxHp = Math.round(1280 * diff.multHp * rivalScale);
+    const mapAdv = getMapAiAdv();
+    const rivalBaseMaxHp = Math.round(1280 * diff.multHp * rivalScale * mapAdv.hpMult);
     const rivalMaxHp = Math.max(100, Math.round(rivalBaseMaxHp * getAiHpMult()));
     const state: any = {
       running: false,
@@ -336,6 +355,7 @@ window.KaiMLBB.ENGINE = (function () {
       secretsClaimed: 0,
       bossPurifications: { void: 0, frost: 0, clockwork: 0, solar: 0, phantom: 0, venom: 0, storm: 0 },
       partnerAssists: 0,
+      partnerUpgradeTier: 0,
       lastVictory: false,
       sunlitFrontX: WORLD.W * 0.48,
       unlockedAphorisms: [],
@@ -404,8 +424,8 @@ window.KaiMLBB.ENGINE = (function () {
         maxHp: rivalMaxHp,
         baseMaxHp: rivalBaseMaxHp,
         mp: 240, maxMp: 240, mpRegen: 7.5,
-        atk: Math.round(46 * diff.multAtk * (rivalScale < 1 ? 0.90 : 1.0)),
-        speed: 196,
+        atk: Math.round(46 * diff.multAtk * (rivalScale < 1 ? 0.90 : 1.0) * mapAdv.atkMult),
+        speed: Math.round(196 * mapAdv.spdMult),
         cdMult: 1.0,
         variantKey: "void",
         engageSlot: "kai",
@@ -448,6 +468,7 @@ window.KaiMLBB.ENGINE = (function () {
         ...sc, r: 34, hp: sc.maxHp, discovered: false, claimed: false,
         flashTimer: 0, animT: 0
       })),
+      neutralBoss: createNeutralBossState(WORLD.RELIC_BOSS_PIT || { x: WORLD.W * 0.5, y: WORLD.H * 0.78 }),
       pickups: [],
       projectiles: [],
       telegraphs: [],
@@ -460,6 +481,9 @@ window.KaiMLBB.ENGINE = (function () {
       shockwaves: [],
       particles: [],
       butterflies: [],
+      wards: [],
+      t2AllyAnnounced: false,
+      t2EnemyAnnounced: false,
       popups: [],
       comicCallouts: [],
       comicEdgeFx: null,
@@ -503,19 +527,49 @@ window.KaiMLBB.ENGINE = (function () {
     announcerTimer = setTimeout(() => el.classList.remove("visible"), 2600);
   }
 
+  function syncAphorismMuteUi() {
+    const txtLbl = lang === "zh"
+      ? (aphorismMuted ? "🔕 靜思語提示：已靜音" : "🔔 靜思語提示：開啟")
+      : (aphorismMuted ? "🔕 Jing Si Toasts: Muted" : "🔔 Jing Si Toasts: On");
+    ["btn-aphorism-mute", "btn-aphorism-mute-start"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.textContent = txtLbl;
+        el.setAttribute("aria-pressed", String(aphorismMuted));
+      }
+    });
+    if (aphorismMuted) {
+      const toast = document.getElementById("aphorism-toast");
+      if (toast) toast.classList.remove("visible");
+    }
+  }
+
+  function toggleAphorismMute() {
+    aphorismMuted = !aphorismMuted;
+    try { localStorage.setItem("kai_aphorism_muted", aphorismMuted ? "1" : "0"); } catch { /* ignore */ }
+    syncAphorismMuteUi();
+    return aphorismMuted;
+  }
+
   function showAphorismToast(aphKey: string) {
     const aph = APHORISMS.find((a: any) => a.key === aphKey);
     if (!aph) return;
     if (S && !S.unlockedAphorisms.includes(aphKey)) S.unlockedAphorisms.push(aphKey);
+    if (aphorismMuted) return;
     const toast = document.getElementById("aphorism-toast");
     if (!toast) return;
+    const compactMobile = Math.min(window.innerWidth, window.innerHeight) <= 500;
     const tagEl = toast.querySelector(".toast-tag");
     const quoteEl = toast.querySelector(".toast-quote");
     if (tagEl) tagEl.textContent = aph.tag[lang];
-    if (quoteEl) quoteEl.textContent = lang === "zh" ? `${aph.zh} — ${aph.en}` : `${aph.en} (${aph.zh})`;
+    if (quoteEl) {
+      quoteEl.textContent = compactMobile
+        ? (lang === "zh" ? aph.zh : aph.en)
+        : (lang === "zh" ? `${aph.zh} — ${aph.en}` : `${aph.en} (${aph.zh})`);
+    }
     toast.classList.add("visible");
     if (toastTimer) if (toastTimer !== null) { clearTimeout(toastTimer); toastTimer = null; }
-    toastTimer = setTimeout(() => toast.classList.remove("visible"), 5000);
+    toastTimer = setTimeout(() => toast.classList.remove("visible"), compactMobile ? 2600 : 5000);
   }
 
   function addPopup(x: number, y: number, text: string, color = "#fde047") {
@@ -771,11 +825,11 @@ window.KaiMLBB.ENGINE = (function () {
     showAnnouncer(`${t("rivalForged")} ${rName}!`);
   }
 
-  function gainRivalXp(amount: number) {
-    const rv = S.rival;
+  function gainRivalXp(amount: number, targetRival?: any) {
+    const rv = targetRival || S.rival;
     if (!rv || rv.level >= 15) return;
     const diff = getDiff();
-    rv.xp += amount * (diff.xpMult || 1.0);
+    rv.xp += amount * (diff.xpMult || 1.0) * getMapAiAdv().xpMult;
     let _rLvlGuard = 0; while (rv.xp >= rv.nextXp && rv.level < 15 && ++_rLvlGuard <= 16) {
       rv.xp -= rv.nextXp;
       rv.level++;
@@ -845,40 +899,87 @@ window.KaiMLBB.ENGINE = (function () {
     const lanes = (WORLD.lanes && WORLD.lanes.length) ? WORLD.lanes : [WORLD.LANE_Y];
     const allyCap = 10 * lanes.length;
     const enemyCap = 11 * lanes.length;
+    const enemyTowerDown = Boolean(S.towers && S.towers.some((tw: any) => tw.team === "enemy" && tw.hp <= 0));
+    const allyTowerDown = Boolean(S.towers && S.towers.some((tw: any) => tw.team === "ally" && tw.hp <= 0));
+    if (enemyTowerDown && !S.t2AllyAnnounced) {
+      S.t2AllyAnnounced = true;
+      showAnnouncer(lang === "zh" ? "敵方首塔已破！進階近戰＋遠程聖殿守衛出擊！" : "1ST TOWER DOWN! TIER-2 MELEE & RANGED GUARDIANS DEPLOYED!");
+    }
+    if (allyTowerDown && !S.t2EnemyAnnounced) {
+      S.t2EnemyAnnounced = true;
+      showAnnouncer(lang === "zh" ? "我方首塔失守！虛空進階近戰＋遠程攻城隊來襲！" : "ALLY TOWER FALLEN! VOID TIER-2 MELEE & RANGED SIEGE INCOMING!");
+    }
     lanes.forEach((laneY: any, laneIdx: any) => {
       if (S.allies.length < allyCap) {
         const aHp = empoweredAllies ? (490 + S.kai.level * 30) : (305 + S.kai.level * 24);
-        const allyCount = 3;
-        for (let i = 0; i < allyCount; i++) {
-          const isSpirit = (i === 1 && (S.waveCount % 2 === 1 || empoweredAllies));
-          S.allies.push({
-            id: S.nextId++,
-            laneY,
-            laneIdx,
-            x: WORLD.HEART.x + 115 - i * 36,
-            y: laneY + (i - 1) * 32,
-            r: empoweredAllies ? 18 : 15,
-            hp: isSpirit ? Math.round(aHp * 1.15) : aHp,
-            maxHp: isSpirit ? Math.round(aHp * 1.15) : aHp,
-            spd: empoweredAllies ? 96 : (isSpirit ? 88 : 80),
-            atk: empoweredAllies ? 32 : (isSpirit ? (22 + Math.floor(S.kai.level * 1.3)) : (19 + Math.floor(S.kai.level * 1.2))),
-            golden: empoweredAllies,
-            summonKind: isSpirit ? "lotus_spirit" : "bot",
-            atkCd: 0, animT: i + laneIdx
+        if (enemyTowerDown) {
+          // v7.0 Tier-2 Post-Tower-Destruction Mixed Melee (Ironbark Vanguard) + Long-Range (Sunpetal Marksman) Wave
+          const t2AllySpecs = [
+            { kind: "ally_t2_melee",  isRanged: false, atkRange: 60,  hpMult: 1.52, spd: 84, atkMult: 1.32, r: 19 },
+            { kind: "ally_t2_melee",  isRanged: false, atkRange: 60,  hpMult: 1.52, spd: 84, atkMult: 1.32, r: 19 },
+            { kind: "ally_t2_ranged", isRanged: true,  atkRange: 235, hpMult: 1.08, spd: 88, atkMult: 1.28, r: 16 },
+            { kind: "ally_t2_ranged", isRanged: true,  atkRange: 235, hpMult: 1.08, spd: 88, atkMult: 1.28, r: 16 },
+          ];
+          t2AllySpecs.forEach((sp, i) => {
+            const hpVal = Math.round(aHp * sp.hpMult);
+            S.allies.push({
+              id: S.nextId++,
+              laneY,
+              laneIdx,
+              x: WORLD.HEART.x + 120 - i * 34,
+              y: laneY + (i - 1.5) * 28,
+              r: sp.r,
+              hp: hpVal,
+              maxHp: hpVal,
+              spd: empoweredAllies ? sp.spd + 10 : sp.spd,
+              atk: Math.round((21 + S.kai.level * 1.35) * sp.atkMult),
+              golden: empoweredAllies,
+              tier: 2,
+              isRanged: sp.isRanged,
+              atkRange: sp.atkRange,
+              summonKind: sp.kind,
+              atkCd: 0, animT: i + laneIdx
+            });
           });
+        } else {
+          const allyCount = 3;
+          for (let i = 0; i < allyCount; i++) {
+            const isSpirit = (i === 1 && (S.waveCount % 2 === 1 || empoweredAllies));
+            S.allies.push({
+              id: S.nextId++,
+              laneY,
+              laneIdx,
+              x: WORLD.HEART.x + 115 - i * 36,
+              y: laneY + (i - 1) * 32,
+              r: empoweredAllies ? 18 : 15,
+              hp: isSpirit ? Math.round(aHp * 1.15) : aHp,
+              maxHp: isSpirit ? Math.round(aHp * 1.15) : aHp,
+              spd: empoweredAllies ? 96 : (isSpirit ? 88 : 80),
+              atk: empoweredAllies ? 32 : (isSpirit ? (22 + Math.floor(S.kai.level * 1.3)) : (19 + Math.floor(S.kai.level * 1.2))),
+              golden: empoweredAllies,
+              summonKind: isSpirit ? "lotus_spirit" : "bot",
+              atkCd: 0, animT: i + laneIdx
+            });
+          }
         }
       }
       if (!empoweredAllies && S.enemies.filter((e: MinionUnit) => !e.isColossus).length < enemyCap) {
         const isEliteWave = (S.waveCount % 2 === 1);
-        const specs = isEliteWave ? [
-          { kind: "void_lancer", hp: 440 + S.rival.level * 38, atk: 23 + Math.floor(S.rival.level * 1.6), baseShards: 16, lastHitBonus: 20 },
-          { kind: "shadow_wisp", hp: 315 + S.rival.level * 28, atk: 21 + Math.floor(S.rival.level * 1.4), baseShards: 14, lastHitBonus: 18 },
-          { kind: "wasp",        hp: 295 + S.rival.level * 26, atk: 18 + Math.floor(S.rival.level * 1.2), baseShards: 10, lastHitBonus: 14 }
+        const specs = allyTowerDown ? [
+          // v7.0 Tier-2 Post-Tower-Destruction Enemy Mixed Melee (Void Carapace Juggernaut) + Long-Range (Void Spore-Bolt Artillery)
+          { kind: "enemy_t2_melee",  isRanged: false, atkRange: 64,  hp: 590 + S.rival.level * 48, atk: 29 + Math.floor(S.rival.level * 1.8), baseShards: 20, lastHitBonus: 24, r: 20 },
+          { kind: "enemy_t2_melee",  isRanged: false, atkRange: 64,  hp: 590 + S.rival.level * 48, atk: 29 + Math.floor(S.rival.level * 1.8), baseShards: 20, lastHitBonus: 24, r: 20 },
+          { kind: "enemy_t2_ranged", isRanged: true,  atkRange: 235, hp: 390 + S.rival.level * 32, atk: 26 + Math.floor(S.rival.level * 1.6), baseShards: 18, lastHitBonus: 22, r: 17 },
+          { kind: "enemy_t2_ranged", isRanged: true,  atkRange: 235, hp: 390 + S.rival.level * 32, atk: 26 + Math.floor(S.rival.level * 1.6), baseShards: 18, lastHitBonus: 22, r: 17 },
+        ] : (isEliteWave ? [
+          { kind: "void_lancer", isRanged: false, atkRange: 62, hp: 440 + S.rival.level * 38, atk: 23 + Math.floor(S.rival.level * 1.6), baseShards: 16, lastHitBonus: 20, r: 17 },
+          { kind: "shadow_wisp", isRanged: false, atkRange: 62, hp: 315 + S.rival.level * 28, atk: 21 + Math.floor(S.rival.level * 1.4), baseShards: 14, lastHitBonus: 18, r: 17 },
+          { kind: "wasp",        isRanged: false, atkRange: 62, hp: 295 + S.rival.level * 26, atk: 18 + Math.floor(S.rival.level * 1.2), baseShards: 10, lastHitBonus: 14, r: 17 }
         ] : [
-          { kind: "beetle",      hp: 380 + S.rival.level * 34, atk: 20 + Math.floor(S.rival.level * 1.4), baseShards: 12, lastHitBonus: 16 },
-          { kind: "shadow_wisp", hp: 305 + S.rival.level * 26, atk: 20 + Math.floor(S.rival.level * 1.3), baseShards: 13, lastHitBonus: 17 },
-          { kind: "mite",        hp: 265 + S.rival.level * 24, atk: 17 + Math.floor(S.rival.level * 1.1), baseShards: 9, lastHitBonus: 12 }
-        ];
+          { kind: "beetle",      isRanged: false, atkRange: 62, hp: 380 + S.rival.level * 34, atk: 20 + Math.floor(S.rival.level * 1.4), baseShards: 12, lastHitBonus: 16, r: 17 },
+          { kind: "shadow_wisp", isRanged: false, atkRange: 62, hp: 305 + S.rival.level * 26, atk: 20 + Math.floor(S.rival.level * 1.3), baseShards: 13, lastHitBonus: 17, r: 17 },
+          { kind: "mite",        isRanged: false, atkRange: 62, hp: 265 + S.rival.level * 24, atk: 17 + Math.floor(S.rival.level * 1.1), baseShards: 9, lastHitBonus: 12, r: 17 }
+        ]);
         specs.forEach((sp, i) => {
           const enemyMaxHp = Math.max(50, Math.round(sp.hp * getAiHpMult()));
           S.enemies.push({
@@ -886,10 +987,13 @@ window.KaiMLBB.ENGINE = (function () {
             laneY,
             laneIdx,
             kind: sp.kind,
-            x: WORLD.RIFT.x - 115 + i * 36,
-            y: laneY + (i - 1) * 34,
-            r: 17, hp: enemyMaxHp, maxHp: enemyMaxHp, baseMaxHp: sp.hp,
-            spd: 78, atk: sp.atk, shards: sp.baseShards, lastHitBonus: sp.lastHitBonus, row: 0,
+            tier: allyTowerDown ? 2 : 1,
+            isRanged: sp.isRanged,
+            atkRange: sp.atkRange,
+            x: WORLD.RIFT.x - 115 + i * 34,
+            y: laneY + (i - 1.5) * 30,
+            r: sp.r, hp: enemyMaxHp, maxHp: enemyMaxHp, baseMaxHp: sp.hp,
+            spd: sp.isRanged ? 82 : 78, atk: sp.atk, shards: sp.baseShards, lastHitBonus: sp.lastHitBonus, row: 0,
             isColossus: false, atkCd: 0, slowTimer: 0, flashTimer: 0, animT: i + laneIdx, statuses: {}
           });
         });
@@ -997,6 +1101,7 @@ window.KaiMLBB.ENGINE = (function () {
   /* === WC3 6-SLOT INVENTORY + BOTANICAL UPGRADE SHOP (extracted to src/modules/atelierShop.ts) === */
   const atelierShop = createAtelierShop({
     getState: () => S,
+    getWorld: () => WORLD,
     getLang: () => lang as "en" | "zh",
     getActiveShopTab: () => activeShopTab,
     getKeybinds: () => keybinds,
@@ -1288,6 +1393,7 @@ window.KaiMLBB.ENGINE = (function () {
     document.getElementById("cancel-cast-zone")!.textContent = t("cancelCast");
     document.getElementById("btn-joy-mode")!.textContent = joyFloating ? t("joyFloat") : t("joyFixed");
     document.getElementById("btn-calm")!.textContent = calmMode ? t("calmOn") : t("calmOff");
+    syncAphorismMuteUi();
     document.getElementById("btn-sfx")!.textContent = AUDIO.isMuted() ? t("soundOff") : t("soundOn");
     const bgmBtn = document.getElementById("btn-bgm");
     if (bgmBtn) { bgmBtn.textContent = AUDIO.isBgmEnabled() ? t("musicOn") : t("musicOff"); bgmBtn.setAttribute("aria-pressed", String(AUDIO.isBgmEnabled())); }
@@ -1409,7 +1515,11 @@ window.KaiMLBB.ENGINE = (function () {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "seg-btn";
-      btn.textContent = mp.label[lang] || mp.label.en;
+      if (mp.aiAdvantage && mp.aiAdvantage.enabled) {
+        btn.innerHTML = `${escapeHtml(mp.label[lang] || mp.label.en)} <span style="display:inline-block;margin-left:5px;padding:1px 6px;border-radius:999px;background:#be123c;border:1px solid #881337;color:#ffffff;font-size:10px;font-weight:800;letter-spacing:0.04em;vertical-align:middle;">${escapeHtml(mp.aiAdvantage.badge[lang] || mp.aiAdvantage.badge.en)}</span>`;
+      } else {
+        btn.textContent = mp.label[lang] || mp.label.en;
+      }
       btn.setAttribute("aria-pressed", String(mp.id === selectedMapId));
       btn.addEventListener("click", () => { selectMap(mp.id); renderMapPicker(); });
       row.appendChild(btn);
@@ -1447,7 +1557,7 @@ window.KaiMLBB.ENGINE = (function () {
       card.type = "button";
       card.className = "spell-card";
       card.setAttribute("aria-pressed", String(sk.id === selectedStatusSkillId));
-      card.innerHTML = `<span class="s-icon" style="background-image:url('${ASSETS.statusVfx}');background-position:${iconBgPos(sk.col, sk.row)}"></span><span><strong>${escapeHtml(sk.name[lang] || sk.name.en)}</strong><span>${escapeHtml(sk.desc[lang] || sk.desc.en)}</span></span>`;
+      card.innerHTML = `<span class="s-icon" style="background-image:url('${ASSETS.skills}');background-position:${iconBgPos(sk.col, sk.row)}"></span><span><strong>${escapeHtml(sk.name[lang] || sk.name.en)}</strong><span>${escapeHtml(sk.desc[lang] || sk.desc.en)}</span></span>`;
       card.addEventListener("click", () => {
         selectedStatusSkillId = sk.id;
         try { localStorage.setItem("kai_mlbb_status_skill", sk.id); } catch (_) {}
@@ -1463,7 +1573,7 @@ window.KaiMLBB.ENGINE = (function () {
     const sk = STATUS_SKILLS.find((s: any) => s.id === selectedStatusSkillId) || STATUS_SKILLS[0];
     const el = document.getElementById("icon-recall");
     if (el) {
-      el.style.backgroundImage = `url('${ASSETS.statusVfx}')`;
+      el.style.backgroundImage = `url('${ASSETS.skills}')`;
       el.style.backgroundPosition = iconBgPos(sk.col, sk.row);
     }
     const btn = document.getElementById("btn-recall");
@@ -1738,8 +1848,7 @@ window.KaiMLBB.ENGINE = (function () {
     if (pBtn) {
       pBtn.textContent = orientationMode === "landscape" ? t("orientLandscape") : (orientationMode === "portrait" ? t("orientPortrait") : t("orientAuto"));
     }
-    if (orientResizeTimer !== null) clearTimeout(orientResizeTimer);
-    orientResizeTimer = setTimeout(() => { orientResizeTimer = null; resize(); }, 40);
+    scheduleRotationResize();
   }
 
   /* === INPUT, TOUCH JOYSTICK & DIALOG CONTROLS (extracted to src/modules/inputControls.ts) === */
@@ -1810,10 +1919,23 @@ window.KaiMLBB.ENGINE = (function () {
     syncHud,
   });
   const { bindControls } = inputControls;
+  let orientResizeTimer2: ReturnType<typeof setTimeout> | null = null;
+  function scheduleRotationResize() {
+    resize();
+    if (Math.min(window.innerWidth, window.innerHeight) <= 620) {
+      try { window.scrollTo(0, 1); } catch (_) {}
+    }
+    if (orientResizeTimer !== null) clearTimeout(orientResizeTimer);
+    if (orientResizeTimer2 !== null) clearTimeout(orientResizeTimer2);
+    orientResizeTimer = setTimeout(() => { orientResizeTimer = null; resize(); }, 120);
+    orientResizeTimer2 = setTimeout(() => { orientResizeTimer2 = null; resize(); }, 320);
+  }
+
   function resize() {
     if (!canvas) return;
     const shell = document.getElementById("game-shell");
     if (shell) shell.classList.toggle("force-landscape", orientationMode === "landscape" && window.innerHeight > window.innerWidth);
+    if (!userSetZoom) baseZoom = getDefaultViewportZoom();
     const isMobileViewport = Math.min(window.innerWidth, window.innerHeight) < 620;
     const dpr = Math.min(window.devicePixelRatio || 1, isMobileViewport ? 1.75 : 2);
     canvas.width = Math.max(1, Math.floor(canvas.clientWidth * dpr));
@@ -1849,13 +1971,26 @@ window.KaiMLBB.ENGINE = (function () {
     S = createInitialState();
     resize();
     void initAndMountPixi(canvas, canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight, ASSETS, Math.min(window.devicePixelRatio || 1, Math.min(window.innerWidth, window.innerHeight) < 620 ? 1.75 : 2));
-    window.addEventListener("resize", resize);
-    document.addEventListener("fullscreenchange", () => { syncFullscreenUi(); setTimeout(resize, 60); });
-    document.addEventListener("webkitfullscreenchange", () => { syncFullscreenUi(); setTimeout(resize, 60); });
+    window.addEventListener("resize", scheduleRotationResize);
+    window.addEventListener("orientationchange", scheduleRotationResize);
+    if (screen.orientation && typeof screen.orientation.addEventListener === "function") {
+      screen.orientation.addEventListener("change", scheduleRotationResize);
+    }
+    if (window.visualViewport && typeof window.visualViewport.addEventListener === "function") {
+      window.visualViewport.addEventListener("resize", scheduleRotationResize);
+    }
+    document.addEventListener("fullscreenchange", () => { syncFullscreenUi(); scheduleRotationResize(); });
+    document.addEventListener("webkitfullscreenchange", () => { syncFullscreenUi(); scheduleRotationResize(); });
     bindControls();
-    [["btn-stance-guard", "guard"], ["btn-stance-push", "push"], ["btn-stance-hunt", "hunt"]].forEach(([id, st]) => {
+    [["btn-stance-guard", "guard"], ["btn-stance-push", "push"], ["btn-stance-hunt", "hunt"], ["btn-stance-sweep", "sweep"]].forEach(([id, st]) => {
       const btn = document.getElementById(id);
       if (btn) btn.addEventListener("click", () => setPartnerStance(st));
+    });
+    const upgPartnerBtn = document.getElementById("btn-upgrade-partner");
+    if (upgPartnerBtn) upgPartnerBtn.addEventListener("click", () => upgradeAllyPartners());
+    ["btn-aphorism-mute", "btn-aphorism-mute-start"].forEach((id) => {
+      const btn = document.getElementById(id);
+      if (btn) btn.addEventListener("click", () => toggleAphorismMute());
     });
     applyLanguage();
     updateStatusSkillIcon();
@@ -1888,9 +2023,13 @@ window.KaiMLBB.ENGINE = (function () {
     if (!S) return;
     const list = S.allyPartners || (S.allyPartner ? [S.allyPartner] : []);
     if (!list.length) return;
-    if (stance === "guard" || stance === "push" || stance === "hunt") {
+    if (stance === "guard" || stance === "push" || stance === "hunt" || stance === "sweep") {
       list.forEach((ap: any) => { if (ap) ap.stance = stance; });
-      if (S.allyPartner) addPopup(S.allyPartner.x, S.allyPartner.y - 68, stance.toUpperCase(), "#5eead4");
+      if (S.allyPartner) {
+        const popLbl = stance === "sweep" ? (lang === "zh" ? "👁 掃蕩敵眼！" : "👁 WARD SWEEP!") : stance.toUpperCase();
+        addPopup(S.allyPartner.x, S.allyPartner.y - 68, popLbl, stance === "sweep" ? "#fde047" : "#5eead4");
+        if (stance === "sweep") addShockwave(S.allyPartner.x, S.allyPartner.y, 95, "#fde047");
+      }
       syncHud();
     }
   }
@@ -1900,7 +2039,41 @@ window.KaiMLBB.ENGINE = (function () {
   }
 
   window.addEventListener("load", init);
-  return { init, startNewMatch, openShopDialog, closeShopDialog, openPauseDialog, openBattleSetupFromPause, resumeFromPause, toggleTerrainDebug, getState, castUltDebug, triggerClashDebug, tryDetonateLotusMark, setPartnerStance, selectMap, toggleCameraZoom, getKeybinds: () => ({ ...keybinds }), getAiHpPct, setAiHpPct };
+  function upgradeAllyPartners() {
+    if (!S || !S.running || S.ended) return false;
+    const list = (S.allyPartners || (S.allyPartner ? [S.allyPartner] : [])).filter(Boolean);
+    if (!list.length) return false;
+    const tier = S.partnerUpgradeTier || 0;
+    if (tier >= 5) {
+      addPopup(S.kai.x, S.kai.y - 54, lang === "zh" ? "夥伴裝備已滿級！" : "Partner Gear MAX!", "#fde047");
+      return false;
+    }
+    const cost = 140 + tier * 40;
+    if (S.kai.shards < cost) {
+      addPopup(S.kai.x, S.kai.y - 54, lang === "zh" ? `需要 ${cost}✨` : `Need ${cost}✨`, "#f87171");
+      return false;
+    }
+    S.kai.shards -= cost;
+    S.partnerUpgradeTier = tier + 1;
+    list.forEach((ap: any) => {
+      ap.upgradeTier = S.partnerUpgradeTier;
+      ap.maxHp += 220;
+      ap.hp = Math.min(ap.maxHp, ap.hp + 220);
+      ap.atk += 18;
+      ap.speed = Math.min(340, (ap.speed || 210) + 10);
+      ap.shield = (ap.shield || 0) + 160;
+      addShockwave(ap.x, ap.y, 110, "#fde047");
+      spawnParticles(ap.x, ap.y, "#6ee7b7", 14);
+      addPopup(ap.x, ap.y - 68, lang === "zh" ? `夥伴聖物 T${S.partnerUpgradeTier} ↑` : `Partner Relic T${S.partnerUpgradeTier} ↑`, "#fde047");
+    });
+    AUDIO.sfx("buy");
+    showAnnouncer(lang === "zh" ? `夥伴已購買聖物升級 (T${S.partnerUpgradeTier})！` : `ALLY COMPANIONS UPGRADED TO TIER ${S.partnerUpgradeTier}!`);
+    updateShopUI();
+    syncHud();
+    return true;
+  }
+
+  return { init, startNewMatch, openShopDialog, closeShopDialog, openPauseDialog, openBattleSetupFromPause, resumeFromPause, toggleTerrainDebug, getState, castUltDebug, triggerClashDebug, tryDetonateLotusMark, setPartnerStance, upgradeAllyPartners, toggleAphorismMute, isAphorismMuted: () => aphorismMuted, selectMap, toggleCameraZoom, getKeybinds: () => ({ ...keybinds }), getAiHpPct, setAiHpPct, getLazyLoaderStats: () => getLazyLoaderStats(selectedMapId, IMGS), getActiveMapProps: () => getActiveMapProps(selectedMapId), getMapAiAdvantage: () => getMapAiAdv() };
 })();
 
 export {};

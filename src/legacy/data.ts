@@ -50,6 +50,30 @@ window.KaiMLBB.DATA = {
     clockworkKing: "assets/webp/CUSTOM_22_Clockwork_Brass_Emperor_4x4.webp",
     solarKing: "assets/webp/CUSTOM_23_Solar_Ember_Sovereign_4x4.webp",
     consumables: "assets/webp/CUSTOM_24_WC3_Consumables_4x4.webp",
+    obsidianWarden: "assets/webp/CUSTOM_08a_Obsidian_Warden.webp",
+    obsidianLackey: "assets/webp/CUSTOM_08b_Obsidian_Lackey.webp",
+    relicAltar: "assets/webp/CUSTOM_08c_Relic_Altar.webp",
+    spyWard: "assets/webp/CUSTOM_08d_Spy_Ward.webp",
+    allyT2Melee: "assets/webp/CUSTOM_09a_Ally_T2_Melee.webp",
+    allyT2Ranged: "assets/webp/CUSTOM_09b_Ally_T2_Ranged.webp",
+    enemyT2Melee: "assets/webp/CUSTOM_09c_Enemy_T2_Melee.webp",
+    enemyT2Ranged: "assets/webp/CUSTOM_09d_Enemy_T2_Ranged.webp",
+    propBridge: "assets/webp/PROP_BRIDGE.webp",
+    propLamp: "assets/webp/PROP_LAMP.webp",
+    propFountain: "assets/webp/PROP_FOUNTAIN.webp",
+    propWall: "assets/webp/PROP_WALL.webp",
+    propTree: "assets/webp/PROP_TREE.webp",
+    propBush: "assets/webp/PROP_BUSH.webp",
+    propBoulder: "assets/webp/PROP_BOULDER.webp",
+    propVoidSpire: "assets/webp/PROP_VOID_SPIRE.webp",
+    propSakuraTree: "assets/webp/PROP_SAKURA_TREE.webp",
+    propGazebo: "assets/webp/PROP_GAZEBO.webp",
+    propStoneArch: "assets/webp/PROP_STONE_ARCH.webp",
+    propLotusPond: "assets/webp/PROP_LOTUS_POND.webp",
+    propBanner: "assets/webp/PROP_BANNER.webp",
+    propRuinPillar: "assets/webp/PROP_RUIN_PILLAR.webp",
+    propVoidBrazier: "assets/webp/PROP_VOID_BRAZIER.webp",
+    propCrystalCluster: "assets/webp/PROP_CRYSTAL_CLUSTER.webp",
     portraitKai: "assets/webp/PORTRAIT_01_Kai_Ult.webp",
     portraitVoid: "assets/webp/PORTRAIT_02_VoidKing_Ult.webp",
     portraitFrost: "assets/webp/PORTRAIT_03_FrostKing_Ult.webp",
@@ -73,7 +97,8 @@ window.KaiMLBB.DATA = {
     portraitVenom: "assets/webp/PORTRAIT_10_VenomKing_Ult.webp",
     portraitStorm: "assets/webp/PORTRAIT_11_StormKing_Ult.webp",
     valleyProps: "assets/webp/CUSTOM_33_Sanctuary_Valley_Props_4x4.webp",
-    extraSummons: "assets/webp/CUSTOM_34_Extra_Monster_Summons_4x4.webp"
+    extraSummons: "assets/webp/CUSTOM_34_Extra_Monster_Summons_4x4.webp",
+    sakuraBackdrop: "assets/webp/MAP_SAKURA_SHRINE_2560x1440.webp"
   },
 
   /* Multi-Map Arena Definitions (Map 1: 1-Lane Causeway 3840x1646, Map 2: 2-Lane Valley 5120x2880 2x2 Tiled!) */
@@ -92,6 +117,7 @@ window.KaiMLBB.DATA = {
       RIFT: { x: 3500, y: 840, r: 76, maxHp: 7200 },
       SHOP_ZONE: { x: 910, y: 445, r: 240 },
       COLOSSUS_PIT: { x: 1920, y: 345, r: 115 },
+      RELIC_BOSS_PIT: { x: 1920, y: 1355, r: 108 },
       ALLIED_TOWERS: [
         { id: "ally_inner", lane: 0, requires: "ally_outer", x: 1220, y: 840, r: 46, maxHp: 5200 },
         { id: "ally_outer", lane: 0, requires: null, x: 1660, y: 840, r: 46, maxHp: 4200 }
@@ -139,6 +165,7 @@ window.KaiMLBB.DATA = {
       RIFT: { x: 4660, y: 1440, r: 80, maxHp: 8400 },
       SHOP_ZONE: { x: 860, y: 1090, r: 250 },
       COLOSSUS_PIT: { x: 2560, y: 1440, r: 135 },
+      RELIC_BOSS_PIT: { x: 2560, y: 2180, r: 116 },
       ALLIED_TOWERS: [
         { id: "ally_n_inner", lane: 0, requires: "ally_n_outer", x: 1520, y: 760, r: 46, maxHp: 5200 },
         { id: "ally_n_outer", lane: 0, requires: null, x: 2120, y: 760, r: 46, maxHp: 4200 },
@@ -176,6 +203,73 @@ window.KaiMLBB.DATA = {
         { id: "v_altar_n", row: 1, x: 2560, y: 240, maxHp: 920, shards: 145, xp: 170, reward: "crown", name: { en: "North Rapids Altar", zh: "北急流秘密祭壇" } },
         { id: "v_vault_s", row: 2, x: 2560, y: 2640, maxHp: 960, shards: 160, xp: 185, reward: "vault", name: { en: "South Falls Vault", zh: "南瀑布秘庫" } },
         { id: "v_chest_e", row: 0, x: 4180, y: 360, maxHp: 880, shards: 175, xp: 200, reward: "power", name: { en: "Obsidian Ridge Chest", zh: "黑曜嶺寶箱" } }
+      ]
+    },
+    sakura_lotus_shrine: {
+      id: "sakura_lotus_shrine",
+      W: 3840,
+      H: 2160,
+      LANE_Y: 1080,
+      lanes: [360, 1080, 1800],
+      defaultZoom: 0.90,
+      tiles: [
+        { key: "sakuraBackdrop", x: 0, y: 0, w: 3840, h: 2160 }
+      ],
+      label: { en: "Sakura Lotus Shrine · AI Adv.", zh: "櫻蓮古社 · AI 優勢試煉" },
+      minimapLabel: { en: "SAKURA LOTUS SHRINE · AI ADVANTAGE", zh: "櫻蓮古社 · AI 優勢戰場" },
+      aiAdvantage: {
+        enabled: true,
+        hpMult: 1.18,
+        atkMult: 1.15,
+        spdMult: 1.12,
+        xpMult: 1.20,
+        waveCadenceMult: 0.85,
+        enemyWardCdMult: 0.70,
+        maxEnemyWards: 3,
+        playerVisionMult: 0.88,
+        badge: { en: "AI ADVANTAGE", zh: "AI 優勢" }
+      },
+      HEART: { x: 420, y: 1080, r: 76, maxHp: 7400 },
+      RIFT: { x: 3420, y: 1080, r: 80, maxHp: 8800 },
+      SHOP_ZONE: { x: 480, y: 520, r: 245 },
+      COLOSSUS_PIT: { x: 1920, y: 1080, r: 128 },
+      RELIC_BOSS_PIT: { x: 1920, y: 1520, r: 112 },
+      ALLIED_TOWERS: [
+        { id: "sl_ally_mid_inner", lane: 1, requires: "sl_ally_mid_outer", x: 1020, y: 1080, r: 46, maxHp: 5000 },
+        { id: "sl_ally_mid_outer", lane: 1, requires: null, x: 1460, y: 1080, r: 46, maxHp: 4000 },
+        { id: "sl_ally_top", lane: 0, requires: null, x: 1380, y: 360, r: 44, maxHp: 4000 },
+        { id: "sl_ally_bot", lane: 2, requires: null, x: 1380, y: 1800, r: 44, maxHp: 4000 }
+      ],
+      ENEMY_TOWERS: [
+        { id: "sl_enemy_mid_vanguard", lane: 1, requires: null, x: 2380, y: 1080, r: 46, maxHp: 4800 },
+        { id: "sl_enemy_mid_inner", lane: 1, requires: "sl_enemy_mid_vanguard", x: 2860, y: 1080, r: 48, maxHp: 5800 },
+        { id: "sl_enemy_top_outer", lane: 0, requires: null, x: 2440, y: 360, r: 46, maxHp: 4800 },
+        { id: "sl_enemy_bot_outer", lane: 2, requires: null, x: 2440, y: 1800, r: 46, maxHp: 4800 },
+        { id: "sl_enemy_citadel_guard", lane: 1, requires: "sl_enemy_mid_inner", x: 3140, y: 1080, r: 48, maxHp: 6200 }
+      ],
+      BUSHES: [
+        { x: 1480, y: 690, r: 74 },
+        { x: 1480, y: 1470, r: 74 },
+        { x: 2320, y: 690, r: 76 },
+        { x: 2320, y: 1470, r: 76 },
+        { x: 1640, y: 230, r: 72 },
+        { x: 2220, y: 230, r: 72 },
+        { x: 1640, y: 1930, r: 72 },
+        { x: 2220, y: 1930, r: 72 }
+      ],
+      NEUTRAL_CAMPS: [
+        { id: "sl_crab_n", row: 0, x: 1340, y: 740, maxHp: 580, atk: 20, spd: 84, shards: 60, xp: 70, buff: "speed", dropCol: 0, name: { en: "Sakura Dew Crab", zh: "櫻露水晶蟹" } },
+        { id: "sl_deer_s", row: 2, x: 1340, y: 1420, maxHp: 720, atk: 24, spd: 98, shards: 70, xp: 85, buff: "mana", dropCol: 2, name: { en: "Lotus Spirit Deer", zh: "蓮華靈鹿" } },
+        { id: "sl_golem_nw", row: 1, x: 1120, y: 480, maxHp: 900, atk: 30, spd: 66, shards: 75, xp: 95, buff: "vitality", dropCol: 1, name: { en: "Shrine Moss Golem", zh: "古社青苔巨像" } },
+        { id: "sl_beetle_sw", row: 3, x: 1120, y: 1680, maxHp: 800, atk: 20, spd: 106, shards: 115, xp: 120, buff: "jackpot", dropCol: 0, name: { en: "Lantern Chest Beetle", zh: "燈籠秘寶甲蟲" } },
+        { id: "sl_golem_e", row: 1, x: 2660, y: 680, maxHp: 980, atk: 34, spd: 70, shards: 85, xp: 105, buff: "vitality", dropCol: 1, name: { en: "Void Shrine Golem", zh: "虛空古社巨像" } },
+        { id: "sl_crab_e", row: 0, x: 2660, y: 1480, maxHp: 680, atk: 24, spd: 90, shards: 70, xp: 80, buff: "speed", dropCol: 0, name: { en: "Twilight Koi Crab", zh: "暮色錦鯉蟹" } }
+      ],
+      SECRET_SHRINES: [
+        { id: "sl_chest_w", row: 0, x: 760, y: 1840, maxHp: 600, shards: 120, xp: 125, reward: "power", name: { en: "Sakura Courtyard Chest", zh: "櫻庭金蓮寶箱" } },
+        { id: "sl_altar_n", row: 1, x: 1920, y: 150, maxHp: 960, shards: 150, xp: 175, reward: "crown", name: { en: "North Koi Canal Altar", zh: "北錦鯉渠秘壇" } },
+        { id: "sl_vault_s", row: 2, x: 1920, y: 2010, maxHp: 1020, shards: 170, xp: 195, reward: "vault", name: { en: "South Lotus Basin Vault", zh: "南蓮池黑曜秘庫" } },
+        { id: "sl_chest_e", row: 0, x: 3080, y: 420, maxHp: 960, shards: 185, xp: 210, reward: "power", name: { en: "Void Citadel Relic Cache", zh: "虛空聖殿秘寶匣" } }
       ]
     }
   },
@@ -217,6 +311,7 @@ window.KaiMLBB.DATA = {
     RIFT: { x: 3500, y: 840, r: 76, maxHp: 7200 },
     SHOP_ZONE: { x: 910, y: 445, r: 240 },
     COLOSSUS_PIT: { x: 1920, y: 345, r: 115 },
+    RELIC_BOSS_PIT: { x: 1920, y: 1355, r: 108 },
     ALLIED_TOWERS: [
       { id: "ally_inner", x: 1220, y: 840, r: 46, maxHp: 5200 },
       { id: "ally_outer", x: 1660, y: 840, r: 46, maxHp: 4200 }
@@ -375,13 +470,13 @@ window.KaiMLBB.DATA = {
 
   STATUS_SKILLS: [
     {
-      id: "frost_slow", col: 2, row: 3, cd: 12, color: "#38bdf8",
+      id: "frost_slow", col: 0, row: 2, cd: 12, color: "#38bdf8",
       tag: { en: "Slow", zh: "緩速" },
       name: { en: "Frost Lotus Slow", zh: "極冰蓮華緩速" },
       desc: { en: "265px frost pulse: Heavy Slow (4s) + 2× Chill & light damage (12s CD).", zh: "265px 冰蓮脈衝：強力緩速 4 秒 + 2 層寒氣與傷害（冷卻12秒）。" }
     },
     {
-      id: "venom_poison", col: 2, row: 0, cd: 12, color: "#84cc16",
+      id: "venom_poison", col: 1, row: 2, cd: 12, color: "#84cc16",
       tag: { en: "Poison", zh: "劇毒" },
       name: { en: "Nightshade Poison", zh: "龍葵毒孢雲" },
       desc: { en: "265px spore cloud: 5s Poison DoT & -35% Enemy Heal (12s CD).", zh: "265px 毒孢雲霧：5 秒中毒持續傷害並降低敵方回復 35%（冷卻12秒）。" }
@@ -539,6 +634,11 @@ window.KaiMLBB.DATA = {
       id: "lantern_ward", cost: 110, maxStack: 2, col: 1, row: 1,
       name: { en: "Sanctuary Ward Lantern", zh: "護塔明燈" },
       stat: { en: "1-Use: Reveal Bushes 8s + Heal Tower 14%", zh: "一次性：照亮草叢 8 秒並修復防禦塔 14%" }
+    },
+    {
+      id: "spy_ward", cost: 75, maxStack: 3, col: 1, row: 1, imgKey: "spyWard",
+      name: { en: "Sanctuary Spy Ward", zh: "聖殿偵察明燈" },
+      stat: { en: "Place Ward to pierce Fog of War (5m life; enemy can destroy after 90s)", zh: "放置明燈驅散戰爭迷霧（持續 5 分鐘；90 秒後敵方可摧毀）" }
     }
   ],
 

@@ -1,3 +1,4 @@
+import { isPointInAllyVision, renderFogAndWardsMinimap } from "./fogAndWards";
 import { escapeHtml } from "./hudHelpers";
 import type { GameState, LangCode, WorldDef } from "./engineTypes";
 import { formatKeyCode, type KeybindMap } from "./keybinds";
@@ -165,16 +166,18 @@ export function createHudSync(deps: HudSyncDeps) {
       miniCtx.fillStyle = "#6ee7b7";
       miniCtx.beginPath(); miniCtx.arc(a.x * sx, a.y * sy, 2, 0, Math.PI * 2); miniCtx.fill();
     });
+    renderFogAndWardsMinimap(miniCtx, mw, mh, sx, sy, deps.getState()!);
     deps.getState()!.enemies.forEach((e: any) => {
-      miniCtx.fillStyle = e.isColossus ? "#fbbf24" : "#f87171";
-      miniCtx.beginPath(); miniCtx.arc(e.x * sx, e.y * sy, e.isColossus ? 4 : 2, 0, Math.PI * 2); miniCtx.fill();
+      if (!isPointInAllyVision(e.x, e.y, deps.getState()!)) return;
+      miniCtx.fillStyle = e.isColossus ? "#fbbf24" : (e.tier === 2 ? "#c084fc" : "#f87171");
+      miniCtx.beginPath(); miniCtx.arc(e.x * sx, e.y * sy, e.isColossus ? 4 : (e.tier === 2 ? 2.5 : 2), 0, Math.PI * 2); miniCtx.fill();
     });
-    if (deps.getState()!.rival.respawnTimer <= 0) {
+    if (deps.getState()!.rival.respawnTimer <= 0 && isPointInAllyVision(deps.getState()!.rival.x, deps.getState()!.rival.y, deps.getState()!)) {
       miniCtx.fillStyle = "#ec4899";
       miniCtx.beginPath(); miniCtx.arc(deps.getState()!.rival.x * sx, deps.getState()!.rival.y * sy, 4.2, 0, Math.PI * 2); miniCtx.fill();
     }
     (deps.getState()!.parallelRivals || [deps.getState()!.rival2, deps.getState()!.rival3]).forEach((rvx: any) => {
-      if (rvx && rvx.respawnTimer <= 0) {
+      if (rvx && rvx.respawnTimer <= 0 && isPointInAllyVision(rvx.x, rvx.y, deps.getState()!)) {
         miniCtx.fillStyle = rvx.color || "#38bdf8";
         miniCtx.beginPath(); miniCtx.arc(rvx.x * sx, rvx.y * sy, 4.2, 0, Math.PI * 2); miniCtx.fill();
       }
@@ -190,6 +193,84 @@ export function createHudSync(deps: HudSyncDeps) {
       miniCtx.fillStyle = "#2dd4bf";
       miniCtx.beginPath(); miniCtx.arc(n.x * sx, n.y * sy, 2.8, 0, Math.PI * 2); miniCtx.fill();
     });
+    // Dedicated Ancient Obsidian Warden Icon & 10s Relic Claim Progress Ring on Minimap
+    const nbMini = (deps.getState() as any).neutralBoss;
+    if (nbMini) {
+      const tNow = deps.getState()!.time || 0;
+      if (nbMini.altar && nbMini.altar.active) {
+        const ax = nbMini.altar.x * sx;
+        const ay = nbMini.altar.y * sy;
+        const pct = Math.max(0, Math.min(1, (nbMini.altar.progress || 0) / Math.max(0.1, nbMini.altar.captureTime || 10)));
+        const pulse = 0.7 + Math.sin(tNow * 6) * 0.3;
+        miniCtx.save();
+        // Outer contest pulse halo
+        miniCtx.strokeStyle = nbMini.altar.contested
+          ? `rgba(244, 63, 94, ${pulse})`
+          : (nbMini.altar.capturerTeam === "enemy" ? `rgba(236, 72, 153, ${pulse})` : `rgba(253, 224, 71, ${pulse})`);
+        miniCtx.lineWidth = 1.4;
+        miniCtx.beginPath();
+        miniCtx.arc(ax, ay, 8.2, 0, Math.PI * 2);
+        miniCtx.stroke();
+        // Dark badge backing
+        miniCtx.fillStyle = "rgba(12, 24, 18, 0.88)";
+        miniCtx.beginPath();
+        miniCtx.arc(ax, ay, 6.4, 0, Math.PI * 2);
+        miniCtx.fill();
+        // 10s Radial Relic Claim Progress Ring
+        if (pct > 0) {
+          miniCtx.strokeStyle = nbMini.altar.contested ? "#f43f5e" : (nbMini.altar.capturerTeam === "enemy" ? "#ec4899" : "#fde047");
+          miniCtx.lineWidth = 2.4;
+          miniCtx.lineCap = "round";
+          miniCtx.beginPath();
+          miniCtx.arc(ax, ay, 6.4, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pct);
+          miniCtx.stroke();
+        }
+        // Center Relic Diamond Icon
+        miniCtx.fillStyle = nbMini.altar.contested ? "#fda4af" : "#fde047";
+        miniCtx.beginPath();
+        miniCtx.moveTo(ax, ay - 3.6);
+        miniCtx.lineTo(ax + 3.2, ay);
+        miniCtx.lineTo(ax, ay + 3.6);
+        miniCtx.lineTo(ax - 3.2, ay);
+        miniCtx.closePath();
+        miniCtx.fill();
+        miniCtx.restore();
+      } else if (nbMini.hp > 0) {
+        const bx = nbMini.x * sx;
+        const by = nbMini.y * sy;
+        miniCtx.save();
+        miniCtx.fillStyle = "rgba(24, 14, 34, 0.92)";
+        miniCtx.strokeStyle = "#fbbf24";
+        miniCtx.lineWidth = 1.6;
+        miniCtx.beginPath();
+        miniCtx.arc(bx, by, 6.6, 0, Math.PI * 2);
+        miniCtx.fill();
+        miniCtx.stroke();
+        if (IMGS.obsidianWarden && IMGS.obsidianWarden.complete && IMGS.obsidianWarden.naturalWidth > 0) {
+          miniCtx.beginPath();
+          miniCtx.arc(bx, by, 5.6, 0, Math.PI * 2);
+          miniCtx.clip();
+          miniCtx.drawImage(IMGS.obsidianWarden, bx - 6, by - 6, 12, 12);
+        } else {
+          miniCtx.fillStyle = "#f59e0b";
+          miniCtx.beginPath();
+          miniCtx.arc(bx, by, 3.2, 0, Math.PI * 2);
+          miniCtx.fill();
+        }
+        miniCtx.restore();
+      } else if (nbMini.respawnTimer > 0) {
+        const rx = nbMini.pitX * sx;
+        const ry = nbMini.pitY * sy;
+        const rPct = Math.max(0, Math.min(1, 1 - nbMini.respawnTimer / 95));
+        miniCtx.save();
+        miniCtx.strokeStyle = "rgba(192, 132, 252, 0.72)";
+        miniCtx.lineWidth = 1.6;
+        miniCtx.beginPath();
+        miniCtx.arc(rx, ry, 5.2, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * rPct);
+        miniCtx.stroke();
+        miniCtx.restore();
+      }
+    }
     deps.getState()!.secrets.forEach((sc: any) => {
       if (sc.claimed) return;
       miniCtx.fillStyle = sc.discovered ? "#fde047" : "rgba(253, 224, 71, 0.45)";
@@ -318,7 +399,8 @@ export function createHudSync(deps: HudSyncDeps) {
           const vk = rv.variantKey || "void";
           const pKey = (BANNERS && BANNERS.BOSS_PORTRAIT_MAP && BANNERS.BOSS_PORTRAIT_MAP[vk]) || "portraitVoid";
           const col = rv.color || "#ec4899";
-          const pct = rv.respawnTimer > 0 ? 0 : Math.max(0, Math.min(100, Math.round((rv.hp / Math.max(1, rv.maxHp)) * 100)));
+          const rawPct = rv.respawnTimer > 0 ? 0 : Math.max(0, Math.min(100, Math.round((rv.hp / Math.max(1, rv.maxHp)) * 100)));
+          const pct = rawPct === 0 || rawPct === 100 ? rawPct : Math.round(rawPct / 4) * 4;
           const koHtml = rv.respawnTimer > 0 ? `<span class="squad-ko-tag">${Math.ceil(rv.respawnTimer)}s</span>` : "";
           return `<div class="squad-chip${rv.respawnTimer > 0 ? " is-ko" : ""}" style="border-color:${col}"><div class="squad-chip-portrait" style="background-image:url('${ASSETS[pKey]}')"></div><div class="squad-chip-meta"><span>L${rv.level}</span><span>${pct}%</span></div><div class="squad-chip-bar"><div class="squad-chip-fill" style="width:${pct}%;background:${col}"></div></div>${koHtml}</div>`;
         }).join("");
@@ -335,8 +417,10 @@ export function createHudSync(deps: HudSyncDeps) {
         const html = pList.map((p: any) => {
           const pImg = ASSETS[p.portraitKey] || ASSETS.portraitSage;
           const pName = (p.name && (p.name[deps.getLang()] || p.name.en)) || t("partnerName");
-          const hpPct = p.respawnTimer > 0 ? 0 : Math.max(0, Math.round((p.hp / Math.max(1, p.maxHp)) * 100));
-          const mpPct = Math.max(0, Math.round((p.mp / Math.max(1, p.maxMp)) * 100));
+          const rawHpPct = p.respawnTimer > 0 ? 0 : Math.max(0, Math.round((p.hp / Math.max(1, p.maxHp)) * 100));
+          const rawMpPct = Math.max(0, Math.round((p.mp / Math.max(1, p.maxMp)) * 100));
+          const hpPct = rawHpPct === 0 || rawHpPct === 100 ? rawHpPct : Math.round(rawHpPct / 4) * 4;
+          const mpPct = rawMpPct === 0 || rawMpPct === 100 ? rawMpPct : Math.round(rawMpPct / 4) * 4;
           const ultReady = p.respawnTimer <= 0 && p.cds.ult <= 0 && p.mp >= 75;
           const pCol = p.color || "#2dd4bf";
           const ultTitle = deps.getLang() === "zh" ? "大招就緒" : "Ult Ready";
@@ -356,6 +440,26 @@ export function createHudSync(deps: HudSyncDeps) {
             setHudText(id, `${t(nameKey)} (${formatKeyCode(code, deps.getLang())})`);
           }
         });
+        const sweepBtn = getEl("btn-stance-sweep");
+        if (sweepBtn) {
+          const exposedCnt = ((deps.getState() as any).wards || []).filter((w: any) => w && w.team === "enemy" && w.hp > 0 && (w.age || 0) >= (w.vulnerableAfter || 90)).length;
+          sweepBtn.setAttribute("aria-pressed", String(curStance === "sweep"));
+          const swLbl = deps.getLang() === "zh"
+            ? (exposedCnt > 0 ? `👁 掃眼(${exposedCnt})` : "👁 掃眼")
+            : (exposedCnt > 0 ? `👁 Sweep(${exposedCnt})` : "👁 Sweep");
+          setHudText("btn-stance-sweep", swLbl);
+        }
+        const upgBtn = getEl("btn-upgrade-partner") as HTMLButtonElement | null;
+        if (upgBtn) {
+          const pTier = (deps.getState() as any).partnerUpgradeTier || 0;
+          const pCost = 140 + pTier * 40;
+          const isMax = pTier >= 5;
+          const lbl = deps.getLang() === "zh"
+            ? (isMax ? "🛒 夥伴滿級 (T5)" : `🛒 夥伴升級 T${pTier + 1} (${pCost}✨)`)
+            : (isMax ? "🛒 Partner MAX (T5)" : `🛒 Upgrade T${pTier + 1} (${pCost}✨)`);
+          setHudText("btn-upgrade-partner", lbl);
+          upgBtn.disabled = isMax || k.shards < pCost;
+        }
       }
     }
 

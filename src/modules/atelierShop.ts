@@ -1,3 +1,4 @@
+import { deploySpyWard } from "./fogAndWards";
 import type {
   ConsumableDef,
   GameState,
@@ -11,6 +12,7 @@ import type {
   SkillUpgradeDef,
 } from "./engineTypes";
 import { escapeHtml, iconBgPos } from "./hudHelpers";
+import { SPECIAL_BOSS_RELIC } from "./neutralBoss";
 import {
   formatKeyCode,
   isValidBindCode,
@@ -28,6 +30,7 @@ export interface EnemyTargetHit {
 
 export interface AtelierShopDeps {
   getState: () => GameState | null;
+  getWorld?: () => any;
   getLang: () => LangCode;
   getActiveShopTab: () => string;
   getKeybinds: () => KeybindMap;
@@ -81,6 +84,7 @@ export function createAtelierShop(deps: AtelierShopDeps) {
 
   function getItemMeta(slot: InventorySlot | null): RelicDef | MythicRelicDef | ConsumableDef | null {
     if (!slot) return null;
+    if (slot.kind === "boss_relic") return SPECIAL_BOSS_RELIC as unknown as RelicDef;
     if (slot.kind === "relic") return RELICS.find((x) => x.id === slot.id) || null;
     if (slot.kind === "mythic") return MYTHIC_RELICS.find((x) => x.id === slot.id) || null;
     return CONSUMABLES.find((x) => x.id === slot.id) || null;
@@ -508,6 +512,13 @@ export function createAtelierShop(deps: AtelierShopDeps) {
       spawnParticles(hitTarget.ref.x, hitTarget.ref.y, "#fde047", 20);
       AUDIO.sfx("stun");
       addPopup(hitTarget.ref.x, hitTarget.ref.y - 54, `${t("stunnedTag")} -185`, "#fde047");
+    } else if (c.id === "spy_ward") {
+      const worldRef = deps.getWorld ? deps.getWorld() : { W: 3200, H: 1400 };
+      const ward = deploySpyWard(deps.getState()!, "ally", k.x + (k.facing || 1) * 34, k.y, worldRef);
+      addShockwave(ward.x, ward.y, 165, "#34d399");
+      spawnParticles(ward.x, ward.y, "#fde047", 20);
+      AUDIO.sfx("potion");
+      addPopup(ward.x, ward.y - 46, deps.getLang() === "zh" ? "偵察明燈 · 5:00（90秒隱形）" : "SPY WARD · 5:00 (90s Stealth)", "#6ee7b7");
     } else if (c.id === "lantern_ward") {
       k.wardTimer = Math.max(k.wardTimer || 0, 8.0);
       (deps.getState()!.enemyHeroes || [deps.getState()!.rival, deps.getState()!.rival2, deps.getState()!.rival3]).forEach((rv) => { if (rv) rv.stealthRevealT = Math.max(rv.stealthRevealT || 0, 8.0); });
@@ -680,7 +691,11 @@ export function createAtelierShop(deps: AtelierShopDeps) {
         const card = document.createElement("div");
         card.className = "shop-card";
         const label = !atBase ? t("shopAtBaseLock") : (!canFit ? t("invFull") : `${c.cost}✨`);
-        card.innerHTML = `<span class="shop-icon" style="background-image:url('${ASSETS.consumables}');background-position:${iconBgPos(c.col, c.row)}"></span><div class="card-info"><strong>${c.name[deps.getLang()]}</strong><small>${c.stat[deps.getLang()]}</small></div><button type="button" class="buy-mini-btn" ${!canBuy ? "disabled" : ""}>${label}</button>`;
+        const cImgKey = (c as any).imgKey;
+        const iconStyle = cImgKey && ASSETS[cImgKey]
+          ? `background-image:url('${ASSETS[cImgKey]}');background-size:contain;background-position:center;background-repeat:no-repeat;`
+          : `background-image:url('${ASSETS.consumables}');background-position:${iconBgPos(c.col, c.row)}`;
+        card.innerHTML = `<span class="shop-icon" style="${iconStyle}"></span><div class="card-info"><strong>${c.name[deps.getLang()]}</strong><small>${c.stat[deps.getLang()]}</small></div><button type="button" class="buy-mini-btn" ${!canBuy ? "disabled" : ""}>${label}</button>`;
         card.querySelector("button")?.addEventListener("click", () => buyConsumable(c.id));
         grid.appendChild(card);
       });
@@ -726,6 +741,8 @@ export function createAtelierShop(deps: AtelierShopDeps) {
     }
   }
 
+  let _lastShopRailSig = "";
+  let _lastShopShards = -1;
   function updateShopUI() {
     const rail = document.getElementById("shop-rail");
     const chip = document.getElementById("btn-shop");
@@ -733,7 +750,10 @@ export function createAtelierShop(deps: AtelierShopDeps) {
     if (!deps.getState()) return;
     const k = deps.getState()!.kai;
     const atBase = isKaiAtBaseShop();
-    if (chipShards) chipShards.textContent = `${k.shards}✨`;
+    if (chipShards && _lastShopShards !== k.shards) {
+      _lastShopShards = k.shards;
+      chipShards.textContent = `${k.shards}✨`;
+    }
     const hasFreeSlot = k.inventory.some((x) => x === null);
     const affordable = hasFreeSlot ? RELICS.filter((r) => !k.relics.includes(r.id) && !isRelicCoveredByMythic(k, r.id) && k.shards >= r.cost).slice(0, 1) : [];
     if (chip) {
@@ -741,6 +761,9 @@ export function createAtelierShop(deps: AtelierShopDeps) {
       chip.classList.toggle("at-base", atBase);
     }
     if (!rail) return;
+    const sig = `${atBase ? 1 : 0}|${affordable[0]?.id || ""}|${deps.getLang()}`;
+    if (sig === _lastShopRailSig) return;
+    _lastShopRailSig = sig;
     rail.innerHTML = "";
     if (!atBase) return;
     affordable.forEach((r) => {
@@ -763,7 +786,7 @@ export function createAtelierShop(deps: AtelierShopDeps) {
       const item = deps.getState()!.kai.inventory[i];
       const slot = document.createElement("button");
       slot.type = "button";
-      const isMythic = Boolean(item && item.kind === "mythic");
+      const isMythic = Boolean(item && (item.kind === "mythic" || item.kind === "boss_relic"));
       const isCons = Boolean(item && item.kind === "consumable");
       const isListening = listeningInvSlot === i;
       const cdLeft = (item && isMythic) ? Math.ceil(item.cd || 0) : 0;
@@ -779,9 +802,18 @@ export function createAtelierShop(deps: AtelierShopDeps) {
       if (item) {
         const meta = getItemMeta(item);
         if (meta) {
-          const sheet = (item.kind === "relic" || isMythic) ? ASSETS.relics : ASSETS.consumables;
-          slot.style.backgroundImage = `url('${sheet}')`;
-          slot.style.backgroundPosition = iconBgPos(meta.col, meta.row);
+          const mImgKey = (meta as any).imgKey;
+          if (mImgKey && ASSETS[mImgKey]) {
+            slot.style.backgroundImage = `url('${ASSETS[mImgKey]}')`;
+            slot.style.backgroundSize = "contain";
+            slot.style.backgroundPosition = "center";
+            slot.style.backgroundRepeat = "no-repeat";
+          } else {
+            const sheet = (item.kind === "relic" || isMythic) ? ASSETS.relics : ASSETS.consumables;
+            slot.style.backgroundImage = `url('${sheet}')`;
+            slot.style.backgroundSize = "";
+            slot.style.backgroundPosition = iconBgPos(meta.col, meta.row);
+          }
           slot.title = `${meta.name[deps.getLang()]} — ${meta.stat[deps.getLang()]} [${invBindLabel}]`;
           slot.setAttribute("aria-label", slot.title);
           if (isCons) {

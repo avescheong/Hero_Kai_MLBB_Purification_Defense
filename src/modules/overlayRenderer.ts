@@ -1,6 +1,9 @@
+import { pushMapPropsToDrawList } from "./mapProps";
+import { isPointInAllyVision, refreshAlliedVisionCircles, renderFogOfWarOverlay, renderSpyWardsWorld } from "./fogAndWards";
 import type { AllyPartner, GameState, LangCode, MinionUnit, TowerUnit, WorldDef } from "./engineTypes";
 import type { CameraBounds } from "../types/game";
 import { clamp } from "./hudHelpers";
+import { renderNeutralBoss } from "./neutralBoss";
 import {
   emitGpuGlow,
   getBridge,
@@ -77,7 +80,17 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
   let activeCamBounds: CameraBounds = { x: 0, y: 0, w: 1280, h: 720 };
   let miniAcc = 0;
 
+  function inView(x: number, y: number, pad = 160): boolean {
+    return (
+      x >= activeCamBounds.x - pad &&
+      x <= activeCamBounds.x + activeCamBounds.w + pad &&
+      y >= activeCamBounds.y - pad &&
+      y <= activeCamBounds.y + activeCamBounds.h + pad
+    );
+  }
+
   function drawShadow(x: number, y: number, rx: number, ry: number) {
+    if (!inView(x, y, Math.max(80, rx + 20))) return;
     const ctx = deps.getCtx(); if (!ctx) return;
     ctx.save();
     ctx.fillStyle = "rgba(8, 18, 12, 0.36)";
@@ -90,8 +103,12 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
   function drawSpriteCell(img: HTMLImageElement | undefined, col: number, row: number, dx: number, dy: number, dw: number, dh: number, flipX = false, alpha = 1, insetPx = 0) {
     const ctx = deps.getCtx(); if (!ctx) return false;
     if (!img || !img.complete || img.naturalWidth === 0) return false;
-    if (pixiGpuFrameActive && tryDrawGpuSprite(img, col, row, dx, dy, dw, dh, flipX, alpha, activeCamBounds)) {
-      return true;
+    const isLocalOrigin = dx === 0 && dy === 0;
+    if (!isLocalOrigin) {
+      if (!inView(dx, dy, Math.max(160, Math.max(dw, dh)))) return true;
+      if (pixiGpuFrameActive && tryDrawGpuSprite(img, col, row, dx, dy, dw, dh, flipX, alpha, activeCamBounds)) {
+        return true;
+      }
     }
     const cw = img.naturalWidth / 4, ch = img.naturalHeight / 4;
     ctx.save();
@@ -111,8 +128,12 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
     const frac = norm - idx;
     const colA = startCol + idx;
     const colB = startCol + ((idx + 1) % loopCount);
-    if (pixiGpuFrameActive && tryDrawGpuSprite(img, colA, row, dx, dy, dw, dh, flipX, alpha, activeCamBounds)) {
-      return true;
+    const isLocalOrigin = dx === 0 && dy === 0;
+    if (!isLocalOrigin) {
+      if (!inView(dx, dy, Math.max(160, Math.max(dw, dh)))) return true;
+      if (pixiGpuFrameActive && tryDrawGpuSprite(img, colA, row, dx, dy, dw, dh, flipX, alpha, activeCamBounds)) {
+        return true;
+      }
     }
     const cw = img.naturalWidth / 4, ch = img.naturalHeight / 4;
     ctx.save();
@@ -302,6 +323,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
       ctx.restore();
     });
     deps.getState()!.shockwaves.forEach((sw) => {
+      if (!inView(sw.x, sw.y, sw.maxR + 24)) return;
       ctx.save();
       ctx.globalAlpha = Math.max(0, sw.life / sw.maxLife);
       ctx.strokeStyle = sw.color; ctx.lineWidth = 4;
@@ -531,7 +553,38 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
           ctx.strokeStyle = "rgba(56, 189, 248, 0.65)"; ctx.lineWidth = 2.5; ctx.stroke();
           ctx.restore();
         }
+        const stTw = deps.getState()!;
+        const anyOuterDown = stTw.towers.some((ot: TowerUnit) => ot.team === tw.team && !ot.requires && ot.hp <= 0);
+        const twLv = (tw as any).towerLevel || ((tw as any).tier === 3 || (Boolean(tw.requires) && anyOuterDown) ? 3 : (tw.requires ? 2 : 1));
+        if (((tw as any).fireFlashT || 0) > 0) {
+          const fa = Math.min(1, ((tw as any).fireFlashT || 0) / 0.18);
+          ctx.save();
+          ctx.globalAlpha = fa * 0.9;
+          ctx.fillStyle = twLv === 3 ? (tw.team === "ally" ? "#7dd3fc" : "#fda4af") : (twLv === 2 ? "#38bdf8" : "#fb923c");
+          ctx.beginPath(); ctx.arc(tw.x, tw.y - 72, 16 + (1 - fa) * 12, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
+        if (((tw as any).beamTimer || 0) > 0 && typeof (tw as any).beamX === "number") {
+          const ba = Math.min(1, ((tw as any).beamTimer || 0) / 0.28);
+          ctx.save();
+          ctx.lineCap = "round";
+          ctx.strokeStyle = tw.team === "ally" ? `rgba(56, 189, 248, ${0.78 * ba})` : `rgba(244, 63, 94, ${0.84 * ba})`;
+          ctx.lineWidth = 14 * ba;
+          ctx.beginPath(); ctx.moveTo(tw.x, tw.y - 72); ctx.lineTo((tw as any).beamX, (tw as any).beamY); ctx.stroke();
+          ctx.strokeStyle = `rgba(255, 255, 255, ${0.96 * ba})`;
+          ctx.lineWidth = 4.5 * ba;
+          ctx.beginPath(); ctx.moveTo(tw.x, tw.y - 72); ctx.lineTo((tw as any).beamX, (tw as any).beamY); ctx.stroke();
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath(); ctx.arc((tw as any).beamX, (tw as any).beamY, 10 * ba, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
         drawHpBar(tw.x, tw.y - 160, 88, 9, tw.hp / tw.maxHp, tw.team === "ally" ? "#34d399" : "#f43f5e");
+        ctx.save();
+        ctx.font = "900 10px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = twLv === 3 ? "#7dd3fc" : (twLv === 2 ? "#fde047" : "#fdba74");
+        ctx.fillText(twLv === 3 ? "Lv.3 🔦" : (twLv === 2 ? "Lv.2 ⚡" : "Lv.1 🔥"), tw.x, tw.y - 166);
+        ctx.restore();
       }});
     });
     deps.getState()!.allies.forEach((a: MinionUnit) => {
@@ -542,7 +595,27 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         ctx.lineWidth = 2.5;
         ctx.beginPath(); ctx.arc(a.x, a.y + 6, 18, 0, Math.PI * 2); ctx.stroke();
         ctx.restore();
-        if (a.summonKind === "lotus_spirit" && IMGS.extraSummons && IMGS.extraSummons.complete && IMGS.extraSummons.naturalWidth > 0) {
+        if (a.summonKind === "ally_t2_melee" && IMGS.allyT2Melee && IMGS.allyT2Melee.complete && IMGS.allyT2Melee.naturalWidth > 0) {
+          const tA = a.animT || 0;
+          const atkLunge = a.atkCd > 0.72 ? Math.sin(((a.atkCd - 0.72) / 0.28) * Math.PI) * 9 : 0;
+          const bob = Math.abs(Math.sin(tA * 6.8)) * -3.8;
+          const tilt = Math.sin(tA * 6.8) * 0.065;
+          ctx.save();
+          ctx.translate(a.x + atkLunge, a.y - 6 + bob);
+          ctx.rotate(tilt);
+          ctx.drawImage(IMGS.allyT2Melee, -32, -32, 64, 64);
+          ctx.restore();
+        } else if (a.summonKind === "ally_t2_ranged" && IMGS.allyT2Ranged && IMGS.allyT2Ranged.complete && IMGS.allyT2Ranged.naturalWidth > 0) {
+          const tA = a.animT || 0;
+          const recoil = a.atkCd > 0.85 ? -Math.sin(((a.atkCd - 0.85) / 0.30) * Math.PI) * 6 : 0;
+          const bob = Math.sin(tA * 5.2) * 3.0 - 2;
+          const tilt = Math.sin(tA * 5.2) * 0.045;
+          ctx.save();
+          ctx.translate(a.x + recoil, a.y - 6 + bob);
+          ctx.rotate(tilt);
+          ctx.drawImage(IMGS.allyT2Ranged, -30, -30, 60, 60);
+          ctx.restore();
+        } else if (a.summonKind === "lotus_spirit" && IMGS.extraSummons && IMGS.extraSummons.complete && IMGS.extraSummons.naturalWidth > 0) {
           const sf = Math.floor(deps.getState()!.time * 5 + (a.animT || 0)) % 4;
           drawSpriteCell(IMGS.extraSummons, sf, 0, a.x, a.y - 6 + Math.sin(deps.getState()!.time * 4 + (a.animT || 0)) * 3.5, 56, 56);
         } else {
@@ -552,6 +625,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
       }});
     });
     deps.getState()!.enemies.forEach((e: MinionUnit) => {
+      if (!isPointInAllyVision(e.x, e.y, deps.getState()!)) return;
       drawList.push({ y: e.y, fn: () => {
         const frame = Math.floor(e.animT * 6) % 4;
         if (e.isColossus) {
@@ -568,7 +642,29 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
           ctx.strokeStyle = "rgba(244, 63, 94, 0.55)"; ctx.lineWidth = 2;
           ctx.beginPath(); ctx.arc(e.x, e.y + 8, 18, 0, Math.PI * 2); ctx.stroke();
           ctx.restore();
-          if ((e.kind === "void_lancer" || e.kind === "shadow_wisp") && IMGS.extraSummons && IMGS.extraSummons.complete && IMGS.extraSummons.naturalWidth > 0) {
+          if (e.kind === "enemy_t2_melee" && IMGS.enemyT2Melee && IMGS.enemyT2Melee.complete && IMGS.enemyT2Melee.naturalWidth > 0) {
+            ctx.save();
+            if (e.flashTimer > 0) ctx.globalAlpha = 0.6;
+            const tE = e.animT || 0;
+            const atkLunge = e.atkCd > 0.75 ? -Math.sin(((e.atkCd - 0.75) / 0.30) * Math.PI) * 9 : 0;
+            const bob = Math.abs(Math.sin(tE * 6.4)) * -3.6;
+            const tilt = Math.sin(tE * 6.4) * 0.065;
+            ctx.translate(e.x + atkLunge, e.y - 5 + bob);
+            ctx.rotate(tilt);
+            ctx.drawImage(IMGS.enemyT2Melee, -33, -33, 66, 66);
+            ctx.restore();
+          } else if (e.kind === "enemy_t2_ranged" && IMGS.enemyT2Ranged && IMGS.enemyT2Ranged.complete && IMGS.enemyT2Ranged.naturalWidth > 0) {
+            ctx.save();
+            if (e.flashTimer > 0) ctx.globalAlpha = 0.6;
+            const tE = e.animT || 0;
+            const recoil = e.atkCd > 0.90 ? Math.sin(((e.atkCd - 0.90) / 0.30) * Math.PI) * 6 : 0;
+            const hoverY = Math.sin(tE * 4.8) * 3.2 - 3;
+            const tilt = Math.sin(tE * 4.8) * 0.045;
+            ctx.translate(e.x + recoil, e.y - 5 + hoverY);
+            ctx.rotate(tilt);
+            ctx.drawImage(IMGS.enemyT2Ranged, -31, -31, 62, 62);
+            ctx.restore();
+          } else if ((e.kind === "void_lancer" || e.kind === "shadow_wisp") && IMGS.extraSummons && IMGS.extraSummons.complete && IMGS.extraSummons.naturalWidth > 0) {
             const sRow = e.kind === "void_lancer" ? 2 : 3;
             const hoverY = e.kind === "shadow_wisp" ? (Math.sin(deps.getState()!.time * 4.5 + (e.animT || 0)) * 4 - 4) : 0;
             drawSpriteCell(IMGS.extraSummons, frame, sRow, e.x, e.y + hoverY, 58, 58, true, e.flashTimer > 0 ? 0.6 : 1);
@@ -584,7 +680,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         }
       }});
     });
-    if (deps.getState()!.rival.respawnTimer <= 0) {
+    if (deps.getState()!.rival.respawnTimer <= 0 && isPointInAllyVision(deps.getState()!.rival.x, deps.getState()!.rival.y, deps.getState()!)) {
       drawList.push({ y: deps.getState()!.rival.y, fn: () => {
         if (deps.getState()!.rival.stunTimer > 0) drawStunStars(deps.getState()!.rival.x, deps.getState()!.rival.y);
         const rv = deps.getState()!.rival;
@@ -698,7 +794,8 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
     }
     if (deps.getState()!.kai.respawnTimer <= 0) {
       drawList.push({ y: deps.getState()!.kai.y, fn: () => {
-        const k = deps.getState()!.kai;
+        refreshAlliedVisionCircles(deps.getState()!, deps.getWorld());
+    const k = deps.getState()!.kai;
         const speedMag = Math.hypot(k.vx, k.vy);
         const moveRatio = Math.min(1, speedMag / Math.max(1, k.speed));
         const moving = speedMag > 14;
@@ -738,13 +835,28 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         ctx.save();
         const kBob = moving ? Math.sin(k.animT * 14) * -2.6 * moveRatio : Math.sin(k.animT * 3.4) * 1.8;
         const kLev = (k.ultTimer > 0 || k.recallTimer > 0) ? -9 + Math.sin(k.animT * 5) * 2.5 : 0;
-        const kLungeX = k.attackAnimT > 0 ? Math.cos(k.swingAng) * Math.sin((k.attackAnimT / 0.24) * Math.PI) * 14 : 0;
-        const kLungeY = k.attackAnimT > 0 ? Math.sin(k.swingAng) * Math.sin((k.attackAnimT / 0.24) * Math.PI) * 14 : 0;
+        const kAtkMax = Math.max(0.18, (k as any).attackAnimMax || 0.24);
+        const kAtkStep = (k as any).comboStepAnim || 1;
+        const kAtkWave = k.attackAnimT > 0 ? Math.sin((k.attackAnimT / kAtkMax) * Math.PI) : 0;
+        const kLungeDist = kAtkStep === 3 ? 21 : (kAtkStep === 2 ? 15 : 13);
+        const kLungeX = k.attackAnimT > 0 ? Math.cos(k.swingAng) * kAtkWave * kLungeDist : 0;
+        const kLungeY = k.attackAnimT > 0 ? Math.sin(k.swingAng) * kAtkWave * kLungeDist : 0;
         const targetKRot = moving ? (k.facing * 0.08 * moveRatio) : 0;
         k.smoothRot = (k.smoothRot || 0) * 0.78 + targetKRot * 0.22;
         let kRot = k.smoothRot;
-        if (k.spinAnimT > 0) kRot = (1 - k.spinAnimT / 0.30) * Math.PI * 2 * k.facing;
-        else if (k.attackAnimT > 0) kRot = k.facing * (0.28 - (k.attackAnimT / 0.24) * 0.52);
+        if (k.attackAnimT > 0) {
+          const kNorm = 1 - k.attackAnimT / kAtkMax;
+          if (kAtkStep === 3) {
+            // Hit 3: Grounded Golden Lotus Thrust (deep forward martial stance, zero somersault!)
+            kRot = k.facing * (0.26 * Math.sin(kNorm * Math.PI));
+          } else if (kAtkStep === 2) {
+            // Hit 2: Backhand Crescent Sweep
+            kRot = k.facing * (-0.22 + kNorm * 0.40);
+          } else {
+            // Hit 1: Crisp Forward Staff Slash
+            kRot = k.facing * (0.20 - kNorm * 0.38);
+          }
+        }
         const kSquashX = k.hitAnimT > 0 ? 1.12 : (1 + (moving ? Math.sin(k.animT * 14) * 0.025 * moveRatio : Math.sin(k.animT * 3.4) * 0.02));
         const kSquashY = k.hitAnimT > 0 ? 0.89 : (1 - (moving ? Math.sin(k.animT * 14) * 0.025 * moveRatio : Math.sin(k.animT * 3.4) * 0.02));
         ctx.translate(k.x + kLungeX, k.y - 6 + kBob + kLev + kLungeY);
@@ -850,6 +962,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
       }});
     });
 
+    pushMapPropsToDrawList(drawList, ctx, deps.getSelectedMapId(), IMGS, deps.getState()!.time, inView);
     drawList.sort((a, b) => a.y - b.y);
     drawList.forEach(item => item.fn());
 
@@ -928,6 +1041,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
 
     // Z=5..7: Bespoke S1 Golden Petal Comet + Optical Glow Projectiles
     deps.getState()!.projectiles.forEach((p: any) => {
+      if (!inView(p.x, p.y, Math.max(90, (p.r || 12) * 3))) return;
       if (p.skillSlot === "s1" && IMGS.vfx && IMGS.vfx.complete && IMGS.vfx.naturalWidth > 0) {
         const ang = Math.atan2(p.vy, p.vx);
         const frame = Math.floor(deps.getState()!.time * 12) % 3; // Row 0 cols 0-2 streaking golden petal comet
@@ -960,6 +1074,58 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         ctx.restore();
         return;
       }
+      if (p.towerShotType === "fireball") {
+        const ang = Math.atan2(p.vy, p.vx);
+        const flk = 0.88 + Math.sin(deps.getState()!.time * 28 + p.x) * 0.14;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(ang);
+        // Blazing ember tail
+        const grad = ctx.createLinearGradient(8, 0, -34 * flk, 0);
+        grad.addColorStop(0, p.team === "ally" ? "#fde047" : "#fda4af");
+        grad.addColorStop(0.45, p.team === "ally" ? "#f97316" : "#f43f5e");
+        grad.addColorStop(1, "rgba(239, 68, 68, 0)");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(10, 0);
+        ctx.lineTo(-30 * flk, -11 * flk);
+        ctx.lineTo(-22 * flk, 0);
+        ctx.lineTo(-30 * flk, 11 * flk);
+        ctx.closePath();
+        ctx.fill();
+        // Fiery core
+        ctx.fillStyle = p.team === "ally" ? "#fb923c" : "#e11d48";
+        ctx.beginPath(); ctx.arc(0, 0, 11 * flk, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#fef9c3";
+        ctx.beginPath(); ctx.arc(2, 0, 5.5, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+        return;
+      }
+      if (p.towerShotType === "electric") {
+        const ang = Math.atan2(p.vy, p.vx);
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(ang);
+        const zig = Math.sin(deps.getState()!.time * 42 + p.y) > 0 ? 1 : -1;
+        ctx.strokeStyle = p.team === "ally" ? "#38bdf8" : "#e879f9";
+        ctx.lineWidth = 5;
+        ctx.lineJoin = "round";
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(-26, 0);
+        ctx.lineTo(-16, 7 * zig);
+        ctx.lineTo(-6, -8 * zig);
+        ctx.lineTo(4, 6 * zig);
+        ctx.lineTo(14, 0);
+        ctx.stroke();
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.fillStyle = "#e0f2fe";
+        ctx.beginPath(); ctx.arc(10, 0, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+        return;
+      }
       ctx.save();
       const glowStamp = getProjGlowStamp(p.color || "#fde047");
       const gRad = p.r * 1.65;
@@ -980,37 +1146,65 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
       ctx.restore();
     });
 
+    renderSpyWardsWorld(ctx, deps.getState()!, deps.getState()!.time, IMGS, drawHpBar, inView);
+    renderNeutralBoss(ctx, deps.getState()!, deps.getState()!.time, IMGS, drawSpriteCell, drawHpBar, inView, deps.getLang());
+
     if (!deps.getCalmMode()) {
-      deps.getAmbientMotes().forEach(m => {
-        const mx = (m.x + deps.getState()!.time * m.spd) % deps.getWorld().W;
-        const my = m.y + Math.sin(deps.getState()!.time * 1.3 + m.phase) * 18;
-        ctx.save();
-        ctx.globalAlpha = 0.45;
-        ctx.fillStyle = mx < deps.getWorld().W * 0.58 ? "#fef08a" : "#d8b4fe";
+      const motes = deps.getAmbientMotes();
+      const wW = deps.getWorld().W;
+      const tNow = deps.getState()!.time;
+      ctx.save();
+      ctx.globalAlpha = 0.45;
+      for (let i = 0; i < motes.length; i++) {
+        const m = motes[i];
+        const mx = (m.x + tNow * m.spd) % wW;
+        const my = m.y + Math.sin(tNow * 1.3 + m.phase) * 18;
+        if (!inView(mx, my, 24)) continue;
+        ctx.fillStyle = mx < wW * 0.58 ? "#fef08a" : "#d8b4fe";
         ctx.beginPath(); ctx.arc(mx, my, m.size, 0, Math.PI * 2); ctx.fill();
-        ctx.restore();
-      });
+      }
+      ctx.restore();
     }
 
-    deps.getState()!.particles.forEach((p: any) => {
-      ctx.save(); ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
-      ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-    });
-    deps.getState()!.butterflies.forEach((b: any) => {
+    const parts = deps.getState()!.particles;
+    if (parts.length > 0) {
+      ctx.save();
+      let lastCol = "";
+      for (let i = 0; i < parts.length; i++) {
+        const p = parts[i];
+        if (!inView(p.x, p.y, p.r + 12)) continue;
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        if (p.color !== lastCol) { ctx.fillStyle = p.color; lastCol = p.color; }
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+    const bflies = deps.getState()!.butterflies;
+    for (let i = 0; i < bflies.length; i++) {
+      const b = bflies[i];
       drawSpriteCell(IMGS.swarm, 3, 3, b.x, b.y, 32, 32, Math.sin(b.phase) < 0, Math.min(1, b.life));
-    });
-    ctx.font = "800 13px system-ui, sans-serif";
-    ctx.textAlign = "center";
-    deps.getState()!.popups.forEach((pop) => {
-      ctx.save(); ctx.globalAlpha = Math.max(0, pop.life / pop.maxLife);
-      ctx.fillStyle = pop.color; ctx.fillText(pop.text, pop.x, pop.y); ctx.restore();
-    });
+    }
+    const pops = deps.getState()!.popups;
+    if (pops.length > 0) {
+      ctx.save();
+      ctx.font = "800 13px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      for (let i = 0; i < pops.length; i++) {
+        const pop = pops[i];
+        if (!inView(pop.x, pop.y, 80)) continue;
+        ctx.globalAlpha = Math.max(0, pop.life / pop.maxLife);
+        ctx.fillStyle = pop.color;
+        ctx.fillText(pop.text, pop.x, pop.y);
+      }
+      ctx.restore();
+    }
     if (COMBAT) {
       if (COMBAT.renderClashBeam) COMBAT.renderClashBeam(ctx, deps.getState()!, deps.getCalmMode());
       if (COMBAT.renderComicCallouts) COMBAT.renderComicCallouts(ctx, deps.getState()!.comicCallouts);
     }
 
     ctx.restore();
+    renderFogOfWarOverlay(ctx, vw, vh, camX, camY, curZ, deps.getState()!, deps.getWorld());
     if (COMBAT && COMBAT.renderComicEdgeSpeedlines) {
       COMBAT.renderComicEdgeSpeedlines(ctx, vw, vh, deps.getState()!.comicEdgeFx, deps.getCalmMode());
     }

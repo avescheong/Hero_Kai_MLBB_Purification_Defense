@@ -154,6 +154,7 @@ window.KaiMLBB.BANNERS = (function () {
   let clashBannerActive = false;
   let clashBannerTimer: ReturnType<typeof setTimeout> | null = null;
   let multiKillBannerTimer: ReturnType<typeof setTimeout> | null = null;
+  const isCompactMobileViewport = () => typeof window !== "undefined" && Math.min(window.innerWidth, window.innerHeight) <= 500;
 
   function applyProfileToBanner(el: HTMLElement | null, porEl: HTMLElement | null, tagEl: HTMLElement | null, titleEl: HTMLElement | null, actorEl: HTMLElement | null, prof: UltComicProfile | undefined, sideClass: string, ASSETS: Record<string, string> | undefined, lang: string) {
     if (!el || !prof) return;
@@ -208,7 +209,7 @@ window.KaiMLBB.BANNERS = (function () {
     void el.offsetWidth;
     el.style.animation = "";
     if (bossBannerTimer !== null) { clearTimeout(bossBannerTimer); bossBannerTimer = null; }
-    bossBannerTimer = setTimeout(() => { flushBossIntroBanner(ctx); }, 1950);
+    bossBannerTimer = setTimeout(() => { flushBossIntroBanner(ctx); }, isCompactMobileViewport() ? 1200 : 1950);
   }
 
   function showBossIntroBanner(variantKey: string, ctx: any) {
@@ -253,7 +254,7 @@ window.KaiMLBB.BANNERS = (function () {
     clashBannerTimer = setTimeout(() => {
       hideClash();
       if (mainEl) mainEl.classList.remove("is-clash");
-    }, 1850);
+    }, isCompactMobileViewport() ? 1150 : 1850);
     return true;
   }
 
@@ -287,7 +288,7 @@ window.KaiMLBB.BANNERS = (function () {
     if (ctx.AUDIO) ctx.AUDIO.sfx("ult_cutin");
     if (ctx.onUltStart) ctx.onUltStart(key, prof);
     if (ultBannerTimer !== null) { clearTimeout(ultBannerTimer); ultBannerTimer = null; }
-    ultBannerTimer = setTimeout(() => { flushUltComicBanner(ctx); }, 2000);
+    ultBannerTimer = setTimeout(() => { flushUltComicBanner(ctx); }, isCompactMobileViewport() ? 1150 : 2000);
   }
 
   function showUltComicBanner(profileKey: string, ctx: any) {
@@ -300,6 +301,9 @@ window.KaiMLBB.BANNERS = (function () {
       } else if (prof.side === "left" && ultActiveSide === "left" && profileKey !== ultActiveKey) {
         if (triggerClashVisual(profileKey, ctx, "coop")) return;
       }
+    }
+    if (isCompactMobileViewport() && ultBannerQueue.length >= 1) {
+      ultBannerQueue.splice(0, ultBannerQueue.length);
     }
     ultBannerQueue.push(profileKey);
     if (!ultBannerActive) flushUltComicBanner(ctx);

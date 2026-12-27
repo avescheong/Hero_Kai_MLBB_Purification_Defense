@@ -369,9 +369,34 @@ window.KaiMLBB.SQUAD = (function () {
     let goalY = assignedLaneY;
     let targetObj = null;
 
+    // v7.1.1 Companion Ward-Sweep Tactical Ping: detect exposed Enemy Void Eye Wards (age >= 90s)
+    const exposedEnemyWards = (S.wards || []).filter((w: any) =>
+      w && w.team === "enemy" && w.hp > 0 && (w.age || 0) >= (w.vulnerableAfter || 90)
+    ).sort((a: any, b: any) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
+    const nearestExposedWard = exposedEnemyWards[0] || null;
+    let wardSweepTarget: any = null;
+
     if (p.retreating) {
       goalX = WORLD.HEART.x + 90;
       goalY = WORLD.LANE_Y + (pIdx - 1) * 44;
+    } else if (p.stance === "sweep") {
+      if (nearestExposedWard) {
+        wardSweepTarget = nearestExposedWard;
+        const stand = p.role === "marksman" ? 185 : 42;
+        const dxW = nearestExposedWard.x - p.x, dyW = nearestExposedWard.y - p.y;
+        const dW = Math.hypot(dxW, dyW) || 1;
+        goalX = nearestExposedWard.x - (dxW / dW) * stand;
+        goalY = nearestExposedWard.y - (dyW / dW) * stand;
+      } else {
+        // Patrol near Obsidian Warden pit / river to spot & sweep incoming enemy wards
+        const pit = (S.neutralBoss && S.neutralBoss.pitX)
+          ? { x: S.neutralBoss.pitX, y: S.neutralBoss.pitY }
+          : (WORLD.COLOSSUS_PIT || { x: WORLD.W * 0.52, y: WORLD.LANE_Y - 220 });
+        goalX = pit.x + (pIdx - 1) * 65;
+        goalY = pit.y + 85;
+        const nearE = getEnemyTargetsInRange(p.x, p.y, p.role === "marksman" ? 420 : 300);
+        targetObj = nearE[0] || null;
+      }
     } else if (p.stance === "hunt") {
       const sh = S.terrain && S.terrain.riverShrine;
       const readyBud = S.terrain && (S.terrain.dewBuds || []).find((b: any) => b.ready);
@@ -431,6 +456,29 @@ window.KaiMLBB.SQUAD = (function () {
     const hasWave = (S.allies || []).some((a: any) => dangerTower && Math.hypot(a.x - dangerTower.x, a.y - dangerTower.y) < dangerTower.range);
     if (dangerTower && !hasWave && !p.retreating) {
       goalX = Math.min(goalX, dangerTower.x - dangerTower.range - 95);
+    }
+
+    if (!p.retreating && !wardSweepTarget && nearestExposedWard && Math.hypot(nearestExposedWard.x - p.x, nearestExposedWard.y - p.y) <= 340) {
+      wardSweepTarget = nearestExposedWard;
+    }
+    if (wardSweepTarget && wardSweepTarget.hp > 0) {
+      const wDist = Math.hypot(wardSweepTarget.x - p.x, wardSweepTarget.y - p.y);
+      const wAtkR = p.role === "marksman" ? 265 : 105;
+      if (wDist <= wAtkR && p.cds.atk <= 0) {
+        p.cds.atk = p.role === "marksman" ? 0.65 : 0.78;
+        p.attackAnimT = 0.22;
+        wardSweepTarget.hp -= Math.max(60, Math.round(p.atk * 1.25));
+        wardSweepTarget.flashTimer = 0.16;
+        spawnParticles(wardSweepTarget.x, wardSweepTarget.y, "#fde047", 8);
+        if (wardSweepTarget.hp <= 0) {
+          const wIdx = (S.wards || []).indexOf(wardSweepTarget);
+          if (wIdx !== -1) S.wards.splice(wIdx, 1);
+          S.kai.shards = (S.kai.shards || 0) + 45;
+          addShockwave(wardSweepTarget.x, wardSweepTarget.y, 75, "#fde047");
+          addPopup(wardSweepTarget.x, wardSweepTarget.y - 36, "👁 WARD SWEPT +45✨", "#fde047");
+          if (AUDIO && AUDIO.sfx) AUDIO.sfx("buy");
+        }
+      }
     }
 
     // Move smoothly around bridge obstacles with terrain & status modifiers
