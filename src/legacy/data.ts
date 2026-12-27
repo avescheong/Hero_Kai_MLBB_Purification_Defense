@@ -295,7 +295,7 @@ window.KaiMLBB.DATA = {
       modularBadge: { en: "0-BG TILEMAP", zh: "零底圖" },
       HEART: { x: 535, y: 1440, r: 78, maxHp: 8400 },
       RIFT: { x: 4660, y: 1440, r: 80, maxHp: 8400 },
-      SHOP_ZONE: { x: 816, y: 1221, r: 175 },
+      SHOP_ZONE: { x: 740, y: 1287, r: 175 },
       COLOSSUS_PIT: { x: 2560, y: 1440, r: 135 },
       RELIC_BOSS_PIT: { x: 2560, y: 2180, r: 116 },
       ALLIED_TOWERS: [

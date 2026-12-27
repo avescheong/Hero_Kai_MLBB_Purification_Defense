@@ -323,7 +323,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
       curMapForCitadel === "royal_causeway_modular"
         ? { assetKey: "sanctuaryCitadelWhole", x: 18, y: 370, w: 980, h: 758, waterX: 268, waterY: 677, courtyardX: 545, courtyardY: 855 }
         : curMapForCitadel === "sanctuary_valley_modular"
-          ? { assetKey: "valleySylvanCitadelWhole", x: 20, y: 964, w: 1040, h: 772, waterX: 280, waterY: 1249, courtyardX: 575, courtyardY: 1440 }
+          ? { assetKey: "valleySylvanCitadelWhole", x: 17, y: 1069, w: 1040, h: 726, waterX: 272, waterY: 1367, courtyardX: 535, courtyardY: 1476 }
           : curMapForCitadel === "luminous_mire_modular"
             ? { assetKey: "mireStiltCitadelWhole", x: 18, y: 625, w: 960, h: 740, waterX: 268, waterY: 917, courtyardX: 530, courtyardY: 1055 }
             : null;

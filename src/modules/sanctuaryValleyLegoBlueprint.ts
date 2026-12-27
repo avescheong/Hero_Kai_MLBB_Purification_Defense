@@ -2,7 +2,7 @@
  * Sanctuary Valley — Modular 9-Slice Lego Blueprint (v7.9.0, 5120x2880, 2-Lane)
  * - West Sanctuary Base now renders as ONE unified whole-piece citadel (`VALLEY_SYLVAN_CITADEL_WHOLE.webp`,
  *   drawn in overlayRenderer.ts at Z=1.5 with Sunburst Dais -> HEART (535, 1440) and built-in
- *   NE Botanical Atelier Conservatory -> SHOP_ZONE (816, 1221)).
+ *   NE Botanical Atelier Conservatory -> SHOP_ZONE (740, 1287)).
  * - Overhauled foliage from rigid perimeter rows & mirror columns into asymmetric multi-tier groves
  *   (tall cypress spires, towering ancient canopy giants, medium pines/oaks/sakura/bamboo & low shrubs).
  */
