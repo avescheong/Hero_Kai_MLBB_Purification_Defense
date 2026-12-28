@@ -165,28 +165,28 @@ export function getRoyalCausewayEleganceAssembly(): MapLegoAssembly {
     { imgKey: "legoJunglePadStone", x: 1560, y: 1540, w: 198, h: 198, alpha: 0.78 }
   );
 
-  // 7. West grand boulevard balustrades, trimmed hedges & 6 golden lotus braziers
+  // 7. West grand boulevard balustrades, trimmed hedges & 6 golden lotus braziers (decorative, non-blocking)
   props.push(
-    { id: pid("bal_n1"), kind: "lego_balustrade_h", x: 1120, y: 958, scale: 0.68 },
-    { id: pid("bal_n2"), kind: "lego_balustrade_h", x: 1365, y: 958, scale: 0.68 },
-    { id: pid("bal_s1"), kind: "lego_balustrade_h", x: 1120, y: 1212, scale: 0.68 },
-    { id: pid("bal_s2"), kind: "lego_balustrade_h", x: 1365, y: 1212, scale: 0.68 },
-    { id: pid("hedge_n"), kind: "lego_hedge_trim_h", x: 1525, y: 964, scale: 0.66 },
-    { id: pid("hedge_s"), kind: "lego_hedge_trim_h", x: 1525, y: 1206, scale: 0.66 }
+    { id: pid("bal_n1"), kind: "lego_balustrade_h", x: 1120, y: 958, scale: 0.68, solid: false },
+    { id: pid("bal_n2"), kind: "lego_balustrade_h", x: 1365, y: 958, scale: 0.68, solid: false },
+    { id: pid("bal_s1"), kind: "lego_balustrade_h", x: 1120, y: 1212, scale: 0.68, solid: false },
+    { id: pid("bal_s2"), kind: "lego_balustrade_h", x: 1365, y: 1212, scale: 0.68, solid: false },
+    { id: pid("hedge_n"), kind: "lego_hedge_trim_h", x: 1525, y: 964, scale: 0.66, solid: false },
+    { id: pid("hedge_s"), kind: "lego_hedge_trim_h", x: 1525, y: 1206, scale: 0.66, solid: false }
   );
   for (const [bx, by] of [
     [995, 962], [1245, 962], [1585, 962],
     [995, 1208], [1245, 1208], [1585, 1208],
   ] as Array<[number, number]>) {
-    props.push({ id: pid("brazier"), kind: "lego_brazier_gold_pillar", x: bx, y: by, scale: 0.76 });
+    props.push({ id: pid("brazier"), kind: "lego_brazier_gold_pillar", x: bx, y: by, scale: 0.76, solid: false });
   }
 
-  // 8. East twilight causeway obsidian parapets
+  // 8. East twilight causeway obsidian parapets (decorative, non-blocking)
   props.push(
-    { id: pid("vpar_n1"), kind: "lego_rc_void_parapet_h", x: 2375, y: 958, scale: 0.72 },
-    { id: pid("vpar_n2"), kind: "lego_rc_void_parapet_h", x: 2640, y: 958, scale: 0.72, flipX: true },
-    { id: pid("vpar_s1"), kind: "lego_rc_void_parapet_h", x: 2375, y: 1212, scale: 0.72 },
-    { id: pid("vpar_s2"), kind: "lego_rc_void_parapet_h", x: 2640, y: 1212, scale: 0.72, flipX: true }
+    { id: pid("vpar_n1"), kind: "lego_rc_void_parapet_h", x: 2375, y: 958, scale: 0.72, solid: false },
+    { id: pid("vpar_n2"), kind: "lego_rc_void_parapet_h", x: 2640, y: 958, scale: 0.72, flipX: true, solid: false },
+    { id: pid("vpar_s1"), kind: "lego_rc_void_parapet_h", x: 2375, y: 1212, scale: 0.72, solid: false },
+    { id: pid("vpar_s2"), kind: "lego_rc_void_parapet_h", x: 2640, y: 1212, scale: 0.72, flipX: true, solid: false }
   );
 
   // 9. NE Ancient glowing cyan rune shrine

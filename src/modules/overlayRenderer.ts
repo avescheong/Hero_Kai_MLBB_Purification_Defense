@@ -332,6 +332,12 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
       for (let i = 0; i < 8; i++) {
         const wy = ((deps.getState()!.time * 32 + i * 210) % deps.getWorld().H);
         const wx = 1860 + Math.sin(deps.getState()!.time * 1.4 + i) * 44;
+        if (TERRAIN && typeof TERRAIN.getZone === "function" && typeof TERRAIN.isWaterZone === "function") {
+          const sf = deps.getState()!.sunlitFrontX;
+          if (!TERRAIN.isWaterZone(TERRAIN.getZone(wx, wy, sf)) ||
+              !TERRAIN.isWaterZone(TERRAIN.getZone(wx - 28, wy, sf)) ||
+              !TERRAIN.isWaterZone(TERRAIN.getZone(wx + 28, wy, sf))) continue;
+        }
         ctx.beginPath(); ctx.moveTo(wx - 28, wy); ctx.lineTo(wx + 28, wy); ctx.stroke();
       }
       ctx.restore();
@@ -1625,6 +1631,9 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
     }
     if (COMBAT && COMBAT.renderComicEdgeSpeedlines) {
       COMBAT.renderComicEdgeSpeedlines(ctx, vw, vh, deps.getState()!.comicEdgeFx, deps.getCalmMode());
+    }
+    if (TERRAIN && deps.getState()!.terrain?.debug && typeof TERRAIN.renderTerrainDebugLegend === "function") {
+      TERRAIN.renderTerrainDebugLegend(ctx, vw, vh);
     }
     miniAcc += 1;
     if (miniAcc >= 5) { miniAcc = 0; renderMinimap(); }

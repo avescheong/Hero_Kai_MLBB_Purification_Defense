@@ -95,6 +95,7 @@ export interface PlacedProp {
   y: number;
   scale?: number;
   flipX?: boolean;
+  solid?: boolean; // Optional per-placement override (e.g., solid: false for decorative lane ornaments)
 }
 
 export const PROP_CATALOG: Record<PropKind, PropDef> = {
@@ -620,7 +621,7 @@ export function resolvePropAndTowerColliders(
   for (let i = 0; i < props.length; i++) {
     const p = props[i];
     const def = PROP_CATALOG[p.kind];
-    if (!def.solid || def.colliderR <= 0) continue;
+    if (p.solid === false || !def.solid || def.colliderR <= 0) continue;
     const pr = def.colliderR * (p.scale || 1);
     const minSep = pr + ur;
     const dx = unit.x - p.x;
@@ -676,7 +677,7 @@ export function steerAroundProps(
   for (let i = 0; i < props.length; i++) {
     const p = props[i];
     const def = PROP_CATALOG[p.kind];
-    if (!def.solid || def.colliderR <= 0) continue;
+    if (p.solid === false || !def.solid || def.colliderR <= 0) continue;
     const pr = def.colliderR * (p.scale || 1) + (unit.r || 22) + 18;
     const vx = p.x - unit.x;
     const vy = p.y - unit.y;

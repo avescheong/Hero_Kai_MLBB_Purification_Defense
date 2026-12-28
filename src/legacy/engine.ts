@@ -31,9 +31,14 @@ window.KaiMLBB.ENGINE = (function () {
 
   let selectedMapId = "royal_causeway_modular";
   let WORLD: WorldDef = (MAPS && (MAPS.royal_causeway_modular || MAPS.royal_causeway)) || window.KaiMLBB.DATA!.WORLD;
+  let canvas!: HTMLCanvasElement;
   let userSetZoom = false;
   function getDefaultViewportZoom() {
-    if (typeof location !== "undefined" && location.search.includes("overview=1")) return Math.min(window.innerWidth / WORLD.W, window.innerHeight / WORLD.H);
+    if (typeof location !== "undefined" && location.search.includes("overview=1")) {
+      const vw = (canvas && canvas.clientWidth) || window.innerWidth;
+      const vh = (canvas && canvas.clientHeight) || window.innerHeight;
+      return Math.min(vw / WORLD.W, vh / WORLD.H);
+    }
     const worldDef = WORLD.defaultZoom || 1.0;
     return (typeof window !== "undefined" && Math.min(window.innerWidth, window.innerHeight) <= 460) ? Math.min(worldDef, 0.82) : worldDef;
   }
@@ -43,7 +48,6 @@ window.KaiMLBB.ENGINE = (function () {
   const MAX_PARTICLES = 150;
   const KEYS = new Set<string>();
 
-  let canvas!: HTMLCanvasElement;
   let ctx!: CanvasRenderingContext2D;
   let miniCanvas!: HTMLCanvasElement;
   let miniCtx!: CanvasRenderingContext2D;
@@ -355,6 +359,7 @@ window.KaiMLBB.ENGINE = (function () {
     const mapAdv = getMapAiAdv();
     const rivalBaseMaxHp = Math.round(1280 * diff.multHp * rivalScale * mapAdv.hpMult);
     const rivalMaxHp = Math.max(100, Math.round(rivalBaseMaxHp * getAiHpMult()));
+    if (TERRAIN && typeof TERRAIN.setActiveMap === "function") TERRAIN.setActiveMap(selectedMapId);
     const state: any = {
       running: false,
       paused: false,
@@ -521,7 +526,7 @@ window.KaiMLBB.ENGINE = (function () {
       firstClashDone: false,
       _lastClashBoss: null,
       terrain: TERRAIN ? TERRAIN.createTerrainState() : null,
-      camera: { x: 0, y: 0, shake: 0, zoom: baseZoom, zoomTarget: 1, zoomTimer: 0 }
+      camera: { x: 0, y: 0, shake: 0, zoom: 1, zoomTarget: 1, zoomTimer: 0 }
     };
     state.allyHeroes = [state.kai, ...state.allyPartners];
     state.enemyHeroes = [state.rival, ...state.parallelRivals];
