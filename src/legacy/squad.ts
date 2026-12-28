@@ -605,25 +605,59 @@ window.KaiMLBB.SQUAD = (function () {
 
   function renderAllyPartner(ctx: CanvasRenderingContext2D, p: any, _S: any, IMGS: Record<string, HTMLImageElement>, drawSpriteCell: (...args: any[]) => void, drawSmoothSpriteCell: (...args: any[]) => void, drawShadow: (...args: any[]) => void, drawHpBar: (...args: any[]) => void, renderUnitStatuses: (...args: any[]) => void, lang: string, t: (k: string) => string) {
     if (!p || p.respawnTimer > 0) return;
-    const moving = Math.hypot(p.vx || 0, p.vy || 0) > 12;
+    const speedMag = Math.hypot(p.vx || 0, p.vy || 0);
+    const moveRatio = Math.min(1, speedMag / Math.max(1, p.speed || 210));
+    const moving = speedMag > 14;
     let row = moving ? 1 : 0;
+    // Match Hero Kai's exact FPS: 5.2 FPS idle, speed-scaled 7.5–10.0 FPS run!
+    const phase = p.animT * (moving ? (7.5 + moveRatio * 2.5) : 5.2);
     let staticCol = null;
-    if (p.ultAnimT > 0) { row = 3; staticCol = 2; }
+    if (p.ultAnimT > 0) { row = 3; staticCol = 1; }
     else if (p.castAnimT > 0) { row = 2; staticCol = Math.min(3, Math.floor((1 - p.castAnimT / 0.34) * 4)); }
-    else if (p.attackAnimT > 0) { row = 2; staticCol = 1; }
+    else if (p.attackAnimT > 0) { row = 2; staticCol = Math.min(3, Math.floor((1 - p.attackAnimT / 0.28) * 4)); }
     drawShadow(p.x, p.y + 12, 26, 11);
     ctx.save();
+    const tierRing = ((_S && _S.partnerUpgradeTier) || 0);
+    if (tierRing >= 2) {
+      ctx.strokeStyle = tierRing >= 4 ? "rgba(253, 224, 71, 0.65)" : "rgba(110, 231, 183, 0.52)";
+      ctx.lineWidth = tierRing >= 4 ? 2.6 : 1.8;
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y + 12, tierRing >= 4 ? 38 : 35, tierRing >= 4 ? 17 : 15.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
     ctx.strokeStyle = p.shield > 0 ? "#fef08a" : (p.ringColor || "rgba(20, 184, 166, 0.55)");
     ctx.lineWidth = p.shield > 0 ? 3.5 : 2.2;
     ctx.beginPath();
     ctx.ellipse(p.x, p.y + 12, 32, 14, 0, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
-    const bob = moving ? Math.sin(p.animT * 12) * -2 : Math.sin(p.animT * 3.2) * 1.5;
-    const pImg = IMGS[p.imgKey || "lotusSage"] || IMGS.lotusSage;
+    // Match Hero Kai's motion juice: bob, forward lean, attack lunge & squash/stretch!
+    const bob = moving ? Math.sin(p.animT * 14) * -2.6 * moveRatio : Math.sin(p.animT * 3.4) * 1.8;
+    const pLev = p.ultAnimT > 0 ? -7 + Math.sin(p.animT * 5) * 2.2 : 0;
+    const pAtkWave = p.attackAnimT > 0 ? Math.sin((p.attackAnimT / 0.28) * Math.PI) : 0;
+    const pLungeX = p.attackAnimT > 0 ? (p.facing < 0 ? -1 : 1) * pAtkWave * 11 : 0;
+    const targetRot = moving ? ((p.facing < 0 ? -1 : 1) * 0.08 * moveRatio) : 0;
+    p.smoothRot = (p.smoothRot || 0) * 0.78 + targetRot * 0.22;
+    const pRot = p.attackAnimT > 0
+      ? (p.facing < 0 ? -1 : 1) * (0.18 - (1 - p.attackAnimT / 0.28) * 0.34)
+      : p.smoothRot;
+    const pSquashX = p.hitAnimT > 0 ? 1.12 : (1 + (moving ? Math.sin(p.animT * 14) * 0.025 * moveRatio : Math.sin(p.animT * 3.4) * 0.02));
+    const pSquashY = p.hitAnimT > 0 ? 0.89 : (1 - (moving ? Math.sin(p.animT * 14) * 0.025 * moveRatio : Math.sin(p.animT * 3.4) * 0.02));
+
+    const pTier = (_S && _S.partnerUpgradeTier) || 0;
+    const baseKey = p.imgKey || "lotusSage";
+    const evoSuffix = pTier >= 4 ? "T3" : (pTier >= 2 ? "T2" : "");
+    const evoKey = evoSuffix ? `${baseKey}${evoSuffix}` : baseKey;
+    const pImg = (IMGS[evoKey] && IMGS[evoKey].complete && IMGS[evoKey].naturalWidth > 0 ? IMGS[evoKey] : null)
+      || IMGS[baseKey] || IMGS.lotusSage;
     if (pImg && pImg.complete && pImg.naturalWidth > 0) {
-      if (staticCol !== null) drawSpriteCell(pImg, staticCol, row, p.x, p.y - 6 + bob, 88, 88, p.facing < 0, p.hitAnimT > 0 ? 0.72 : 1);
-      else drawSmoothSpriteCell(pImg, p.animT * 6.5, row, p.x, p.y - 6 + bob, 88, 88, p.facing < 0, p.hitAnimT > 0 ? 0.72 : 1, 4, 0);
+      ctx.save();
+      ctx.translate(p.x + pLungeX, p.y - 6 + bob + pLev);
+      ctx.rotate(pRot);
+      ctx.scale(pSquashX, pSquashY);
+      if (staticCol !== null) drawSpriteCell(pImg, staticCol, row, 0, 0, 88, 88, p.facing < 0, p.hitAnimT > 0 ? 0.72 : 1);
+      else drawSmoothSpriteCell(pImg, phase, row, 0, 0, 88, 88, p.facing < 0, p.hitAnimT > 0 ? 0.72 : 1, 4, 0);
+      ctx.restore();
     }
     renderUnitStatuses(p, p.x, p.y - 4, 74);
     drawHpBar(p.x, p.y - 60, 68, 6.5, p.hp / Math.max(1, p.maxHp), p.color || "#2dd4bf");

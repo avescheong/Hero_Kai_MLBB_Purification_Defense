@@ -979,9 +979,15 @@ window.KaiMLBB.ENGINE = (function () {
     lanes.forEach((laneY: any, laneIdx: any) => {
       if (S.allies.length < allyCap) {
         const aHp = empoweredAllies ? (490 + S.kai.level * 30) : (305 + S.kai.level * 24);
-        if (enemyTowerDown) {
-          // v7.0 Tier-2 Post-Tower-Destruction Mixed Melee (Ironbark Vanguard) + Long-Range (Sunpetal Marksman) Wave
-          const t2AllySpecs = [
+        const allyApexWave = (S.kai.level >= 8 || S.waveCount >= 6 || (S.kai.items && S.kai.items.length >= 4));
+        if (enemyTowerDown || allyApexWave) {
+          // v8.18.0 Tier-3 Apex Allied Wave (Sanctuary Vanguard + Seraph Marksman) vs Tier-2 Post-Tower Wave
+          const t2AllySpecs = allyApexWave ? [
+            { kind: "ally_t3_melee",  isRanged: false, atkRange: 66,  hpMult: 1.92, spd: 88, atkMult: 1.58, r: 21 },
+            { kind: "ally_t3_melee",  isRanged: false, atkRange: 66,  hpMult: 1.92, spd: 88, atkMult: 1.58, r: 21 },
+            { kind: "ally_t3_ranged", isRanged: true,  atkRange: 255, hpMult: 1.35, spd: 92, atkMult: 1.52, r: 18 },
+            { kind: "ally_t3_ranged", isRanged: true,  atkRange: 255, hpMult: 1.35, spd: 92, atkMult: 1.52, r: 18 },
+          ] : [
             { kind: "ally_t2_melee",  isRanged: false, atkRange: 60,  hpMult: 1.52, spd: 84, atkMult: 1.32, r: 19 },
             { kind: "ally_t2_melee",  isRanged: false, atkRange: 60,  hpMult: 1.52, spd: 84, atkMult: 1.32, r: 19 },
             { kind: "ally_t2_ranged", isRanged: true,  atkRange: 235, hpMult: 1.08, spd: 88, atkMult: 1.28, r: 16 },
@@ -1000,8 +1006,8 @@ window.KaiMLBB.ENGINE = (function () {
               maxHp: hpVal,
               spd: empoweredAllies ? sp.spd + 10 : sp.spd,
               atk: Math.round((21 + S.kai.level * 1.35) * sp.atkMult),
-              golden: empoweredAllies,
-              tier: 2,
+              golden: empoweredAllies || allyApexWave,
+              tier: allyApexWave ? 3 : 2,
               isRanged: sp.isRanged,
               atkRange: sp.atkRange,
               summonKind: sp.kind,
@@ -1032,7 +1038,14 @@ window.KaiMLBB.ENGINE = (function () {
       }
       if (!empoweredAllies && S.enemies.filter((e: MinionUnit) => !e.isColossus).length < enemyCap) {
         const isEliteWave = (S.waveCount % 2 === 1);
-        const specs = allyTowerDown ? [
+        const enemyApexWave = (S.rival.level >= 8 || S.waveCount >= 6 || (S.rival.relics && S.rival.relics.length >= 4));
+        const specs = enemyApexWave ? [
+          // v8.17.0 Tier-3 Apex Late-Game Enemy Elite Melee + Ranged Artillery
+          { kind: "enemy_t3_melee",  isRanged: false, atkRange: 68,  hp: 760 + S.rival.level * 58, atk: 36 + Math.floor(S.rival.level * 2.2), baseShards: 26, lastHitBonus: 30, r: 22 },
+          { kind: "enemy_t3_melee",  isRanged: false, atkRange: 68,  hp: 760 + S.rival.level * 58, atk: 36 + Math.floor(S.rival.level * 2.2), baseShards: 26, lastHitBonus: 30, r: 22 },
+          { kind: "enemy_t3_ranged", isRanged: true,  atkRange: 255, hp: 510 + S.rival.level * 40, atk: 33 + Math.floor(S.rival.level * 2.0), baseShards: 24, lastHitBonus: 28, r: 19 },
+          { kind: "enemy_t3_ranged", isRanged: true,  atkRange: 255, hp: 510 + S.rival.level * 40, atk: 33 + Math.floor(S.rival.level * 2.0), baseShards: 24, lastHitBonus: 28, r: 19 },
+        ] : (allyTowerDown ? [
           // v7.0 Tier-2 Post-Tower-Destruction Enemy Mixed Melee (Void Carapace Juggernaut) + Long-Range (Void Spore-Bolt Artillery)
           { kind: "enemy_t2_melee",  isRanged: false, atkRange: 64,  hp: 590 + S.rival.level * 48, atk: 29 + Math.floor(S.rival.level * 1.8), baseShards: 20, lastHitBonus: 24, r: 20 },
           { kind: "enemy_t2_melee",  isRanged: false, atkRange: 64,  hp: 590 + S.rival.level * 48, atk: 29 + Math.floor(S.rival.level * 1.8), baseShards: 20, lastHitBonus: 24, r: 20 },
@@ -1046,7 +1059,7 @@ window.KaiMLBB.ENGINE = (function () {
           { kind: "beetle",      isRanged: false, atkRange: 62, hp: 380 + S.rival.level * 34, atk: 20 + Math.floor(S.rival.level * 1.4), baseShards: 12, lastHitBonus: 16, r: 17 },
           { kind: "shadow_wisp", isRanged: false, atkRange: 62, hp: 305 + S.rival.level * 26, atk: 20 + Math.floor(S.rival.level * 1.3), baseShards: 13, lastHitBonus: 17, r: 17 },
           { kind: "mite",        isRanged: false, atkRange: 62, hp: 265 + S.rival.level * 24, atk: 17 + Math.floor(S.rival.level * 1.1), baseShards: 9, lastHitBonus: 12, r: 17 }
-        ]);
+        ]));
         specs.forEach((sp, i) => {
           const enemyMaxHp = Math.max(50, Math.round(sp.hp * getAiHpMult()));
           S.enemies.push({
@@ -1054,7 +1067,7 @@ window.KaiMLBB.ENGINE = (function () {
             laneY,
             laneIdx,
             kind: sp.kind,
-            tier: allyTowerDown ? 2 : 1,
+            tier: enemyApexWave ? 3 : (allyTowerDown ? 2 : 1),
             isRanged: sp.isRanged,
             atkRange: sp.atkRange,
             x: WORLD.RIFT.x - 115 + i * 34,
