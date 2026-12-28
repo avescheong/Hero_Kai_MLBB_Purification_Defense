@@ -1095,8 +1095,8 @@ export function createSimTick(deps: SimTickDeps) {
     const leadX = (k.vx || 0) * 0.14;
     const leadY = (k.vy || 0) * 0.10;
     const curZ = deps.getBaseZoom() * (deps.getCalmMode() ? 1.0 : (deps.getState()!.camera.zoom || 1.0));
-    const effW = Math.min(deps.getWorld().W, deps.getCanvas()!.clientWidth / Math.max(0.5, curZ));
-    const effH = Math.min(deps.getWorld().H, deps.getCanvas()!.clientHeight / Math.max(0.5, curZ));
+    const effW = Math.min(deps.getWorld().W, deps.getCanvas()!.clientWidth / Math.max(0.15, curZ));
+    const effH = Math.min(deps.getWorld().H, deps.getCanvas()!.clientHeight / Math.max(0.15, curZ));
     const targetCamX = Math.max(0, Math.min(deps.getWorld().W - effW, k.x + leadX - effW / 2));
     const targetCamY = Math.max(0, Math.min(deps.getWorld().H - effH, k.y + leadY - effH / 2));
     const camSmooth = 1 - Math.exp(-10.5 * dt);

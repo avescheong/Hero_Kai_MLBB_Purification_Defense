@@ -33,6 +33,7 @@ window.KaiMLBB.ENGINE = (function () {
   let WORLD: WorldDef = (MAPS && (MAPS.royal_causeway_modular || MAPS.royal_causeway)) || window.KaiMLBB.DATA!.WORLD;
   let userSetZoom = false;
   function getDefaultViewportZoom() {
+    if (typeof location !== "undefined" && location.search.includes("overview=1")) return Math.min(window.innerWidth / WORLD.W, window.innerHeight / WORLD.H);
     const worldDef = WORLD.defaultZoom || 1.0;
     return (typeof window !== "undefined" && Math.min(window.innerWidth, window.innerHeight) <= 460) ? Math.min(worldDef, 0.82) : worldDef;
   }
@@ -114,8 +115,12 @@ window.KaiMLBB.ENGINE = (function () {
 
   const LEGACY_MAP_ALIAS: Record<string, string> = {
     royal_causeway: "royal_causeway_modular",
+    royal_causeway_elegance: "royal_causeway_modular",
     sanctuary_valley: "sanctuary_valley_modular",
+    sanctuary_valley_elegance: "sanctuary_valley_modular",
+    luminous_mire_elegance: "luminous_mire_modular",
     sakura_lotus_shrine: "sakura_shrine_modular",
+    sakura_shrine_elegance: "sakura_shrine_modular",
   };
   function selectMap(rawMapId: string) {
     const mapId = LEGACY_MAP_ALIAS[rawMapId] || rawMapId;

@@ -1,7 +1,6 @@
-import { getSakuraLegoAssembly } from "./sakuraLegoBlueprint";
-import { getRoyalCausewayLegoAssembly } from "./royalCausewayLegoBlueprint";
-import { getSanctuaryValleyLegoAssembly } from "./sanctuaryValleyLegoBlueprint";
-import { getLuminousMireLegoAssembly } from "./luminousMireLegoBlueprint";
+import { getSanctuaryValleyEleganceAssembly } from "./sanctuaryValleyEleganceBlueprint";
+import { getLuminousMireEleganceAssembly } from "./luminousMireEleganceBlueprint";
+import { getSakuraEleganceAssembly } from "./sakuraEleganceBlueprint";
 export type PropKind =
   | "bridge"
   | "lamp"
@@ -55,7 +54,20 @@ export type PropKind =
   | "lego_reed_stealth_thicket"
   | "cypress_tall"
   | "canopy_giant"
-  | "short_shrub_bloom";
+  | "short_shrub_bloom"
+  | "lego_sylvan_bridge_arch_wisteria"
+  | "lego_sylvan_aqueduct_ruin"
+  | "lego_sylvan_fern_stealth_thicket"
+  | "lego_sylvan_perimeter_wall"
+  | "lego_sylvan_cliff_waterfall"
+  | "lego_void_perimeter_wall"
+  | "prop_void_thorn_tree"
+  | "prop_weeping_willow_river"
+  | "prop_mire_stone_lantern"
+  | "lego_mire_terrace_wall_w"
+  | "lego_mire_root_rampart_e"
+  | "lego_rc_void_parapet_h"
+  | "prop_rc_rune_shrine_ne";
 
 export interface PropDef {
   imgKey: string;
@@ -388,6 +400,22 @@ export const PROP_CATALOG: Record<PropKind, PropDef> = {
   cypress_tall:              { imgKey: "propCypressTall",       w: 112, h: 326, anchorY: 148, solid: true,  colliderR: 20, vaultable: false, shadowRx: 42, shadowRy: 14 },
   canopy_giant:              { imgKey: "propCanopyGiant",       w: 256, h: 339, anchorY: 148, solid: true,  colliderR: 38, vaultable: false, shadowRx: 88, shadowRy: 28 },
   short_shrub_bloom:         { imgKey: "propShortShrubBloom",   w: 138, h: 84,  anchorY: 28,  solid: false, colliderR: 0,  vaultable: false, shadowRx: 44, shadowRy: 14 },
+  // v8.1.0 Sanctuary Valley · Sylvan Elegance [Preview] Architectural & Botanical Props
+  lego_sylvan_bridge_arch_wisteria: { imgKey: "legoSylvanBridgeArchWisteria", w: 176, h: 210, anchorY: 78, solid: false, colliderR: 0,  vaultable: false, shadowRx: 64,  shadowRy: 20, glowColor: "rgba(216, 180, 254, 0.16)", glowR: 110 },
+  lego_sylvan_aqueduct_ruin:        { imgKey: "legoSylvanAqueductRuin",       w: 274, h: 230, anchorY: 78, solid: true,  colliderR: 36, vaultable: true,  shadowRx: 102, shadowRy: 30 },
+  lego_sylvan_fern_stealth_thicket: { imgKey: "legoSylvanFernStealthThicket", w: 190, h: 146, anchorY: 36, solid: false, colliderR: 0,  stealth: true, stealthR: 78, shadowRx: 72, shadowRy: 26 },
+  // v8.2.0 Blueprint Fidelity Valley Amphitheater & Botanical Props
+  lego_sylvan_perimeter_wall:       { imgKey: "legoSylvanPerimeterWall",      w: 840, h: 416, anchorY: 200, solid: true,  colliderR: 0,  vaultable: false, shadowRx: 0,  shadowRy: 0 },
+  lego_sylvan_cliff_waterfall:      { imgKey: "legoSylvanCliffWaterfall",     w: 520, h: 536, anchorY: 260, solid: true,  colliderR: 0,  vaultable: false, shadowRx: 0,  shadowRy: 0, glowColor: "rgba(96, 225, 255, 0.18)", glowR: 170 },
+  lego_void_perimeter_wall:         { imgKey: "legoVoidPerimeterWall",        w: 840, h: 392, anchorY: 190, solid: true,  colliderR: 0,  vaultable: false, shadowRx: 0,  shadowRy: 0, glowColor: "rgba(168, 85, 247, 0.14)", glowR: 160 },
+  prop_void_thorn_tree:             { imgKey: "propVoidThornTree",            w: 256, h: 274, anchorY: 108, solid: true,  colliderR: 34, vaultable: false, shadowRx: 84, shadowRy: 28 },
+  prop_weeping_willow_river:        { imgKey: "propWeepingWillowRiver",       w: 244, h: 236, anchorY: 96,  solid: true,  colliderR: 30, vaultable: false, shadowRx: 80, shadowRy: 26 },
+  prop_mire_stone_lantern:          { imgKey: "propMireStoneLantern",         w: 74,  h: 116, anchorY: 48,  solid: true,  colliderR: 18, vaultable: false, glowColor: "rgba(94, 234, 212, 0.30)", glowR: 92, shadowRx: 26, shadowRy: 11 },
+  lego_mire_terrace_wall_w:         { imgKey: "legoMireTerraceWallW",         w: 690, h: 365, anchorY: 120, solid: true,  colliderR: 0,  vaultable: false, shadowRx: 280, shadowRy: 58 },
+  lego_mire_root_rampart_e:         { imgKey: "legoMireRootRampartE",         w: 690, h: 320, anchorY: 110, solid: true,  colliderR: 0,  vaultable: false, glowColor: "rgba(168, 85, 247, 0.16)", glowR: 180, shadowRx: 280, shadowRy: 56 },
+  // v8.6.0 Royal Causeway · Imperial Elegance [Preview] Architectural Props
+  lego_rc_void_parapet_h:           { imgKey: "legoRcVoidParapetH",           w: 310, h: 105, anchorY: 48,  solid: true,  colliderR: 32, vaultable: true,  glowColor: "rgba(168, 85, 247, 0.24)", glowR: 96,  shadowRx: 0,   shadowRy: 0 },
+  prop_rc_rune_shrine_ne:           { imgKey: "propRcRuneShrineNe",           w: 225, h: 186, anchorY: 72,  solid: false, colliderR: 0,  vaultable: false, glowColor: "rgba(56, 189, 248, 0.30)", glowR: 145, shadowRx: 88,  shadowRy: 32 },
 };
 
 /* === DATA-DRIVEN MODULAR MAP BLUEPRINTS (Easy to author new maps via JSON!) === */
@@ -551,10 +579,10 @@ export const MAP_PROP_LAYOUTS: Record<string, PlacedProp[]> = {
     { id: "sl_crystal_3", kind: "crystal_cluster", x: 3180, y: 740, scale: 0.92 },
     { id: "sl_crystal_4", kind: "crystal_cluster", x: 3180, y: 1420, scale: 0.92 },
   ],
-  sakura_shrine_modular: getSakuraLegoAssembly().props,
-  royal_causeway_modular: getRoyalCausewayLegoAssembly().props,
-  sanctuary_valley_modular: getSanctuaryValleyLegoAssembly().props,
-  luminous_mire_modular: getLuminousMireLegoAssembly().props,
+  sakura_shrine_modular: getSakuraEleganceAssembly().props,
+  royal_causeway_modular: [],
+  sanctuary_valley_modular: getSanctuaryValleyEleganceAssembly().props,
+  luminous_mire_modular: getLuminousMireEleganceAssembly().props,
 };
 
 export function getActiveMapProps(mapId: string): PlacedProp[] {
@@ -716,7 +744,7 @@ export function pushMapPropsToDrawList(
           ctx.translate(p.x, p.y - def.anchorY * sc);
           if (p.flipX) ctx.scale(-1, 1);
           // Subtle living sway for trees, spires, and low flowering shrubs
-          if (p.kind === "bush" || p.kind === "short_shrub_bloom" || p.kind === "lego_reed_stealth_thicket" || p.kind === "tree" || p.kind === "sakura_tree" || p.kind === "sakura_tree_b" || p.kind === "pine_tree" || p.kind === "bamboo_grove" || p.kind === "lego_void_tree_canopy" || p.kind === "cypress_tall" || p.kind === "canopy_giant" || p.kind === "banner") {
+          if (p.kind === "bush" || p.kind === "short_shrub_bloom" || p.kind === "lego_reed_stealth_thicket" || p.kind === "tree" || p.kind === "sakura_tree" || p.kind === "sakura_tree_b" || p.kind === "pine_tree" || p.kind === "bamboo_grove" || p.kind === "lego_void_tree_canopy" || p.kind === "prop_void_thorn_tree" || p.kind === "prop_weeping_willow_river" || p.kind === "cypress_tall" || p.kind === "canopy_giant" || p.kind === "banner") {
             const isSmall = p.kind === "bush" || p.kind === "short_shrub_bloom" || p.kind === "lego_reed_stealth_thicket";
             const isTall = p.kind === "cypress_tall" || p.kind === "canopy_giant";
             const amp = isSmall ? 0.018 : isTall ? 0.010 : 0.012;

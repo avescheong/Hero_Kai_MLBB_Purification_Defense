@@ -233,8 +233,8 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
     const sx = deps.getState()!.camera.shake > 0 ? (Math.random() - 0.5) * deps.getState()!.camera.shake : 0;
     const sy = deps.getState()!.camera.shake > 0 ? (Math.random() - 0.5) * deps.getState()!.camera.shake : 0;
     const curZ = deps.getBaseZoom() * (deps.getCalmMode() ? 1.0 : (deps.getState()!.camera.zoom || 1.0));
-    const effW = vw / Math.max(0.5, curZ);
-    const effH = vh / Math.max(0.5, curZ);
+    const effW = vw / Math.max(0.15, curZ);
+    const effH = vh / Math.max(0.15, curZ);
     const camX = clamp(deps.getState()!.camera.x + sx, 0, Math.max(0, deps.getWorld().W - effW));
     const camY = clamp(deps.getState()!.camera.y + sy, 0, Math.max(0, deps.getWorld().H - effH));
     activeCamBounds = { x: camX, y: camY, w: effW, h: effH };
@@ -266,7 +266,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
     const viewT = Math.max(0, Math.floor(camY - 2));
     const viewR = Math.min(deps.getWorld().W, Math.ceil(camX + effW + 4));
     const viewB = Math.min(deps.getWorld().H, Math.ceil(camY + effH + 4));
-    if (effW > deps.getWorld().W || effH > deps.getWorld().H) {
+    if (!pixiBackdropReady && (effW > deps.getWorld().W || effH > deps.getWorld().H)) {
       ctx.fillStyle = "#224a34";
       ctx.fillRect(camX - 2, camY - 2, effW + 6, effH + 6);
     }
@@ -356,13 +356,13 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
     // or directly on Canvas 2D fallback so Sage Lin & all Pixi units always render cleanly in front!
     const curMapForCitadel = deps.getSelectedMapId ? deps.getSelectedMapId() : "";
     const citadelLayout =
-      curMapForCitadel === "royal_causeway_modular"
-        ? { assetKey: "sanctuaryCitadelWhole", x: 18, y: 370, w: 980, h: 758, waterX: 268, waterY: 677, courtyardX: 545, courtyardY: 855 }
-        : curMapForCitadel === "sanctuary_valley_modular"
-          ? { assetKey: "valleySylvanCitadelWhole", x: 17, y: 1069, w: 1040, h: 726, waterX: 272, waterY: 1367, courtyardX: 535, courtyardY: 1476 }
+      curMapForCitadel === "sanctuary_valley_modular"
+          ? { assetKey: "svWestCitadelBasilica", x: -20, y: 925, w: 1095, h: 1090, waterX: 465, waterY: 1440, courtyardX: 555, courtyardY: 1465 }
           : curMapForCitadel === "luminous_mire_modular"
-            ? { assetKey: "mireStiltCitadelWhole", x: 18, y: 625, w: 960, h: 740, waterX: 268, waterY: 917, courtyardX: 530, courtyardY: 1055 }
-            : null;
+            ? { assetKey: "lmWestCitadelLanternTree", x: -18, y: 650, w: 1050, h: 974, waterX: 488, waterY: 1180, courtyardX: 525, courtyardY: 1180 }
+            : curMapForCitadel === "sakura_shrine_modular"
+              ? { assetKey: "sakuraCitadelWhole", x: 55, y: 675, w: 840, h: 795, waterX: 280, waterY: 1040, courtyardX: 475, courtyardY: 1080 }
+              : null;
     let pixiCitadelReady = false;
     const citadelImg = citadelLayout ? IMGS[citadelLayout.assetKey] : undefined;
     if (citadelLayout && pixiGpuFrameActive) {
@@ -385,6 +385,39 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
       inView(citadelLayout.x + citadelLayout.w * 0.5, citadelLayout.y + citadelLayout.h * 0.5, Math.max(citadelLayout.w, citadelLayout.h) * 0.65)
     ) {
       ctx.drawImage(citadelImg, citadelLayout.x, citadelLayout.y, citadelLayout.w, citadelLayout.h);
+    }
+
+    // Z=1.5b: Unified Whole-Piece East Citadel (Sanctuary Valley · Sylvan Elegance & Luminous Mire · Elegance)
+    const eastCitadelLayout =
+      curMapForCitadel === "sanctuary_valley_modular"
+        ? { assetKey: "svEastCitadelCathedral", x: 4035, y: 915, w: 1090, h: 1090 }
+        : curMapForCitadel === "luminous_mire_modular"
+          ? { assetKey: "lmEastCitadelObsidianBog", x: 3175, y: 690, w: 1020, h: 950 }
+          : curMapForCitadel === "sakura_shrine_modular"
+            ? { assetKey: "sakuraVoidCitadelWhole", x: 2925, y: 675, w: 845, h: 810 }
+            : null;
+    let pixiEastCitadelReady = false;
+    const eastCitadelImg = eastCitadelLayout ? IMGS[eastCitadelLayout.assetKey] : undefined;
+    if (eastCitadelLayout && pixiGpuFrameActive) {
+      pixiEastCitadelReady = syncPixiOverlayTile(
+        `eastCitadel:${curMapForCitadel}`,
+        eastCitadelImg,
+        eastCitadelLayout.x,
+        eastCitadelLayout.y,
+        eastCitadelLayout.w,
+        eastCitadelLayout.h,
+        activeCamBounds
+      );
+    }
+    if (
+      eastCitadelLayout &&
+      !pixiEastCitadelReady &&
+      eastCitadelImg &&
+      eastCitadelImg.complete &&
+      eastCitadelImg.naturalWidth > 0 &&
+      inView(eastCitadelLayout.x + eastCitadelLayout.w * 0.5, eastCitadelLayout.y + eastCitadelLayout.h * 0.5, Math.max(eastCitadelLayout.w, eastCitadelLayout.h) * 0.65)
+    ) {
+      ctx.drawImage(eastCitadelImg, eastCitadelLayout.x, eastCitadelLayout.y, eastCitadelLayout.w, eastCitadelLayout.h);
     }
 
     // Z=2: Telegraphs, Shockwaves, Aim Indicator, Revitalize Spring
@@ -441,7 +474,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
     }
 
     // Z=2.2: Curated Sanctuary Valley & Causeway Environmental Landmark Props (CUSTOM_33) + Sporepuff Toad Guardians (CUSTOM_34 row 1)
-    if (IMGS.valleyProps && IMGS.valleyProps.complete && IMGS.valleyProps.naturalWidth > 0) {
+    if (curMapForCitadel !== "sanctuary_valley_modular" && curMapForCitadel !== "luminous_mire_modular" && curMapForCitadel !== "royal_causeway_modular" && curMapForCitadel !== "sakura_shrine_modular" && IMGS.valleyProps && IMGS.valleyProps.complete && IMGS.valleyProps.naturalWidth > 0) {
       const isBig = deps.getWorld().W >= 4000;
       const propList = isBig ? [
         // Sanctuary Base terrace accents (row 0/1/2/3: [col, row, x, y, size])
@@ -494,8 +527,8 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
       const kaiInside = deps.getState()!.kai.respawnTimer <= 0 && Math.hypot(deps.getState()!.kai.x - b.x, deps.getState()!.kai.y - b.y) <= b.r;
       const sway = Math.sin(deps.getState()!.time * 2.2 + bi * 1.3) * 2.5;
       ctx.save();
-      const isLuminousMire = deps.getSelectedMapId && deps.getSelectedMapId() === "luminous_mire_modular";
-      if (!isLuminousMire) {
+      const skipVectorBush = deps.getSelectedMapId && (deps.getSelectedMapId() === "luminous_mire_modular" || deps.getSelectedMapId() === "royal_causeway_modular" || deps.getSelectedMapId() === "sakura_shrine_modular");
+      if (!skipVectorBush) {
         ctx.globalAlpha = kaiInside ? 0.56 : 0.88;
         ctx.fillStyle = "rgba(6, 32, 20, 0.42)";
         ctx.beginPath(); ctx.ellipse(b.x, b.y + 18, b.r * 0.92, b.r * 0.45, 0, 0, Math.PI * 2); ctx.fill();
@@ -532,7 +565,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
     // Z=3 & Z=4: Contact Shadows + Y-Sorted Architectural Props & Entities
     const drawList = [];
     drawList.push({ y: sz.y + 52, fn: () => {
-      if (!citadelLayout) {
+      if (!citadelLayout && curMapForCitadel !== "royal_causeway_modular" && curMapForCitadel !== "sakura_shrine_modular") {
         drawShadow(sz.x, sz.y + 52, 96, 36);
         const curMapId = deps.getSelectedMapId ? deps.getSelectedMapId() : "";
         const usePergola = curMapId !== "sakura_shrine_modular" && IMGS.legoAtelierPergolaMain && IMGS.legoAtelierPergolaMain.complete && IMGS.legoAtelierPergolaMain.naturalWidth > 0;
@@ -1583,7 +1616,9 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
     }
 
     ctx.restore();
-    renderFogOfWarOverlay(ctx, vw, vh, camX, camY, curZ, deps.getState()!, deps.getWorld());
+    if (!(typeof location !== "undefined" && location.search.includes("overview=1"))) {
+      renderFogOfWarOverlay(ctx, vw, vh, camX, camY, curZ, deps.getState()!, deps.getWorld());
+    }
     if (COMBAT && COMBAT.renderComicEdgeSpeedlines) {
       COMBAT.renderComicEdgeSpeedlines(ctx, vw, vh, deps.getState()!.comicEdgeFx, deps.getCalmMode());
     }

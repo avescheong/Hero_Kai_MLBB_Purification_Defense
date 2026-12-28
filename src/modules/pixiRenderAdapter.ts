@@ -128,7 +128,8 @@ export function syncPixiOverlayTile(
   const bridge = getBridge();
   if (!bridge || !bridge.isActive()) return false;
   const ok = bridge.setImageTile(key, img, x, y, w, h, 1);
-  if (ok) bridge.cullBackdropTiles(cam, 128);
+  const margin = (typeof location !== "undefined" && location.search.includes("overview=1")) ? 2048 : 128;
+  if (ok) bridge.cullBackdropTiles(cam, margin);
   return ok;
 }
 

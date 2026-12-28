@@ -24,6 +24,7 @@ export interface LegoGroundStamp {
   w: number;
   h: number;
   flipX?: boolean;
+  flipY?: boolean;
   rotation?: number;
   alpha?: number;
 }
