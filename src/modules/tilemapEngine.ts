@@ -1,3 +1,4 @@
+import { getRoyalCausewayEleganceAssembly } from "./royalCausewayEleganceBlueprint";
 import { getSanctuaryValleyEleganceAssembly } from "./sanctuaryValleyEleganceBlueprint";
 import { getLuminousMireEleganceAssembly } from "./luminousMireEleganceBlueprint";
 import { getSakuraEleganceAssembly } from "./sakuraEleganceBlueprint";
@@ -117,20 +118,43 @@ export const MODULAR_TILEMAPS: Record<string, TilemapDef> = {
   royal_causeway_modular: {
     id: "royal_causeway_modular",
     W: 3840,
-    H: 1646,
-    bakeScale: 0.75,
+    H: 2160,
+    bakeScale: 0.65,
     tileSize: 256,
-    showcaseBackdropKey: "bgRcImperialElegance2k",
-    lanes: [845],
-    riverX1: 2040,
-    riverX2: 2700,
-    voidStartX: 2620,
-    centerIsland: { x: 2370, y: 845, r: 0 },
-    westPlaza: { x1: 260, y1: 560, x2: 920, y2: 1120 },
-    eastPlaza: { x1: 2740, y1: 455, x2: 3740, y2: 1235 },
+    baseGroundTileKey: "tileValleyGoldenMeadow",
+    voidGroundTileKey: "tileSvTwilightSlate",
+    featherVoidBlendPx: 560,
+    roadTileKey: "tileRcImperialMarbleRoad",
+    eastRoadTileKey: "tileRcVoidSlateRoad",
+    waterTileKey: "tileSvWaterStorybook",
+    roadBorderColor: "rgba(222, 206, 162, 0.50)",
+    roadShadowColor: "rgba(18, 30, 22, 0.28)",
+    lanes: [1080],
+    laneX1: 880,
+    laneX2: 2980,
+    laneHalfW: 110,
+    riverX1: 1580,
+    riverX2: 2260,
+    voidStartX: 2260,
+    centerIsland: { x: 1920, y: 1080, r: 0 },
+    centerBasinR: 0,
+    westPlaza: { x1: 120, y1: 680, x2: 960, y2: 1440 },
+    eastPlaza: { x1: 2860, y1: 620, x2: 3780, y2: 1520 },
     skipWestPlazaRect: true,
     skipEastPlazaRect: true,
-    decals: [],
+    curvedOvalLanes: true,
+    curvedStyle: "royal",
+    curvedDiagonalRiver: true,
+    sunlitWestWash: true,
+    decals: [
+      { assetKey: "decalSylvanWildflowers", x: 1020, y: 690, size: 220, rotDeg: 22, alpha: 0.82 },
+      { assetKey: "decalSylvanWildflowers", x: 1050, y: 1480, size: 230, rotDeg: 64, alpha: 0.84 },
+      { assetKey: "decalSylvanWildflowers", x: 1620, y: 1520, size: 210, rotDeg: 225, alpha: 0.8 },
+      { assetKey: "decalSakuraPetals", x: 760, y: 1510, size: 195, rotDeg: 145, alpha: 0.78 },
+      { assetKey: "decalSakuraPetals", x: 680, y: 540, size: 185, rotDeg: 45, alpha: 0.74 },
+      { assetKey: "decalVoidCracks", x: 2660, y: 740, size: 210, rotDeg: 44, alpha: 0.7 },
+      { assetKey: "decalVoidCracks", x: 2740, y: 1440, size: 210, rotDeg: 224, alpha: 0.7 },
+    ],
   },
   luminous_mire_modular: {
     id: "luminous_mire_modular",
@@ -270,7 +294,24 @@ const EXTRA_MAP_REQUIRED_KEYS: Record<string, readonly string[]> = {
     "legoSylvanFernStealthThicket"
   ],
   royal_causeway_modular: [
-    "bgRcImperialElegance2k",
+    "sanctuaryCitadelWhole", "rcVoidCitadelWhole", "legoRcImperialBridgeWhole",
+    "legoRcVoidParapetH", "propRcRuneShrineNe", "tileValleyGoldenMeadow",
+    "tileRcImperialMarbleRoad", "tileRcVoidSlateRoad", "decalCitadelVoidFissures",
+    "decalSylvanWildflowers", "decalVoidRootsVein", "legoSylvanCampShrineRing",
+    "legoSylvanFernStealthThicket", "legoSylvanCliffWaterfall", "legoSylvanPerimeterWall",
+    "legoVoidPerimeterWall", "legoRapidsWaterfall", "legoJunglePadStone",
+    "legoMedallionGoldLotus", "legoRiverbankMossRockW", "legoRiverbankBasaltRockE",
+    "legoRiverKoiEddy", "habitatMireCrabTidepool", "habitatSylvanGolemDais",
+    "habitatSylvanDeerGlade", "habitatSylvanBeetleHollow", "rcWestImperialCitadelV2",
+    "rcEastObsidianFortressV2", "rcNwRainbowWaterfallCliff", "rcSwCornerWaterfallCliff",
+    "rcMossyStatueRuinHabitat", "rcStoneCircleRuinHabitat", "tileSvTwilightSlate",
+    "tileSvWaterStorybook", "svShoreBoulderSunlit", "svShoreBoulderTwilight",
+    "svShoreReedsCattail", "svShoreFernOverhang", "lmLilyPadDelicate",
+    "legoKyotoHillsideCliffW", "legoVoidHillsideCliffE", "legoRiverbankCoveCurveW",
+    "legoRiverbankCoveCurveE", "stripRcBankSunlit", "stripRcBankTwilight",
+    "propBush", "propShortShrubBloom", "decalSakuraPetals", "decalLilyPads",
+    "legoSylvanRiverShoalReeds", "lmCattailClumpMoss", "lmShoreReedsGlow",
+    "legoGlowMushroomGrove",
   ],
   luminous_mire_modular: [
     "tileLmFenPeatPainterly",
@@ -513,7 +554,7 @@ function fillTiledPoly(
 }
 
 function getLegoAssemblyForMap(mapId: string) {
-  if (mapId === "royal_causeway_modular") return { groundStamps: [], props: [] };
+  if (mapId === "royal_causeway_modular") return getRoyalCausewayEleganceAssembly();
   if (mapId === "sanctuary_valley_modular") return getSanctuaryValleyEleganceAssembly();
   if (mapId === "luminous_mire_modular") return getLuminousMireEleganceAssembly();
   if (mapId === "sakura_shrine_modular") return getSakuraEleganceAssembly();
@@ -714,9 +755,9 @@ export function getOrBakeTilemapCanvas(
       [[1120, 1680], [1340, 1420], [1460, 1080]],
       [[1340, 1420], [1640, 1440]],
     ] : isRoyalCurved ? [
-      [[880, 960], [1080, 1140], [1260, 1245], [1690, 1365], [1920, 1355], [2200, 1255]],
-      [[1660, 950], [1690, 1180], [1690, 1365]],
-      [[1660, 720], [1620, 560], [1600, 455], [1920, 345]],
+      [[920, 1320], [1120, 1490], [1260, 1680], [1560, 1540]],
+      [[940, 820], [1040, 620], [1110, 420]],
+      [[1495, 1210], [1540, 1400], [1560, 1540]],
     ] : isMireCurved ? [
       [[760, 1050], [1080, 1050], [1380, 820], [1660, 840], [1880, 960]],
       [[760, 1050], [1080, 1050], [1380, 1280], [1660, 1260], [1880, 1140]],
@@ -736,8 +777,8 @@ export function getOrBakeTilemapCanvas(
       [[2440, 1800], [2660, 1480], [2380, 1080]],
       [[2660, 1480], [2980, 1300]],
     ] : isRoyalCurved ? [
-      [[2445, 420], [2780, 540], [3080, 720]],
-      [[2200, 1255], [2680, 1160], [3060, 960]],
+      [[2320, 620], [2460, 500], [2560, 410], [2760, 680], [2840, 960]],
+      [[2380, 1680], [2620, 1520], [2860, 1240]],
     ] : isMireCurved ? [
       [[2320, 960], [2540, 840], [2820, 820], [3120, 1050], [3440, 1050]],
       [[2320, 1140], [2540, 1260], [2820, 1280], [3120, 1050], [3440, 1050]],
@@ -768,8 +809,8 @@ export function getOrBakeTilemapCanvas(
         c.moveTo(1310 * s, 1820 * s);
         c.lineTo(1675 * s, 1820 * s);
       } else if (isRoyalCurved) {
-        c.moveTo(860 * s, 840 * s);
-        c.lineTo(2135 * s, 840 * s);
+        c.moveTo(890 * s, 1080 * s);
+        c.lineTo(1645 * s, 1080 * s);
       } else if (isMireCurved) {
         c.moveTo(760 * s, 995 * s);
         c.bezierCurveTo(780 * s, 630 * s, 920 * s, 560 * s, 1120 * s, 560 * s);
@@ -807,8 +848,8 @@ export function getOrBakeTilemapCanvas(
         c.moveTo(2165 * s, 1820 * s);
         c.lineTo(2530 * s, 1820 * s);
       } else if (isRoyalCurved) {
-        c.moveTo(2605 * s, 840 * s);
-        c.lineTo(3480 * s, 840 * s);
+        c.moveTo(2195 * s, 1080 * s);
+        c.lineTo(2940 * s, 1080 * s);
       } else if (isMireCurved) {
         c.moveTo(2275 * s, 560 * s);
         c.lineTo(3080 * s, 560 * s);
@@ -1173,57 +1214,447 @@ export function getOrBakeTilemapCanvas(
       fillTiledPoly(ctx, IMGS.tileKoiWater, poly, s, tPx);
     }
   } else if (def.curvedDiagonalRiver) {
-    // Organic Curving Diagonal Turquoise Koi-River (zero jagged polygon edges, stepped mossy-limestone bank!)
-    const traceDiagRiver = (c: CanvasRenderingContext2D, expandPx = 0) => {
-      c.beginPath();
-      const steps = 48;
-      // Centerline curves gracefully from NW (1680, 0) through Bridge (2370, 840) to SE (2655, 1646)
-      const centerAt = (frac: number) => {
-        const cx = 1690 + 1020 * Math.pow(frac, 0.86) + Math.sin(frac * Math.PI * 2) * 28;
-        const hw = (228 + 30 * Math.sin(frac * Math.PI) + 22 * (1 - frac)) * s + expandPx;
-        return { cx: cx * s, hw };
+    // Organic Catmull-Rom S-curve turquoise river + affine triangle-warped bank strips + 3-pass shoreline foliage
+    const riverNodes: Array<[number, number, number]> = [
+      [1460, -80, 166],
+      [1540, 140, 172],
+      [1830, 380, 194],
+      [1620, 720, 162],
+      [1920, 1080, 152],
+      [2170, 1420, 190],
+      [1820, 1740, 172],
+      [1980, 2040, 184],
+      [2040, 2240, 194],
+    ];
+
+    const sampleBanks = (expandPx = 0, offsetY = 0) => {
+      const dense: Array<{ x: number; y: number; hw: number }> = [];
+      for (let i = 0; i < riverNodes.length - 1; i++) {
+        const p0 = riverNodes[Math.max(0, i - 1)];
+        const p1 = riverNodes[i];
+        const p2 = riverNodes[i + 1];
+        const p3 = riverNodes[Math.min(riverNodes.length - 1, i + 2)];
+        for (let k = 0; k < 20; k++) {
+          const t = k / 20;
+          const t2 = t * t;
+          const t3 = t2 * t;
+          const cr = (a: number, b: number, c: number, d: number) =>
+            0.5 * ((2 * b) + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
+          dense.push({
+            x: cr(p0[0], p1[0], p2[0], p3[0]),
+            y: cr(p0[1], p1[1], p2[1], p3[1]),
+            hw: cr(p0[2], p1[2], p2[2], p3[2]),
+          });
+        }
+      }
+      const last = riverNodes[riverNodes.length - 1];
+      dense.push({ x: last[0], y: last[1], hw: last[2] });
+
+      let westPts: Array<[number, number]> = [];
+      let eastPts: Array<[number, number]> = [];
+      for (let i = 0; i < dense.length; i++) {
+        const frac = i / Math.max(1, dense.length - 1);
+        const wobbleW = Math.sin(frac * Math.PI * 9 + 0.6) * 14 + Math.cos(frac * Math.PI * 17 + 1.4) * 6;
+        const wobbleE = Math.sin(frac * Math.PI * 8.5 + 2.5) * 14 + Math.cos(frac * Math.PI * 15.5 + 0.3) * 6;
+        const hwW = Math.max(36, dense[i].hw + expandPx + wobbleW);
+        const hwE = Math.max(36, dense[i].hw + expandPx + wobbleE);
+        westPts.push([(dense[i].x - hwW) * s, (dense[i].y + offsetY) * s]);
+        eastPts.push([(dense[i].x + hwE) * s, (dense[i].y + offsetY) * s]);
+      }
+
+      const smoothPts = (pts: Array<[number, number]>, passes = 5) => {
+        let cur = pts;
+        for (let p = 0; p < passes; p++) {
+          const next: Array<[number, number]> = [cur[0]];
+          for (let i = 1; i < cur.length - 1; i++) {
+            next.push([
+              cur[i - 1][0] * 0.25 + cur[i][0] * 0.5 + cur[i + 1][0] * 0.25,
+              cur[i - 1][1] * 0.25 + cur[i][1] * 0.5 + cur[i + 1][1] * 0.25,
+            ]);
+          }
+          next.push(cur[cur.length - 1]);
+          cur = next;
+        }
+        return cur;
       };
-      for (let i = 0; i <= steps; i++) {
-        const frac = i / steps;
-        const y = frac * ch;
-        const { cx, hw } = centerAt(frac);
-        if (i === 0) c.moveTo(cx - hw, y);
-        else c.lineTo(cx - hw, y);
-      }
-      for (let i = steps; i >= 0; i--) {
-        const frac = i / steps;
-        const y = frac * ch;
-        const { cx, hw } = centerAt(frac);
-        c.lineTo(cx + hw, y);
-      }
+
+      const resampleUniform = (pts: Array<[number, number]>, spacing: number) => {
+        const out: Array<[number, number]> = [pts[0]];
+        let accum = 0;
+        for (let i = 1; i < pts.length; i++) {
+          let x0 = pts[i - 1][0];
+          let y0 = pts[i - 1][1];
+          const x1 = pts[i][0];
+          const y1 = pts[i][1];
+          let seg = Math.hypot(x1 - x0, y1 - y0);
+          while (accum + seg >= spacing && seg > 1e-4) {
+            const need = spacing - accum;
+            const frac = need / seg;
+            x0 = x0 + (x1 - x0) * frac;
+            y0 = y0 + (y1 - y0) * frac;
+            out.push([x0, y0]);
+            seg -= need;
+            accum = 0;
+          }
+          accum += seg;
+        }
+        out.push(pts[pts.length - 1]);
+        return out;
+      };
+
+      westPts = resampleUniform(smoothPts(westPts, 5), 16 * s);
+      eastPts = resampleUniform(smoothPts(eastPts, 5), 16 * s);
+      return { westPts, eastPts };
+    };
+
+    const traceDiagRiver = (c: CanvasRenderingContext2D, expandPx = 0, offsetY = 0) => {
+      const { westPts, eastPts } = sampleBanks(expandPx, offsetY);
+      c.beginPath();
+      c.moveTo(westPts[0][0], westPts[0][1]);
+      for (let i = 1; i < westPts.length; i++) c.lineTo(westPts[i][0], westPts[i][1]);
+      for (let i = eastPts.length - 1; i >= 0; i--) c.lineTo(eastPts[i][0], eastPts[i][1]);
       c.closePath();
     };
 
+    // Soft outer river drop shadow
     ctx.save();
-    traceDiagRiver(ctx, 22);
-    ctx.fillStyle = "rgba(18, 34, 28, 0.40)";
-    ctx.fill();
-
-    traceDiagRiver(ctx, 13);
-    ctx.fillStyle = "#b8ba96"; // Sunlit mossy-limestone shoreline shelf
-    ctx.fill();
-
-    traceDiagRiver(ctx, 5);
-    ctx.fillStyle = "#628270"; // Damp inner stone bevel
+    ctx.fillStyle = "rgba(18, 42, 46, 0.28)";
+    traceDiagRiver(ctx, 18, 3);
     ctx.fill();
     ctx.restore();
 
-    ctx.save();
-    traceDiagRiver(ctx, 0);
-    ctx.clip("nonzero");
-    fillTiledRect(ctx, IMGS.tileKoiWater, 0, 0, cw, ch, tPx);
-    const rg = ctx.createRadialGradient(2370 * s, 840 * s, 60 * s, 2370 * s, 840 * s, 620 * s);
-    rg.addColorStop(0, "rgba(120, 248, 236, 0.24)");
-    rg.addColorStop(0.6, "rgba(48, 200, 204, 0.08)");
-    rg.addColorStop(1, "rgba(48, 200, 204, 0)");
-    ctx.fillStyle = rg;
-    ctx.fillRect(0, 0, cw, ch);
-    ctx.restore();
+    // Clipped turquoise water layer + radial glow
+    const wCanvas = document.createElement("canvas");
+    wCanvas.width = cw;
+    wCanvas.height = ch;
+    const mCanvas = document.createElement("canvas");
+    mCanvas.width = cw;
+    mCanvas.height = ch;
+    const wCtx = wCanvas.getContext("2d");
+    const mCtx = mCanvas.getContext("2d");
+    if (wCtx && mCtx) {
+      const waterImg = (def.waterTileKey && IMGS[def.waterTileKey]) || IMGS.tileKoiWater;
+      fillTiledRect(wCtx, waterImg, 0, 0, cw, ch, Math.round(tPx * 1.4));
+      const rg = wCtx.createRadialGradient(1920 * s, 1080 * s, 70 * s, 1920 * s, 1080 * s, 820 * s);
+      rg.addColorStop(0, "rgba(136, 252, 240, 0.28)");
+      rg.addColorStop(0.55, "rgba(48, 200, 204, 0.12)");
+      rg.addColorStop(1, "rgba(32, 148, 176, 0.08)");
+      wCtx.fillStyle = rg;
+      wCtx.fillRect(0, 0, cw, ch);
+      mCtx.fillStyle = "#ffffff";
+      traceDiagRiver(mCtx, 6, 0);
+      mCtx.fill();
+      wCtx.globalCompositeOperation = "destination-in";
+      wCtx.drawImage(mCanvas, 0, 0);
+      ctx.drawImage(wCanvas, 0, 0);
+    }
+
+    const drawAffineTri = (
+      targetCtx: CanvasRenderingContext2D,
+      srcCanvas: HTMLCanvasElement,
+      x0: number, y0: number,
+      x1: number, y1: number,
+      x2: number, y2: number,
+      u0: number, v0: number,
+      u1: number, v1: number,
+      u2: number, v2: number
+    ) => {
+      const denom = u0 * (v1 - v2) + u1 * (v2 - v0) + u2 * (v0 - v1);
+      if (Math.abs(denom) < 1e-4) return;
+      const a = (x0 * (v1 - v2) + x1 * (v2 - v0) + x2 * (v0 - v1)) / denom;
+      const b = (y0 * (v1 - v2) + y1 * (v2 - v0) + y2 * (v0 - v1)) / denom;
+      const c = (x0 * (u2 - u1) + x1 * (u0 - u2) + x2 * (u1 - u0)) / denom;
+      const d = (y0 * (u2 - u1) + y1 * (u0 - u2) + y2 * (u1 - u0)) / denom;
+      const e = (x0 * (u1 * v2 - u2 * v1) + x1 * (u2 * v0 - u0 * v2) + x2 * (u0 * v1 - u1 * v0)) / denom;
+      const f = (y0 * (u1 * v2 - u2 * v1) + y1 * (u2 * v0 - u0 * v2) + y2 * (u0 * v1 - u1 * v0)) / denom;
+      const cx = (x0 + x1 + x2) / 3;
+      const cy = (y0 + y1 + y2) / 3;
+      const expand = (px: number, py: number): [number, number] => {
+        const dx = px - cx;
+        const dy = py - cy;
+        const len = Math.hypot(dx, dy) || 1;
+        return [px + (dx / len) * 0.85, py + (dy / len) * 0.85];
+      };
+      const [ex0, ey0] = expand(x0, y0);
+      const [ex1, ey1] = expand(x1, y1);
+      const [ex2, ey2] = expand(x2, y2);
+      targetCtx.save();
+      targetCtx.beginPath();
+      targetCtx.moveTo(ex0, ey0);
+      targetCtx.lineTo(ex1, ey1);
+      targetCtx.lineTo(ex2, ey2);
+      targetCtx.closePath();
+      targetCtx.clip();
+      targetCtx.setTransform(a, b, c, d, e, f);
+      targetCtx.drawImage(srcCanvas, 0, 0);
+      targetCtx.restore();
+    };
+
+    const stampBankStrip = (
+      pts: Array<[number, number]>,
+      img: HTMLImageElement | undefined,
+      isEast: boolean,
+      outerW: number,
+      innerW: number
+    ) => {
+      if (!img || !img.complete || img.naturalWidth <= 0) return;
+      const iw = img.naturalWidth;
+      const ih = img.naturalHeight;
+      const tile = document.createElement("canvas");
+      tile.width = iw * 2;
+      tile.height = ih;
+      const tCtx = tile.getContext("2d");
+      if (!tCtx) return;
+      tCtx.drawImage(img, 0, 0);
+      tCtx.drawImage(img, iw, 0);
+
+      const outPx = outerW * s;
+      const inPx = innerW * s;
+      const totalPx = outPx + inPx;
+      const uvScale = ih / totalPx;
+
+      let norms: Array<[number, number]> = [];
+      for (let i = 0; i < pts.length; i++) {
+        const prev = pts[Math.max(0, i - 3)];
+        const next = pts[Math.min(pts.length - 1, i + 3)];
+        const dx = next[0] - prev[0];
+        const dy = next[1] - prev[1];
+        const len = Math.hypot(dx, dy) || 1;
+        norms.push([isEast ? dy / len : -dy / len, isEast ? -dx / len : dx / len]);
+      }
+      for (let pass = 0; pass < 3; pass++) {
+        const sm: Array<[number, number]> = [norms[0]];
+        for (let i = 1; i < norms.length - 1; i++) {
+          const nx = norms[i - 1][0] * 0.25 + norms[i][0] * 0.5 + norms[i + 1][0] * 0.25;
+          const ny = norms[i - 1][1] * 0.25 + norms[i][1] * 0.5 + norms[i + 1][1] * 0.25;
+          const len = Math.hypot(nx, ny) || 1;
+          sm.push([nx / len, ny / len]);
+        }
+        sm.push(norms[norms.length - 1]);
+        norms = sm;
+      }
+
+      const outerPts: Array<[number, number]> = [];
+      const innerPts: Array<[number, number]> = [];
+      for (let i = 0; i < pts.length; i++) {
+        const [nx, ny] = norms[i];
+        outerPts.push([pts[i][0] + nx * outPx, pts[i][1] + ny * outPx]);
+        innerPts.push([pts[i][0] - nx * inPx, pts[i][1] - ny * inPx]);
+      }
+
+      let distAccum = 0;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const segU = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]) * uvScale;
+        const u0 = distAccum % iw;
+        const u1 = u0 + segU;
+        distAccum += segU;
+        const [ox0, oy0] = outerPts[i];
+        const [ox1, oy1] = outerPts[i + 1];
+        const [ix0, iy0] = innerPts[i];
+        const [ix1, iy1] = innerPts[i + 1];
+        drawAffineTri(ctx, tile, ox0, oy0, ox1, oy1, ix0, iy0, u0, 0, u1, 0, u0, ih);
+        drawAffineTri(ctx, tile, ox1, oy1, ix1, iy1, ix0, iy0, u1, 0, u1, ih, u0, ih);
+      }
+    };
+
+    const { westPts, eastPts } = sampleBanks(0, 0);
+    stampBankStrip(westPts, IMGS.stripRcBankSunlit, false, 74, 36);
+    stampBankStrip(eastPts, IMGS.stripRcBankTwilight, true, 74, 36);
+
+    const dressBankFoliage = (pts: Array<[number, number]>, isEast: boolean) => {
+      const hash = (seed: number) => {
+        const v = Math.sin(seed * 127.1 + (isEast ? 311.7 : 17.3)) * 43758.5453123;
+        return v - Math.floor(v);
+      };
+      let norms: Array<[number, number]> = [];
+      for (let i = 0; i < pts.length; i++) {
+        const prev = pts[Math.max(0, i - 3)];
+        const next = pts[Math.min(pts.length - 1, i + 3)];
+        const dx = next[0] - prev[0];
+        const dy = next[1] - prev[1];
+        const len = Math.hypot(dx, dy) || 1;
+        norms.push([isEast ? dy / len : -dy / len, isEast ? -dx / len : dx / len]);
+      }
+      for (let pass = 0; pass < 3; pass++) {
+        const sm: Array<[number, number]> = [norms[0]];
+        for (let i = 1; i < norms.length - 1; i++) {
+          const nx = norms[i - 1][0] * 0.25 + norms[i][0] * 0.5 + norms[i + 1][0] * 0.25;
+          const ny = norms[i - 1][1] * 0.25 + norms[i][1] * 0.5 + norms[i + 1][1] * 0.25;
+          const len = Math.hypot(nx, ny) || 1;
+          sm.push([nx / len, ny / len]);
+        }
+        sm.push(norms[norms.length - 1]);
+        norms = sm;
+      }
+
+      const drawBankProp = (
+        key: string,
+        px: number,
+        py: number,
+        wWorld: number,
+        hWorld: number,
+        flipX: boolean,
+        rot: number,
+        alpha: number,
+        inWater = false,
+        castShadow = true
+      ) => {
+        const img = IMGS[key];
+        if (!img || !img.complete || img.naturalWidth <= 0) return;
+        const dw = wWorld * s;
+        const dh = hWorld * s;
+        ctx.save();
+        ctx.translate(px, py);
+        if (castShadow && !inWater) {
+          ctx.save();
+          ctx.fillStyle = isEast ? "rgba(18, 16, 36, 0.24)" : "rgba(24, 44, 24, 0.20)";
+          ctx.beginPath();
+          ctx.ellipse(0, dh * 0.26, dw * 0.42, dh * 0.2, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+        if (inWater) {
+          ctx.save();
+          ctx.fillStyle = "rgba(14, 72, 84, 0.28)";
+          ctx.beginPath();
+          ctx.ellipse(0, dh * 0.22, dw * 0.46, dh * 0.18, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+        ctx.rotate(rot);
+        if (flipX) ctx.scale(-1, 1);
+        ctx.globalAlpha = alpha;
+        ctx.drawImage(img, -dw * 0.5, -dh * 0.5, dw, dh);
+        ctx.restore();
+
+        if (inWater) {
+          ctx.save();
+          ctx.translate(px, py);
+          const waterBlend = ctx.createLinearGradient(0, dh * 0.04, 0, dh * 0.48);
+          waterBlend.addColorStop(0, "rgba(56, 192, 198, 0.0)");
+          waterBlend.addColorStop(0.45, "rgba(44, 174, 186, 0.44)");
+          waterBlend.addColorStop(1, "rgba(32, 146, 166, 0.56)");
+          ctx.fillStyle = waterBlend;
+          ctx.beginPath();
+          ctx.ellipse(0, dh * 0.24, dw * 0.48, dh * 0.2, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "rgba(224, 255, 252, 0.56)";
+          ctx.lineWidth = Math.max(1.1, 2.2 * s);
+          ctx.beginPath();
+          ctx.ellipse(0, dh * 0.2, dw * 0.36, dh * 0.11, 0, 0.12 * Math.PI, 0.88 * Math.PI);
+          ctx.stroke();
+          ctx.strokeStyle = "rgba(176, 244, 242, 0.34)";
+          ctx.lineWidth = Math.max(0.8, 1.5 * s);
+          ctx.beginPath();
+          ctx.ellipse(0, dh * 0.25, dw * 0.46, dh * 0.14, 0, 0.18 * Math.PI, 0.82 * Math.PI);
+          ctx.stroke();
+          ctx.restore();
+        }
+      };
+
+      const isBridgeY = (wy: number) => wy > 940 && wy < 1235;
+      const inVerticalRange = (wy: number) => wy > 55 && wy < 1975;
+
+      // Pass 1: In-water reeds, cattails & lily pads
+      for (let i = 4; i < pts.length - 4; i += 2) {
+        const wy = pts[i][1] / s;
+        if (!inVerticalRange(wy) || isBridgeY(wy) || hash(i * 3.1 + 11) > 0.3) continue;
+        const [nx, ny] = norms[i];
+        const off = (14 + hash(i * 5.7) * 28) * s;
+        const px = pts[i][0] - nx * off;
+        const py = pts[i][1] - ny * off;
+        const pick = hash(i * 9.3 + 2);
+        if (pick < 0.34) {
+          const key = isEast && hash(i * 4.1) < 0.58 ? "lmShoreReedsGlow" : "legoSylvanRiverShoalReeds";
+          const sz = 58 + hash(i * 7.3) * 34;
+          drawBankProp(key, px, py, sz, sz * 0.88, hash(i * 2.1) > 0.5, (hash(i * 6.1) - 0.5) * 0.18, 0.92, true, false);
+        } else if (pick < 0.68) {
+          const key = hash(i * 8.1) < 0.5 ? "svShoreReedsCattail" : "lmCattailClumpMoss";
+          const sz = 54 + hash(i * 7.9) * 30;
+          drawBankProp(key, px, py, sz, sz * 0.92, hash(i * 3.7) > 0.5, (hash(i * 4.9) - 0.5) * 0.16, 0.9, true, false);
+        } else {
+          const key = hash(i * 6.7) < 0.55 ? "decalLilyPads" : "lmLilyPadDelicate";
+          const sz = 54 + hash(i * 8.3) * 32;
+          drawBankProp(key, px - nx * 14 * s, py - ny * 14 * s, sz, sz, hash(i * 5.3) > 0.5, hash(i * 2.9) * Math.PI * 2, 0.88, false, false);
+        }
+      }
+
+      // Pass 2: Outer embankment shrubs, wildflowers, ferns, glowing mushrooms & petals
+      for (let i = 3; i < pts.length - 3; i += 2) {
+        const wy = pts[i][1] / s;
+        if (!inVerticalRange(wy) || isBridgeY(wy)) continue;
+        const density = 0.5 + 0.5 * Math.sin(i * 0.34 + (isEast ? 2.1 : 0.4));
+        if (hash(i * 7.1 + 31) > 0.24 + density * 0.4) continue;
+        const [nx, ny] = norms[i];
+        const off = (40 + hash(i * 11.3) * 34) * s;
+        const px = pts[i][0] + nx * off;
+        const py = pts[i][1] + ny * off;
+        const pick = hash(i * 13.7 + 5);
+        if (isEast) {
+          if (pick < 0.28) {
+            const sz = 62 + hash(i * 4.3) * 32;
+            drawBankProp("propShortShrubBloom", px, py, sz, sz * 0.86, hash(i * 2.3) > 0.5, (hash(i * 5.1) - 0.5) * 0.22, 0.88, false, true);
+          } else if (pick < 0.52) {
+            const sz = 60 + hash(i * 6.3) * 30;
+            drawBankProp("propBush", px, py, sz, sz * 0.86, hash(i * 3.3) > 0.5, (hash(i * 7.7) - 0.5) * 0.2, 0.86, false, true);
+          } else if (pick < 0.72) {
+            const sz = 66 + hash(i * 8.9) * 28;
+            drawBankProp("svShoreFernOverhang", px, py, sz, sz * 0.9, hash(i * 4.7) > 0.5, (hash(i * 9.1) - 0.5) * 0.24, 0.9, false, true);
+          } else if (pick < 0.88) {
+            const sz = 64 + hash(i * 9.7) * 26;
+            drawBankProp("lmShoreReedsGlow", px, py, sz, sz * 0.92, hash(i * 6.9) > 0.5, (hash(i * 3.9) - 0.5) * 0.18, 0.9, false, true);
+          } else {
+            const sz = 58 + hash(i * 5.9) * 24;
+            drawBankProp("legoGlowMushroomGrove", px, py, sz, sz * 0.88, hash(i * 1.9) > 0.5, (hash(i * 8.7) - 0.5) * 0.14, 0.88, false, true);
+          }
+        } else {
+          if (pick < 0.3) {
+            const sz = 66 + hash(i * 4.3) * 34;
+            drawBankProp("propShortShrubBloom", px, py, sz, sz * 0.86, hash(i * 2.3) > 0.5, (hash(i * 5.1) - 0.5) * 0.22, 0.94, false, true);
+          } else if (pick < 0.56) {
+            const sz = 62 + hash(i * 6.3) * 32;
+            drawBankProp("propBush", px, py, sz, sz * 0.86, hash(i * 3.3) > 0.5, (hash(i * 7.7) - 0.5) * 0.2, 0.92, false, true);
+          } else if (pick < 0.8) {
+            const sz = 72 + hash(i * 8.9) * 36;
+            drawBankProp("decalSylvanWildflowers", px, py, sz, sz * 0.82, hash(i * 4.7) > 0.5, (hash(i * 9.1) - 0.5) * 0.45, 0.92, false, false);
+          } else if (pick < 0.92) {
+            const sz = 64 + hash(i * 9.7) * 28;
+            drawBankProp("svShoreFernOverhang", px, py, sz, sz * 0.9, hash(i * 6.9) > 0.5, (hash(i * 3.9) - 0.5) * 0.24, 0.92, false, true);
+          } else {
+            const sz = 66 + hash(i * 5.9) * 28;
+            drawBankProp("decalSakuraPetals", px, py, sz, sz * 0.85, hash(i * 1.9) > 0.5, hash(i * 8.7) * Math.PI, 0.82, false, false);
+          }
+        }
+      }
+
+      // Pass 3: Rim overhangs hugging the water edge
+      for (let i = 3; i < pts.length - 3; i += 2) {
+        const wy = pts[i][1] / s;
+        if (!inVerticalRange(wy) || isBridgeY(wy) || hash(i * 17.3 + 53) > 0.34) continue;
+        const [nx, ny] = norms[i];
+        const off = (4 + hash(i * 19.1) * 28) * s;
+        const px = pts[i][0] + nx * off;
+        const py = pts[i][1] + ny * off;
+        const pick = hash(i * 23.1 + 7);
+        if (pick < 0.34) {
+          const sz = 52 + hash(i * 14.3) * 26;
+          drawBankProp("svShoreFernOverhang", px, py, sz, sz * 0.9, hash(i * 12.1) > 0.5, (hash(i * 15.7) - 0.5) * 0.26, 0.94, false, true);
+        } else if (pick < 0.64) {
+          const sz = 50 + hash(i * 16.7) * 26;
+          drawBankProp("propShortShrubBloom", px, py, sz, sz * 0.85, hash(i * 13.3) > 0.5, (hash(i * 11.9) - 0.5) * 0.22, isEast ? 0.88 : 0.95, false, true);
+        } else if (pick < 0.84) {
+          const key = isEast ? "lmCattailClumpMoss" : "decalSylvanWildflowers";
+          const sz = 56 + hash(i * 18.9) * 26;
+          drawBankProp(key, px, py, sz, sz * 0.86, hash(i * 14.9) > 0.5, (hash(i * 16.3) - 0.5) * 0.32, 0.92, false, false);
+        } else {
+          const sz = 48 + hash(i * 21.1) * 24;
+          drawBankProp("propBush", px, py, sz, sz * 0.84, hash(i * 17.9) > 0.5, (hash(i * 19.7) - 0.5) * 0.2, isEast ? 0.86 : 0.92, false, true);
+        }
+      }
+    };
+
+    dressBankFoliage(westPts, false);
+    dressBankFoliage(eastPts, true);
   } else if (def.yForkSlantedRiver) {
     // Natural Variable-Width Organic Y-Forked Turquoise River + 3-Layer Seamless Embankment Architecture:
     // 1) Smooth variable-width Catmull-Rom channels + multi-cove central lagoon (zero sharp SW notches)

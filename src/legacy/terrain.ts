@@ -11,41 +11,44 @@ window.KaiMLBB.TERRAIN = (function () {
   const TERRAIN_PROFILES: Record<string, any> = {
     royal_causeway: {
       W: 3840,
-      H: 1646,
-      bridgeDecks: [{ x1: 2040, y1: 720, x2: 2700, y2: 978 }],
-      roads: [{ x1: 880, y1: 755, x2: 2045, y2: 970 }],
-      fountainPlaza: { x1: 260, y1: 560, x2: 920, y2: 1120 },
-      fountainWall: { y1: 560, y2: 1120, minX: 350 },
-      voidBastion: { x1: 2710, y1: 430, x2: 3780, y2: 1230 },
-      woodlandZone: { x1: 860, y1: 1020, x2: 2080, y2: 1560 },
-      waterPolys: [
-        [[1030, 0], [2020, 0], [2330, 390], [2680, 725], [2060, 725], [1860, 495], [1640, 465], [1510, 320], [1370, 215], [1160, 145], [1030, 95]],
-        [[2140, 995], [2680, 995], [2920, 1646], [2360, 1646]]
+      H: 2160,
+      bridgeDecks: [{ x1: 1580, y1: 960, x2: 2260, y2: 1200 }],
+      roads: [
+        { x1: 880, y1: 970, x2: 1600, y2: 1190 },
+        { x1: 2240, y1: 970, x2: 2960, y2: 1190 }
       ],
-      rapidsN: [[1600, 145], [2010, 145], [2210, 420], [1810, 420]],
-      rapidsS: [[2300, 1220], [2780, 1220], [2940, 1600], [2420, 1600]],
+      fountainPlaza: { x1: 120, y1: 680, x2: 960, y2: 1440 },
+      fountainWall: { y1: 680, y2: 1440, minX: 220 },
+      voidBastion: { x1: 2860, y1: 620, x2: 3780, y2: 1520 },
+      woodlandZone: { x1: 840, y1: 1320, x2: 2450, y2: 2080 },
+      waterPolys: [
+        [[980, 0], [1340, 0], [1420, 420], [1640, 690], [2020, 860], [2100, 965], [1740, 965], [1560, 820], [1240, 560], [1080, 260]],
+        [[1760, 1195], [2120, 1195], [2420, 1480], [2860, 2160], [2460, 2160], [2200, 1680], [1900, 1380]]
+      ],
+      rapidsN: [[1090, 140], [1340, 140], [1410, 410], [1160, 410]],
+      rapidsS: [[2340, 1740], [2680, 1740], [2840, 2120], [2480, 2120]],
       rapidStreaks: [
-        { bx: 1830, by: 155, dx: 230, dy: 280 },
-        { bx: 2460, by: 1255, dx: 260, dy: 290 }
+        { bx: 1200, by: 160, dx: 90, dy: 240 },
+        { bx: 2510, by: 1770, dx: 160, dy: 270 }
       ],
       obstacles: [
-        { id: "bridge_rail_n", x1: 2150, y1: 716, x2: 2590, y2: 716, r: 16, vaultable: true },
-        { id: "bridge_rail_s", x1: 2150, y1: 990, x2: 2590, y2: 990, r: 16, vaultable: true }
+        { id: "bridge_rail_n", x1: 1620, y1: 956, x2: 2220, y2: 956, r: 16, vaultable: true },
+        { id: "bridge_rail_s", x1: 1620, y1: 1204, x2: 2220, y2: 1204, r: 16, vaultable: true }
       ],
       dewBuds: [
-        { id: "bud_n", x: 1720, y: 565, r: 30, ready: false, respawnTimer: 12 },
-        { id: "bud_s", x: 1830, y: 1105, r: 30, ready: false, respawnTimer: 12 },
-        { id: "bud_e", x: 2065, y: 1070, r: 30, ready: false, respawnTimer: 16 }
+        { id: "bud_n", x: 1860, y: 690, r: 30, ready: false, respawnTimer: 12 },
+        { id: "bud_s", x: 1580, y: 1470, r: 30, ready: false, respawnTimer: 12 },
+        { id: "bud_e", x: 2340, y: 680, r: 30, ready: false, respawnTimer: 16 }
       ],
       breezePads: [
-        { id: "breeze_w", x: 1210, y: 1180, r: 44, cd: 0 },
-        { id: "breeze_m", x: 1820, y: 1345, r: 44, cd: 0 }
+        { id: "breeze_w", x: 1180, y: 1590, r: 44, cd: 0 },
+        { id: "breeze_m", x: 1880, y: 1620, r: 44, cd: 0 }
       ],
-      riverShrine: { x: 2445, y: 420, r: 92, active: false, cooldown: 20, progress: 0, capturer: null },
+      riverShrine: { x: 2560, y: 410, r: 92, active: false, cooldown: 20, progress: 0, capturer: null },
       voidVents: [
-        { id: "vent_1", x: 2940, y: 680, r: 48, timer: 1.5, phase: "idle", purified: false },
-        { id: "vent_2", x: 3140, y: 960, r: 48, timer: 3.0, phase: "idle", purified: false },
-        { id: "vent_3", x: 3260, y: 720, r: 48, timer: 0.2, phase: "idle", purified: false }
+        { id: "vent_1", x: 2920, y: 860, r: 48, timer: 1.5, phase: "idle", purified: false },
+        { id: "vent_2", x: 3120, y: 1290, r: 48, timer: 3.0, phase: "idle", purified: false },
+        { id: "vent_3", x: 3220, y: 880, r: 48, timer: 0.2, phase: "idle", purified: false }
       ]
     },
     royal_causeway_elegance: {
@@ -279,8 +282,8 @@ window.KaiMLBB.TERRAIN = (function () {
     const MODULAR_BASE_MAP: Record<string, string> = {
       sakura_shrine_modular: "sakura_lotus_shrine",
       sakura_shrine_elegance: "sakura_lotus_shrine",
-      royal_causeway_modular: "royal_causeway_elegance",
-      royal_causeway_elegance: "royal_causeway_elegance",
+      royal_causeway_modular: "royal_causeway",
+      royal_causeway_elegance: "royal_causeway",
       sanctuary_valley_modular: "sanctuary_valley",
       luminous_mire_modular: "luminous_mire",
       luminous_mire_elegance: "luminous_mire",

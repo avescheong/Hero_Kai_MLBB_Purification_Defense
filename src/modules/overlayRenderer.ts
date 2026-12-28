@@ -356,7 +356,9 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
     // or directly on Canvas 2D fallback so Sage Lin & all Pixi units always render cleanly in front!
     const curMapForCitadel = deps.getSelectedMapId ? deps.getSelectedMapId() : "";
     const citadelLayout =
-      curMapForCitadel === "sanctuary_valley_modular"
+      curMapForCitadel === "royal_causeway_modular"
+        ? { assetKey: "rcWestImperialCitadelV2", x: 75, y: 545, w: 980, h: 924, waterX: 305, waterY: 1015, courtyardX: 430, courtyardY: 1085 }
+        : curMapForCitadel === "sanctuary_valley_modular"
           ? { assetKey: "svWestCitadelBasilica", x: -20, y: 925, w: 1095, h: 1090, waterX: 465, waterY: 1440, courtyardX: 555, courtyardY: 1465 }
           : curMapForCitadel === "luminous_mire_modular"
             ? { assetKey: "lmWestCitadelLanternTree", x: -18, y: 650, w: 1050, h: 974, waterX: 488, waterY: 1180, courtyardX: 525, courtyardY: 1180 }
@@ -389,7 +391,9 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
 
     // Z=1.5b: Unified Whole-Piece East Citadel (Sanctuary Valley · Sylvan Elegance & Luminous Mire · Elegance)
     const eastCitadelLayout =
-      curMapForCitadel === "sanctuary_valley_modular"
+      curMapForCitadel === "royal_causeway_modular"
+        ? { assetKey: "rcEastObsidianFortressV2", x: 2815, y: 570, w: 1005, h: 982 }
+        : curMapForCitadel === "sanctuary_valley_modular"
         ? { assetKey: "svEastCitadelCathedral", x: 4035, y: 915, w: 1090, h: 1090 }
         : curMapForCitadel === "luminous_mire_modular"
           ? { assetKey: "lmEastCitadelObsidianBog", x: 3175, y: 690, w: 1020, h: 950 }

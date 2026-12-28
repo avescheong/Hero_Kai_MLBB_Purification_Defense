@@ -208,6 +208,15 @@ window.KaiMLBB.DATA = {
     tileRcImperialMarbleRoad: "assets/webp/TILE_RC_IMPERIAL_MARBLE_ROAD.webp",
     tileRcVoidSlateRoad: "assets/webp/TILE_RC_VOID_SLATE_ROAD.webp",
     bgRcImperialElegance2k: "assets/webp/BG_RC_IMPERIAL_ELEGANCE_2K.webp",
+    // v8.13.0 Royal Causeway · Imperial Elegance V2 (3840x2160 Modular Assets)
+    rcWestImperialCitadelV2: "assets/webp/RC_WEST_IMPERIAL_CITADEL_V2.webp",
+    rcEastObsidianFortressV2: "assets/webp/RC_EAST_OBSIDIAN_FORTRESS_V2.webp",
+    rcNwRainbowWaterfallCliff: "assets/webp/RC_NW_RAINBOW_WATERFALL_CLIFF.webp",
+    rcSwCornerWaterfallCliff: "assets/webp/RC_SW_CORNER_WATERFALL_CLIFF.webp",
+    rcMossyStatueRuinHabitat: "assets/webp/RC_MOSSY_STATUE_RUIN_HABITAT.webp",
+    rcStoneCircleRuinHabitat: "assets/webp/RC_STONE_CIRCLE_RUIN_HABITAT.webp",
+    stripRcBankSunlit: "assets/webp/STRIP_RC_BANK_SUNLIT.webp",
+    stripRcBankTwilight: "assets/webp/STRIP_RC_BANK_TWILIGHT.webp",
     // v8.8.0 Sakura Lotus Shrine · Kyoto Elegance [Preview] (10 Bespoke Modular Assets)
     sakuraCitadelWhole: "assets/webp/SAKURA_CITADEL_WHOLE.webp",
     sakuraVoidCitadelWhole: "assets/webp/SAKURA_VOID_CITADEL_WHOLE.webp",
@@ -379,38 +388,38 @@ window.KaiMLBB.DATA = {
       id: "royal_causeway_modular",
       useTilemap: true,
       W: 3840,
-      H: 1646,
-      LANE_Y: 845,
-      lanes: [845],
-      defaultZoom: 1.0,
+      H: 2160,
+      LANE_Y: 1080,
+      lanes: [1080],
+      defaultZoom: 0.95,
       tiles: null,
       label: { en: "Royal Causeway · Imperial Elegance", zh: "皇家大道 · 帝王雅韻" },
       minimapLabel: { en: "ROYAL CAUSEWAY · IMPERIAL ELEGANCE", zh: "皇家大道 · 帝王雅韻" },
-      modularBadge: { en: "SHOWCASE 2K", zh: "典藏展示" },
-      HEART: { x: 410, y: 785, r: 74, maxHp: 7200 },
-      RIFT: { x: 3415, y: 790, r: 76, maxHp: 7200 },
-      SHOP_ZONE: { x: 860, y: 390, r: 175 },
-      COLOSSUS_PIT: { x: 1960, y: 270, r: 115 },
-      RELIC_BOSS_PIT: { x: 1840, y: 1380, r: 108 },
+      modularBadge: { en: "IMPERIAL ELEGANCE", zh: "帝王雅韻" },
+      HEART: { x: 410, y: 1085, r: 74, maxHp: 7200 },
+      RIFT: { x: 3455, y: 1075, r: 76, maxHp: 7200 },
+      SHOP_ZONE: { x: 785, y: 790, r: 175 },
+      COLOSSUS_PIT: { x: 2260, y: 340, r: 115 },
+      RELIC_BOSS_PIT: { x: 1560, y: 1540, r: 108 },
       ALLIED_TOWERS: [
-        { id: "mrc_ally_inner", lane: 0, requires: "mrc_ally_outer", x: 1005, y: 845, r: 46, maxHp: 5200 },
-        { id: "mrc_ally_outer", lane: 0, requires: null, x: 1515, y: 845, r: 46, maxHp: 4200 }
+        { id: "mrc_ally_inner", lane: 0, requires: "mrc_ally_outer", x: 1135, y: 1080, r: 46, maxHp: 5200 },
+        { id: "mrc_ally_outer", lane: 0, requires: null, x: 1495, y: 1080, r: 46, maxHp: 4200 }
       ],
       ENEMY_TOWERS: [
-        { id: "mrc_enemy_outer", lane: 0, requires: null, x: 2365, y: 845, r: 46, maxHp: 4200 },
-        { id: "mrc_enemy_inner", lane: 0, requires: "mrc_enemy_outer", x: 2835, y: 845, r: 46, maxHp: 5200 }
+        { id: "mrc_enemy_outer", lane: 0, requires: null, x: 2365, y: 1080, r: 46, maxHp: 4200 },
+        { id: "mrc_enemy_inner", lane: 0, requires: "mrc_enemy_outer", x: 2725, y: 1080, r: 46, maxHp: 5200 }
       ],
       BUSHES: [
-        { x: 1720, y: 455, r: 74 },
-        { x: 1210, y: 1110, r: 74 },
-        { x: 2540, y: 585, r: 74 },
-        { x: 2100, y: 1245, r: 74 }
+        { x: 1320, y: 760, r: 74 },
+        { x: 1140, y: 1410, r: 74 },
+        { x: 2480, y: 810, r: 74 },
+        { x: 2510, y: 1380, r: 74 }
       ],
       NEUTRAL_CAMPS: [
-        { id: "mrc_crab", row: 0, x: 1615, y: 295, maxHp: 520, atk: 18, spd: 82, shards: 55, xp: 65, buff: "speed", dropCol: 0, name: { en: "Crystal Dew Crab", zh: "水晶露蟹" } },
-        { id: "mrc_golem", row: 1, x: 1350, y: 1455, maxHp: 820, atk: 26, spd: 64, shards: 70, xp: 85, buff: "vitality", dropCol: 1, name: { en: "Mossy Stone Golem", zh: "青苔石像" } },
-        { id: "mrc_deer", row: 2, x: 2265, y: 1475, maxHp: 640, atk: 22, spd: 96, shards: 65, xp: 78, buff: "mana", dropCol: 2, name: { en: "Forest Spirit Deer", zh: "森林靈鹿" } },
-        { id: "mrc_beetle", row: 3, x: 2150, y: 375, maxHp: 720, atk: 18, spd: 104, shards: 105, xp: 110, buff: "jackpot", dropCol: 0, name: { en: "Gold Chest Beetle", zh: "黃金秘寶甲蟲" } }
+        { id: "mrc_crab", row: 0, x: 1110, y: 420, maxHp: 520, atk: 18, spd: 82, shards: 55, xp: 65, buff: "speed", dropCol: 0, name: { en: "Crystal Dew Crab", zh: "水晶露蟹" } },
+        { id: "mrc_golem", row: 1, x: 1260, y: 1680, maxHp: 820, atk: 26, spd: 64, shards: 70, xp: 85, buff: "vitality", dropCol: 1, name: { en: "Mossy Stone Golem", zh: "青苔石像" } },
+        { id: "mrc_deer", row: 2, x: 2380, y: 1680, maxHp: 640, atk: 22, spd: 96, shards: 65, xp: 78, buff: "mana", dropCol: 2, name: { en: "Forest Spirit Deer", zh: "森林靈鹿" } },
+        { id: "mrc_beetle", row: 3, x: 2320, y: 620, maxHp: 720, atk: 18, spd: 104, shards: 105, xp: 110, buff: "jackpot", dropCol: 0, name: { en: "Gold Chest Beetle", zh: "黃金秘寶甲蟲" } }
       ]
     },
     sanctuary_valley_modular: {

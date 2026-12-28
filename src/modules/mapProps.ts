@@ -1,3 +1,4 @@
+import { getRoyalCausewayEleganceAssembly } from "./royalCausewayEleganceBlueprint";
 import { getSanctuaryValleyEleganceAssembly } from "./sanctuaryValleyEleganceBlueprint";
 import { getLuminousMireEleganceAssembly } from "./luminousMireEleganceBlueprint";
 import { getSakuraEleganceAssembly } from "./sakuraEleganceBlueprint";
@@ -67,7 +68,9 @@ export type PropKind =
   | "lego_mire_terrace_wall_w"
   | "lego_mire_root_rampart_e"
   | "lego_rc_void_parapet_h"
-  | "prop_rc_rune_shrine_ne";
+  | "prop_rc_rune_shrine_ne"
+  | "rc_nw_rainbow_waterfall"
+  | "rc_sw_corner_waterfall";
 
 export interface PropDef {
   imgKey: string;
@@ -415,7 +418,9 @@ export const PROP_CATALOG: Record<PropKind, PropDef> = {
   lego_mire_root_rampart_e:         { imgKey: "legoMireRootRampartE",         w: 690, h: 320, anchorY: 110, solid: true,  colliderR: 0,  vaultable: false, glowColor: "rgba(168, 85, 247, 0.16)", glowR: 180, shadowRx: 280, shadowRy: 56 },
   // v8.6.0 Royal Causeway · Imperial Elegance [Preview] Architectural Props
   lego_rc_void_parapet_h:           { imgKey: "legoRcVoidParapetH",           w: 310, h: 105, anchorY: 48,  solid: true,  colliderR: 32, vaultable: true,  glowColor: "rgba(168, 85, 247, 0.24)", glowR: 96,  shadowRx: 0,   shadowRy: 0 },
-  prop_rc_rune_shrine_ne:           { imgKey: "propRcRuneShrineNe",           w: 225, h: 186, anchorY: 72,  solid: false, colliderR: 0,  vaultable: false, glowColor: "rgba(56, 189, 248, 0.30)", glowR: 145, shadowRx: 88,  shadowRy: 32 },
+  prop_rc_rune_shrine_ne:           { imgKey: "propRcRuneShrineNe",           w: 245, h: 204, anchorY: 76,  solid: false, colliderR: 0,  vaultable: false, glowColor: "rgba(56, 189, 248, 0.30)", glowR: 155, shadowRx: 88,  shadowRy: 32 },
+  rc_nw_rainbow_waterfall:          { imgKey: "rcNwRainbowWaterfallCliff",    w: 580, h: 568, anchorY: 220, solid: false, colliderR: 0,  vaultable: false, shadowRx: 0, shadowRy: 0 },
+  rc_sw_corner_waterfall:           { imgKey: "rcSwCornerWaterfallCliff",     w: 540, h: 532, anchorY: 200, solid: false, colliderR: 0,  vaultable: false, shadowRx: 0, shadowRy: 0 },
 };
 
 /* === DATA-DRIVEN MODULAR MAP BLUEPRINTS (Easy to author new maps via JSON!) === */
@@ -580,7 +585,7 @@ export const MAP_PROP_LAYOUTS: Record<string, PlacedProp[]> = {
     { id: "sl_crystal_4", kind: "crystal_cluster", x: 3180, y: 1420, scale: 0.92 },
   ],
   sakura_shrine_modular: getSakuraEleganceAssembly().props,
-  royal_causeway_modular: [],
+  royal_causeway_modular: getRoyalCausewayEleganceAssembly().props,
   sanctuary_valley_modular: getSanctuaryValleyEleganceAssembly().props,
   luminous_mire_modular: getLuminousMireEleganceAssembly().props,
 };
