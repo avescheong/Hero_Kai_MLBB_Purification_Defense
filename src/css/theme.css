@@ -4642,3 +4642,95 @@ body:has(#start-dialog[open]) .bottom-hud {
     transform: translateX(-50%) !important;
   }
 }
+
+
+/* === v8.23.0 TIER-SCALED SKILL BUTTON BEZELS & RANK PIPS === */
+.skill-btn[data-tier="1"] {
+  border-color: #34d399;
+  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.30), inset 0 0 0 1px rgba(167, 243, 208, 0.35);
+}
+.skill-btn[data-tier="2"] {
+  border-color: #fbbf24;
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.38), 0 6px 18px rgba(245, 158, 11, 0.45), inset 0 0 8px rgba(253, 224, 71, 0.28);
+}
+.skill-btn[data-tier="3"] {
+  border-color: #fde047;
+  box-shadow: 0 0 0 2.5px rgba(56, 189, 248, 0.55), 0 0 18px rgba(244, 114, 182, 0.52), inset 0 0 10px rgba(253, 224, 71, 0.40);
+}
+#btn-ult[data-tier="2"] {
+  border-color: #fde047;
+}
+#btn-ult[data-tier="3"] {
+  border-color: #38bdf8;
+}
+.skill-rank-pips {
+  position: absolute;
+  bottom: 3px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 2.5px;
+  z-index: 6;
+  pointer-events: none;
+}
+.skill-rank-pips .rank-pip {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.38);
+}
+.skill-btn[data-tier="1"] .rank-pip.filled {
+  background: #6ee7b7;
+  border-color: #ecfdf5;
+}
+.skill-btn[data-tier="2"] .rank-pip.filled {
+  background: #fde047;
+  border-color: #fffbeb;
+}
+.skill-btn[data-tier="3"] .rank-pip.filled {
+  background: #38bdf8;
+  border-color: #fde047;
+  transform: rotate(45deg);
+  border-radius: 1px;
+}
+
+
+/* === v8.24.0 IN-LANE SKILL-UP '+' BUTTONS & QUICK-BUY PILLS === */
+.skill-up-btn {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid #fffbeb;
+  background: linear-gradient(135deg, #fde047, #f59e0b);
+  color: #1c1917;
+  font-weight: 900;
+  font-size: 14px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 14;
+  box-shadow: 0 0 12px rgba(251, 191, 36, 0.75);
+  padding: 0;
+}
+.skill-up-btn[hidden] { display: none !important; }
+#btn-up-s1 { right: 140px; bottom: 64px; }
+#btn-up-s2 { right: 128px; bottom: 140px; }
+#btn-up-ult { right: 56px; bottom: 162px; }
+.shop-btn.quick-buy-live {
+  border-color: #fde047 !important;
+  box-shadow: 0 0 14px rgba(251, 191, 36, 0.48) !important;
+}
+.shop-btn.quick-buy-lane {
+  border-color: rgba(56, 189, 248, 0.65) !important;
+  background: rgba(15, 23, 42, 0.86) !important;
+}
+@media (max-width: 640px) {
+  .skill-up-btn { width: 20px; height: 20px; font-size: 13px; }
+  #btn-up-s1 { right: 112px; bottom: 52px; }
+  #btn-up-s2 { right: 98px; bottom: 112px; }
+  #btn-up-ult { right: 44px; bottom: 130px; }
+}

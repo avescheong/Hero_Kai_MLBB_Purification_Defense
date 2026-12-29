@@ -2,6 +2,7 @@ import { updateSpyWards } from "./fogAndWards";
 import type { AllyPartner, DifficultyDef, GameState, LangCode, MinionUnit, RivalHero, TowerUnit, WorldDef } from "./engineTypes";
 import { isMovementPressed, type KeybindMap } from "./keybinds";
 import { updateNeutralBoss } from "./neutralBoss";
+import { getHeroTier, getTierPalette, startChoreography, tickChoreography } from "./heroChoreography";
 
 export interface SimTickDeps {
   getState: () => GameState | null;
@@ -255,6 +256,18 @@ export function createSimTick(deps: SimTickDeps) {
       k.vx += (targetVx - k.vx) * velBlend;
       k.vy += (targetVy - k.vy) * velBlend;
       if (mlen <= 0.05 && Math.hypot(k.vx, k.vy) < 4) { k.vx = 0; k.vy = 0; }
+      const kSpdNow = Math.hypot(k.vx, k.vy);
+      if (kSpdNow > 14 && k.dashTimer <= 0) {
+        const kMoveRatio = Math.min(1.35, kSpdNow / Math.max(1, k.speed));
+        const prevStride = Math.floor(k.walkPhase || 0);
+        k.walkPhase = ((k.walkPhase || 0) + dt * (7.2 + kMoveRatio * 3.0)) % 4096;
+        const currStride = Math.floor(k.walkPhase);
+        if (currStride !== prevStride && (currStride % 2 === 0) && !deps.getCalmMode()) {
+          spawnParticles(k.x - k.facing * 8, k.y + 16, "#e7e5d0", 2);
+        }
+      } else if (kSpdNow <= 14) {
+        k.walkPhase = 0;
+      }
 
       k.attackAnimT = Math.max(0, (k.attackAnimT || 0) - dt);
       k.speedBuffT = Math.max(0, (k.speedBuffT || 0) - dt);
@@ -269,6 +282,15 @@ export function createSimTick(deps: SimTickDeps) {
       k.hitAnimT = Math.max(0, (k.hitAnimT || 0) - dt);
       k.spinAnimT = Math.max(0, (k.spinAnimT || 0) - dt);
       k.parryWindow = Math.max(0, (k.parryWindow || 0) - dt);
+      const { ascendedTo } = tickChoreography(k, dt);
+      if (ascendedTo) {
+        const ascPal = getTierPalette(ascendedTo);
+        addShockwave(k.x, k.y, ascendedTo === 3 ? 170 : 130, ascPal.primary);
+        if (ascendedTo === 3) addShockwave(k.x, k.y, 120, ascPal.secondary);
+        spawnParticles(k.x, k.y, ascPal.primary, ascendedTo === 3 ? 28 : 18);
+        addPopup(k.x, k.y - 62, ascendedTo === 3 ? "✦ TIER III CELESTIAL!" : "✦ TIER II AWAKENED!", ascPal.primary);
+        AUDIO.sfx("purify");
+      }
       // 120ms Input Buffer flush
       if (k.bufferTimer > 0 && k.bufferedAction) {
         k.bufferTimer -= dt;
@@ -300,10 +322,13 @@ export function createSimTick(deps: SimTickDeps) {
           }
           if (k.s2PendingBloom) {
             const { rk } = k.s2PendingBloom;
+            const kTier = getHeroTier(k);
+            const kPal = getTierPalette(kTier);
             k.s2PendingBloom = null;
-            addShockwave(k.x, k.y, 115, "#fb7185");
-            deps.getState()!.vfxBursts.push({ x: k.x, y: k.y, row: 2, rot: 0, size: 230, life: 0.36, maxLife: 0.36 });
-            spawnParticles(k.x, k.y, "#fb7185", 14);
+            addShockwave(k.x, k.y, 115 + (kTier - 1) * 18, kTier === 1 ? "#fb7185" : kPal.primary);
+            if (kTier >= 2) addShockwave(k.x, k.y, 84 + (kTier - 1) * 16, kPal.secondary);
+            deps.getState()!.vfxBursts.push({ x: k.x, y: k.y, row: 2, rot: 0, size: 230 + (kTier - 1) * 34, life: 0.38, maxLife: 0.38 });
+            spawnParticles(k.x, k.y, kTier === 1 ? "#fb7185" : kPal.primary, 14 + (kTier - 1) * 6);
             if (TERRAIN && deps.getState()!.terrain && deps.getState()!.terrain.dewBuds) {
               deps.getState()!.terrain.dewBuds.forEach((bud: any) => {
                 if (bud.ready && Math.hypot(bud.x - k.x, bud.y - k.y) <= 115 + bud.r) {
@@ -343,8 +368,10 @@ export function createSimTick(deps: SimTickDeps) {
         k.recallTimer -= dt;
         if (k.recallTimer <= 0) {
           k.x = deps.getWorld().SHOP_ZONE.x - 20; k.y = deps.getWorld().SHOP_ZONE.y + 110; k.hp = k.maxHp; k.mp = k.maxMp;
-          addShockwave(k.x, k.y, 120, "#fde047");
-          spawnParticles(k.x, k.y, "#fde047", 26);
+          startChoreography(k, "teleport_arrive", { dur: 0.48 });
+          addShockwave(k.x, k.y, 130, "#fde047");
+          addShockwave(k.x, k.y, 85, "#6ee7b7");
+          spawnParticles(k.x, k.y, "#fde047", 28);
           AUDIO.sfx("buy");
           updateShopUI();
         }
@@ -949,6 +976,7 @@ export function createSimTick(deps: SimTickDeps) {
               k.shield += 90;
               k.mp = Math.min(k.maxMp, k.mp + 18);
               addResonance(12);
+              startChoreography(k, "parry", { dur: 0.36 });
               triggerHitStop(deps.getState(), 0.045, deps.getCalmMode());
               addShockwave(k.x, k.y, 92, "#fde047");
               addPopup(k.x, k.y - 52, t("popClutchParry"), "#fde047");

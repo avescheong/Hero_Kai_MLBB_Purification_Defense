@@ -556,9 +556,9 @@ export function createAtelierShop(deps: AtelierShopDeps) {
     if (shopDlg && shopDlg.open) renderShopDialog();
   }
 
-  function buySkillUpgrade(upId: string) {
+  function buySkillUpgrade(upId: string, allowInLane = false) {
     const k = deps.getState()!.kai;
-    if (!isKaiAtBaseShop()) { addPopup(k.x, k.y - 44, t("shopAtBaseLock"), "#fbbf24"); return; }
+    if (!allowInLane && !isKaiAtBaseShop()) { addPopup(k.x, k.y - 44, t("shopAtBaseLock"), "#fbbf24"); return; }
     const u = SKILL_UPGRADES.find((x) => x.id === upId);
     if (!u) return;
     const cur = k.skillRanks[u.slot];
@@ -567,9 +567,12 @@ export function createAtelierShop(deps: AtelierShopDeps) {
     k.shards -= price;
     k.skillRanks[u.slot]++;
     AUDIO.sfx("buy");
-    addPopup(k.x, k.y - 38, `${u.slot.toUpperCase()} Lv.${k.skillRanks[u.slot]}`, "#6ee7b7");
+    addShockwave(k.x, k.y, 76, "#fde047");
+    spawnParticles(k.x, k.y, "#fde047", 10);
+    addPopup(k.x, k.y - 38, `▲ ${u.slot.toUpperCase()} Lv.${k.skillRanks[u.slot]}`, "#fde047");
     updateShopUI();
-    renderShopDialog();
+    const shopDlg = document.getElementById("shop-dialog") as HTMLDialogElement | null;
+    if (shopDlg && shopDlg.open) renderShopDialog();
   }
 
   function buyKingdomBoost(boostId: string) {
@@ -779,17 +782,47 @@ export function createAtelierShop(deps: AtelierShopDeps) {
       chip.classList.toggle("at-base", atBase);
     }
     if (!rail) return;
+    // Sync in-lane Skill-Up '+' buttons above S1 / S2 / Ult
+    SKILL_UPGRADES.forEach((u) => {
+      const upBtn = document.getElementById(`btn-up-${u.slot}`) as HTMLButtonElement | null;
+      if (!upBtn) return;
+      const cur = (k.skillRanks && k.skillRanks[u.slot]) || 1;
+      const price = u.cost * cur;
+      const canUp = cur < u.maxRank && k.shards >= price && k.respawnTimer <= 0;
+      upBtn.hidden = !canUp;
+      if (canUp) {
+        upBtn.title = `${u.name[deps.getLang()]} (${price}✨)`;
+        upBtn.textContent = `+`;
+        if (!upBtn.dataset.boundUp) {
+          upBtn.dataset.boundUp = "1";
+          upBtn.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            buySkillUpgrade(u.id, true);
+          });
+        }
+      }
+    });
+
     const sig = `${atBase ? 1 : 0}|${affordable[0]?.id || ""}|${deps.getLang()}`;
     if (sig === _lastShopRailSig) return;
     _lastShopRailSig = sig;
     rail.innerHTML = "";
-    if (!atBase) return;
+    if (!affordable.length) return;
     affordable.forEach((r) => {
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "shop-btn";
-      btn.innerHTML = `<span class="shop-icon" style="background-image:url('${ASSETS.relics}');background-position:${iconBgPos(r.col, r.row)}"></span><span><strong>${escapeHtml(r.name[deps.getLang()])}</strong><br>${escapeHtml(r.stat[deps.getLang()])} · ${r.cost}✨</span>`;
-      btn.addEventListener("click", () => buyRelic(r.id));
+      btn.className = atBase ? "shop-btn quick-buy-live" : "shop-btn quick-buy-lane";
+      const subTxt = atBase
+        ? `${escapeHtml(r.stat[deps.getLang()])} · ${r.cost}✨`
+        : `${deps.getLang() === "zh" ? "點擊回城快購" : "Tap to Recall & Buy"} · ${r.cost}✨`;
+      btn.innerHTML = `<span class="shop-icon" style="background-image:url('${ASSETS.relics}');background-position:${iconBgPos(r.col, r.row)}"></span><span><strong>${atBase ? "⚡ " : "↺ "}${escapeHtml(r.name[deps.getLang()])}</strong><br>${subTxt}</span>`;
+      btn.addEventListener("click", () => {
+        if (isKaiAtBaseShop()) buyRelic(r.id);
+        else {
+          const recBtn = document.getElementById("btn-recall");
+          if (recBtn) recBtn.click();
+        }
+      });
       rail.appendChild(btn);
     });
   }

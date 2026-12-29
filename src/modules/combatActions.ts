@@ -3,6 +3,7 @@ import { isPointInPropBush } from "./mapProps";
 import type { DifficultyDef, GameState, LangCode, MinionUnit, RivalHero, TowerUnit, WorldDef } from "./engineTypes";
 import type { EnemyTargetHit } from "./atelierShop";
 import { getBossDamageMultiplier, onNeutralBossDefeated } from "./neutralBoss";
+import { getHeroTier, getTierPalette, startChoreography } from "./heroChoreography";
 
 export interface CombatActionsDeps {
   getState: () => GameState | null;
@@ -622,21 +623,28 @@ export function createCombatActions(deps: CombatActionsDeps) {
     k.passiveStacks = (k.passiveStacks + 1) % 3;
     const comboStep = k.passiveStacks === 0 ? 3 : k.passiveStacks;
     const empowered = comboStep === 3 || k.overdriveTimer > 0;
-    k.attackAnimT = empowered ? 0.28 : 0.22;
+    const kTier = getHeroTier(k);
+    const kPal = getTierPalette(kTier);
+    k.attackAnimT = empowered ? 0.36 : (comboStep === 2 ? 0.28 : 0.22);
     (k as any).attackAnimMax = k.attackAnimT;
     (k as any).comboStepAnim = comboStep;
     k.swingAng = ang;
     k.spinAnimT = 0;
+    startChoreography(k, empowered ? "combo3" : (comboStep === 2 ? "combo2" : "combo1"), {
+      dur: empowered ? 0.40 : (comboStep === 2 ? 0.29 : 0.23),
+      ang,
+    });
     const reach = empowered ? 138 : 112;
     const coneHalf = empowered ? Math.PI * 0.29 : Math.PI * 0.19;
     k.stealthRevealT = 1.25;
     AUDIO.sfx("attack");
 
-    // Visual 3-Hit Crescent Purification Slash
+    // Visual 3-Hit Tier-Scaled Crescent Purification Slash
     deps.getState()!.slashes.push({
       x: k.x, y: k.y, ang, reach, halfArc: coneHalf, comboStep: empowered ? 3 : comboStep,
-      color: empowered ? "#fde047" : (comboStep === 2 ? "#34d399" : "#6ee7b7"),
-      empowered, life: empowered ? 0.24 : 0.2, maxLife: empowered ? 0.24 : 0.2
+      tier: kTier,
+      color: empowered ? kPal.primary : (comboStep === 2 ? kPal.primary : kPal.secondary),
+      empowered, life: empowered ? 0.28 : 0.22, maxLife: empowered ? 0.28 : 0.22
     });
 
     // Hit Dew Fruit Buds inside melee arc
@@ -733,13 +741,16 @@ export function createCombatActions(deps: CombatActionsDeps) {
     if (slot === "s1" && k.cds.s1 <= 0) {
       if (!spendMp(MANA_COST.s1)) return;
       const rk = k.skillRanks.s1;
+      const kTier = getHeroTier(k);
+      const kPal = getTierPalette(kTier);
       k.cds.s1 = 5.0 * k.cdMult * odCd;
-      k.castAnimT = 0.32;
+      k.castAnimT = 0.34;
       AUDIO.sfx("s1");
       const s1Ang = Math.atan2(ay, ax);
-      const s1Col = hKey === "sage" ? "#2dd4bf" : hKey === "ironwood" ? "#f59e0b" : hKey === "sunpetal" ? "#fb7185" : "#fb923c";
-      addShockwave(k.x, k.y, hKey === "ironwood" ? 72 : 54, s1Col);
-      deps.getState()!.vfxBursts.push({ x: k.x + ax * 28, y: k.y + ay * 28, row: 1, rot: s1Ang, size: 112, life: 0.24, maxLife: 0.24 });
+      startChoreography(k, "magic", { dur: 0.36, ang: s1Ang, skillSlot: "s1" });
+      const s1Col = hKey === "sage" ? "#2dd4bf" : hKey === "ironwood" ? "#f59e0b" : hKey === "sunpetal" ? "#fb7185" : (kTier === 3 ? kPal.secondary : (kTier === 2 ? kPal.primary : "#fb923c"));
+      addShockwave(k.x, k.y, (hKey === "ironwood" ? 72 : 54) + (kTier - 1) * 14, s1Col);
+      deps.getState()!.vfxBursts.push({ x: k.x + ax * 28, y: k.y + ay * 28, row: 1, rot: s1Ang, size: 112 + (kTier - 1) * 24, life: 0.24, maxLife: 0.24 });
       if (hKey === "sunpetal") {
         // Sunpetal S1: 3-Arrow Dawnstar Solar Volley
         const spread = [-0.14, 0, 0.14];
@@ -784,8 +795,8 @@ export function createCombatActions(deps: CombatActionsDeps) {
           x: k.x, y: k.y, vx: ax * 520, vy: ay * 520,
           r: 19 + (rk - 1) * 3.5,
           dmg: k.atk * (1.85 + (rk - 1) * 0.40),
-          pierce: true, hitIds: new Set(), skillSlot: "s1", heroStyle: "kai",
-          life: 1.04, maxLife: 1.04, color: "#fb923c", team: "ally", fromKai: true, slow: 1.5, statusType: "burn"
+          pierce: true, hitIds: new Set(), skillSlot: "s1", heroStyle: "kai", heroTier: kTier,
+          life: 1.04, maxLife: 1.04, color: kTier === 3 ? "#38bdf8" : (kTier === 2 ? "#fbbf24" : "#fb923c"), team: "ally", fromKai: true, slow: 1.5, statusType: "burn"
         });
       }
     } else if (slot === "s2" && k.cds.s2 <= 0) {
@@ -793,6 +804,7 @@ export function createCombatActions(deps: CombatActionsDeps) {
       const rk = k.skillRanks.s2;
       k.cds.s2 = 6.8 * k.cdMult * odCd;
       k.castAnimT = 0.28;
+      startChoreography(k, "magic", { dur: 0.30, ang: Math.atan2(ay, ax), skillSlot: "s2" });
       k.dashTimer = 0.26; k.dashVx = ax * (hKey === "sunpetal" ? 700 : 640); k.dashVy = ay * (hKey === "sunpetal" ? 700 : 640);
       k.parryWindow = 0.16;
       k._parriedThisDash = false;
@@ -808,7 +820,8 @@ export function createCombatActions(deps: CombatActionsDeps) {
       if (!spendMp(MANA_COST.ult)) return;
       const rk = k.skillRanks.ult;
       k.cds.ult = 18.5 * k.cdMult * odCd;
-      k.castAnimT = 0.42;
+      k.castAnimT = 0.44;
+      startChoreography(k, "magic", { dur: 0.48, ang: Math.atan2(ay, ax), skillSlot: "ult" });
       k.ultTimer = 3.8 + (rk - 1) * 0.9;
       k.ultTickCd = 0; // immediate first pulse, then deterministic 0.50s pulses!
       k.shield = Math.max(k.shield, (hKey === "ironwood" ? 440 : 340) + (rk - 1) * 90);
@@ -845,10 +858,13 @@ export function createCombatActions(deps: CombatActionsDeps) {
       k.cds.spell = sp.cd * k.cdMult;
       AUDIO.sfx("s1");
       if (sp.id === "flicker") {
+        addShockwave(k.x, k.y, 68, "#6ee7b7");
+        spawnParticles(k.x, k.y, "#6ee7b7", 12);
         k.x = Math.max(40, Math.min(deps.getWorld().W - 40, k.x + ax * 235));
         k.y = Math.max(60, Math.min(deps.getWorld().H - 60, k.y + ay * 235));
         if (TERRAIN) TERRAIN.resolveObstacles(k, false, deps.getWorld().W, deps.getWorld().H);
-        addShockwave(k.x, k.y, 85, "#fde047");
+        startChoreography(k, "teleport_arrive", { dur: 0.44, ang: Math.atan2(ay, ax) });
+        addShockwave(k.x, k.y, 92, "#fde047");
         spawnParticles(k.x, k.y, "#fde047", 18);
       } else if (sp.id === "aegis") {
         k.shield += 360;
@@ -878,7 +894,8 @@ export function createCombatActions(deps: CombatActionsDeps) {
     } else if (slot === "status_hex" && (k.cds.statusHex || 0) <= 0) {
       const stSk = deps.STATUS_SKILLS.find((s: any) => s.id === deps.getSelectedStatusSkillId()) || deps.STATUS_SKILLS[0];
       k.cds.statusHex = (stSk.cd || 12) * k.cdMult * odCd;
-      k.castAnimT = 0.28;
+      k.castAnimT = 0.30;
+      startChoreography(k, "magic", { dur: 0.34, ang: Math.atan2(ay, ax), skillSlot: "status_hex" });
       k.stealthRevealT = 1.25;
       AUDIO.sfx("s1");
       const radius = 265;

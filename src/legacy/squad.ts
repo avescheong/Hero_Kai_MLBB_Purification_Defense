@@ -297,7 +297,9 @@ window.KaiMLBB.SQUAD = (function () {
             cleanseStatuses(a);
           }
         });
-        addShockwave(p.x, p.y, 135, "#2dd4bf");
+        const _ptS = (S.partnerUpgradeTier || 0) >= 4 ? 1.28 : ((S.partnerUpgradeTier || 0) >= 2 ? 1.14 : 1.0);
+        addShockwave(p.x, p.y, Math.round(135 * _ptS), "#2dd4bf");
+        if (_ptS > 1.0) addShockwave(p.x, p.y, Math.round(92 * _ptS), _ptS > 1.2 ? "#38bdf8" : "#fde047");
         spawnParticles(p.x, p.y, "#99f6e4", 12);
         AUDIO.sfx("purify");
       }
@@ -333,7 +335,9 @@ window.KaiMLBB.SQUAD = (function () {
         const sh = 300 + p.level * 22;
         p.shield = Math.max(p.shield, sh);
         if (k.respawnTimer <= 0 && Math.hypot(k.x - p.x, k.y - p.y) < 320) k.shield = Math.max(k.shield, Math.round(sh * 0.6));
-        addShockwave(p.x, p.y, 130, "#f59e0b");
+        const _ptI = (S.partnerUpgradeTier || 0) >= 4 ? 1.28 : ((S.partnerUpgradeTier || 0) >= 2 ? 1.14 : 1.0);
+        addShockwave(p.x, p.y, Math.round(130 * _ptI), "#f59e0b");
+        if (_ptI > 1.0) addShockwave(p.x, p.y, Math.round(88 * _ptI), _ptI > 1.2 ? "#38bdf8" : "#fde047");
         spawnParticles(p.x, p.y, "#fde68a", 12);
         addPopup(p.x, p.y - 54, t("popBarkShield"), "#fde68a");
         AUDIO.sfx("purify");
@@ -371,7 +375,9 @@ window.KaiMLBB.SQUAD = (function () {
         p.y = clamp(p.y + Math.sin(backAng) * 145, 160, WORLD.H - 160);
         if (TERRAIN) TERRAIN.resolveObstacles(p, true, WORLD.W, WORLD.H);
         p.breezeTimer = Math.max(p.breezeTimer || 0, 2.0);
-        addShockwave(p.x, p.y, 75, "#fb7185");
+        const _ptA = (S.partnerUpgradeTier || 0) >= 4 ? 1.28 : ((S.partnerUpgradeTier || 0) >= 2 ? 1.14 : 1.0);
+        addShockwave(p.x, p.y, Math.round(75 * _ptA), "#fb7185");
+        if (_ptA > 1.0) addShockwave(p.x, p.y, Math.round(54 * _ptA), _ptA > 1.2 ? "#38bdf8" : "#fde047");
         AUDIO.sfx("s2");
       }
       // Sunpetal Ult — Dawnstar Arrow Rain
@@ -665,14 +671,18 @@ window.KaiMLBB.SQUAD = (function () {
     const speedMag = Math.hypot(p.vx || 0, p.vy || 0);
     const moveRatio = Math.min(1, speedMag / Math.max(1, p.speed || 210));
     const moving = speedMag > 14;
+    const pDt = Math.min(0.05, Math.max(0, (p.animT || 0) - (p._prevAnimT || (p.animT || 0))));
+    p._prevAnimT = p.animT || 0;
+    if (moving) p.walkPhase = ((p.walkPhase || 0) + pDt * (7.2 + moveRatio * 3.0)) % 4096;
+    else p.walkPhase = 0;
     let row = moving ? 1 : 0;
-    // Match Hero Kai's exact FPS: 5.2 FPS idle, speed-scaled 7.5–10.0 FPS run!
-    const phase = p.animT * (moving ? (7.5 + moveRatio * 2.5) : 5.2);
+    const phase = moving ? (p.walkPhase || 0) : ((p.animT || 0) * 5.2);
+    const strideLift = moving ? -Math.cos(((p.walkPhase || 0) - 0.5) * Math.PI) : 0;
     let staticCol = null;
     if (p.ultAnimT > 0) { row = 3; staticCol = 1; }
     else if (p.castAnimT > 0) { row = 2; staticCol = Math.min(3, Math.floor((1 - p.castAnimT / 0.34) * 4)); }
     else if (p.attackAnimT > 0) { row = 2; staticCol = Math.min(3, Math.floor((1 - p.attackAnimT / 0.28) * 4)); }
-    drawShadow(p.x, p.y + 12, 26, 11);
+    drawShadow(p.x, p.y + 12, moving ? (25.5 - strideLift * 2.2 * moveRatio) : 26, moving ? (10.5 - strideLift * 0.9 * moveRatio) : 11);
     ctx.save();
     const tierRing = ((_S && _S.partnerUpgradeTier) || 0);
     if (tierRing >= 2) {
@@ -687,19 +697,39 @@ window.KaiMLBB.SQUAD = (function () {
     ctx.beginPath();
     ctx.ellipse(p.x, p.y + 12, 32, 14, 0, 0, Math.PI * 2);
     ctx.stroke();
+    const pTierRing = (_S && _S.partnerUpgradeTier) || 0;
+    if (pTierRing >= 2) {
+      const tAnim = (p.animT || 0);
+      ctx.strokeStyle = pTierRing >= 4 ? "rgba(56, 189, 248, 0.72)" : "rgba(251, 191, 36, 0.62)";
+      ctx.lineWidth = pTierRing >= 4 ? 2.4 : 1.8;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y + 12, 39, 17, 0, tAnim * 1.8, tAnim * 1.8 + Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      if (pTierRing >= 4) {
+        for (let mi = 0; mi < 3; mi++) {
+          const ma = tAnim * 2.6 + (mi * Math.PI * 2) / 3;
+          ctx.fillStyle = mi % 2 === 0 ? "#fde047" : "#38bdf8";
+          ctx.beginPath();
+          ctx.arc(p.x + Math.cos(ma) * 38, p.y + 10 + Math.sin(ma) * 16, 2.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
     ctx.restore();
-    // Match Hero Kai's motion juice: bob, forward lean, attack lunge & squash/stretch!
-    const bob = moving ? Math.sin(p.animT * 14) * -2.6 * moveRatio : Math.sin(p.animT * 3.4) * 1.8;
-    const pLev = p.ultAnimT > 0 ? -7 + Math.sin(p.animT * 5) * 2.2 : 0;
+    // Stride-locked motion juice synced to Hero Kai v8.22.3
+    const bob = moving ? (-0.6 - strideLift * 2.0 * moveRatio) : Math.sin((p.animT || 0) * 3.4) * 1.8;
+    const pLev = p.ultAnimT > 0 ? -7 + Math.sin((p.animT || 0) * 5) * 2.2 : 0;
     const pAtkWave = p.attackAnimT > 0 ? Math.sin((p.attackAnimT / 0.28) * Math.PI) : 0;
     const pLungeX = p.attackAnimT > 0 ? (p.facing < 0 ? -1 : 1) * pAtkWave * 11 : 0;
-    const targetRot = moving ? ((p.facing < 0 ? -1 : 1) * 0.08 * moveRatio) : 0;
+    const targetRot = moving ? ((p.facing < 0 ? -1 : 1) * 0.052 * moveRatio) : 0;
     p.smoothRot = (p.smoothRot || 0) * 0.78 + targetRot * 0.22;
     const pRot = p.attackAnimT > 0
       ? (p.facing < 0 ? -1 : 1) * (0.18 - (1 - p.attackAnimT / 0.28) * 0.34)
       : p.smoothRot;
-    const pSquashX = p.hitAnimT > 0 ? 1.12 : (1 + (moving ? Math.sin(p.animT * 14) * 0.025 * moveRatio : Math.sin(p.animT * 3.4) * 0.02));
-    const pSquashY = p.hitAnimT > 0 ? 0.89 : (1 - (moving ? Math.sin(p.animT * 14) * 0.025 * moveRatio : Math.sin(p.animT * 3.4) * 0.02));
+    const pSquashX = p.hitAnimT > 0 ? 1.12 : (1 + (moving ? -strideLift * 0.022 * moveRatio : Math.sin((p.animT || 0) * 3.4) * 0.018));
+    const pSquashY = p.hitAnimT > 0 ? 0.89 : (1 + (moving ? strideLift * 0.024 * moveRatio : -Math.sin((p.animT || 0) * 3.4) * 0.018));
 
     const pTier = (_S && _S.partnerUpgradeTier) || 0;
     const baseKey = p.imgKey || "lotusSage";
@@ -713,6 +743,7 @@ window.KaiMLBB.SQUAD = (function () {
       ctx.rotate(pRot);
       ctx.scale(pSquashX, pSquashY);
       if (staticCol !== null) drawSpriteCell(pImg, staticCol, row, 0, 0, 88, 88, p.facing < 0, p.hitAnimT > 0 ? 0.72 : 1);
+      else if (row === 1) drawSpriteCell(pImg, ((Math.floor(phase) % 4) + 4) % 4, 1, 0, 0, 88, 88, p.facing < 0, p.hitAnimT > 0 ? 0.72 : 1);
       else drawSmoothSpriteCell(pImg, phase, row, 0, 0, 88, 88, p.facing < 0, p.hitAnimT > 0 ? 0.72 : 1, 4, 0);
       ctx.restore();
     }

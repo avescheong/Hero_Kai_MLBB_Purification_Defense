@@ -201,24 +201,30 @@
       </div>
 
       <div class="skill-cluster" aria-label="Purification Skill Wheel">
-        <button id="btn-s1" type="button" class="skill-btn" data-skill-tip="s1" aria-label="S1 Lotus Ripple (40 MP)">
+        <button id="btn-up-s1" type="button" class="skill-up-btn" hidden aria-label="Upgrade S1">+</button>
+        <button id="btn-up-s2" type="button" class="skill-up-btn" hidden aria-label="Upgrade S2">+</button>
+        <button id="btn-up-ult" type="button" class="skill-up-btn" hidden aria-label="Upgrade Ult">+</button>
+        <button id="btn-s1" type="button" class="skill-btn" data-tier="1" data-skill-tip="s1" aria-label="S1 Lotus Ripple (40 MP)">
           <span id="icon-s1" class="sprite-icon"></span>
           <span id="mp-s1" class="mp-badge">40</span>
           <span id="keybadge-s1" class="key-badge">8</span>
+          <span id="pips-s1" class="skill-rank-pips" aria-hidden="true"></span>
           <span class="btn-tag" data-tag-key="tagWave">Wave</span>
           <span id="cd-s1" class="cd-overlay"></span>
         </button>
-        <button id="btn-s2" type="button" class="skill-btn" data-skill-tip="s2" aria-label="S2 Petal Dash (50 MP)">
+        <button id="btn-s2" type="button" class="skill-btn" data-tier="1" data-skill-tip="s2" aria-label="S2 Petal Dash (50 MP)">
           <span id="icon-s2" class="sprite-icon"></span>
           <span id="mp-s2" class="mp-badge">50</span>
           <span id="keybadge-s2" class="key-badge">9</span>
+          <span id="pips-s2" class="skill-rank-pips" aria-hidden="true"></span>
           <span class="btn-tag" data-tag-key="tagDash">Dash</span>
           <span id="cd-s2" class="cd-overlay"></span>
         </button>
-        <button id="btn-ult" type="button" class="skill-btn" data-skill-tip="ult" aria-label="Ult Kind Heart Sanctuary (100 MP)">
+        <button id="btn-ult" type="button" class="skill-btn" data-tier="1" data-skill-tip="ult" aria-label="Ult Kind Heart Sanctuary (100 MP)">
           <span id="icon-ult" class="sprite-icon"></span>
           <span id="mp-ult" class="mp-badge">100</span>
           <span id="keybadge-ult" class="key-badge">0</span>
+          <span id="pips-ult" class="skill-rank-pips" aria-hidden="true"></span>
           <span class="btn-tag" data-tag-key="tagUlt">Ult</span>
           <span id="cd-ult" class="cd-overlay"></span>
         </button>

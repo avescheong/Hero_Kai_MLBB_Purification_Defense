@@ -5,6 +5,7 @@ import type { AllyPartner, GameState, LangCode, MinionUnit, TowerUnit, WorldDef 
 import type { CameraBounds } from "../types/game";
 import { clamp } from "./hudHelpers";
 import { renderNeutralBoss } from "./neutralBoss";
+import { evaluateChoreographyPose, renderChoreographyOverlay, renderChoreographyUnderlay, renderTieredS1Overlay, renderTieredUltOverlay } from "./heroChoreography";
 import {
   emitGpuGlow,
   getBridge,
@@ -806,27 +807,39 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
     };
     deps.getState()!.allies.forEach((a: MinionUnit) => {
       drawList.push({ y: a.y, fn: () => {
-        drawShadow(a.x, a.y + 4, 16, 8);
+        const tA = a.animT || 0;
+        const aAny = a as any;
+        const stepDist = Math.hypot(a.x - (aAny._prevX ?? a.x), a.y - (aAny._prevY ?? a.y));
+        aAny._prevX = a.x; aAny._prevY = a.y;
+        const aDt = Math.min(0.05, Math.max(0, tA - (aAny._prevAnimT ?? tA)));
+        aAny._prevAnimT = tA;
+        aAny._moveBlend = (aAny._moveBlend || 0) * 0.78 + (stepDist > 0.22 ? 1 : 0) * 0.22;
+        const mB = aAny._moveBlend;
+        aAny._walkP = ((aAny._walkP || 0) + aDt * (mB > 0.15 ? 10.5 : 3.6)) % 4096;
+        const wp = aAny._walkP;
+        const hopLift = Math.abs(Math.sin(wp)) * mB;
+        const waddle = Math.sin(wp) * mB;
+        drawShadow(a.x, a.y + 4, 16.5 - hopLift * 2.4, 8 - hopLift * 1.1);
         ctx.save();
         ctx.strokeStyle = a.golden ? "rgba(253, 224, 71, 0.85)" : "rgba(52, 211, 153, 0.65)";
         ctx.lineWidth = 2.5;
         ctx.beginPath(); ctx.arc(a.x, a.y + 6, 18, 0, Math.PI * 2); ctx.stroke();
         ctx.restore();
-        const tA = a.animT || 0;
-        const aIsRanged = Boolean((a as any).isRanged);
+        const aIsRanged = Boolean(aAny.isRanged);
         const aAtkP = aIsRanged
           ? (a.atkCd > 0.83 ? Math.max(0, Math.min(1, (1.15 - a.atkCd) / 0.32)) : 0)
           : (a.atkCd > 0.68 ? Math.max(0, Math.min(1, (1.00 - a.atkCd) / 0.32)) : 0);
         const aSwing = aAtkP > 0 ? Math.sin(aAtkP * Math.PI) : 0;
         if (a.summonKind === "ally_t3_melee" && IMGS.allyT3Melee && IMGS.allyT3Melee.complete && IMGS.allyT3Melee.naturalWidth > 0) {
           ctx.save();
-          const pulse = 1 + Math.sin(tA * 5.8) * 0.045 + aSwing * 0.12;
+          const sx = 1 - hopLift * 0.055 + (1 - mB) * Math.sin(tA * 3.8) * 0.025 + aSwing * 0.12;
+          const sy = 1 + hopLift * 0.065 - (1 - mB) * Math.sin(tA * 3.8) * 0.025 - aSwing * 0.08;
           const lunge = aSwing * 14;
-          const bob = Math.abs(Math.sin(tA * 6.8)) * -3.5;
-          const tilt = Math.sin(tA * 6.8) * 0.045 + aSwing * 0.22;
+          const bob = -hopLift * 5.4 + (1 - mB) * Math.sin(tA * 3.8) * 1.4;
+          const tilt = waddle * 0.11 + mB * 0.045 + aSwing * 0.22;
           ctx.translate(a.x + lunge, a.y - 4 + bob);
           ctx.rotate(tilt);
-          ctx.scale(pulse, 1 / (1 + aSwing * 0.08));
+          ctx.scale(sx, sy);
           ctx.beginPath(); ctx.arc(0, 14, 24, 0, Math.PI * 2);
           ctx.strokeStyle = "rgba(250, 204, 21, 0.85)"; ctx.lineWidth = 2.6; ctx.stroke();
           ctx.drawImage(IMGS.allyT3Melee, -37, -37, 74, 74);
@@ -835,11 +848,11 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         } else if (a.summonKind === "ally_t3_ranged" && IMGS.allyT3Ranged && IMGS.allyT3Ranged.complete && IMGS.allyT3Ranged.naturalWidth > 0) {
           ctx.save();
           const recoil = -aSwing * 8;
-          const hover = Math.sin(tA * 4.6) * 5.0;
-          const tilt = Math.sin(tA * 4.6) * 0.04 - aSwing * 0.14;
+          const hover = Math.sin(tA * (4.6 + mB * 2.2)) * (3.2 + mB * 2.4) - mB * 2.5;
+          const tilt = mB * 0.085 + Math.sin(tA * 4.6) * 0.045 - aSwing * 0.14;
           ctx.translate(a.x + recoil, a.y - 4 + hover);
           ctx.rotate(tilt);
-          ctx.scale(1 + aSwing * 0.08, 1 - aSwing * 0.05);
+          ctx.scale(1 + aSwing * 0.08 - mB * 0.02, 1 - aSwing * 0.05 + mB * 0.02);
           ctx.beginPath(); ctx.arc(0, 16, 20, 0, Math.PI * 2);
           ctx.strokeStyle = "rgba(52, 211, 153, 0.85)"; ctx.lineWidth = 2.4; ctx.stroke();
           ctx.drawImage(IMGS.allyT3Ranged, -34, -34, 68, 68);
@@ -847,35 +860,48 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
           drawMinionMuzzleBurst(a.x, a.y + hover, 1, aAtkP, 18, "#fde047");
         } else if (a.summonKind === "ally_t2_melee" && IMGS.allyT2Melee && IMGS.allyT2Melee.complete && IMGS.allyT2Melee.naturalWidth > 0) {
           const lunge = aSwing * 12;
-          const bob = Math.abs(Math.sin(tA * 6.8)) * -3.8;
-          const tilt = Math.sin(tA * 6.8) * 0.065 + aSwing * 0.20;
+          const bob = -hopLift * 5.2 + (1 - mB) * Math.sin(tA * 3.8) * 1.3;
+          const tilt = waddle * 0.12 + mB * 0.05 + aSwing * 0.20;
+          const sx = 1 - hopLift * 0.055 + aSwing * 0.10;
+          const sy = 1 + hopLift * 0.065 - aSwing * 0.07;
           ctx.save();
           ctx.translate(a.x + lunge, a.y - 6 + bob);
           ctx.rotate(tilt);
-          ctx.scale(1 + aSwing * 0.10, 1 - aSwing * 0.07);
+          ctx.scale(sx, sy);
           ctx.drawImage(IMGS.allyT2Melee, -32, -32, 64, 64);
           ctx.restore();
           drawMinionSlashArc(a.x, a.y, 1, aAtkP, 26, "rgba(52, 211, 153, 0.9)", "#d1fae5");
         } else if (a.summonKind === "ally_t2_ranged" && IMGS.allyT2Ranged && IMGS.allyT2Ranged.complete && IMGS.allyT2Ranged.naturalWidth > 0) {
           const recoil = -aSwing * 7;
-          const bob = Math.sin(tA * 5.2) * 3.0 - 2;
-          const tilt = Math.sin(tA * 5.2) * 0.045 - aSwing * 0.12;
+          const bob = Math.sin(tA * (5.0 + mB * 2.4)) * (2.6 + mB * 2.0) - 2.5;
+          const tilt = mB * 0.08 + Math.sin(tA * 5.0) * 0.045 - aSwing * 0.12;
           ctx.save();
           ctx.translate(a.x + recoil, a.y - 6 + bob);
           ctx.rotate(tilt);
+          ctx.scale(1 + aSwing * 0.07, 1 - aSwing * 0.05);
           ctx.drawImage(IMGS.allyT2Ranged, -30, -30, 60, 60);
           ctx.restore();
           drawMinionMuzzleBurst(a.x, a.y + bob, 1, aAtkP, 15, "#6ee7b7");
         } else if (a.summonKind === "lotus_spirit" && IMGS.extraSummons && IMGS.extraSummons.complete && IMGS.extraSummons.naturalWidth > 0) {
-          const sf = Math.floor(deps.getState()!.time * 5 + tA) % 4;
+          const sf = Math.floor(deps.getState()!.time * 6 + tA) % 4;
           const lunge = aSwing * 9;
-          drawSpriteCell(IMGS.extraSummons, sf, 0, a.x + lunge, a.y - 6 + Math.sin(deps.getState()!.time * 4 + tA) * 3.5, 56, 56);
+          const hover = Math.sin(deps.getState()!.time * 5.2 + tA) * 4.2 - mB * 2.5;
+          ctx.save();
+          ctx.translate(a.x + lunge, a.y - 6 + hover);
+          ctx.rotate(mB * 0.08 + waddle * 0.04 + aSwing * 0.16);
+          drawSpriteCell(IMGS.extraSummons, sf, 0, 0, 0, 56, 56);
+          ctx.restore();
           drawMinionSlashArc(a.x, a.y, 1, aAtkP, 20, "rgba(110, 231, 183, 0.85)", "#ffffff");
         } else {
           const lunge = aSwing * 9;
+          const bob = -hopLift * 4.8 + Math.sin(tA * 4.6) * 2.2;
+          const tilt = waddle * 0.10 + mB * 0.06 + aSwing * 0.18;
+          const sx = 1 - hopLift * 0.05 + Math.sin(tA * 4.6) * 0.035;
+          const sy = 1 + hopLift * 0.06 - Math.sin(tA * 4.6) * 0.035;
           ctx.save();
-          ctx.translate(a.x + lunge, a.y);
-          ctx.rotate(aSwing * 0.18);
+          ctx.translate(a.x + lunge, a.y - 2 + bob);
+          ctx.rotate(tilt);
+          ctx.scale(sx, sy);
           drawSpriteCell(IMGS.swarm, 3, 3, 0, 0, a.golden ? 52 : 44, a.golden ? 52 : 44);
           ctx.restore();
           drawMinionSlashArc(a.x, a.y, 1, aAtkP, 19, a.golden ? "rgba(250, 204, 21, 0.85)" : "rgba(52, 211, 153, 0.8)", "#ffffff");
@@ -886,23 +912,39 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
     deps.getState()!.enemies.forEach((e: MinionUnit) => {
       if (!isPointInAllyVision(e.x, e.y, deps.getState()!)) return;
       drawList.push({ y: e.y, fn: () => {
-        const frame = Math.floor(e.animT * 6) % 4;
+        const tE = e.animT || 0;
+        const eAny = e as any;
+        const stepDist = Math.hypot(e.x - (eAny._prevX ?? e.x), e.y - (eAny._prevY ?? e.y));
+        eAny._prevX = e.x; eAny._prevY = e.y;
+        const eDt = Math.min(0.05, Math.max(0, tE - (eAny._prevAnimT ?? tE)));
+        eAny._prevAnimT = tE;
+        eAny._moveBlend = (eAny._moveBlend || 0) * 0.78 + (stepDist > 0.22 ? 1 : 0) * 0.22;
+        const mB = eAny._moveBlend;
+        eAny._walkP = ((eAny._walkP || 0) + eDt * (mB > 0.15 ? 10.2 : 3.6)) % 4096;
+        const wp = eAny._walkP;
+        const hopLift = Math.abs(Math.sin(wp)) * mB;
+        const waddle = Math.sin(wp) * mB;
+        const frame = Math.floor(tE * (mB > 0.15 ? 7.8 : 4.2)) % 4;
         if (e.isColossus) {
-          drawShadow(e.x, e.y + 16, 42, 18);
+          drawShadow(e.x, e.y + 16, 42 - hopLift * 3.5, 18 - hopLift * 1.5);
           ctx.save();
           ctx.beginPath(); ctx.arc(e.x, e.y + 6, e.r + 10, 0, Math.PI * 2);
           ctx.strokeStyle = "rgba(168, 85, 247, 0.65)"; ctx.lineWidth = 3.5; ctx.stroke();
           ctx.restore();
-          drawSpriteCell(IMGS.bugKing, frame, 2, e.x, e.y - 8, 102, 102, false, e.flashTimer > 0 ? 0.65 : 1);
+          ctx.save();
+          ctx.translate(e.x, e.y - 8 - hopLift * 5.5);
+          ctx.rotate(waddle * 0.065);
+          ctx.scale(1 - hopLift * 0.04, 1 + hopLift * 0.045);
+          drawSpriteCell(IMGS.bugKing, frame, 2, 0, 0, 102, 102, false, e.flashTimer > 0 ? 0.65 : 1);
+          ctx.restore();
           drawHpBar(e.x, e.y - 64, 82, 8, e.hp / e.maxHp, "#a855f7");
         } else {
-          drawShadow(e.x, e.y + 6, 17, 8);
+          drawShadow(e.x, e.y + 6, 17.5 - hopLift * 2.5, 8 - hopLift * 1.1);
           ctx.save();
           ctx.strokeStyle = "rgba(244, 63, 94, 0.55)"; ctx.lineWidth = 2;
           ctx.beginPath(); ctx.arc(e.x, e.y + 8, 18, 0, Math.PI * 2); ctx.stroke();
           ctx.restore();
-          const tE = e.animT || 0;
-          const eIsRanged = Boolean((e as any).isRanged);
+          const eIsRanged = Boolean(eAny.isRanged);
           const eAtkP = eIsRanged
             ? (e.atkCd > 0.88 ? Math.max(0, Math.min(1, (1.20 - e.atkCd) / 0.32)) : 0)
             : (e.atkCd > 0.73 ? Math.max(0, Math.min(1, (1.05 - e.atkCd) / 0.32)) : 0);
@@ -910,13 +952,14 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
           if (e.kind === "enemy_t3_melee" && IMGS.enemyT3Melee && IMGS.enemyT3Melee.complete && IMGS.enemyT3Melee.naturalWidth > 0) {
             ctx.save();
             if (e.flashTimer > 0) ctx.globalAlpha = 0.6;
-            const pulse = 1 + Math.sin(tE * 5.8) * 0.045 + eSwing * 0.12;
+            const sx = 1 - hopLift * 0.055 + (1 - mB) * Math.sin(tE * 3.8) * 0.025 + eSwing * 0.12;
+            const sy = 1 + hopLift * 0.065 - (1 - mB) * Math.sin(tE * 3.8) * 0.025 - eSwing * 0.08;
             const lunge = -eSwing * 14;
-            const bob = Math.abs(Math.sin(tE * 6.4)) * -3.5;
-            const tilt = Math.sin(tE * 6.4) * 0.045 - eSwing * 0.22;
+            const bob = -hopLift * 5.4 + (1 - mB) * Math.sin(tE * 3.8) * 1.4;
+            const tilt = waddle * 0.11 - mB * 0.045 - eSwing * 0.22;
             ctx.translate(e.x + lunge, e.y - 4 + bob);
             ctx.rotate(tilt);
-            ctx.scale(pulse, 1 / (1 + eSwing * 0.08));
+            ctx.scale(sx, sy);
             ctx.beginPath(); ctx.arc(0, 14, 24, 0, Math.PI * 2);
             ctx.strokeStyle = "rgba(250, 204, 21, 0.78)"; ctx.lineWidth = 2.6; ctx.stroke();
             ctx.drawImage(IMGS.enemyT3Melee, -38, -38, 76, 76);
@@ -926,11 +969,11 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
             ctx.save();
             if (e.flashTimer > 0) ctx.globalAlpha = 0.6;
             const recoil = eSwing * 8;
-            const hover = Math.sin(tE * 4.4) * 5.2;
-            const tilt = Math.sin(tE * 4.4) * 0.04 + eSwing * 0.14;
+            const hover = Math.sin(tE * (4.4 + mB * 2.2)) * (3.4 + mB * 2.4) - mB * 2.5;
+            const tilt = -mB * 0.085 + Math.sin(tE * 4.4) * 0.045 + eSwing * 0.14;
             ctx.translate(e.x + recoil, e.y - 4 + hover);
             ctx.rotate(tilt);
-            ctx.scale(1 + eSwing * 0.08, 1 - eSwing * 0.05);
+            ctx.scale(1 + eSwing * 0.08 - mB * 0.02, 1 - eSwing * 0.05 + mB * 0.02);
             ctx.beginPath(); ctx.arc(0, 16, 20, 0, Math.PI * 2);
             ctx.strokeStyle = "rgba(217, 70, 239, 0.75)"; ctx.lineWidth = 2.4; ctx.stroke();
             ctx.drawImage(IMGS.enemyT3Ranged, -35, -35, 70, 70);
@@ -940,11 +983,13 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
             ctx.save();
             if (e.flashTimer > 0) ctx.globalAlpha = 0.6;
             const lunge = -eSwing * 12;
-            const bob = Math.abs(Math.sin(tE * 6.4)) * -3.6;
-            const tilt = Math.sin(tE * 6.4) * 0.065 - eSwing * 0.20;
+            const bob = -hopLift * 5.2 + (1 - mB) * Math.sin(tE * 3.8) * 1.3;
+            const tilt = waddle * 0.12 - mB * 0.05 - eSwing * 0.20;
+            const sx = 1 - hopLift * 0.055 + eSwing * 0.10;
+            const sy = 1 + hopLift * 0.065 - eSwing * 0.07;
             ctx.translate(e.x + lunge, e.y - 5 + bob);
             ctx.rotate(tilt);
-            ctx.scale(1 + eSwing * 0.10, 1 - eSwing * 0.07);
+            ctx.scale(sx, sy);
             ctx.drawImage(IMGS.enemyT2Melee, -33, -33, 66, 66);
             ctx.restore();
             drawMinionSlashArc(e.x, e.y, -1, eAtkP, 26, "rgba(244, 63, 94, 0.9)", "#fbcfe8");
@@ -952,28 +997,37 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
             ctx.save();
             if (e.flashTimer > 0) ctx.globalAlpha = 0.6;
             const recoil = eSwing * 7;
-            const hoverY = Math.sin(tE * 4.8) * 3.2 - 3;
-            const tilt = Math.sin(tE * 4.8) * 0.045 + eSwing * 0.12;
+            const hoverY = Math.sin(tE * (4.8 + mB * 2.2)) * (2.8 + mB * 2.0) - 3;
+            const tilt = -mB * 0.08 + Math.sin(tE * 4.8) * 0.045 + eSwing * 0.12;
             ctx.translate(e.x + recoil, e.y - 5 + hoverY);
             ctx.rotate(tilt);
+            ctx.scale(1 + eSwing * 0.07, 1 - eSwing * 0.05);
             ctx.drawImage(IMGS.enemyT2Ranged, -31, -31, 62, 62);
             ctx.restore();
             drawMinionMuzzleBurst(e.x, e.y + hoverY, -1, eAtkP, 15, "#c084fc");
           } else if ((e.kind === "void_lancer" || e.kind === "shadow_wisp") && IMGS.extraSummons && IMGS.extraSummons.complete && IMGS.extraSummons.naturalWidth > 0) {
             const sRow = e.kind === "void_lancer" ? 2 : 3;
-            const hoverY = e.kind === "shadow_wisp" ? (Math.sin(deps.getState()!.time * 4.5 + tE) * 4 - 4) : 0;
+            const hoverY = e.kind === "shadow_wisp" ? (Math.sin(deps.getState()!.time * 5.0 + tE) * 4.5 - 4) : (-hopLift * 4.8);
+            const tilt = e.kind === "shadow_wisp" ? (-mB * 0.09 - eSwing * 0.16) : (waddle * 0.11 - mB * 0.05 - eSwing * 0.18);
             const lunge = -eSwing * 9;
             ctx.save();
             ctx.translate(e.x + lunge, e.y + hoverY);
-            ctx.rotate(-eSwing * 0.18);
+            ctx.rotate(tilt);
+            ctx.scale(1 - hopLift * 0.045, 1 + hopLift * 0.055);
             drawSpriteCell(IMGS.extraSummons, frame, sRow, 0, 0, 58, 58, true, e.flashTimer > 0 ? 0.6 : 1);
             ctx.restore();
             drawMinionSlashArc(e.x, e.y + hoverY, -1, eAtkP, 22, "rgba(244, 63, 94, 0.82)", "#fecdd3");
           } else {
+            const isMoth = e.row === 1;
             const lunge = -eSwing * 9;
+            const bob = isMoth ? (Math.sin(tE * 7.8) * 4.2 - 4.5) : (-hopLift * 4.6 + (1 - mB) * Math.sin(tE * 4.0) * 1.1);
+            const tilt = isMoth ? (-mB * 0.10 + Math.sin(tE * 6.0) * 0.05 - eSwing * 0.18) : (waddle * 0.105 - mB * 0.04 - eSwing * 0.18);
+            const sx = isMoth ? 1 : (1 - hopLift * 0.055 + eSwing * 0.08);
+            const sy = isMoth ? 1 : (1 + hopLift * 0.065 - eSwing * 0.06);
             ctx.save();
-            ctx.translate(e.x + lunge, e.y);
-            ctx.rotate(-eSwing * 0.18);
+            ctx.translate(e.x + lunge, e.y + bob);
+            ctx.rotate(tilt);
+            ctx.scale(sx, sy);
             drawSpriteCell(IMGS.swarm, frame, e.row, 0, 0, 52, 52, false, e.flashTimer > 0 ? 0.6 : 1);
             ctx.restore();
             drawMinionSlashArc(e.x, e.y, -1, eAtkP, 19, "rgba(244, 63, 94, 0.82)", "#fecdd3");
@@ -999,8 +1053,13 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         const rvSheetKey = rvTier === 3 ? "bugKingT3" : (rvTier === 2 ? "bugKingT2" : "bugKing");
         const rvSheetImg = (IMGS[rvSheetKey] && IMGS[rvSheetKey].complete && IMGS[rvSheetKey].naturalWidth > 0) ? IMGS[rvSheetKey] : IMGS.bugKing;
         const rvUpgraded = rvSheetImg !== IMGS.bugKing;
+        const rvAny = rv as any;
+        const rvDt = Math.min(0.05, Math.max(0, (rv.animT || 0) - (rvAny._prevAnimT ?? (rv.animT || 0))));
+        rvAny._prevAnimT = rv.animT || 0;
+        if (rvMoving) rvAny.walkPhase = ((rvAny.walkPhase || 0) + rvDt * 9.0) % 4096;
+        else rvAny.walkPhase = 0;
         let rvRow = 0;
-        let rvPhase = rv.animT * (rvMoving ? 8.5 : 5.2);
+        let rvPhase = rvMoving ? (rvAny.walkPhase || 0) : ((rv.animT || 0) * 5.2);
         let rvStaticCol = null;
         if (rvUpgraded) {
           /* Unified 4x4 contract: Row 0=Idle, Row 1=Walk, Row 2=Attack, Row 3=Windup/Ult/Victory/Channel */
@@ -1008,8 +1067,8 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
           else if (rv.ultAnimT > 0) { rvRow = 3; rvStaticCol = 1; }
           else if (rv.castAnimT > 0) { rvRow = 3; rvStaticCol = 0; }
           else if (rv.attackAnimT > 0) { rvRow = 2; rvStaticCol = Math.min(3, Math.floor((1 - rv.attackAnimT / 0.26) * 4)); }
-          else if (rvMoving) { rvRow = 1; rvPhase = rv.animT * 8.5; }
-          else { rvRow = 0; rvPhase = rv.animT * 5.2; }
+          else if (rvMoving) { rvRow = 1; rvPhase = rvAny.walkPhase || 0; }
+          else { rvRow = 0; rvPhase = (rv.animT || 0) * 5.2; }
         } else {
           /* CUSTOM_04_Chibi_Bug_King_6Limb_4x4.webp: Row 0=Idle/Walk, Row 1=Claw Slash, Row 2=Cast/Ult/Recall */
           if (rv.recallTimer > 0) { rvRow = 2; rvStaticCol = 3; }
@@ -1049,6 +1108,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         const rvAlpha = rv.flashTimer > 0 ? 0.65 : 1;
         const rvSz = rvTier === 3 ? 108 : (rvTier === 2 ? 103 : 98);
         if (rvStaticCol !== null) drawSpriteCell(rvSheetImg, rvStaticCol, rvRow, 0, 0, rvSz, rvSz, rv.facing > 0, rvAlpha);
+        else if (rvRow === 1) drawSpriteCell(rvSheetImg, ((Math.floor(rvPhase) % 4) + 4) % 4, 1, 0, 0, rvSz, rvSz, rv.facing > 0, rvAlpha);
         else drawSmoothSpriteCell(rvSheetImg, rvPhase, rvRow, 0, 0, rvSz, rvSz, rv.facing > 0, rvAlpha, 4, 0);
         ctx.restore();
         renderUnitStatuses(rv, rv.x, rv.y - 6, 84);
@@ -1076,15 +1136,20 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         const rv2Upgraded = rv2Img !== IMGS[rv2.imgKey];
         const rv2Speed = Math.hypot(rv2.vx || 0, rv2.vy || 0);
         const rv2Moving = rv2Speed > 12;
-        let rv2Row = 0, rv2Phase = (rv2.animT * 5.2) % 4, rv2StaticCol = null;
+        const rv2Any = rv2 as any;
+        const rv2Dt = Math.min(0.05, Math.max(0, (rv2.animT || 0) - (rv2Any._prevAnimT ?? (rv2.animT || 0))));
+        rv2Any._prevAnimT = rv2.animT || 0;
+        const rv2MoveRatio = Math.min(1, rv2Speed / 220);
+        if (rv2Moving) rv2Any.walkPhase = ((rv2Any.walkPhase || 0) + rv2Dt * (7.2 + rv2MoveRatio * 3.0)) % 4096;
+        else rv2Any.walkPhase = 0;
+        let rv2Row = 0, rv2Phase = rv2Moving ? (rv2Any.walkPhase || 0) : ((rv2.animT * 5.2) % 4), rv2StaticCol = null;
         if (rv2Upgraded) {
           /* Unified 4x4 contract synced to Hero Kai & Companions FPS */
-          const rv2MoveRatio = Math.min(1, rv2Speed / 220);
           if (rv2.ultAnimT > 0) { rv2Row = 3; rv2StaticCol = 1; }
           else if (rv2.castAnimT > 0) { rv2Row = 3; rv2StaticCol = 0; }
           else if (rv2.attackAnimT > 0) { rv2Row = 2; rv2StaticCol = Math.min(3, Math.floor((1 - rv2.attackAnimT / 0.26) * 4)); }
           else if (rv2.hitAnimT > 0) { rv2Row = 3; rv2StaticCol = 2; }
-          else if (rv2Moving) { rv2Row = 1; rv2Phase = (rv2.animT * (7.5 + rv2MoveRatio * 2.5)) % 4; }
+          else if (rv2Moving) { rv2Row = 1; rv2Phase = rv2Any.walkPhase || 0; }
           else { rv2Row = 0; rv2Phase = (rv2.animT * 5.2) % 4; }
         } else {
           if (rv2.ultAnimT > 0) { rv2Row = 3; rv2StaticCol = 0; }
@@ -1116,6 +1181,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         const rv2Sz = rv2Tier === 3 ? 106 : (rv2Tier === 2 ? 101 : 96);
         if (rv2Img && rv2Img.complete) {
           if (rv2StaticCol !== null) drawSpriteCell(rv2Img, rv2StaticCol, rv2Row, 0, 0, rv2Sz, rv2Sz, flipRv2, a2);
+          else if (rv2Row === 1) drawSpriteCell(rv2Img, ((Math.floor(rv2Phase) % 4) + 4) % 4, 1, 0, 0, rv2Sz, rv2Sz, flipRv2, a2);
           else drawSmoothSpriteCell(rv2Img, rv2Phase, rv2Row, 0, 0, rv2Sz, rv2Sz, flipRv2, a2, 4, 0);
         }
         ctx.restore();
@@ -1149,13 +1215,17 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         const moveRatio = Math.min(1, speedMag / Math.max(1, k.speed));
         const moving = speedMag > 14;
         let row = moving ? 1 : 0;
-        let phase = k.animT * (moving ? (7.5 + moveRatio * 2.5) : 5.2);
+        const walkPhase = typeof k.walkPhase === "number" ? k.walkPhase : (k.animT * 9.6);
+        let phase = moving ? walkPhase : (k.animT * 5.2);
+        const strideLift = moving ? -Math.cos((walkPhase - 0.5) * Math.PI) : 0;
         let staticCol = null;
         if (k.recallTimer > 0) { row = 3; staticCol = 3; }
         else if (k.ultTimer > 0) { row = 3; staticCol = 1; }
         else if (k.castAnimT > 0) { row = 3; staticCol = k.castAnimT > 0.16 ? 0 : 1; }
         else if (k.attackAnimT > 0) { row = 2; staticCol = Math.min(3, Math.floor((1 - k.attackAnimT / 0.28) * 4)); }
-        drawShadow(k.x, k.y + 12, 26, 11);
+        const shadowRx = moving ? (25.5 - strideLift * 2.2 * moveRatio) : 26;
+        const shadowRy = moving ? (10.5 - strideLift * 0.9 * moveRatio) : 11;
+        drawShadow(k.x, k.y + 12, shadowRx, shadowRy);
         if (k.riverTideTimer > 0) {
           ctx.save();
           ctx.strokeStyle = "rgba(56, 189, 248, 0.85)";
@@ -1181,38 +1251,9 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
           ctx.restore();
           if (COMBAT) COMBAT.renderOverdriveHalo(ctx, k, deps.getState()!.time);
         }
-        ctx.save();
-        const kBob = moving ? Math.sin(k.animT * 14) * -2.6 * moveRatio : Math.sin(k.animT * 3.4) * 1.8;
-        const kLev = (k.ultTimer > 0 || k.recallTimer > 0) ? -9 + Math.sin(k.animT * 5) * 2.5 : 0;
-        const kAtkMax = Math.max(0.18, (k as any).attackAnimMax || 0.24);
-        const kAtkStep = (k as any).comboStepAnim || 1;
-        const kAtkWave = k.attackAnimT > 0 ? Math.sin((k.attackAnimT / kAtkMax) * Math.PI) : 0;
-        const kLungeDist = kAtkStep === 3 ? 21 : (kAtkStep === 2 ? 15 : 13);
-        const kLungeX = k.attackAnimT > 0 ? Math.cos(k.swingAng) * kAtkWave * kLungeDist : 0;
-        const kLungeY = k.attackAnimT > 0 ? Math.sin(k.swingAng) * kAtkWave * kLungeDist : 0;
-        const targetKRot = moving ? (k.facing * 0.08 * moveRatio) : 0;
-        k.smoothRot = (k.smoothRot || 0) * 0.78 + targetKRot * 0.22;
-        let kRot = k.smoothRot;
-        if (k.attackAnimT > 0) {
-          const kNorm = 1 - k.attackAnimT / kAtkMax;
-          if (kAtkStep === 3) {
-            // Hit 3: Grounded Golden Lotus Thrust (deep forward martial stance, zero somersault!)
-            kRot = k.facing * (0.26 * Math.sin(kNorm * Math.PI));
-          } else if (kAtkStep === 2) {
-            // Hit 2: Backhand Crescent Sweep
-            kRot = k.facing * (-0.22 + kNorm * 0.40);
-          } else {
-            // Hit 1: Crisp Forward Staff Slash
-            kRot = k.facing * (0.20 - kNorm * 0.38);
-          }
-        }
-        const kSquashX = k.hitAnimT > 0 ? 1.12 : (1 + (moving ? Math.sin(k.animT * 14) * 0.025 * moveRatio : Math.sin(k.animT * 3.4) * 0.02));
-        const kSquashY = k.hitAnimT > 0 ? 0.89 : (1 - (moving ? Math.sin(k.animT * 14) * 0.025 * moveRatio : Math.sin(k.animT * 3.4) * 0.02));
-        ctx.translate(k.x + kLungeX, k.y - 6 + kBob + kLev + kLungeY);
-        ctx.rotate(kRot);
-        ctx.scale(kSquashX, kSquashY);
-        const kHidden = k.inBush && k.stealthRevealT <= 0;
-        const kAlpha = kHidden ? 0.55 : (k.hitAnimT > 0 ? 0.72 : 1);
+        const tNow = deps.getState()!.time;
+        renderChoreographyUnderlay(ctx, k, tNow);
+        const choreoPose = evaluateChoreographyPose(k, tNow);
         const kItems = (k.items && k.items.length) || 0;
         const kLvl = k.level || 1;
         const kTier = (kItems >= 4 || kLvl >= 8) ? "T3" : ((kItems >= 2 || kLvl >= 4) ? "T2" : "");
@@ -1220,9 +1261,49 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         const hEvoKey = kTier ? `${hBaseKey}${kTier}` : hBaseKey;
         const heroImg = (IMGS[hEvoKey] && IMGS[hEvoKey].complete && IMGS[hEvoKey].naturalWidth > 0 ? IMGS[hEvoKey] : null)
           || IMGS[hBaseKey] || IMGS.kai;
-        if (staticCol !== null) drawSpriteCell(heroImg, staticCol, row, 0, 0, 88, 88, k.facing < 0, kAlpha);
-        else drawSmoothSpriteCell(heroImg, phase, row, 0, 0, 88, 88, k.facing < 0, kAlpha, 4, 0);
-        ctx.restore();
+        const kHidden = k.inBush && k.stealthRevealT <= 0;
+        const baseAlpha = kHidden ? 0.55 : (k.hitAnimT > 0 ? 0.72 : 1);
+
+        if (choreoPose && choreoPose.active) {
+          // Turning-pose afterimage echoes for cinematic momentum
+          if (choreoPose.ghostCount > 0 && !deps.getCalmMode()) {
+            for (let gi = choreoPose.ghostCount; gi >= 1; gi--) {
+              const gFade = (0.24 / gi) * baseAlpha * choreoPose.alpha;
+              const gScaleX = choreoPose.scaleX * (1 - gi * 0.06);
+              ctx.save();
+              ctx.translate(
+                k.x + choreoPose.offsetX * (1 - gi * 0.28),
+                k.y - 6 + choreoPose.offsetY * (1 - gi * 0.22)
+              );
+              ctx.rotate(choreoPose.rot * (1 - gi * 0.25));
+              ctx.scale(Math.abs(gScaleX), choreoPose.scaleY);
+              drawSpriteCell(heroImg, choreoPose.col, choreoPose.row, 0, 0, 88, 88, gScaleX < 0, gFade);
+              ctx.restore();
+            }
+          }
+          ctx.save();
+          ctx.translate(k.x + choreoPose.offsetX, k.y - 6 + choreoPose.offsetY);
+          ctx.rotate(choreoPose.rot);
+          ctx.scale(Math.abs(choreoPose.scaleX), choreoPose.scaleY);
+          drawSpriteCell(heroImg, choreoPose.col, choreoPose.row, 0, 0, 88, 88, choreoPose.scaleX < 0, baseAlpha * choreoPose.alpha);
+          ctx.restore();
+          renderChoreographyOverlay(ctx, k, tNow);
+        } else {
+          ctx.save();
+          const kBob = moving ? (-0.6 - strideLift * 2.0 * moveRatio) : Math.sin(k.animT * 3.4) * 1.8;
+          const kLev = (k.ultTimer > 0) ? -9 + Math.sin(k.animT * 5) * 2.5 : 0;
+          const targetKRot = moving ? (k.facing * 0.052 * moveRatio) : 0;
+          k.smoothRot = (k.smoothRot || 0) * 0.78 + targetKRot * 0.22;
+          const kSquashX = k.hitAnimT > 0 ? 1.12 : (1 + (moving ? -strideLift * 0.022 * moveRatio : Math.sin(k.animT * 3.4) * 0.018));
+          const kSquashY = k.hitAnimT > 0 ? 0.89 : (1 + (moving ? strideLift * 0.024 * moveRatio : -Math.sin(k.animT * 3.4) * 0.018));
+          ctx.translate(k.x, k.y - 6 + kBob + kLev);
+          ctx.rotate(k.smoothRot);
+          ctx.scale(kSquashX, kSquashY);
+          if (staticCol !== null) drawSpriteCell(heroImg, staticCol, row, 0, 0, 88, 88, k.facing < 0, baseAlpha);
+          else if (row === 1) drawSpriteCell(heroImg, ((Math.floor(phase) % 4) + 4) % 4, 1, 0, 0, 88, 88, k.facing < 0, baseAlpha);
+          else drawSmoothSpriteCell(heroImg, phase, row, 0, 0, 88, 88, k.facing < 0, baseAlpha, 4, 0);
+          ctx.restore();
+        }
         renderUnitStatuses(k, k.x, k.y - 4, 74);
         if (k.ultTimer > 0) {
           const hKey = (k as any).heroKey || "kai";
@@ -1297,6 +1378,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
             ctx.restore();
           } else if (COMBAT) {
             COMBAT.renderUltSanctuaryAct2(ctx, k, tU, IMGS, drawSpriteCell);
+            renderTieredUltOverlay(ctx, k, tU);
           } else {
             ctx.save();
             ctx.translate(k.x, k.y);
@@ -1331,18 +1413,60 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         ctx.fillText(k.inBush && k.stealthRevealT <= 0 ? `🍃 Lv.${k.level}` : `Lv.${k.level}`, k.x, k.y - 62);
       }});
     }
-    // Render Neutral Jungle Mobs (CUSTOM_17)
+    // Render Neutral Jungle Mobs (CUSTOM_17) with species-tailored locomotion, facing flip & attack lunge
     deps.getState()!.neutrals.forEach((n) => {
       if (n.respawnTimer > 0 || n.hp <= 0) return;
       drawList.push({ y: n.y, fn: () => {
-        const nf = Math.floor(n.animT * 6) % 4;
-        drawShadow(n.x, n.y + 14, 28, 12);
+        const nAny = n as any;
+        const stepDx = n.x - (nAny._prevX ?? n.x);
+        const stepDy = n.y - (nAny._prevY ?? n.y);
+        const stepDist = Math.hypot(stepDx, stepDy);
+        nAny._prevX = n.x; nAny._prevY = n.y;
+        const nDt = Math.min(0.05, Math.max(0, (n.animT || 0) - (nAny._prevAnimT ?? (n.animT || 0))));
+        nAny._prevAnimT = n.animT || 0;
+        nAny._moveBlend = (nAny._moveBlend || 0) * 0.78 + (stepDist > 0.25 ? 1 : 0) * 0.22;
+        const mB = nAny._moveBlend;
+        // Auto-face movement direction or aggro target (CUSTOM_17 faces RIGHT natively)
+        if (Math.abs(stepDx) > 0.25) nAny._facing = stepDx > 0 ? 1 : -1;
+        else if (n.aggro && Math.abs(n.aggro.x - n.x) > 8) nAny._facing = n.aggro.x > n.x ? 1 : -1;
+        const nFacing = nAny._facing || 1;
+        // Separate calm camp idle cadence (2.6 fps) from brisk chase/leash locomotion (8.5 fps)
+        nAny._walkP = ((nAny._walkP || 0) + nDt * (mB > 0.15 ? 8.8 : 2.6)) % 4096;
+        const nf = Math.floor(nAny._walkP) % 4;
+        const strideCycle = nAny._walkP * Math.PI * 0.5;
+        const hopLift = Math.abs(Math.sin(strideCycle)) * mB;
+        const waddle = Math.sin(strideCycle) * mB;
+        // Attack lunge pulse right after neutral lands a strike
+        const nAtkP = n.atkCd > 0.72 ? Math.max(0, Math.min(1, (1.05 - n.atkCd) / 0.33)) : 0;
+        const nSwing = nAtkP > 0 ? Math.sin(nAtkP * Math.PI) : 0;
+        // Species-tailored motion: Row 0=Crab scuttle, Row 1=Golem heavy stomp, Row 2=Stag gallop, Row 3=Treasure Beetle flutter
+        const isFlutter = n.row === 3;
+        const isStag = n.row === 2;
+        const isGolem = n.row === 1;
+        const bob = isFlutter
+          ? (Math.sin(n.animT * 7.2) * 5.0 - 4.0)
+          : (isStag ? (-hopLift * 7.2 + (1 - mB) * Math.sin(n.animT * 3.0) * 1.4)
+            : (isGolem ? (-hopLift * 4.4 + (1 - mB) * Math.sin(n.animT * 2.6) * 1.2)
+              : (-hopLift * 5.0 + (1 - mB) * Math.sin(n.animT * 3.6) * 1.4)));
+        const tilt = isFlutter
+          ? (nFacing * mB * 0.10 + Math.sin(n.animT * 5.0) * 0.05 + nFacing * nSwing * 0.16)
+          : (isStag ? (waddle * 0.12 + nFacing * mB * 0.06 + nFacing * nSwing * 0.18)
+            : (waddle * (isGolem ? 0.085 : 0.115) + nFacing * nSwing * 0.18));
+        const sx = 1 - hopLift * (isStag ? 0.06 : 0.045) + (1 - mB) * Math.sin(n.animT * 3.0) * 0.025 + nSwing * 0.09;
+        const sy = 1 + hopLift * (isStag ? 0.07 : 0.05) - (1 - mB) * Math.sin(n.animT * 3.0) * 0.025 - nSwing * 0.06;
+        const lungeX = nFacing * nSwing * 12;
+        drawShadow(n.x, n.y + 14, 28 - hopLift * 3.5, 12 - hopLift * 1.5);
         ctx.save();
         ctx.beginPath(); ctx.arc(n.x, n.y + 10, 34, 0, Math.PI * 2);
         ctx.strokeStyle = "rgba(251, 191, 36, 0.45)"; ctx.lineWidth = 2; ctx.setLineDash([5, 5]); ctx.stroke();
         ctx.restore();
         if (IMGS.neutrals && IMGS.neutrals.complete) {
-          drawSpriteCell(IMGS.neutrals, nf, n.row, n.x, n.y - 6, 82, 82, false, n.flashTimer > 0 ? 0.65 : 1);
+          ctx.save();
+          ctx.translate(n.x + lungeX, n.y - 6 + bob);
+          ctx.rotate(tilt);
+          ctx.scale(sx, sy);
+          drawSpriteCell(IMGS.neutrals, nf, n.row, 0, 0, 82, 82, nFacing < 0, n.flashTimer > 0 ? 0.65 : 1);
+          ctx.restore();
         }
         renderUnitStatuses(n, n.x, n.y - 4, 64);
         drawHpBar(n.x, n.y - 52, 58, 6, n.hp / n.maxHp, "#fbbf24");
@@ -1581,12 +1705,14 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         }
         if (IMGS.vfx && IMGS.vfx.complete && IMGS.vfx.naturalWidth > 0) {
           const frame = Math.floor(tP * 12) % 3;
-          const drawSz = Math.round(p.r * 3.6);
+          const tierBoost = p.heroTier === 3 ? 1.24 : (p.heroTier === 2 ? 1.12 : 1.0);
+          const drawSz = Math.round(p.r * 3.6 * tierBoost);
           ctx.save();
           ctx.translate(p.x, p.y);
           ctx.rotate(ang);
           drawSpriteCell(IMGS.vfx, frame, 0, 0, 0, drawSz, drawSz, false, 0.96);
           ctx.restore();
+          renderTieredS1Overlay(ctx, p, tP);
           return;
         }
       }

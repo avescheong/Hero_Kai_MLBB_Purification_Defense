@@ -113,3 +113,44 @@ Scanned all 7 JS modules before migrating:
   - `package.json` bumped to `7.8.0`; `scripts/verify_dist.mjs` updated directly from the zip (`webps.length < 130`).
 - **Archives:** Previous `v7.6.0` tracked snapshot archived to `99_Archive_Superseded/mlbb_kai_purification_defense_v7_6_0.zip` (171 files, 9,240,540 bytes); incoming source zip moved to `99_Archive_Superseded/Hero_Kai_Sanctuary_v7_8_0_Luminous_Mire_And_Valley_Polish.zip` (20,710,338 bytes).
 - **Verification (`v7.8.0`):** `npx.cmd tsc --noEmit` → **exit 0** (0 errors); `npm.cmd run build` → **PASS** (`dist/index.html 27.17 kB / 27,245 bytes`, 799 modules, 2.51s); `npm.cmd run verify` (`130` WebP threshold) → **`DIST VERIFY PASS: 130 WebP + 2 MP3, relative ./ paths confirmed, 0 CDN links across HTML/JS/CSS.`**
+## 10. v8.22.3 – v8.24.0 Locomotion Polish, Hero Choreography, Tier-Scaled Skill VFX & MLBB Gameplay UX (ACTIVE HANDOFF)
+
+- **Git Baseline & Delta:** Built cleanly atop `origin/main` (`78cbc34`, `v8.22.2`) across 6 verified commits (`e8148ef` → `02a5071` + this handover commit). **Map 1 (`royal_causeway_modular`) terrain and collider geometry (`b95f0bb`) is 100% UNTOUCHED.**
+- **13 Rebuilt Sprite Sheets (`public/assets/webp/`, `v8.22.3` – `v8.22.5`):**
+  - **Hero Kai T1/T2/T3 (`CUSTOM_19`, `19B`, `19C`):** Rebuilt Row 1 alternating 4-frame stride (`C0–C3`) with stride-locked animation cadence.
+  - **Ally Partners (`CUSTOM_29B`, `29C`, `30`, `30B`):** Fixed `Sunpetal T1` bow geometry, `Ironwood T3` shield swap, and `Ironwood/Sunpetal T2` frozen legs.
+  - **Bipedal Rival Kings (`CUSTOM_22B/C`, `23B/C`, `31B`, `32B`):** Rebuilt Row 1 armored march across 6 sheets and stripped `StormKing T2` orb flicker.
+  - **Minions & Neutral Jungle Mobs (`src/legacy/squad.ts`, `src/modules/simTick.ts`, `src/modules/overlayRenderer.ts`):** Added dynamic stride bounce, lean, and monotonic `walkPhase` locomotion.
+- **New Module — `src/modules/heroChoreography.ts` (`v8.23.0` + `v8.23.1`):**
+  - Implements **5 turning-pose choreography sequences** driven by real-time combat/skill/recall/parry/ascension triggers:
+    1. **3-Hit Whirlwind Combo** (`Hit 1 → 180° pivot → 360° leap/slam`)
+    2. **Magic Focus Turn** (S1 / S2 / Ult / Status Hex)
+    3. **Petal-Vortex Recall & Heroic Teleport Arrival** (Recall & Flicker)
+    4. **180° Parry Counter-Turn** with lotus hex-shield
+    5. **Automatic T2/T3 720° Ascension Spin**
+  - **STRICT POSE CONTRACT (`v8.23.1`):** **NEVER use `Row 3 Col 2`** (happy cheering victory pose) in combat, spell casting, recall, parry, or ascension choreography. Always transition into **`Row 2 Col 2`** (radiant staff follow-through) or **`Row 2 Col 3`** (grounded combat landing).
+  - **Tier-Scaled Skill VFX & HUD (`src/modules/combatActions.ts`, `src/modules/overlayRenderer.ts`, `src/legacy/combat.ts`, `src/modules/hudSync.ts`, `index.html`, `src/css/theme.css`):** T1 (Jade) → T2 (Golden Lotus) → T3 (Celestial Sovereign) skill VFX overlays, dynamic `data-tier="1|2|3"` HUD skill button bezels, and skill rank pips (`#pips-s1`, `#pips-s2`, `#pips-ult`).
+- **MLBB Gameplay UX Upgrades (`v8.24.0`):**
+  - **In-Lane Golden Skill-Up `+` Buttons:** `#btn-up-s1`, `#btn-up-s2`, `#btn-up-ult` in `index.html`, `src/modules/atelierShop.ts`, and `src/css/theme.css` for instant mid-lane skill leveling without opening the Atelier dialog.
+  - **MLBB Quick-Buy / Tap-to-Recall-and-Buy Pills:** Live affordable item pills in `#shop-rail` (`src/modules/atelierShop.ts`) that purchase directly at base or trigger recall-and-buy when in lane.
+  - **Tier-Scaled Ally Partner VFX (`src/legacy/squad.ts`):** T2 Gold and T3 Celestial rotating aura rings, orbiting motes, and scaled dual shockwaves on allied partners.
+- **Standing Locks (Do Not Violate):**
+  - **Map 1 (`royal_causeway_modular`)** terrain & collider geometry stays locked at `b95f0bb`.
+  - **Offline / Zero-CDN Lock:** `300 WebP + 2 MP3`, relative `./` paths, `0` CDN links across HTML/JS/CSS (`npm run verify` must pass).
+  - **Hero Choreography Pose Lock:** Keep `Row 3 Col 2` out of all combat/casting/recall/parry/ascension sequences.
+  - **Archive-Never-Delete & Zone 1 Core Lock:** Archive superseded ZIPs to `99_Archive_Superseded/` and never modify Drive `agent.md` without explicit approval.
+- **How Antigravity Should Apply, Verify & Push:**
+  ```bash
+  # 1. Unzip this patch directly into the repo root (overwriting changed files from 78cbc34)
+  # 2. Run the full verification gate:
+  npx tsc --noEmit && npm test && npm run build && npm run verify
+  # 3. Inspect git diff & push to origin/main:
+  git status -s
+  git add -A
+  git commit -m "feat(v8.24.0): locomotion polish, heroChoreography, tier-scaled VFX & MLBB Quick-Buy/Skill-Up UX"
+  git push origin main
+  ```
+- **Suggested Next Engineering Tasks for Antigravity:**
+  1. **Push `v8.24.0` to GitHub `main` & Verify Live GitHub Pages / Netlify Deploy:** Confirm zero 404s on `/Hero_Kai_MLBB_Purification_Defense/` and `0` console errors across desktop (`1440×900`) and mobile landscape (`844×390`).
+  2. **Playtest & Tune `heroChoreography.ts` Timing on Mobile Touch:** Validate S1/S2/Ult/Recall turning-pose feel and `#btn-up-s1/s2/ult` tap targets on `844×390` touch viewports.
+  3. **Continue Progressive Phase 3 PixiJS GPU Render Swap:** Migrate remaining Canvas 2D draw calls in `src/legacy/engine.ts` to `src/render/rendererPixi.ts` while preserving `0` CDN links and `<500 KB` `dist/index.html`.

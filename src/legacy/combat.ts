@@ -6,6 +6,7 @@ window.KaiMLBB.COMBAT = (function () {
     const tProg = 1 - sl.life / Math.max(0.01, sl.maxLife || 0.01);
     const alpha = Math.max(0, sl.life / Math.max(0.01, sl.maxLife || 0.01));
     const step = sl.comboStep || (sl.empowered ? 3 : 1);
+    const tier = sl.tier === 3 ? 3 : (sl.tier === 2 ? 2 : 1);
     ctx.save();
     ctx.translate(sl.x, sl.y);
 
@@ -38,14 +39,24 @@ window.KaiMLBB.COMBAT = (function () {
       ctx.lineWidth = 6 * alpha;
       ctx.stroke();
 
-      // Forward directional lotus petal flecks along the crescent
-      for (let i = -2; i <= 2; i++) {
-        const a = sl.ang + i * (wideHalf * 0.42);
-        const px = Math.cos(a) * (rOuter + 8);
-        const py = Math.sin(a) * (rOuter + 8);
-        ctx.fillStyle = i % 2 === 0 ? "#fde047" : "#34d399";
+      // Tier 2/3 Celestial outer energy ribbon
+      if (tier >= 2) {
+        ctx.globalAlpha = alpha * 0.85;
         ctx.beginPath();
-        ctx.ellipse(px, py, 6.5 * alpha, 3.0 * alpha, a, 0, Math.PI * 2);
+        ctx.arc(0, 0, rOuter * 1.10, sl.ang - wideHalf * 1.05, sl.ang + wideHalf * 1.05);
+        ctx.strokeStyle = tier === 3 ? "#38bdf8" : "#fbbf24";
+        ctx.lineWidth = (tier === 3 ? 6 : 4) * alpha;
+        ctx.stroke();
+      }
+      // Forward directional lotus petal flecks along the crescent
+      const pSpan = tier === 3 ? 3 : 2;
+      for (let i = -pSpan; i <= pSpan; i++) {
+        const a = sl.ang + i * (wideHalf * (tier === 3 ? 0.34 : 0.42));
+        const px = Math.cos(a) * (rOuter + 10);
+        const py = Math.sin(a) * (rOuter + 10);
+        ctx.fillStyle = tier === 3 ? (i % 3 === 0 ? "#fde047" : (i % 3 === 1 ? "#38bdf8" : "#f472b6")) : (i % 2 === 0 ? "#fde047" : "#34d399");
+        ctx.beginPath();
+        ctx.ellipse(px, py, (6.5 + tier) * alpha, (3.0 + tier * 0.4) * alpha, a, 0, Math.PI * 2);
         ctx.fill();
       }
     } else if (step === 2) {

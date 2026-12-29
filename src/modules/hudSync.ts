@@ -344,13 +344,33 @@ export function createHudSync(deps: HudSyncDeps) {
       setHudText("btn-enter-atelier", `${t("enterAtelierBtn")} (${k.shards}✨)`);
     }
 
-    // Dim skill buttons when Mana is insufficient
+    // Dim skill buttons when Mana is insufficient & sync Tier Bezel + Rank Pips
+    const kItemsCnt = (k.items && k.items.length) || (k.relics && k.relics.length) || 0;
+    const kTierNum = (kItemsCnt >= 4 || (k.level || 1) >= 8) ? "3" : ((kItemsCnt >= 2 || (k.level || 1) >= 4) ? "2" : "1");
     const mpMult = k.overdriveTimer > 0 ? 0.5 : 1.0;
-    [["s1", "btn-s1"], ["s2", "btn-s2"], ["ult", "btn-ult"]].forEach(([slot, id]) => {
-      const needMp = Math.round(MANA_COST[slot] * mpMult);
-      setHudClass(id, "no-mana", k.mp < needMp);
-      setHudText(`mp-${slot}`, String(needMp));
+    [["s1", "btn-s1", 4], ["s2", "btn-s2", 4], ["ult", "btn-ult", 3]].forEach(([slot, id, maxRk]) => {
+      const s = String(slot);
+      const needMp = Math.round(MANA_COST[s] * mpMult);
+      setHudClass(String(id), "no-mana", k.mp < needMp);
+      setHudText(`mp-${s}`, String(needMp));
+      const btnEl = getEl(String(id));
+      if (btnEl && btnEl.dataset.tier !== kTierNum) btnEl.dataset.tier = kTierNum;
+      const pipsEl = getEl(`pips-${s}`);
+      if (pipsEl) {
+        const rk = Math.max(1, Math.min(Number(maxRk), (k.skillRanks && k.skillRanks[s]) || 1));
+        const pipKey = `${rk}/${maxRk}/${kTierNum}`;
+        if (pipsEl.dataset.pips !== pipKey) {
+          pipsEl.dataset.pips = pipKey;
+          let html = "";
+          for (let pi = 1; pi <= Number(maxRk); pi++) {
+            html += `<i class="rank-pip${pi <= rk ? " filled" : ""}"></i>`;
+          }
+          pipsEl.innerHTML = html;
+        }
+      }
     });
+    const atkBtn = getEl("btn-attack");
+    if (atkBtn && atkBtn.dataset.tier !== kTierNum) atkBtn.dataset.tier = kTierNum;
 
     const ready = k.resonance >= 100 && k.overdriveTimer <= 0;
     setHudClass("btn-overdrive", "ready", ready || k.overdriveTimer > 0);
