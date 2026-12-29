@@ -720,9 +720,16 @@ export function createSimTick(deps: SimTickDeps) {
       if (e.stunTimer > 0) continue;
 
       if (e.isColossus) {
+        const pit = deps.getWorld().COLOSSUS_PIT;
         const dk = k.respawnTimer <= 0 ? Math.hypot(k.x - e.x, k.y - e.y) : Infinity;
-        const dp = Math.hypot(deps.getWorld().COLOSSUS_PIT.x - e.x, deps.getWorld().COLOSSUS_PIT.y - e.y);
-        if (dk < 280 && dp < 220) {
+        const dkPit = k.respawnTimer <= 0 ? Math.hypot(k.x - pit.x, k.y - pit.y) : Infinity;
+        const dp = Math.hypot(pit.x - e.x, pit.y - e.y);
+        const wallBlocked = Boolean(
+          TERRAIN &&
+          typeof TERRAIN.isBlockedByWall === "function" &&
+          (TERRAIN.isBlockedByWall(e.x, e.y, k.x, k.y) || TERRAIN.isBlockedByWall(pit.x, pit.y, k.x, k.y))
+        );
+        if (!wallBlocked && dk < 250 && dkPit < 260 && dp < 200) {
           if (dk > 68) { e.x += ((k.x - e.x) / dk) * e.spd * dt; e.y += ((k.y - e.y) / dk) * e.spd * dt; }
           else if (e.atkCd <= 0) { e.atkCd = 1.45; applyDamageToKai(e.atk); }
           e.skillCd -= dt;
@@ -730,9 +737,17 @@ export function createSimTick(deps: SimTickDeps) {
             e.skillCd = 4.6;
             deps.getState()!.telegraphs.push({ x: k.x, y: k.y, r: 92, t: 1.15, maxT: 1.15, dmg: 105, color: "#a855f7" });
           }
-        } else if (dp > 14) {
-          e.x += ((deps.getWorld().COLOSSUS_PIT.x - e.x) / dp) * e.spd * dt;
-          e.y += ((deps.getWorld().COLOSSUS_PIT.y - e.y) / dp) * e.spd * dt;
+        } else {
+          if (dp > 14) {
+            e.x += ((pit.x - e.x) / dp) * e.spd * 1.15 * dt;
+            e.y += ((pit.y - e.y) / dp) * e.spd * 1.15 * dt;
+          }
+          if (e.hp < e.maxHp) {
+            e.hp = Math.min(e.maxHp, e.hp + e.maxHp * (dp > 14 ? 0.08 : 0.04) * dt);
+          }
+        }
+        if (TERRAIN && typeof TERRAIN.resolveObstacles === "function") {
+          TERRAIN.resolveObstacles(e, false, deps.getWorld().W, deps.getWorld().H);
         }
         continue;
       }
@@ -1071,7 +1086,14 @@ export function createSimTick(deps: SimTickDeps) {
       updateUnitStatuses(n, dt, "neutral");
       if (n.hp <= 0) return;
       const dHome = Math.hypot(n.x - n.homeX, n.y - n.homeY);
-      if (n.aggro && n.aggro.hp > 0 && n.aggro.respawnTimer <= 0 && dHome < 280) {
+      const aggroWallBlocked = Boolean(
+        n.aggro &&
+        TERRAIN &&
+        typeof TERRAIN.isBlockedByWall === "function" &&
+        (TERRAIN.isBlockedByWall(n.homeX, n.homeY, n.aggro.x, n.aggro.y) ||
+          TERRAIN.isBlockedByWall(n.x, n.y, n.aggro.x, n.aggro.y))
+      );
+      if (n.aggro && !aggroWallBlocked && n.aggro.hp > 0 && n.aggro.respawnTimer <= 0 && dHome < 280) {
         const dtgt = Math.hypot(n.aggro.x - n.x, n.aggro.y - n.y);
         if (n.buff === "jackpot") {
           const a = Math.atan2(n.y - n.aggro.y, n.x - n.aggro.x) + Math.sin(deps.getState()!.time * 3) * 0.6;
@@ -1090,6 +1112,9 @@ export function createSimTick(deps: SimTickDeps) {
           n.y += ((n.homeY - n.y) / dHome) * n.spd * dt;
           n.hp = Math.min(n.maxHp, n.hp + 35 * dt);
         }
+      }
+      if (TERRAIN && typeof TERRAIN.resolveObstacles === "function") {
+        TERRAIN.resolveObstacles(n, false, deps.getWorld().W, deps.getWorld().H);
       }
     });
 
@@ -1205,6 +1230,9 @@ export function createSimTick(deps: SimTickDeps) {
       applyDamageToKai,
       renderEquippedStrip,
       updateShopUI,
+      TERRAIN,
+      worldW: deps.getWorld().W,
+      worldH: deps.getWorld().H,
     });
 
     // Hard-cap previously unbounded VFX arrays to prevent massive-fight GC/render stalls

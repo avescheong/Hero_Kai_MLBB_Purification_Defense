@@ -153,6 +153,10 @@ export function createCombatActions(deps: CombatActionsDeps) {
         if (a.type === "rival") sa -= 95;
         if (b.type === "rival") sb -= 95;
       }
+      if (range <= 180 && TERRAIN && typeof TERRAIN.isBlockedByWall === "function") {
+        if (TERRAIN.isBlockedByWall(k.x, k.y, a.ref.x, a.ref.y)) sa += 10000;
+        if (TERRAIN.isBlockedByWall(k.x, k.y, b.ref.x, b.ref.y)) sb += 10000;
+      }
       return sa - sb;
     });
     return candidates[0];
@@ -199,7 +203,16 @@ export function createCombatActions(deps: CombatActionsDeps) {
       const finalDmg = Math.max(1, Math.round(rawAmount * bMult));
       nbRef.hp -= finalDmg;
       nbRef.flashTimer = 0.14;
-      if (fromKai) nbRef.aggroTarget = k;
+      if (fromKai) {
+        const distPit = Math.hypot(k.x - nbRef.pitX, k.y - nbRef.pitY);
+        const wallBlocked = Boolean(
+          TERRAIN &&
+          typeof TERRAIN.isBlockedByWall === "function" &&
+          (TERRAIN.isBlockedByWall(nbRef.pitX, nbRef.pitY, k.x, k.y) ||
+            TERRAIN.isBlockedByWall(nbRef.x, nbRef.y, k.x, k.y))
+        );
+        if (distPit <= nbRef.leashR && !wallBlocked) nbRef.aggroTarget = k;
+      }
       addPopup(nbRef.x + (Math.random() - 0.5) * 28, nbRef.y - 46, `-${finalDmg}`, "#d8b4fe");
       if (nbRef.hp <= 0) {
         if (!fromEnemyTeam) {
@@ -219,7 +232,16 @@ export function createCombatActions(deps: CombatActionsDeps) {
       ref.hp -= finalDmg;
       ref.flashTimer = 0.14;
       const nbParent = (deps.getState() as any).neutralBoss;
-      if (nbParent && fromKai) nbParent.aggroTarget = k;
+      if (nbParent && fromKai) {
+        const distPit = Math.hypot(k.x - nbParent.pitX, k.y - nbParent.pitY);
+        const wallBlocked = Boolean(
+          TERRAIN &&
+          typeof TERRAIN.isBlockedByWall === "function" &&
+          (TERRAIN.isBlockedByWall(nbParent.pitX, nbParent.pitY, k.x, k.y) ||
+            TERRAIN.isBlockedByWall(nbParent.x, nbParent.y, k.x, k.y))
+        );
+        if (distPit <= nbParent.leashR && !wallBlocked) nbParent.aggroTarget = k;
+      }
       addPopup(ref.x, ref.y - 26, `-${finalDmg}`, "#e9d5ff");
       if (ref.hp <= 0) {
         ref.hp = 0;
@@ -661,6 +683,7 @@ export function createCombatActions(deps: CombatActionsDeps) {
     let landed = 0;
     let hitHeavy = false;
     candidates.forEach(c => {
+      if (TERRAIN && typeof TERRAIN.isBlockedByWall === "function" && TERRAIN.isBlockedByWall(k.x, k.y, c.ref.x, c.ref.y)) return;
       const a2 = Math.atan2(c.ref.y - k.y, c.ref.x - k.x);
       let diffA = a2 - ang;
       let _aG1 = 0; while (diffA > Math.PI && ++_aG1 <= 8) diffA -= Math.PI * 2;

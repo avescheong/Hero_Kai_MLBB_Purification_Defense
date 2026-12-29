@@ -380,3 +380,137 @@ test("tilemapEngine: evictTilemapCache runs cleanly without throwing", () => {
   assert.doesNotThrow(() => evictTilemapCache("royal_causeway_modular"));
   assert.doesNotThrow(() => evictTilemapCache());
 });
+
+// ============================================================================
+// Anti-Bridge-Lure & Wall-Blocking Boss Regression Tests
+// ============================================================================
+test("neutralBoss: wall blocks aggro acquisition, drops existing aggro with leash regen, and resolves obstacles", () => {
+  const nb = createNeutralBossState({ x: 1920, y: 695 }, 1.0);
+  nb.x = 1920;
+  nb.y = 755;
+  nb.hp = nb.maxHp - 500;
+  nb.lackies[0].hp = nb.lackies[0].maxHp - 200;
+  nb.lackies[0].x = nb.lackies[0].homeX + 30;
+  nb.lackies[0].y = nb.lackies[0].homeY + 30;
+
+  let wallActive = true;
+  const resolvedUnits: any[] = [];
+  const mockTerrain = {
+    isBlockedByWall: () => wallActive,
+    resolveObstacles: (u: any) => { resolvedUnits.push(u); },
+  };
+  const kai = { x: 1920, y: 805, hp: 1000, maxHp: 1000, respawnTimer: 0, r: 24 };
+  const state: any = {
+    neutralBoss: nb,
+    kai,
+    allyPartners: [],
+    enemyHeroes: [],
+  };
+  const deps: any = {
+    lang: "en",
+    AUDIO: { sfx: () => {} },
+    addShockwave: () => {},
+    spawnParticles: () => {},
+    addPopup: () => {},
+    showAnnouncer: () => {},
+    applyDamageToKai: () => {},
+    renderEquippedStrip: () => {},
+    updateShopUI: () => {},
+    TERRAIN: mockTerrain,
+    worldW: 3840,
+    worldH: 2160,
+  };
+
+  // Blocked by wall: refuses to acquire aggro, leashes back, regenerates HP, and resolves obstacles on boss + 4 lackies
+  const prevBossHp = nb.hp;
+  const prevLackeyHp = nb.lackies[0].hp;
+  updateNeutralBoss(0.5, state, deps);
+  assert.equal(nb.aggroTarget, null, "Boss must not aggro hero through a wall");
+  assert.ok(nb.hp > prevBossHp, "Boss must regenerate HP while leashing");
+  assert.ok(nb.lackies[0].hp > prevLackeyHp, "Lackey must regenerate HP while leashing");
+  assert.ok(resolvedUnits.includes(nb), "resolveObstacles must run on Obsidian Warden");
+  for (const lk of nb.lackies) {
+    assert.ok(resolvedUnits.includes(lk), "resolveObstacles must run on each living lackey");
+  }
+
+  // Existing aggro drops immediately when target steps behind a wall
+  nb.aggroTarget = kai;
+  updateNeutralBoss(0.1, state, deps);
+  assert.equal(nb.aggroTarget, null, "Existing aggro must drop when wall separates boss and target");
+
+  // Unblocked hero inside 190px acquires aggro normally
+  wallActive = false;
+  updateNeutralBoss(0.1, state, deps);
+  assert.equal(nb.aggroTarget, kai, "Unblocked nearby hero must acquire boss aggro");
+});
+
+test("combatActions: damageTarget blocks neutral boss aggro across walls or beyond leashR", () => {
+  installWindowShim();
+  const boss = createNeutralBossState({ x: 1920, y: 695 }, 1.0);
+  const lackey = boss.lackies[0];
+  let wallBlocked = true;
+
+  const state: any = {
+    kai: { x: 1920, y: 780, hp: 1000, maxHp: 1000, mp: 200, maxMp: 200, shards: 0, respawnTimer: 0, shield: 0, statuses: {}, cds: {}, atk: 80, atkCd: 0, atkCdMult: 1, passiveStacks: 0, facing: 1 },
+    rival: { x: 2400, y: 700, hp: 1000, maxHp: 1000, respawnTimer: 0, stealthRevealT: 0, statuses: {} },
+    enemyHeroes: [],
+    towers: [],
+    enemies: [],
+    allies: [],
+    neutrals: [],
+    neutralBoss: boss,
+    camera: { shake: 0 },
+    elemBursts: [],
+    vfxBursts: [],
+    slashes: [],
+    projectiles: [],
+  };
+
+  const actions = createCombatActions({
+    getState: () => state,
+    getWorld: () => ({ W: 3840, H: 2160, RIFT: { x: 3345, y: 1080 } }),
+    getLang: () => "en",
+    getCalmMode: () => false,
+    getSelectedStatusSkillId: () => "frost",
+    getSelectedSpellId: () => "flash",
+    AUDIO: { sfx: () => {} },
+    TERRAIN: { isBlockedByWall: () => wallBlocked },
+    MANA_COST: {},
+    STATUS_SKILLS: {},
+    BATTLE_SPELLS: {},
+    t: (k: string) => k,
+    addPopup: () => {},
+    addComicCallout: () => {},
+    addShockwave: () => {},
+    spawnParticles: () => {},
+    showAnnouncer: () => {},
+    showUltComicBanner: () => {},
+    addResonance: () => {},
+    gainKaiXp: () => {},
+    awardNearbyRivalsXp: () => {},
+    isKaiNear: () => true,
+    updateShopUI: () => {},
+    applyStatus: () => {},
+    getEnemyTargetsInRange: () => [],
+    findKaiTarget: () => null,
+    registerClashHit: () => {},
+    finishMatch: () => {},
+  } as any);
+
+  // Blocked by wall -> hitting boss or lackey must NOT set aggroTarget
+  actions.damageTarget({ type: "neutral_boss" as any, ref: boss, dist: 85 }, 50, true, "skill");
+  assert.equal(boss.aggroTarget, null, "Wall-blocked hit on boss must not set aggroTarget");
+  actions.damageTarget({ type: "boss_lackey" as any, ref: lackey, dist: 85 }, 50, true, "skill");
+  assert.equal(boss.aggroTarget, null, "Wall-blocked hit on lackey must not set aggroTarget");
+
+  // Unblocked but outside leashR -> must NOT set aggroTarget
+  wallBlocked = false;
+  state.kai.y = boss.pitY + boss.leashR + 40;
+  actions.damageTarget({ type: "neutral_boss" as any, ref: boss, dist: 285 }, 50, true, "skill");
+  assert.equal(boss.aggroTarget, null, "Out-of-leash hit must not set aggroTarget");
+
+  // Unblocked and inside leashR -> sets aggroTarget normally
+  state.kai.y = boss.pitY + 120;
+  actions.damageTarget({ type: "neutral_boss" as any, ref: boss, dist: 120 }, 50, true, "skill");
+  assert.equal(boss.aggroTarget, state.kai, "Unblocked in-leash hit must set aggroTarget");
+});

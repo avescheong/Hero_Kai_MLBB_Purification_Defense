@@ -96,8 +96,8 @@ export function getSakuraEleganceAssembly(): MapLegoAssembly {
     // North & South Crimson Torii Waterfalls + Swirling Koi Pond Eddies
     { imgKey: "legoRiverToriiWaterfall",  x: 1965, y: 170,  w: 430, h: 350, alpha: 0.97 },
     { imgKey: "legoRiverToriiWaterfall",  x: 1920, y: 2010, w: 410, h: 334, flipX: true, alpha: 0.96 },
-    { imgKey: "legoRiverKoiEddy",         x: 1920, y: 765,  w: 345, h: 250, rotation: -0.04, alpha: 0.92 },
-    { imgKey: "legoRiverKoiEddy",         x: 1920, y: 1555, w: 345, h: 250, flipX: true, rotation: 0.04, alpha: 0.92 },
+    { imgKey: "legoRiverKoiEddy",         x: 1920, y: 700,  w: 345, h: 250, rotation: -0.04, alpha: 0.92 },
+    { imgKey: "legoRiverKoiEddy",         x: 1920, y: 1585, w: 345, h: 250, flipX: true, rotation: 0.04, alpha: 0.92 },
     // Central Sunken Lotus Arena Island right beneath the Grand Center Vermilion Bridge!
     { imgKey: "legoIslandSunkenRing",     x: 1920, y: 1225, w: 460, h: 438, alpha: 0.99 }
   );

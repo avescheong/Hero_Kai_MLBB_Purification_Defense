@@ -509,7 +509,7 @@ window.KaiMLBB.TERRAIN = (function () {
         { id: "sl_brz_e1", x: 2780, y: 780, r: 44, cd: 0 },
         { id: "sl_brz_e2", x: 2780, y: 1380, r: 44, cd: 0 }
       ],
-      riverShrine: { x: 1920, y: 1520, r: 92, active: false, cooldown: 16, progress: 0, capturer: null },
+      riverShrine: { x: 1920, y: 1585, r: 86, active: false, cooldown: 16, progress: 0, capturer: null },
       voidVents: [
         { id: "sl_vent_1", x: 2820, y: 520, r: 48, timer: 1.2, phase: "idle", purified: false },
         { id: "sl_vent_2", x: 2820, y: 1640, r: 48, timer: 2.4, phase: "idle", purified: false },

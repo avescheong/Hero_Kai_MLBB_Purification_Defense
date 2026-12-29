@@ -507,7 +507,7 @@ window.KaiMLBB.DATA = {
       RIFT: { x: 3770, y: 1180, r: 78, maxHp: 7800 },
       SHOP_ZONE: { x: 704, y: 984, r: 165 },
       COLOSSUS_PIT: { x: 2100, y: 1180, r: 120 },
-      RELIC_BOSS_PIT: { x: 2100, y: 445, r: 106 },
+      RELIC_BOSS_PIT: { x: 2100, y: 335, r: 106 },
       ALLIED_TOWERS: [
         { id: "lm_ally_top_in", lane: 0, requires: "lm_ally_top_out", x: 1120, y: 690, r: 46, maxHp: 5200 },
         { id: "lm_ally_top_out", lane: 0, requires: null, x: 1620, y: 690, r: 46, maxHp: 4200 },
@@ -570,8 +570,8 @@ window.KaiMLBB.DATA = {
       HEART: { x: 475, y: 1080, r: 76, maxHp: 7400 },
       RIFT: { x: 3345, y: 1080, r: 80, maxHp: 8800 },
       SHOP_ZONE: { x: 740, y: 460, r: 235 },
-      COLOSSUS_PIT: { x: 1920, y: 1230, r: 128 },
-      RELIC_BOSS_PIT: { x: 1920, y: 820, r: 112 },
+      COLOSSUS_PIT: { x: 1920, y: 1455, r: 128 },
+      RELIC_BOSS_PIT: { x: 1920, y: 695, r: 112 },
       ALLIED_TOWERS: [
         { id: "ske_a_mid_in", x: 935, y: 1110, lane: 1, requires: "ske_a_mid_out", maxHp: 2200, range: 350, atk: 125, cd: 1.22, name: { en: "Mid Inner Shrine", zh: "中路內社塔" } },
         { id: "ske_a_mid_out", x: 1380, y: 1110, lane: 1, maxHp: 2100, range: 350, atk: 122, cd: 1.24, name: { en: "Mid Lotus Gate", zh: "中路蓮華門" } },

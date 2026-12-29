@@ -137,7 +137,7 @@ export function createNeutralBossState(pit: { x: number; y: number }, aiHpMult =
     aiHpMult,
     atk: 46,
     spd: 92,
-    leashR: 340,
+    leashR: 245,
     respawnTimer: 0,
     atkCd: 0,
     slowTimer: 0,
@@ -224,10 +224,24 @@ export function updateNeutralBoss(
     applyDamageToKai: (dmg: number, fromRival?: boolean, ref?: any) => void;
     renderEquippedStrip: () => void;
     updateShopUI: () => void;
+    TERRAIN?: any;
+    worldW?: number;
+    worldH?: number;
   }
 ): void {
   const nb: NeutralBossState | undefined = S.neutralBoss;
   if (!nb) return;
+
+  const terrainApi = deps.TERRAIN || (typeof window !== "undefined" ? (window as any).KaiMLBB?.TERRAIN : null);
+  const isWallBlocked = (ax: number, ay: number, bx: number, by: number): boolean =>
+    Boolean(terrainApi && typeof terrainApi.isBlockedByWall === "function" && terrainApi.isBlockedByWall(ax, ay, bx, by));
+  const resolveEntity = (u: any) => {
+    if (terrainApi && typeof terrainApi.resolveObstacles === "function") {
+      const w = deps.worldW || (S.world && S.world.W) || 3840;
+      const h = deps.worldH || (S.world && S.world.H) || 2160;
+      terrainApi.resolveObstacles(u, false, w, h);
+    }
+  };
 
   const k = S.kai;
   const allyHeroes: any[] = [];
@@ -380,20 +394,31 @@ export function updateNeutralBoss(
   nb.stunTimer = Math.max(0, nb.stunTimer - dt);
   nb.flashTimer = Math.max(0, nb.flashTimer - dt);
 
-  // Acquire nearest hero within 220px of pit if not aggroed
+  // Acquire nearest unblocked hero within 190px of pit if not aggroed
   if (nb.aggroTarget) {
     const t = nb.aggroTarget;
     const distPit = Math.hypot(t.x - nb.pitX, t.y - nb.pitY);
-    if (t.respawnTimer > 0 || t.hp <= 0 || distPit > nb.leashR) {
+    const distBossPit = Math.hypot(nb.x - nb.pitX, nb.y - nb.pitY);
+    if (
+      t.respawnTimer > 0 ||
+      t.hp <= 0 ||
+      distPit > nb.leashR ||
+      distBossPit > nb.leashR + 24 ||
+      isWallBlocked(nb.pitX, nb.pitY, t.x, t.y) ||
+      isWallBlocked(nb.x, nb.y, t.x, t.y)
+    ) {
       nb.aggroTarget = null;
     }
   }
   if (!nb.aggroTarget) {
-    let best: any = null, bestD = 225;
+    let best: any = null, bestD = 190;
     for (let i = 0; i < allHeroes.length; i++) {
       const h = allHeroes[i];
       const d = Math.hypot(h.x - nb.pitX, h.y - nb.pitY);
-      if (d < bestD) { bestD = d; best = h; }
+      if (d < bestD && !isWallBlocked(nb.pitX, nb.pitY, h.x, h.y) && !isWallBlocked(nb.x, nb.y, h.x, h.y)) {
+        bestD = d;
+        best = h;
+      }
     }
     nb.aggroTarget = best;
   }
@@ -435,10 +460,14 @@ export function updateNeutralBoss(
         nb.x += (dx / d) * 140 * dt;
         nb.y += (dy / d) * 140 * dt;
         (nb as any).isMoving = true;
+        if (nb.hp < nb.maxHp) {
+          nb.hp = Math.min(nb.maxHp, nb.hp + nb.maxHp * 0.08 * dt);
+        }
       } else if (nb.hp < nb.maxHp) {
         nb.hp = Math.min(nb.maxHp, nb.hp + nb.maxHp * 0.04 * dt);
       }
     }
+    resolveEntity(nb);
   }
 
   // Move & attack for 4 Guard Lackies
@@ -454,7 +483,7 @@ export function updateNeutralBoss(
 
     (lk as any).atkAnimT = Math.max(0, ((lk as any).atkAnimT || 0) - dt);
     (lk as any).isMoving = false;
-    if (nb.aggroTarget) {
+    if (nb.aggroTarget && !isWallBlocked(lk.x, lk.y, nb.aggroTarget.x, nb.aggroTarget.y)) {
       const t = nb.aggroTarget;
       const dx = t.x - lk.x, dy = t.y - lk.y, d = Math.hypot(dx, dy) || 1;
       if (Math.abs(dx) > 4) (lk as any).facing = dx >= 0 ? 1 : -1;
@@ -475,10 +504,14 @@ export function updateNeutralBoss(
         lk.x += (dx / d) * 130 * dt;
         lk.y += (dy / d) * 130 * dt;
         (lk as any).isMoving = true;
+        if (lk.hp < lk.maxHp) {
+          lk.hp = Math.min(lk.maxHp, lk.hp + lk.maxHp * 0.08 * dt);
+        }
       } else if (lk.hp < lk.maxHp) {
         lk.hp = Math.min(lk.maxHp, lk.hp + lk.maxHp * 0.05 * dt);
       }
     }
+    resolveEntity(lk);
   }
 }
 
