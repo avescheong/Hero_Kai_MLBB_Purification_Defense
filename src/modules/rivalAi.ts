@@ -521,6 +521,7 @@ export function createRivalAi(deps: RivalAiDeps) {
     rv.attackAnimT = Math.max(0, (rv.attackAnimT || 0) - dt);
     rv.castAnimT = Math.max(0, (rv.castAnimT || 0) - dt);
     rv.ultAnimT = Math.max(0, (rv.ultAnimT || 0) - dt);
+    rv.hitAnimT = Math.max(0, (rv.hitAnimT || 0) - dt);
     rv.shards += 2.1 * dt;
 
     if (rv.respawnTimer > 0) {
@@ -598,6 +599,7 @@ export function createRivalAi(deps: RivalAiDeps) {
     const lowMp = rv.mp < rv.maxMp * 0.16;
     const canFinishKai = kaiVisible && k.hp < k.maxHp * 0.16 && distKai < 240;
     if ((lowHp || lowMp || (underAllyTower && !enemyMinionsNear)) && !canFinishKai) rv.retreating = true;
+    else if (!underAllyTower && rv.hp > rv.maxHp * 0.72 && rv.mp > rv.maxMp * 0.50) rv.retreating = false;
 
     const rvChillMult = (rv.statuses && rv.statuses.chill) ? Math.max(0.45, 1 - 0.18 * (rv.statuses.chill.stacks || 1)) : 1.0;
     const rvChronoMult = (rv.statuses && rv.statuses.chrono) ? 0.78 : 1.0;
@@ -683,8 +685,9 @@ export function createRivalAi(deps: RivalAiDeps) {
     } else {
       const nearAlly = deps.getState()!.allies.find((a) => Math.hypot(a.x - rv.x, a.y - rv.y) < 360);
       const nearAllyTower = deps.getState()!.towers.find((tw) => tw.team === "ally" && tw.hp > 0 && Math.hypot(tw.x - rv.x, tw.y - rv.y) < 320);
-      const contestSecret = deps.getState()!.secrets.find((sc: { x: number; y: number; claimed?: boolean; discovered?: boolean }) => !sc.claimed && Math.hypot(sc.x - rv.x, sc.y - rv.y) < 620 && sc.x >= 1700);
-      const contestNeutral = deps.getState()!.neutrals.find((n) => n.respawnTimer <= 0 && n.hp > 0 && Math.hypot(n.x - rv.x, n.y - rv.y) < 560 && n.x >= 1750);
+      const midContestX = deps.getWorld().W * 0.44;
+      const contestSecret = deps.getState()!.secrets.find((sc: { x: number; y: number; claimed?: boolean; discovered?: boolean }) => !sc.claimed && Math.hypot(sc.x - rv.x, sc.y - rv.y) < 620 && sc.x >= midContestX);
+      const contestNeutral = deps.getState()!.neutrals.find((n) => n.respawnTimer <= 0 && n.hp > 0 && Math.hypot(n.x - rv.x, n.y - rv.y) < 560 && n.x >= midContestX);
       if (nearAlly) { combatTarget = { type: "ally", ref: nearAlly }; goalX = nearAlly.x + 150; goalY = nearAlly.y; }
       else if (nearAllyTower && enemyMinionsNear) { combatTarget = { type: "tower", ref: nearAllyTower }; goalX = nearAllyTower.x + 185; goalY = deps.getWorld().LANE_Y; }
       else if (contestSecret && rv.hp > rv.maxHp * 0.55) { combatTarget = { type: "secret", ref: contestSecret }; goalX = contestSecret.x + 65; goalY = contestSecret.y; }
@@ -743,7 +746,7 @@ export function createRivalAi(deps: RivalAiDeps) {
           deps.getState()!.slashes.push({ x: rv.x, y: rv.y, ang, reach: 108, halfArc: 0.45, color: "#c084fc", empowered: false, life: 0.22, maxLife: 0.22 });
           deps.getState()!.voidBursts.push({ x: rv.x + Math.cos(ang) * 48, y: rv.y + Math.sin(ang) * 48, row: 1, rot: ang, size: 128, life: 0.26, maxLife: 0.26 });
           if (combatTarget.type === "kai") {
-            applyDamageToKai(rv.atk, true);
+            applyDamageToKai(rv.atk, true, rv);
             applyStatus(k, "poison", 3.6, rv.atk * 0.26, false);
             applyStatus(k, "shred", 4.0, 0, false);
           } else if (combatTarget.type === "neutral" || combatTarget.type === "secret") {

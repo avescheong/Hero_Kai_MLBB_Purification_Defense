@@ -12,8 +12,16 @@ const SPRITE_SHEET_KEYS = [
 let currentMapKey = "";
 const imgToKey = new WeakMap<HTMLImageElement, string>();
 
+const _cssHexCache = new Map<string, number>();
 export function cssColorToHex(color: string, fallback = 0x10b981): number {
   if (!color) return fallback;
+  const cached = _cssHexCache.get(color);
+  if (cached !== undefined) return cached;
+  const cacheAndReturn = (val: number) => {
+    if (_cssHexCache.size >= 128) _cssHexCache.clear();
+    _cssHexCache.set(color, val);
+    return val;
+  };
   const trimmed = color.trim();
   if (trimmed.startsWith("#")) {
     const raw = trimmed.slice(1);
@@ -21,14 +29,14 @@ export function cssColorToHex(color: string, fallback = 0x10b981): number {
       ? raw[0] + raw[0] + raw[1] + raw[1] + raw[2] + raw[2]
       : raw.slice(0, 6);
     const parsed = Number.parseInt(full, 16);
-    return Number.isFinite(parsed) ? parsed : fallback;
+    return Number.isFinite(parsed) ? cacheAndReturn(parsed) : fallback;
   }
   const m = trimmed.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
   if (m) {
     const r = Math.min(255, Number(m[1]) || 0);
     const g = Math.min(255, Number(m[2]) || 0);
     const b = Math.min(255, Number(m[3]) || 0);
-    return (r << 16) | (g << 8) | b;
+    return cacheAndReturn((r << 16) | (g << 8) | b);
   }
   return fallback;
 }

@@ -225,11 +225,15 @@ export function createInputControls(deps: InputControlsDeps) {
         if (!isInsideOpenDialog(ev.target)) ev.preventDefault();
       }, { passive: false });
       let lastTouchEndMs = 0;
+      let lastTouchTarget: EventTarget | null = null;
       gameShellEl.addEventListener("touchend", (ev: TouchEvent) => {
         if (isInsideOpenDialog(ev.target)) return;
+        const el = ev.target as HTMLElement | null;
+        const isInteractive = Boolean(el && el.closest && el.closest("button, a, input, select, [role='button']"));
         const now = performance.now();
-        if (now - lastTouchEndMs < 320) ev.preventDefault();
+        if (!isInteractive && ev.target === lastTouchTarget && now - lastTouchEndMs < 320) ev.preventDefault();
         lastTouchEndMs = now;
+        lastTouchTarget = ev.target;
       }, { passive: false });
     }
     document.getElementById("btn-overdrive")!.addEventListener("click", () => { AUDIO.arm(); triggerOverdrive(); });
@@ -697,13 +701,14 @@ export function createInputControls(deps: InputControlsDeps) {
       else if (action === "s1") castSkill("s1", 0, 0);
       else if (action === "s2") castSkill("s2", 0, 0);
       else if (action === "ult") castSkill("ult", 0, 0);
-      else if (action === "overdrive") triggerOverdrive();
-      else if (action === "zoom") toggleCameraZoom();
-      else if (action === "stanceGuard") setPartnerStance("guard");
-      else if (action === "stancePush") setPartnerStance("push");
-      else if (action === "stanceHunt") setPartnerStance("hunt");
-      else if (action && /^inv[1-6]$/.test(action)) useInventorySlot(parseInt(action.slice(3), 10) - 1);
+      else if (action === "overdrive") { if (!e.repeat) triggerOverdrive(); }
+      else if (action === "zoom") { if (!e.repeat) toggleCameraZoom(); }
+      else if (action === "stanceGuard") { if (!e.repeat) setPartnerStance("guard"); }
+      else if (action === "stancePush") { if (!e.repeat) setPartnerStance("push"); }
+      else if (action === "stanceHunt") { if (!e.repeat) setPartnerStance("hunt"); }
+      else if (action && /^inv[1-6]$/.test(action)) { if (!e.repeat) useInventorySlot(parseInt(action.slice(3), 10) - 1); }
       else if (action === null && e.code === "F9") {
+        if (e.repeat) return;
         if (deps.getState()! && deps.getState()!.terrain) {
           deps.getState()!.terrain.debug = !deps.getState()!.terrain.debug;
           const dbgLbl = deps.getLang() === "zh" ? (deps.getState()!.terrain.debug ? "地形除錯 開啟" : "地形除錯 關閉") : (deps.getState()!.terrain.debug ? "Terrain Debug ON" : "Terrain Debug OFF");

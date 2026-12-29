@@ -72,6 +72,11 @@ export function getLuminousMireEleganceAssembly(): MapLegoAssembly {
     [3685, 465, 135, true],
     [3255, 1910, 130, true],
     [3685, 1895, 138, false],
+    // Inner mud-pool shoreline reeds (framing 1355,1180 and 2845,1180)
+    [1225, 1135, 108, false],
+    [1485, 1225, 106, true],
+    [2715, 1135, 108, true],
+    [2975, 1225, 106, false],
   ];
   for (const [cx, cy, cw, flip] of cattailClumps) {
     groundStamps.push({
@@ -190,8 +195,8 @@ export function getLuminousMireEleganceAssembly(): MapLegoAssembly {
       imgKey: "lmShoreReedsGlow",
       x: bx,
       y: by,
-      w: 142,
-      h: 142,
+      w: 160,
+      h: 160,
       flipX: (bx + by) % 2 === 0,
       alpha: 0.94,
     });

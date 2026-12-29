@@ -154,3 +154,54 @@ Scanned all 7 JS modules before migrating:
   1. **Push `v8.24.0` to GitHub `main` & Verify Live GitHub Pages / Netlify Deploy:** Confirm zero 404s on `/Hero_Kai_MLBB_Purification_Defense/` and `0` console errors across desktop (`1440×900`) and mobile landscape (`844×390`).
   2. **Playtest & Tune `heroChoreography.ts` Timing on Mobile Touch:** Validate S1/S2/Ult/Recall turning-pose feel and `#btn-up-s1/s2/ult` tap targets on `844×390` touch viewports.
   3. **Continue Progressive Phase 3 PixiJS GPU Render Swap:** Migrate remaining Canvas 2D draw calls in `src/legacy/engine.ts` to `src/render/rendererPixi.ts` while preserving `0` CDN links and `<500 KB` `dist/index.html`.
+## 11. v8.25.0 True 4-Frame Articulated Minion Walking & Wing-Beat Animations (ACTIVE PATCH)
+- **Root Cause Fixed:** All 8 T2/T3 Ally & Enemy Minion sprites (`CUSTOM_09a–h`) were previously single static `512×512` 1×1 images with frozen legs/wings, `CUSTOM_05` Rows 0 & 2 beetles had nearly identical leg frames, `CUSTOM_34` Row 2 (`void_lancer`) played its attack sparkle mid-walk, and `src/legacy/engine.ts` hardcoded `row: 0` for `wasp` and `mite`.
+- **10 Rebuilt Minion Sprite Assets (`public/assets/webp/`):**
+  - **All 8 T2 & T3 Minions (`CUSTOM_09a–h`) rebuilt into `1024×256` 4-frame horizontal walk/wing-beat strips (`4 × 256×256`):**
+    - 4 Bipedal Melee Minions (`09a_Ally_T2_Melee`, `09g_Ally_T3_Melee`, `09c_Enemy_T2_Melee`, `09e_Enemy_T3_Melee`): True 4-frame alternating left/right stride with knee lift and torso counter-sway.
+    - 4 Winged Ranged Minions (`09b_Ally_T2_Ranged`, `09h_Ally_T3_Ranged`, `09d_Enemy_T2_Ranged`, `09f_Enemy_T3_Ranged`): True 4-frame articulated wing-flap (`Up → Mid → Down → Up`) + hovering leg sway.
+  - **`CUSTOM_05_Bug_Swarm_Purification_4x4.webp`:** Rebuilt Row 0 (Void Beetle) and Row 2 (Rhino Beetle) with clean alternating front/rear leg stride + shell bob, and smoothed Row 1 (Void Moth) 4-frame wing-beat.
+  - **`CUSTOM_34_Extra_Monster_Summons_4x4.webp`:** Rebuilt Row 2 (`void_lancer`) into a clean 4-frame alternating bipedal spear-march (no mid-walk attack sparkles, rigid spear shaft).
+- **Renderer & Spawn Wiring (`src/modules/overlayRenderer.ts`, `src/legacy/engine.ts`):**
+  - Added `drawMinionStrip4()` to slice 4-frame horizontal strips at stride-locked `walkPhase` (`Math.floor(wp * (2 / Math.PI)) % 4` for melee march; continuous `5.5–8.5 fps` wing-beat for ranged fliers) with automatic 1×1 fallback, and reduced excessive cardboard `waddle` tilt.
+  - Fixed `src/legacy/engine.ts` T1 enemy spawn row assignment: `wasp → row 1` (flying Void Moth), `mite → row 2` (Armored Rhino Beetle), `beetle → row 0` (Void Beetle).
+- **Zero-Drift Asset Count Lock:** Exact `300 WebP + 2 MP3`, `0` CDN links, Map 1 (`royal_causeway_modular`) untouched at `b95f0bb`.
+## 12. v8.25.1 Parallel Deep Audit Remediation — Hero Kai T1/T2/T3 Run Cycles & Runtime Parity
+- **Hero Kai T1 (`CUSTOM_19`) & T2 (`CUSTOM_19B`) Row 1:** Rebuilt via clean 3-layer Spine2D-style compositing (Back Leg → Front Leg → Upper Tunic/Staff) into a genuine 4-frame alternating left/right run cycle (`C0–C2 = 27.2% / 28.7%`, `C1–C3 = 22.3% / 23.8%`, zero 2-frame hopping, zero stray boot pixels).
+- **Hero Kai T3 (`CUSTOM_19C`) Row 1:** Restored the clean hand-drawn `78cbc34` Row 1 alternating run cycle (removing phantom overlapping boots behind the spear shaft).
+- **Runtime Bugs Fixed (`src/modules/overlayRenderer.ts`, `src/legacy/squad.ts`, `scripts/verify_dist.mjs`):**
+  - Fixed **Phantom Lord (`bugKingCapedT2/T3`) backwards facing** when upgraded (`!rv2Upgraded && rv2.nativeFacing === -1`).
+  - Aligned `rv2Tier` to check `rv2.relics.length >= 4 / >= 2` alongside `rv2.level >= 8 / >= 4`.
+  - Upgraded Kai/Rival/Parallel Rival **afterimages** to use resolved T2/T3 sheets and respect `nativeFacing`.
+  - Fixed Ally Partner `castAnimT > 0` in `src/legacy/squad.ts` to use **Row 3** (Cast/Magic) instead of Row 2 (Attack).
+  - Tightened `drawMinionStrip4` guard to `naturalWidth >= naturalHeight * 3.5` and added WebP header dimension checks (`CUSTOM_09a–h` `4:1` strips + `CUSTOM_19{,B,C}` `768×768`) to `scripts/verify_dist.mjs`.
+
+---
+
+## 13. v8.26.0 Unified Complete Polish Release (Step 2 Partner Walk + Maps 1–4 Cinema Visual Polish)
+
+- **Baseline:** Drop-in unified patch atop GitHub `origin/main` (`87d97e8`, `v8.24.0`) combining:
+  - `v8.25.0`: All 8 T2/T3 Ally & Enemy Minions rebuilt as `1024×256` 4-frame horizontal walk/wing-beat strips (`CUSTOM_09a–h`), `CUSTOM_05` Rows 0–2 & `CUSTOM_34` Row 2 rebuilt, `drawMinionStrip4()` wired.
+  - `v8.25.1`: Hero Kai T1/T2 3-layer alternating run rebuilt, T3 clean hand-drawn Row 1 restored, Phantom Lord facing & `rv2Tier` fixed, afterimages upgraded to T2/T3, Ally Partner `castAnimT` row fixed (`3`), WebP dimension guards added to `scripts/verify_dist.mjs`.
+  - **Step 2 Partner Polish:** `CUSTOM_28_Lotus_Sage_Partner_4x4.webp` Row 1 C1 stride smoothed (`10.8% → 24.3%` diff) and `CUSTOM_29C_Ironwood_Tank_T3_4x4.webp` Row 1 C3 differentiated cleanly with zero double-boot ghosting.
+  - **Maps 1–4 Cinema Visual Polish (`v8.26.0`):**
+    - Unified macro tonal-variation wash across all 4 modular tilemaps (`src/modules/tilemapEngine.ts`), balanced Map 2 `eastMist` (`0.68 → 0.30`), refined Map 1 East twilight wash & softened `decalVoidCracks` (zero collider/terrain changes on locked Map 1), populated 12 painterly Mire decals + lowered `vMax`/`eastGlaze`, aligned Map 4 footpaths to `480/1110/1820` lanes + 2-tier wet shoreline rim, and mixed `svShoreFernOverhang` into Map 2.
+    - Feathered radial `drawShadow()` stamp (preserving `y+14`), spline-aware 20-glint water shimmer across all 4 river/lagoon channels, citadel ground-contact AO skirts & East Rift interior bloom, tower muzzle/beam optical bloom, biome-matched viewport vignette + NW sunlight shaft glaze, rising East Void embers, and Map 3 warm brass boardwalk lantern blooms (`src/modules/overlayRenderer.ts`).
+    - Per-placement `PlacedProp.glowColor` override (`src/modules/mapProps.ts`), neutral twilight Fog of War (`src/modules/fogAndWards.ts`), neutral minimap wash + crisp camera frustum box (`src/modules/hudSync.ts`), and non-blocking blueprint cohesion across Maps 1–4.
+- **Verification:** `tsc --noEmit` (0), `npm test` (10/10), `npm run build`, `npm run verify` (`300 WebP + 2 MP3`, `0 CDN`), `sha256sum -c SHA256SUMS`, and Playwright Chromium 4-map overview + dual-viewport (`1440×900` & `844×390`) QA (`0` errors, `0px` overflow).
+
+---
+
+## 14. v8.27.0 Step 3 Biome Soundscapes, Map 4 Firefly Trails & 7-Slice Parallel Deep Audit Hardening
+
+- **Baseline:** Unified drop-in release atop GitHub `origin/main` (`87d97e8`, `v8.24.0`), superseding `v8.26.0` (`f9cda7f`).
+- **Step 3 Atmospheric Upgrades:**
+  - **Procedural Biome Ambient Soundscapes (`src/legacy/audio.ts`):** Added dedicated `ambientGain` + `ambientFilter` bus with cached 2.5s pink-noise buffer, `setBiome(mapId)` / `setCalmMode(v)`, and scheduled biome accents (Maps 1–2 river/waterfall stream bed, Map 3 twilight marsh crickets, Map 4 Kyoto pentatonic wind chimes). Wired into `selectMap()` & `startNewMatch()` in `src/legacy/engine.ts`.
+  - **Map 4 Vermilion Bridge Lantern Firefly Trails (`src/modules/overlayRenderer.ts`):** Added 0-alloc, frustum-culled animated golden-amber fireflies with warm trailing embers drifting over Map 4's 3 Vermilion Bridges `(1920, 480)`, `(1920, 1065)`, and `(1920, 1820)` (skipped in `calmMode`).
+- **7-Slice Parallel Deep Audit Fixes (45 Files, ~26,014 LOC):**
+  - **Core Engine & Lifecycle (`engine.ts`, `banners.ts`):** Wired `evictTilemapCache(mapId)` on map switch (~47 MB RGBA leak fix), cleared `_hudCache` & invalidated minimap cache on rematch, guarded `applyDamageToAllyPartner` / `setAiHpPct` / `loop(ts)` against `NaN`/non-finite inputs, wired `castSkill` into `createAtelierShop`, and reset `ultBannerStartMs` + `.is-clash` in `resetBanners()`.
+  - **SimTick, Combat, Status & Neutral Boss (`simTick.ts`, `combatActions.ts`, `statusSystem.ts`, `neutralBoss.ts`):** Guarded `pendingCounterUlt` for alive & non-CC'd Kai, halted post-`finishMatch` tick execution and dead-rival projectile lifesteal, skipped dead enemies in `getEnemyTargetsInRange()` & `tryDetonateLotusMark()`, resolved obstacles after `"push"` knockback, guarded `applyStatus()` against `NaN`/non-positive duration & replaced `Object.keys()` allocation in `updateUnitStatuses()`, and cleared boss statuses/timers on respawn.
+  - **Rival AI & Ally Squad (`rivalAi.ts`, `squad.ts`):** Fixed `updateRivalHero` never decrementing `rv.hitAnimT` (which permanently broke recall), cleared `rv.retreating` on healthy recovery, replaced hardcoded `1700`/`1750` X thresholds with `W * 0.44`, passed `rv` to `applyDamageToKai`, and restricted `distToKai > 820` leash-blink to `guard` stance.
+  - **Rendering, Pixi & Tilemap/Terrain (`overlayRenderer.ts`, `rendererPixi.ts`, `pixiRenderAdapter.ts`, `tilemapEngine.ts`, `terrain.ts`, `mapProps.ts`):** Moved `refreshAlliedVisionCircles()` out of Kai's `drawList` callback to top of `render()` (fixes stale vision & frozen vision when Kai is dead), capped `_softBloomCache` at 32, updated `activeCamBounds` in-place, converted `imgTexCache` to `Map` with full `destroy()` cleanup, memoized `cssColorToHex()`, exported `evictTilemapCache()` + zeroed transient bake canvases, added O(1) AABB broadphase to `pointInPoly()` (100% identical Map 1 geometry under `b95f0bb` lock), and lazily pre-filtered solid props per map.
+  - **Shop, Touch Input, HUD & Audio (`atelierShop.ts`, `inputControls.ts`, `hudSync.ts`, `audio.ts`, `scripts/verify_dist.mjs`, `tests/regression.test.ts`):** Fixed dead `#btn-recall` quick-buy click, guarded `(meta.cost || 0)` refund against `NaN`, separated passive `boss_relic` clicks from usable mythics, scoped mobile `touchend` anti-zoom to same-target non-interactive double-taps, added `e.repeat` guards on toggle keys, cached minimap CSS dimensions & keyed squad-strip rebuilds, fixed audio `safetyTimer` & `visibilitychange` resume + `ctx.close()` in `dispose()`, tightened `readWebpDims()` & MP3 assertions, and added 2 new regression tests (`12/12` PASS).
+  - **Locked Map 1 Advisory (No Geometry Changed):** Slice 5 noted `royal_causeway` `bridge_rail_s2`/`s3` meet at `(1920, 1080)` on `LANE_Y=1080`; left intentionally untouched per standing `b95f0bb` Map 1 terrain/collider lock.

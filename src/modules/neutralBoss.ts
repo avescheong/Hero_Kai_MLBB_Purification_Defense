@@ -356,6 +356,11 @@ export function updateNeutralBoss(
         nb.y = nb.pitY;
         nb.atk = Math.round(46 * scale);
         nb.aggroTarget = null;
+        nb.statuses = {};
+        nb.slowTimer = 0;
+        nb.stunTimer = 0;
+        nb.flashTimer = 0;
+        nb.atkCd = 0;
         nb.lackies = spawnBossLackies(nb.pitX, nb.pitY, nb.cycle, nb.aiHpMult || 1.0);
         deps.addShockwave(nb.pitX, nb.pitY, 150, "#c084fc");
         deps.showAnnouncer(

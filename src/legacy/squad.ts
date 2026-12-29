@@ -565,9 +565,9 @@ window.KaiMLBB.SQUAD = (function () {
       if (targetObj) p.facing = targetObj.ref.x >= p.x ? 1 : -1;
     }
 
-    // v8.20.0 Emergency Lotus-Step leash-blink if wedged >= 1.35s or separated > 820px from Hero Kai
+    // v8.27.0 Emergency Lotus-Step leash-blink if wedged >= 1.35s (any stance) or > 820px in guard stance
     const distToKai = Math.hypot(S.kai.x - p.x, S.kai.y - p.y);
-    if (S.kai.respawnTimer <= 0 && !p.retreating && ((p._stuckT || 0) >= 1.35 || distToKai > 820)) {
+    if (S.kai.respawnTimer <= 0 && !p.retreating && ((p._stuckT || 0) >= 1.35 || (p.stance === "guard" && distToKai > 820))) {
       const ang = Math.atan2(p.y - S.kai.y, p.x - S.kai.x);
       p.x = S.kai.x + Math.cos(ang) * 78;
       p.y = S.kai.y + Math.sin(ang) * 78;
@@ -680,7 +680,7 @@ window.KaiMLBB.SQUAD = (function () {
     const strideLift = moving ? -Math.cos(((p.walkPhase || 0) - 0.5) * Math.PI) : 0;
     let staticCol = null;
     if (p.ultAnimT > 0) { row = 3; staticCol = 1; }
-    else if (p.castAnimT > 0) { row = 2; staticCol = Math.min(3, Math.floor((1 - p.castAnimT / 0.34) * 4)); }
+    else if (p.castAnimT > 0) { row = 3; staticCol = p.castAnimT > 0.16 ? 0 : 1; }
     else if (p.attackAnimT > 0) { row = 2; staticCol = Math.min(3, Math.floor((1 - p.attackAnimT / 0.28) * 4)); }
     drawShadow(p.x, p.y + 12, moving ? (25.5 - strideLift * 2.2 * moveRatio) : 26, moving ? (10.5 - strideLift * 0.9 * moveRatio) : 11);
     ctx.save();

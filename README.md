@@ -1,4 +1,4 @@
-# Hero Kai: Sanctuary of the Kind Heart (v8.24.0)
+# Hero Kai: Sanctuary of the Kind Heart (v8.27.0)
 
 An MLBB-inspired, non-violent **Kind Heart Purification Defense** MOBA built with **strict TypeScript, Vite 5, and PixiJS v8** — offline-first, zero-CDN, bilingual (`EN / 繁體中文`), and hardened for WCAG AA contrast & mobile landscape ergonomics.
 
@@ -11,7 +11,11 @@ An MLBB-inspired, non-violent **Kind Heart Purification Defense** MOBA built wit
   - **Sanctuary Valley · Sylvan Elegance (`sanctuary_valley_modular`)** — 2-lane `5120×2880` (`src/modules/sanctuaryValleyEleganceBlueprint.ts`), Y-fork emerald lagoon with dry central Sunken Lotus Island, 2 angled Wisteria bridges (`±0.23 rad`) + 1 curved bottom marble bridge (`+0.02 rad`), symmetric inner towers anchored on the sweeping cobblestone bends, 6 bespoke wildlife habitats, aqueduct & diagonal obsidian bastion perimeter walls, and tactical camera zoom (`X`).
   - **Luminous Mire · Whispering Fen (`luminous_mire_modular`)** — 2-lane `4200×2360` bioluminescent twilight marshland (`src/modules/luminousMireEleganceBlueprint.ts`) with sweeping elliptical timber boardwalks (`+10%` out-of-combat vs `-25%` swamp drag), 2 arched timber lantern bridges, continuous lagoon with dry central Mangrove Temple Island, 6 muddy bog slow zones, and 4 corner boardwalk staircase ramps.
   - **Sakura Shrine · Kyoto Elegance (`sakura_shrine_modular`, AI Advantage Trial)** — 3-lane `3840×2160` (`src/modules/sakuraEleganceBlueprint.ts`) with tuned `aiAdvantage` modifiers (`1.12×` HP, `1.10×` ATK, `1.08×` SPD, `1.12×` XP, `0.90×` wave cadence, `0.75×` enemy ward cooldown, up to 3 enemy wards, `0.90×` player vision), 3 arched vermilion bridges spanning a continuous lagoon over the dry central Sunken Lotus Island, 4 ally vs 5 enemy towers (including Void Top & Bot Inner curve guards), 6 habitats, and 4 unobstructed secret shrines/caches.
-- **Locomotion Polish, Hero Choreography & MLBB Gameplay UX (v8.22.3–v8.24.0)**:
+- **Biome Ambient Soundscapes, Lantern Firefly Trails & 7-Slice Codebase Hardening (v8.27.0)**:
+  - **Procedural Biome Ambient Soundscapes (`src/legacy/audio.ts`)**: Continuous low-volume pink-noise beds + scheduled biome accents per map (river/waterfall stream on Maps 1–2, marsh crickets on Map 3, Kyoto pentatonic wind chimes on Map 4) respecting mute, BGM toggle, Calm Mode, visibility suspend, and `dispose()`.
+  - **Map 4 Vermilion Bridge Firefly Trails (`src/modules/overlayRenderer.ts`)**: Animated golden-amber lantern fireflies with trailing embers drifting across Sakura Shrine's 3 Vermilion Bridges (zero per-frame allocations, frustum-culled, disabled in Calm Mode).
+  - **7-Slice Deep Audit Hardening (45 Files, ~26k LOC)**: Fixed 14 HIGH + key MED bugs & leaks across engine lifecycle, combat/AI, rendering, terrain/tilemap memory eviction, shop/HUD/touch input, and Web Audio (`12/12` regression tests PASS).
+- **Locomotion Polish, Hero Choreography & MLBB Gameplay UX (v8.22.3–v8.26.0)**:
   - **13 Rebuilt `4×4` Stride Sheets**: Alternating Row 1 strides and armor/weapon fixes across Hero Kai (`T1/T2/T3`), `Ironwood` (`T2/T3`), `Sunpetal` (`T1/T2`), and bipedal Rival Kings (`Clockwork`, `Solar`, `Venom`, `Storm`), plus dynamic minion & neutral mob stride bounce/lean.
   - **Hero Choreography (`src/modules/heroChoreography.ts`)**: 5 turning-pose combat/skill sequences (3-hit whirlwind combo, magic focus turn, petal-vortex recall & teleport arrival, 180° parry counter-turn, and automatic T2/T3 720° ascension spin), locked strictly to combat follow-through/landing frames (`Row 2 Col 2/3`).
   - **Tier-Scaled Skill VFX, In-Lane Skill-Up & Quick-Buy**: T1 Jade → T2 Golden Lotus → T3 Celestial Sovereign skill VFX & dynamic `data-tier="1|2|3"` HUD bezels with rank pips (`#pips-s1/s2/ult`), in-lane golden **`+`** skill-up buttons (`#btn-up-s1/s2/ult`), MLBB Quick-Buy / Tap-to-Recall-and-Buy pills (`#shop-rail`), and tier-scaled ally partner aura rings, orbiting motes, and dual shockwaves.
@@ -73,6 +77,6 @@ npm run dev
 - `src/legacy/` (`7` modules) — `data.ts`, `audio.ts`, `terrain.ts`, `banners.ts`, `combat.ts`, `squad.ts`, `engine.ts`.
 - `src/types/game.ts` — Shared TypeScript types and global `window.KaiMLBB` declarations.
 - `public/assets/` — `300` WebP assets (`public/assets/webp/`) and `2` Studio MP3 BGM tracks (`public/assets/audio/`).
-- `scripts/run_tests.mjs` & `tests/regression.test.ts` — Zero-dependency offline TypeScript regression suite (`10` automated tests via bundled `esbuild` + `node:test`).
+- `scripts/run_tests.mjs` & `tests/regression.test.ts` — Zero-dependency offline TypeScript regression suite (`12` automated tests via bundled `esbuild` + `node:test`).
 - `scripts/verify_dist.mjs` — Validates `dist/` (`300 WebP + 2 MP3`), relative `./` paths, and zero external CDN links.
 - `vite.config.ts`, `netlify.toml` & `.github/workflows/deploy-pages.yml` — Code-split Vite production builds (`pixi`, `engine`, `gameplay`, `tilemaps`); GitHub Actions deploys `dist/` to GitHub Pages on pushes to `main`.

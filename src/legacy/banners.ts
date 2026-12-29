@@ -370,13 +370,14 @@ window.KaiMLBB.BANNERS = (function () {
     ultBannerActive = false;
     ultActiveSide = null;
     ultActiveKey = null;
+    ultBannerStartMs = 0;
     if (bossBannerTimer !== null) { clearTimeout(bossBannerTimer); bossBannerTimer = null; }
     if (ultBannerTimer !== null) { clearTimeout(ultBannerTimer); ultBannerTimer = null; }
     if (multiKillBannerTimer !== null) { clearTimeout(multiKillBannerTimer); multiKillBannerTimer = null; }
     hideClash();
     ["boss-intro-banner", "ult-comic-banner", "ult-comic-clash", "ult-vs-badge", "multikill-banner"].forEach(id => {
       const el = document.getElementById(id);
-      if (el) el.hidden = true;
+      if (el) { el.hidden = true; el.classList.remove("is-clash"); }
     });
   }
 

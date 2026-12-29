@@ -146,7 +146,9 @@ export function createSimTick(deps: SimTickDeps) {
       if (deps.getState()!.pendingCounterUlt.timer <= 0) {
         const bRef = deps.getState()!.pendingCounterUlt.boss;
         deps.getState()!.pendingCounterUlt = null;
-        executeBossCounterUlt(bRef);
+        if (bRef && bRef.respawnTimer <= 0 && bRef.hp > 0 && !(bRef.statuses && (bRef.statuses.freeze || bRef.statuses.silence)) && (bRef.stunTimer || 0) <= 0) {
+          executeBossCounterUlt(bRef);
+        }
       }
     }
     if (deps.getState()!.pendingPartnerUlt) {
@@ -800,7 +802,7 @@ export function createSimTick(deps: SimTickDeps) {
             const heartLocked = deps.getState()!.towers.some((t: TowerUnit) => t.team === "ally" && t.hp > 0);
             if (!heartLocked) {
               deps.getState()!.heart.hp = Math.max(0, deps.getState()!.heart.hp - e.atk);
-              if (deps.getState()!.heart.hp <= 0) finishMatch(false);
+              if (deps.getState()!.heart.hp <= 0) { finishMatch(false); return; }
             }
           }
         }
@@ -947,6 +949,7 @@ export function createSimTick(deps: SimTickDeps) {
             if (p.hitIds) p.hitIds.add(id);
             if (p.slow && typeof h.ref.slowTimer === "number") h.ref.slowTimer = Math.max(h.ref.slowTimer, p.slow);
             damageTarget(h, p.dmg, Boolean(p.fromKai), p.skillSlot || "skill");
+            if (deps.getState()!.ended) return;
             if (p.baseKnockback > 0 && (h.type === "rival" || h.type === "enemy") && h.ref.hp > 0) {
               const kx = h.ref.x - (p.originX || h.ref.x), ky = h.ref.y - (p.originY || h.ref.y);
               const kd = Math.hypot(kx, ky) || 1;
@@ -1008,7 +1011,7 @@ export function createSimTick(deps: SimTickDeps) {
             if (p.statusType) applyStatus(k, p.statusType, 4.0, ((p.fromRivalRef && p.fromRivalRef.atk) || deps.getState()!.rival.atk) * 0.28, false);
             const lsOwner = p.fromRivalRef || deps.getState()!.rival;
             const lsM = (lsOwner && lsOwner.statuses?.poison) ? 0.65 : 1.0;
-            if (p.fromRival && lsOwner && lsOwner.lifesteal > 0) lsOwner.hp = Math.min(lsOwner.maxHp, lsOwner.hp + Math.round(p.dmg * lsOwner.lifesteal * lsM));
+            if (p.fromRival && lsOwner && lsOwner.respawnTimer <= 0 && lsOwner.hp > 0 && lsOwner.lifesteal > 0) lsOwner.hp = Math.min(lsOwner.maxHp, lsOwner.hp + Math.round(p.dmg * lsOwner.lifesteal * lsM));
             consumed = true;
           }
         }

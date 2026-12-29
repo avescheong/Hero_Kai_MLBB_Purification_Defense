@@ -49,6 +49,8 @@ export function createStatusSystem(deps: StatusSystemDeps) {
     addStacks = 1
   ): void {
     if (!unit || unit.hp <= 0) return;
+    if (!Number.isFinite(duration) || duration <= 0) return;
+    if (!Number.isFinite(dps)) dps = 0;
     if (!unit.statuses) unit.statuses = {};
     const S = deps.getState();
 
@@ -182,7 +184,8 @@ export function createStatusSystem(deps: StatusSystemDeps) {
     if (!unit || !unit.statuses || unit.hp <= 0) return;
     unit.freezeImmuneTimer = Math.max(0, (unit.freezeImmuneTimer || 0) - dt);
     unit.reactionCd = Math.max(0, (unit.reactionCd || 0) - dt);
-    for (const type of Object.keys(unit.statuses)) {
+    for (const type in unit.statuses) {
+      if (!Object.prototype.hasOwnProperty.call(unit.statuses, type)) continue;
       const st: StatusEntry = unit.statuses[type];
       st.t -= dt;
       if (type === "poison" || type === "burn" || type === "bleed") {

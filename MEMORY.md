@@ -1,10 +1,11 @@
-# MEMORY.md — Hero Kai: Sanctuary of the Kind Heart (v8.24.0)
+# MEMORY.md — Hero Kai: Sanctuary of the Kind Heart (v8.27.0)
 
-- **Exact Resume Pointer**: **v8.24.0 Locomotion Polish, Hero Choreography (`src/modules/heroChoreography.ts`), Tier-Scaled Skill & Partner VFX, In-Lane Skill-Up `+` Buttons & MLBB Quick-Buy Pills** built atop `origin/main` (`78cbc34`, `v8.22.2`). `300 WebP + 2 MP3`, `0` CDN links, `10/10` tests PASS, `0` TS errors. Map 1 (`royal_causeway_modular`) terrain/colliders untouched at `b95f0bb`.
-- **v8.22.3 – v8.24.0 Highlights**:
+- **Exact Resume Pointer**: **v8.27.0 Step 3 Biome Ambient Soundscapes, Map 4 Vermilion Bridge Firefly Trails & 7-Slice Parallel Deep Audit Hardening** (`12/12` tests PASS, `0` TS errors, `300 WebP + 2 MP3`, `0` CDN links, Map 1 terrain/colliders locked at `b95f0bb`).
+- **Previous Pointer**: **v8.26.0 Locomotion Polish, Hero Choreography (`src/modules/heroChoreography.ts`), Tier-Scaled Skill & Partner VFX, In-Lane Skill-Up `+` Buttons & MLBB Quick-Buy Pills** built atop `origin/main` (`78cbc34`, `v8.22.2`). `300 WebP + 2 MP3`, `0` CDN links, `10/10` tests PASS, `0` TS errors. Map 1 (`royal_causeway_modular`) terrain/colliders untouched at `b95f0bb`.
+- **v8.22.3 – v8.26.0 Highlights**:
   1. **Locomotion & Sprite Polish (`v8.22.3`–`v8.22.5`)**: Rebuilt 13 WebP 4×4 sheets (Hero Kai T1/T2/T3 Row 1 alternating stride, 4 Ally Partner fixes, 6 bipedal Rival King Row 1 armored marches) + dynamic Minion/Neutral locomotion (`walkPhase`).
   2. **Hero Choreography & Tier-Scaled Skill VFX (`v8.23.0`–`v8.23.1`)**: Added `src/modules/heroChoreography.ts` (5 turning-pose sequences + T1 Jade / T2 Golden Lotus / T3 Celestial Sovereign VFX + dynamic `data-tier="1|2|3"` HUD bezels & skill pips). **Strict Pose Lock**: `Row 3 Col 2` victory cheer is banned in combat/casting/recall/parry/ascension (always follow through with `Row 2 Col 2` or `Row 2 Col 3`).
-  3. **Gameplay UX (`v8.24.0`)**: Added in-lane golden Skill-Up `+` buttons (`#btn-up-s1/s2/ult`), MLBB Quick-Buy / Tap-to-Recall-and-Buy pills in `#shop-rail`, and Tier-Scaled Ally Partner aura/mote/shockwave VFX (`src/legacy/squad.ts`).
+  3. **Gameplay UX (`v8.26.0`)**: Added in-lane golden Skill-Up `+` buttons (`#btn-up-s1/s2/ult`), MLBB Quick-Buy / Tap-to-Recall-and-Buy pills in `#shop-rail`, and Tier-Scaled Ally Partner aura/mote/shockwave VFX (`src/legacy/squad.ts`).
 
 - **Exact Resume Pointer**: **v7.8.0 Luminous Mire Stealth Fen Arena, Playable Hero Picker, Duo-Combo Comic Cut-Ins & Courtyard/Valley Polish** built atop v7.6.0, v7.5.1, v7.3.0 & v6.8.1 (strict TypeScript, Vite 5 `base: './'`, PixiJS v8, 6 anti-hang guards, zero `@ts-nocheck`). `130 WebP + 2 MP3` in `public/assets/`, 22 `src/modules/`.
 - **v7.8.0 Features Added**:

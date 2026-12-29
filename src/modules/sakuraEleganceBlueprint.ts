@@ -146,26 +146,36 @@ export function getSakuraEleganceAssembly(): MapLegoAssembly {
     props.push({ id: pid("bush"), kind: "lego_sylvan_fern_stealth_thicket", x: bx, y: by, scale: sc, flipX: fx });
   }
 
-  // Stone lanterns flanking Top & Bottom Vermilion Bridges
+  // Stone lanterns flanking Top & Bottom Vermilion Bridges (warm Kyoto gold glow override)
+  const sakGoldGlow = "rgba(253, 224, 71, 0.28)";
   for (const ly of [480, 1820]) {
     props.push(
-      { id: pid("lantern_bw_n"), kind: "prop_mire_stone_lantern", x: 1620, y: ly - 108, scale: 0.74 },
-      { id: pid("lantern_bw_s"), kind: "prop_mire_stone_lantern", x: 1620, y: ly + 108, scale: 0.74, flipX: true },
-      { id: pid("lantern_be_n"), kind: "prop_mire_stone_lantern", x: 2220, y: ly - 108, scale: 0.74, flipX: true },
-      { id: pid("lantern_be_s"), kind: "prop_mire_stone_lantern", x: 2220, y: ly + 108, scale: 0.74 }
+      { id: pid("lantern_bw_n"), kind: "prop_mire_stone_lantern", x: 1620, y: ly - 108, scale: 0.74, glowColor: sakGoldGlow },
+      { id: pid("lantern_bw_s"), kind: "prop_mire_stone_lantern", x: 1620, y: ly + 108, scale: 0.74, flipX: true, glowColor: sakGoldGlow },
+      { id: pid("lantern_be_n"), kind: "prop_mire_stone_lantern", x: 2220, y: ly - 108, scale: 0.74, flipX: true, glowColor: sakGoldGlow },
+      { id: pid("lantern_be_s"), kind: "prop_mire_stone_lantern", x: 2220, y: ly + 108, scale: 0.74, glowColor: sakGoldGlow }
     );
   }
 
-  // Framing sakura trees, weeping willows & east void crystals (zero clutter over roads/habitats)
+  // Framing sakura trees, weeping willows, perimeter bamboo/pines & east void crystals (non-blocking visual polish)
   props.push(
     { id: pid("sak_w1"), kind: "sakura_tree",   x: 135,  y: 910,  scale: 1.02, flipX: false },
     { id: pid("sak_w2"), kind: "sakura_tree_b", x: 135,  y: 1330, scale: 1.02, flipX: true },
     { id: pid("willow_n"), kind: "prop_weeping_willow_river", x: 1680, y: 890,  scale: 0.82, flipX: false },
     { id: pid("willow_s"), kind: "prop_weeping_willow_river", x: 1680, y: 1365, scale: 0.82, flipX: true },
-    { id: pid("crys_n"), kind: "crystal_cluster", x: 2265, y: 890,  scale: 0.82, flipX: true },
-    { id: pid("crys_s"), kind: "crystal_cluster", x: 2265, y: 1365, scale: 0.82, flipX: false },
+    { id: pid("crys_n"), kind: "crystal_cluster", x: 2265, y: 890,  scale: 0.82, flipX: true, glowColor: "rgba(168, 85, 247, 0.28)" },
+    { id: pid("crys_s"), kind: "crystal_cluster", x: 2265, y: 1365, scale: 0.82, flipX: false, glowColor: "rgba(168, 85, 247, 0.28)" },
     { id: pid("braz_n"), kind: "void_brazier",    x: 2890, y: 985,  scale: 0.84, flipX: false },
-    { id: pid("braz_s"), kind: "void_brazier",    x: 2890, y: 1235, scale: 0.84, flipX: true }
+    { id: pid("braz_s"), kind: "void_brazier",    x: 2890, y: 1235, scale: 0.84, flipX: true },
+    // v8.26.0 Cinema Visual Polish: non-blocking Grand Center Bridge banners & perimeter flora/spires
+    { id: pid("pol_ban_w1"), kind: "banner",       x: 1475, y: 985,  scale: 0.78, solid: false },
+    { id: pid("pol_ban_w2"), kind: "banner",       x: 1475, y: 1235, scale: 0.78, flipX: true, solid: false },
+    { id: pid("pol_bamb_nw"), kind: "bamboo_grove", x: 960, y: 245,  scale: 0.88, solid: false },
+    { id: pid("pol_bamb_sw"), kind: "bamboo_grove", x: 960, y: 1920, scale: 0.88, flipX: true, solid: false },
+    { id: pid("pol_pine_ne"), kind: "pine_tree",    x: 2820, y: 240, scale: 0.86, solid: false },
+    { id: pid("pol_pine_se"), kind: "pine_tree",    x: 2820, y: 1930, scale: 0.86, flipX: true, solid: false },
+    { id: pid("pol_vsp_ne"),  kind: "void_spire",   x: 3580, y: 690, scale: 0.84, solid: false },
+    { id: pid("pol_vsp_se"),  kind: "void_spire",   x: 3580, y: 1490, scale: 0.84, flipX: true, solid: false }
   );
 
   _cached = { groundStamps, props };

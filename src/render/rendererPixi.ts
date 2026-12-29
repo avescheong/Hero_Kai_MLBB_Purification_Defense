@@ -335,12 +335,15 @@ export class PixiSceneBridge {
     this.loadingTiles.clear();
     this.canvasTileVersions.clear();
     this.canvasTileKeys.clear();
+    for (const tex of this.imgTexCache.values()) tex.destroy(true);
+    this.imgTexCache.clear();
+    this.canvasTileKeys.clear();
     this.tileEpoch++;
   }
 
   private canvasTileVersions = new Map<string, number>();
   private canvasTileKeys = new Set<string>();
-  private imgTexCache = new WeakMap<HTMLImageElement, Texture>();
+  private imgTexCache = new Map<HTMLImageElement, Texture>();
   private tileEpoch = 0;
 
   setCanvasTile(key: string, canvas: HTMLCanvasElement, version: number, x: number, y: number, w: number, h: number): void {

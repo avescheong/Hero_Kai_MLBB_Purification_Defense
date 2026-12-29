@@ -1,4 +1,4 @@
-import { getTilemapTelemetry } from "../modules/tilemapEngine";
+import { getTilemapTelemetry, evictTilemapCache } from "../modules/tilemapEngine";
 import { isMapExclusiveKey, loadMapExclusiveAssets, getLazyLoaderStats } from "../modules/mapLoader";
 import { getActiveMapProps } from "../modules/mapProps";
 import { clamp, escapeHtml, iconBgPos } from "../modules/hudHelpers";
@@ -131,8 +131,10 @@ window.KaiMLBB.ENGINE = (function () {
     const mapId = LEGACY_MAP_ALIAS[rawMapId] || rawMapId;
     if (!MAPS || !MAPS[mapId]) return;
     resetFogCache();
+    evictTilemapCache(mapId);
     selectedMapId = mapId;
     WORLD = MAPS[mapId];
+    if (AUDIO && typeof AUDIO.setBiome === "function") AUDIO.setBiome(mapId);
     if (!userSetZoom) baseZoom = getDefaultViewportZoom();
     if (typeof invalidateMinimapCache === "function") invalidateMinimapCache();
     if (TERRAIN && typeof TERRAIN.setActiveMap === "function") TERRAIN.setActiveMap(mapId);
@@ -673,6 +675,7 @@ window.KaiMLBB.ENGINE = (function () {
       S.elemBursts.push({ x: partner.x, y: partner.y, row: 0, colOverride: 3, rot: 0, size: 120, life: 0.4, maxLife: 0.4 });
       AUDIO.sfx("shatter");
     }
+    if (!Number.isFinite(dmg) || dmg <= 0) return;
     let rem = Math.max(1, Math.round(dmg));
     if (partner.shield > 0) {
       const abs = Math.min(partner.shield, rem);
@@ -1077,7 +1080,7 @@ window.KaiMLBB.ENGINE = (function () {
             x: WORLD.RIFT.x - 115 + i * 34,
             y: laneY + (i - 1.5) * 30,
             r: sp.r, hp: enemyMaxHp, maxHp: enemyMaxHp, baseMaxHp: sp.hp,
-            spd: sp.isRanged ? 82 : 78, atk: sp.atk, shards: sp.baseShards, lastHitBonus: sp.lastHitBonus, row: 0,
+            spd: sp.isRanged ? 82 : 78, atk: sp.atk, shards: sp.baseShards, lastHitBonus: sp.lastHitBonus, row: sp.kind === "wasp" ? 1 : (sp.kind === "mite" ? 2 : 0),
             isColossus: false, atkCd: 0, slowTimer: 0, flashTimer: 0, animT: i + laneIdx, statuses: {}
           });
         });
@@ -1186,6 +1189,7 @@ window.KaiMLBB.ENGINE = (function () {
   const { updateParallelRival, updateRivalHero } = rivalAi;
   /* === WC3 6-SLOT INVENTORY + BOTANICAL UPGRADE SHOP (extracted to src/modules/atelierShop.ts) === */
   const atelierShop = createAtelierShop({
+    castSkill,
     getState: () => S,
     getWorld: () => WORLD,
     getLang: () => lang as "en" | "zh",
@@ -1374,6 +1378,7 @@ window.KaiMLBB.ENGINE = (function () {
   }
 
   function setAiHpPct(pct: number) {
+    if (!Number.isFinite(pct)) return;
     const next = clamp(Math.round(pct), 70, 200);
     aiHpPct = next;
     try { localStorage.setItem("kai_mlbb_ai_hp_pct", String(aiHpPct)); } catch (_) {}
@@ -1964,11 +1969,15 @@ window.KaiMLBB.ENGINE = (function () {
   function startNewMatch() {
     _setupSnapshot = null;
     resetFogCache();
+    Object.keys(_hudCache).forEach(k => delete _hudCache[k]);
+    if (typeof invalidateMinimapCache === "function") invalidateMinimapCache();
     cancelInvKeyListen();
     if (duoStripTimer) { window.clearTimeout(duoStripTimer); duoStripTimer = null; }
     if (duoHideTimer) { window.clearTimeout(duoHideTimer); duoHideTimer = null; }
     clearInputs();
     AUDIO.arm();
+    if (typeof AUDIO.setBiome === "function") AUDIO.setBiome(selectedMapId);
+    if (typeof AUDIO.setCalmMode === "function") AUDIO.setCalmMode(calmMode);
     AUDIO.resume();
     AUDIO.setBgmIntensity(0);
     S = createInitialState();
@@ -2136,7 +2145,9 @@ window.KaiMLBB.ENGINE = (function () {
   function loop(ts: number) {
     try {
       const safeTs = Number.isFinite(ts) ? ts : performance.now();
-      const rawDt = Math.max(0, Math.min(0.25, (safeTs - lastTs) / 1000));
+      if (!Number.isFinite(lastTs) || lastTs <= 0) lastTs = safeTs;
+      const rawDelta = (safeTs - lastTs) / 1000;
+      const rawDt = Number.isFinite(rawDelta) ? Math.max(0, Math.min(0.25, rawDelta)) : 0;
       const dt = Math.min(0.05, rawDt);
       lastTs = safeTs;
       update(dt, rawDt);

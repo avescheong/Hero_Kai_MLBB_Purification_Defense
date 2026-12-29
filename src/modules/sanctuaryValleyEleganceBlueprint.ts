@@ -73,8 +73,6 @@ export function getSanctuaryValleyEleganceAssembly(): MapLegoAssembly {
 
   // 4. HERO SHORELINE LANDMARKS (continuous carved embankment + micro boulders/reeds/ferns are baked algorithmically along the exact river perimeter!)
   groundStamps.push(
-    // North Peninsula Southern Cliff Embankment (anchors the peninsula physically into the Y-fork water!)
-    { imgKey: "legoSylvanPeninsulaBankRim", x: 2560, y: 1030, w: 720, h: 320, alpha: 0.99 },
     // Seamless SE Willow Bend stonework & reeds (replaces square-cut pasted promontory!)
     { imgKey: "svShoreReedsCattail", x: 2710, y: 1900, w: 125, h: 130, alpha: 0.96 }
   );
@@ -110,7 +108,9 @@ export function getSanctuaryValleyEleganceAssembly(): MapLegoAssembly {
     { imgKey: "habitatSylvanGolemDais",       x: 1660, y: 1440, w: 425, h: 400, alpha: 0.99 }, // 3. Mid-West Aqueduct Golem Dais
     { imgKey: "legoSylvanAncientTreeHollow",  x: 1680, y: 1920, w: 495, h: 480, alpha: 0.99 }, // 4. SW Ancient Golden-Root Oak Hollow
     { imgKey: "legoSylvanVoidDaisForge",      x: 3520, y: 1060, w: 485, h: 470, alpha: 0.99 }, // 5. NE Elevated Obsidian Rune Dais
-    { imgKey: "legoSylvanShroomGrotto",       x: 3480, y: 1860, w: 495, h: 475, alpha: 0.99 }  // 6. SE Bioluminescent Mushroom Grotto
+    { imgKey: "legoSylvanShroomGrotto",       x: 3480, y: 1860, w: 495, h: 475, alpha: 0.99 }, // 6. SE Bioluminescent Mushroom Grotto
+    // North Peninsula Southern Cliff Embankment stamped over Glade edge so it physically anchors into the Y-fork water
+    { imgKey: "legoSylvanPeninsulaBankRim",   x: 2560, y: 1030, w: 720, h: 320, alpha: 0.99 }
   );
 
   // 6. ANCIENT MOSSY AQUEDUCT RUINS (framing Mid-West Golem Dais & SW Ancient Oak Hollow as in blueprint!)
@@ -174,8 +174,15 @@ export function getSanctuaryValleyEleganceAssembly(): MapLegoAssembly {
     [3940, 290], [3940, 2590],
     [3320, 2640], [4480, 840], [4480, 2040],
   ]) {
-    props.push({ id: pid("vcrystal"), kind: "crystal_cluster", x, y, scale: 0.92 });
+    props.push({ id: pid("vcrystal"), kind: "crystal_cluster", x, y, scale: 0.92, glowColor: "rgba(168, 85, 247, 0.28)" });
   }
+  // v8.26.0 Cinema Visual Polish: non-blocking botanical & East Cathedral forecourt framing
+  props.push(
+    { id: pid("pol_shrub_nw"), kind: "short_shrub_bloom", x: 1410, y: 315, scale: 0.92, solid: false },
+    { id: pid("pol_cyp_ne"),   kind: "cypress_tall",      x: 2210, y: 270, scale: 0.90, flipX: true, solid: false },
+    { id: pid("pol_vbraz_f1"), kind: "void_brazier",      x: 4020, y: 1210, scale: 0.78, solid: false },
+    { id: pid("pol_vbraz_f2"), kind: "void_brazier",      x: 4020, y: 1670, scale: 0.78, flipX: true, solid: false }
+  );
 
   _cached = { groundStamps, props };
   return _cached;

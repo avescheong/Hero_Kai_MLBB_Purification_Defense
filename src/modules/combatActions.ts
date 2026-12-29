@@ -90,6 +90,7 @@ export function createCombatActions(deps: CombatActionsDeps) {
     const enemies = st.enemies;
     for (let i = 0; i < enemies.length; i++) {
       const e: MinionUnit = enemies[i];
+      if (!e || e.hp <= 0) continue;
       const dx = e.x - x, dy = e.y - y, dSq = dx * dx + dy * dy;
       if (dSq <= rSq) list.push({ type: "enemy", ref: e, dist: Math.sqrt(dSq) });
     }
@@ -584,7 +585,7 @@ export function createCombatActions(deps: CombatActionsDeps) {
   }
 
   function tryDetonateLotusMark(targetUnit: any) {
-    if (!targetUnit || (targetUnit.lotusMarkTimer || 0) <= 0) return false;
+    if (!targetUnit || targetUnit.hp <= 0 || (targetUnit.lotusMarkTimer || 0) <= 0) return false;
     const k = deps.getState()!.kai;
     targetUnit.lotusMarkTimer = 0;
     const burst = Math.round(k.atk * 0.85);
@@ -879,6 +880,7 @@ export function createCombatActions(deps: CombatActionsDeps) {
             const d = Math.hypot(dx, dy) || 1;
             tObj.ref.x = Math.max(40, Math.min(deps.getWorld().W - 40, tObj.ref.x + (dx / d) * 145));
             tObj.ref.y = Math.max(60, Math.min(deps.getWorld().H - 60, tObj.ref.y + (dy / d) * 145));
+            if (TERRAIN) TERRAIN.resolveObstacles(tObj.ref, false, deps.getWorld().W, deps.getWorld().H);
           }
           damageTarget(tObj, k.atk * 1.4, true);
         });

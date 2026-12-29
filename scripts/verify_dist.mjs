@@ -29,4 +29,45 @@ const mp3s = fs.readdirSync(audioDir).filter(f => f.endsWith(".mp3"));
 if (webps.length < 300 || mp3s.length < 2) {
   throw new Error(`Unexpected asset count: ${webps.length} WebP, ${mp3s.length} MP3`);
 }
+for (const reqMp3 of ["bgm_sanctuary.mp3", "bgm_battle.mp3"]) {
+  if (!fs.existsSync(path.join(audioDir, reqMp3))) {
+    throw new Error(`Missing required audio asset: ${reqMp3}`);
+  }
+}
+
+function readWebpDims(filePath) {
+  const buf = fs.readFileSync(filePath);
+  if (buf.length < 30 || buf.toString("ascii", 0, 4) !== "RIFF" || buf.toString("ascii", 8, 12) !== "WEBP") {
+    throw new Error(`Invalid WebP header: ${filePath}`);
+  }
+  const chunk = buf.toString("ascii", 12, 16);
+  if (chunk === "VP8X") {
+    const w = 1 + (buf[24] | (buf[25] << 8) | (buf[26] << 16));
+    const h = 1 + (buf[27] | (buf[28] << 8) | (buf[29] << 16));
+    return { w, h };
+  }
+  if (chunk === "VP8L") {
+    const bits = buf.readUInt32LE(21);
+    return { w: (bits & 0x3fff) + 1, h: ((bits >> 14) & 0x3fff) + 1 };
+  }
+  if (chunk === "VP8 ") {
+    return { w: buf.readUInt16LE(26) & 0x3fff, h: buf.readUInt16LE(28) & 0x3fff };
+  }
+  throw new Error(`Unsupported WebP chunk ${chunk} in ${filePath}`);
+}
+
+const expectedStrips = [
+  "CUSTOM_09a_Ally_T2_Melee.webp", "CUSTOM_09b_Ally_T2_Ranged.webp",
+  "CUSTOM_09c_Enemy_T2_Melee.webp", "CUSTOM_09d_Enemy_T2_Ranged.webp",
+  "CUSTOM_09e_Enemy_T3_Melee.webp", "CUSTOM_09f_Enemy_T3_Ranged.webp",
+  "CUSTOM_09g_Ally_T3_Melee.webp", "CUSTOM_09h_Ally_T3_Ranged.webp",
+];
+for (const fn of expectedStrips) {
+  const { w, h } = readWebpDims(path.join(webpDir, fn));
+  if (w !== h * 4) throw new Error(`Expected 4:1 walk strip for ${fn}, got ${w}x${h}`);
+}
+for (const fn of ["CUSTOM_19_Kai_Canonical_Walk_Action_4x4.webp", "CUSTOM_19B_Kai_T2_4x4.webp", "CUSTOM_19C_Kai_T3_4x4.webp"]) {
+  const { w, h } = readWebpDims(path.join(webpDir, fn));
+  if (w !== 768 || h !== 768) throw new Error(`Expected 768x768 4x4 sheet for ${fn}, got ${w}x${h}`);
+}
 console.log(`DIST VERIFY PASS: ${webps.length} WebP + ${mp3s.length} MP3, relative ./ paths confirmed, 0 CDN links across HTML/JS/CSS.`);

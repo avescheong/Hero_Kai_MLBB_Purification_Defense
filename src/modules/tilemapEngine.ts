@@ -112,7 +112,11 @@ export const MODULAR_TILEMAPS: Record<string, TilemapDef> = {
       { assetKey: "decalVoidRootsVein", x: 2560, y: 950,  size: 230, rotDeg: 22,  alpha: 0.64 },
       { assetKey: "decalVoidRootsVein", x: 2560, y: 1210, size: 230, rotDeg: 204, alpha: 0.64 },
       { assetKey: "decalVoidRootsVein", x: 2940, y: 410,  size: 210, rotDeg: 118, alpha: 0.58 },
-      { assetKey: "decalVoidRootsVein", x: 2940, y: 1750, size: 210, rotDeg: 298, alpha: 0.58 }
+      { assetKey: "decalVoidRootsVein", x: 2940, y: 1750, size: 210, rotDeg: 298, alpha: 0.58 },
+      { assetKey: "decalSakuraPetals",  x: 1380, y: 950,  size: 165, rotDeg: 78,  alpha: 0.62 },
+      { assetKey: "decalSakuraPetals",  x: 1380, y: 1270, size: 165, rotDeg: 235, alpha: 0.62 },
+      { assetKey: "decalVoidCracks",    x: 2740, y: 1090, size: 185, rotDeg: 14,  alpha: 0.42 },
+      { assetKey: "decalMossStones",    x: 1580, y: 1110, size: 155, rotDeg: 112, alpha: 0.44 }
     ]
   },
   royal_causeway_modular: {
@@ -152,8 +156,10 @@ export const MODULAR_TILEMAPS: Record<string, TilemapDef> = {
       { assetKey: "decalSylvanWildflowers", x: 1620, y: 1520, size: 210, rotDeg: 225, alpha: 0.8 },
       { assetKey: "decalSakuraPetals", x: 760, y: 1510, size: 195, rotDeg: 145, alpha: 0.78 },
       { assetKey: "decalSakuraPetals", x: 680, y: 540, size: 185, rotDeg: 45, alpha: 0.74 },
-      { assetKey: "decalVoidCracks", x: 2660, y: 740, size: 210, rotDeg: 44, alpha: 0.7 },
-      { assetKey: "decalVoidCracks", x: 2740, y: 1440, size: 210, rotDeg: 224, alpha: 0.7 },
+      { assetKey: "decalVoidCracks", x: 2660, y: 740, size: 210, rotDeg: 44, alpha: 0.46 },
+      { assetKey: "decalVoidCracks", x: 2740, y: 1440, size: 210, rotDeg: 224, alpha: 0.46 },
+      { assetKey: "decalVoidRootsVein", x: 2920, y: 690, size: 205, rotDeg: 32, alpha: 0.34 },
+      { assetKey: "decalVoidRootsVein", x: 2920, y: 1490, size: 205, rotDeg: 212, alpha: 0.34 },
     ],
   },
   luminous_mire_modular: {
@@ -186,7 +192,20 @@ export const MODULAR_TILEMAPS: Record<string, TilemapDef> = {
     curvedLagoonRiver: true,
     curvedStyle: "mire",
     eastPlaza: { x1: 3340, y1: 750, x2: 4180, y2: 1610 },
-    decals: [],
+    decals: [
+      { assetKey: "decalMossStones",    x: 1040, y: 840,  size: 185, rotDeg: 28,  alpha: 0.56 },
+      { assetKey: "decalMossStones",    x: 1040, y: 1520, size: 185, rotDeg: 196, alpha: 0.56 },
+      { assetKey: "decalMossStones",    x: 1540, y: 760,  size: 170, rotDeg: 118, alpha: 0.50 },
+      { assetKey: "decalMossStones",    x: 1540, y: 1600, size: 170, rotDeg: 284, alpha: 0.50 },
+      { assetKey: "decalMossStones",    x: 2660, y: 760,  size: 170, rotDeg: 62,  alpha: 0.44 },
+      { assetKey: "decalMossStones",    x: 2660, y: 1600, size: 170, rotDeg: 244, alpha: 0.44 },
+      { assetKey: "decalVoidRootsVein", x: 2980, y: 830,  size: 215, rotDeg: 40,  alpha: 0.42 },
+      { assetKey: "decalVoidRootsVein", x: 2980, y: 1530, size: 215, rotDeg: 220, alpha: 0.42 },
+      { assetKey: "decalVoidCracks",    x: 3260, y: 1020, size: 190, rotDeg: 115, alpha: 0.36 },
+      { assetKey: "decalVoidCracks",    x: 3260, y: 1340, size: 190, rotDeg: 295, alpha: 0.36 },
+      { assetKey: "decalLilyPads",      x: 1960, y: 690,  size: 135, rotDeg: 18,  alpha: 0.62 },
+      { assetKey: "decalLilyPads",      x: 2240, y: 1670, size: 135, rotDeg: 204, alpha: 0.62 },
+    ],
   },
   sanctuary_valley_modular: {
     id: "sanctuary_valley_modular",
@@ -200,8 +219,8 @@ export const MODULAR_TILEMAPS: Record<string, TilemapDef> = {
     roadTileKey: "tileSvRoadSunlitFlagstone",
     eastRoadTileKey: "tileSvRoadTwilightFlagstone",
     waterTileKey: "tileSvWaterStorybook",
-    roadBorderColor: "rgba(138, 152, 92, 0.18)",
-    roadShadowColor: "rgba(38, 52, 32, 0.10)",
+    roadBorderColor: "rgba(138, 152, 92, 0.30)",
+    roadShadowColor: "rgba(32, 46, 28, 0.18)",
     lanes: [560, 2320],
     laneX1: 1120,
     laneX2: 4000,
@@ -232,7 +251,7 @@ export const MODULAR_TILEMAPS: Record<string, TilemapDef> = {
       { assetKey: "decalSylvanWildflowers", x: 1020, y: 2410, size: 285, rotDeg: 210, alpha: 0.92 },
       { assetKey: "decalSylvanWildflowers", x: 1290, y: 2360, size: 270, rotDeg: 64, alpha: 0.90 },
       // (Legacy vertical-river lily pads removed — lagoon lily pads are placed inside open water in blueprint)
-      { assetKey: "decalSylvanWildflowers", x: 960, y: 540, size: 220, rotDeg: 15, alpha: 0.88 },
+      { assetKey: "decalSylvanWildflowers", x: 780, y: 680, size: 215, rotDeg: 15, alpha: 0.84 },
       { assetKey: "decalSylvanWildflowers", x: 1220, y: 1060, size: 210, rotDeg: 142, alpha: 0.86 },
       { assetKey: "decalSylvanWildflowers", x: 1220, y: 1820, size: 210, rotDeg: 248, alpha: 0.86 },
       { assetKey: "decalSylvanWildflowers", x: 1620, y: 455, size: 225, rotDeg: 64, alpha: 0.86 },
@@ -240,7 +259,7 @@ export const MODULAR_TILEMAPS: Record<string, TilemapDef> = {
       { assetKey: "decalSylvanWildflowers", x: 1860, y: 1460, size: 230, rotDeg: 310, alpha: 0.88 },
       { assetKey: "decalSylvanWildflowers", x: 2140, y: 1320, size: 195, rotDeg: 95, alpha: 0.84 },
       { assetKey: "decalSylvanWildflowers", x: 2140, y: 1580, size: 195, rotDeg: 215, alpha: 0.84 },
-      { assetKey: "decalSylvanWildflowers", x: 940, y: 2340, size: 220, rotDeg: 118, alpha: 0.86 },
+      { assetKey: "decalSylvanWildflowers", x: 780, y: 2200, size: 215, rotDeg: 118, alpha: 0.84 },
 
 
       { assetKey: "decalSakuraPetals", x: 480, y: 865, size: 195, rotDeg: 35, alpha: 0.78 },
@@ -262,6 +281,17 @@ interface CachedBake {
 
 const bakedCache = new Map<string, CachedBake>();
 let bakeVersionCounter = 1;
+
+export function evictTilemapCache(keepMapId?: string): void {
+  for (const [key, entry] of bakedCache.entries()) {
+    if (keepMapId && key === keepMapId) continue;
+    try {
+      entry.canvas.width = 0;
+      entry.canvas.height = 0;
+    } catch (_e) {}
+    bakedCache.delete(key);
+  }
+}
 
 const BASE_REQUIRED_TILE_KEYS = [
   "tileGrassMeadow",
@@ -637,6 +667,7 @@ export function getOrBakeTilemapCanvas(
       vCtx.fillRect(0, 0, cw, ch);
       ctx.drawImage(vCanvas, 0, 0);
     }
+    vCanvas.width = 0; vCanvas.height = 0;
   } else {
     fillTiledRect(ctx, baseGroundImg, 0, 0, voidX, ch, tPx);
     fillTiledRect(ctx, voidGroundImg, voidX, 0, cw - voidX, ch, tPx);
@@ -692,34 +723,72 @@ export function getOrBakeTilemapCanvas(
     }
   };
 
-  // Optional warm sunlit golden wash on West half (matches blueprint golden-sage meadow)
+  // v8.26.0 Cinema Visual Polish: Unified Macro Tonal-Variation Wash across all 4 maps (dissolves 256px tile grid seams)
+  ctx.save();
   if (def.sunlitWestWash) {
     const sunGrad = ctx.createLinearGradient(0, 0, Math.round((def.voidStartX + 200) * s), 0);
-    sunGrad.addColorStop(0, "rgba(255, 240, 155, 0.18)");
-    sunGrad.addColorStop(0.65, "rgba(250, 232, 145, 0.12)");
+    sunGrad.addColorStop(0, "rgba(255, 240, 155, 0.17)");
+    sunGrad.addColorStop(0.65, "rgba(250, 232, 145, 0.10)");
     sunGrad.addColorStop(1, "rgba(255, 240, 155, 0.0)");
-    ctx.save();
     ctx.fillStyle = sunGrad;
     ctx.fillRect(0, 0, Math.round((def.voidStartX + 200) * s), ch);
     if (def.yForkSlantedRiver) {
-      // Painterly sunlit meadow glow on West + misty twilight violet wash on East (dissolves 256px tile grid!)
+      // Map 2: Sunlit meadow glow on West + balanced misty twilight violet wash on East (0.30 cap prevents dark crush!)
       const meadowGlow = ctx.createRadialGradient(1150 * s, 1440 * s, 180 * s, 1350 * s, 1440 * s, 1850 * s);
-      meadowGlow.addColorStop(0, "rgba(244, 236, 156, 0.28)");
-      meadowGlow.addColorStop(0.55, "rgba(154, 188, 102, 0.20)");
+      meadowGlow.addColorStop(0, "rgba(244, 236, 156, 0.26)");
+      meadowGlow.addColorStop(0.55, "rgba(154, 188, 102, 0.18)");
       meadowGlow.addColorStop(1, "rgba(110, 148, 86, 0.0)");
       ctx.fillStyle = meadowGlow;
       ctx.fillRect(0, 0, Math.round(3000 * s), ch);
 
-      const eastMist = ctx.createLinearGradient(2560 * s, 0, cw, 0);
+      const eastMist = ctx.createLinearGradient(2780 * s, 0, cw, 0);
       eastMist.addColorStop(0, "rgba(44, 34, 72, 0.0)");
-      eastMist.addColorStop(0.32, "rgba(46, 36, 78, 0.38)");
-      eastMist.addColorStop(0.75, "rgba(38, 28, 66, 0.56)");
-      eastMist.addColorStop(1, "rgba(28, 20, 52, 0.68)");
+      eastMist.addColorStop(0.35, "rgba(46, 36, 78, 0.16)");
+      eastMist.addColorStop(0.75, "rgba(38, 28, 66, 0.24)");
+      eastMist.addColorStop(1, "rgba(30, 22, 56, 0.30)");
       ctx.fillStyle = eastMist;
-      ctx.fillRect(Math.round(2560 * s), 0, cw - Math.round(2560 * s), ch);
+      ctx.fillRect(Math.round(2780 * s), 0, cw - Math.round(2780 * s), ch);
+    } else if (def.curvedStyle === "royal") {
+      // Map 1: Subtle warm imperial meadow radial + refined indigo-violet East flank atmosphere (pure visual, zero collider change)
+      const rcWestGlow = ctx.createRadialGradient(920 * s, 1080 * s, 120 * s, 1080 * s, 1080 * s, 1380 * s);
+      rcWestGlow.addColorStop(0, "rgba(255, 242, 176, 0.16)");
+      rcWestGlow.addColorStop(0.6, "rgba(180, 206, 124, 0.09)");
+      rcWestGlow.addColorStop(1, "rgba(180, 206, 124, 0.0)");
+      ctx.fillStyle = rcWestGlow;
+      ctx.fillRect(0, 0, Math.round(2300 * s), ch);
+
+      const rcEastGlow = ctx.createLinearGradient(2400 * s, 0, cw, 0);
+      rcEastGlow.addColorStop(0, "rgba(44, 28, 76, 0.0)");
+      rcEastGlow.addColorStop(0.5, "rgba(44, 28, 76, 0.13)");
+      rcEastGlow.addColorStop(1, "rgba(34, 20, 64, 0.22)");
+      ctx.fillStyle = rcEastGlow;
+      ctx.fillRect(Math.round(2400 * s), 0, cw - Math.round(2400 * s), ch);
+    } else if (def.curvedStyle === "sakura") {
+      // Map 4: Warm blossom-gold West courtyard glow + cool Kyoto twilight indigo on East
+      const sakWestGlow = ctx.createRadialGradient(960 * s, 1100 * s, 140 * s, 1060 * s, 1100 * s, 1420 * s);
+      sakWestGlow.addColorStop(0, "rgba(254, 232, 198, 0.16)");
+      sakWestGlow.addColorStop(0.6, "rgba(251, 207, 232, 0.08)");
+      sakWestGlow.addColorStop(1, "rgba(251, 207, 232, 0.0)");
+      ctx.fillStyle = sakWestGlow;
+      ctx.fillRect(0, 0, Math.round(2200 * s), ch);
+
+      const sakEastGlow = ctx.createLinearGradient(2320 * s, 0, cw, 0);
+      sakEastGlow.addColorStop(0, "rgba(46, 28, 78, 0.0)");
+      sakEastGlow.addColorStop(0.55, "rgba(46, 28, 78, 0.12)");
+      sakEastGlow.addColorStop(1, "rgba(32, 18, 62, 0.20)");
+      ctx.fillStyle = sakEastGlow;
+      ctx.fillRect(Math.round(2320 * s), 0, cw - Math.round(2320 * s), ch);
     }
-    ctx.restore();
+  } else if (def.curvedStyle === "mire") {
+    // Map 3: Soft sunlit fen-mist West glow + subtle luminous cyan-indigo East variation (breaks 256px grid seams)
+    const mireWestGlow = ctx.createRadialGradient(1120 * s, 1180 * s, 160 * s, 1260 * s, 1180 * s, 1520 * s);
+    mireWestGlow.addColorStop(0, "rgba(186, 240, 198, 0.14)");
+    mireWestGlow.addColorStop(0.6, "rgba(86, 176, 154, 0.09)");
+    mireWestGlow.addColorStop(1, "rgba(86, 176, 154, 0.0)");
+    ctx.fillStyle = mireWestGlow;
+    ctx.fillRect(0, 0, Math.round(2400 * s), ch);
   }
+  ctx.restore();
 
   // Optional jungle footpaths linking Citadels -> Shrines -> River
   if (def.curvedOvalLanes) {
@@ -739,6 +808,9 @@ export function getOrBakeTilemapCanvas(
       }
       const last = pts[pts.length - 1];
       ctx.lineTo(last[0] * s, last[1] * s);
+      ctx.strokeStyle = "rgba(18, 28, 22, 0.10)";
+      ctx.lineWidth = (w + 18) * s;
+      ctx.stroke();
       ctx.strokeStyle = col;
       ctx.lineWidth = w * s;
       ctx.stroke();
@@ -748,12 +820,12 @@ export function getOrBakeTilemapCanvas(
     const westCore = isMireCurved ? "rgba(96, 168, 152, 0.18)" : "rgba(232, 214, 162, 0.28)";
     const eastPath = isMireCurved ? "rgba(110, 88, 148, 0.24)" : "rgba(130, 118, 138, 0.26)";
     const westRoutes: Array<Array<[number, number]>> = isSakuraCurved ? [
-      [[840, 860], [1120, 480], [1380, 360]],
-      [[1120, 480], [1340, 740], [1460, 1080]],
-      [[1340, 740], [1640, 720]],
-      [[840, 1300], [1120, 1680], [1380, 1800]],
-      [[1120, 1680], [1340, 1420], [1460, 1080]],
-      [[1340, 1420], [1640, 1440]],
+      [[840, 860], [1120, 500], [1380, 480]],
+      [[1120, 500], [1340, 760], [1460, 1110]],
+      [[1340, 760], [1640, 740]],
+      [[840, 1300], [1120, 1700], [1380, 1820]],
+      [[1120, 1700], [1340, 1450], [1460, 1110]],
+      [[1340, 1450], [1640, 1460]],
     ] : isRoyalCurved ? [
       [[920, 1320], [1120, 1490], [1260, 1680], [1560, 1540]],
       [[940, 820], [1040, 620], [1110, 420]],
@@ -772,10 +844,10 @@ export function getOrBakeTilemapCanvas(
       drawFootpath(r, westCore, isMireCurved ? 42 : 54);
     }
     const eastRoutes: Array<Array<[number, number]>> = isSakuraCurved ? [
-      [[2440, 360], [2660, 680], [2380, 1080]],
-      [[2660, 680], [2980, 860]],
-      [[2440, 1800], [2660, 1480], [2380, 1080]],
-      [[2660, 1480], [2980, 1300]],
+      [[2440, 480], [2660, 720], [2380, 1110]],
+      [[2660, 720], [2980, 860]],
+      [[2440, 1820], [2660, 1490], [2380, 1110]],
+      [[2660, 1490], [2980, 1300]],
     ] : isRoyalCurved ? [
       [[2320, 620], [2460, 500], [2560, 410], [2760, 680], [2840, 960]],
       [[2380, 1680], [2620, 1520], [2860, 1240]],
@@ -1059,8 +1131,8 @@ export function getOrBakeTilemapCanvas(
       ctx.lineJoin = "round";
       const eastGlaze = ctx.createLinearGradient(2250 * s, 0, 3550 * s, 0);
       eastGlaze.addColorStop(0, "rgba(46, 38, 72, 0)");
-      eastGlaze.addColorStop(0.55, "rgba(46, 38, 72, 0.16)");
-      eastGlaze.addColorStop(1, "rgba(42, 32, 74, 0.28)");
+      eastGlaze.addColorStop(0.55, "rgba(46, 38, 72, 0.10)");
+      eastGlaze.addColorStop(1, "rgba(42, 32, 74, 0.17)");
       traceArcs(ctx, 0);
       ctx.strokeStyle = eastGlaze;
       ctx.lineWidth = roadW + 8 * s;
@@ -1354,6 +1426,8 @@ export function getOrBakeTilemapCanvas(
       wCtx.drawImage(mCanvas, 0, 0);
       ctx.drawImage(wCanvas, 0, 0);
     }
+    wCanvas.width = 0; wCanvas.height = 0;
+    mCanvas.width = 0; mCanvas.height = 0;
 
     const drawAffineTri = (
       targetCtx: CanvasRenderingContext2D,
@@ -1889,6 +1963,7 @@ export function getOrBakeTilemapCanvas(
         fillAllWaterShapes(rCtx, -16, 0);
         wCtx.drawImage(rimCanvas, 0, 0);
       }
+      rimCanvas.width = 0; rimCanvas.height = 0;
 
       wCtx.globalCompositeOperation = "destination-in";
       wCtx.drawImage(mCanvas, 0, 0);
@@ -1964,12 +2039,12 @@ export function getOrBakeTilemapCanvas(
               rot: 0,
             });
           } else {
-            const pick = r1 < 0.82 ? "svShoreBoulderSunlit" : "svShoreReedsCattail";
+            const pick = r1 < 0.72 ? "svShoreBoulderSunlit" : (r1 < 0.86 ? "svShoreReedsCattail" : "svShoreFernOverhang");
             shoreStamps.push({
               key: pick,
-              wx: pick === "svShoreReedsCattail" ? (wx - nx * 3) : sx,
-              wy: pick === "svShoreReedsCattail" ? (wy - ny * 3) : sy,
-              size: pick === "svShoreBoulderSunlit" ? (76 + r2 * 26) : (70 + r2 * 20),
+              wx: pick === "svShoreBoulderSunlit" ? sx : (wx - nx * 2),
+              wy: pick === "svShoreBoulderSunlit" ? sy : (wy - ny * 2),
+              size: pick === "svShoreBoulderSunlit" ? (76 + r2 * 26) : (pick === "svShoreFernOverhang" ? (72 + r2 * 22) : (70 + r2 * 20)),
               flipX: r2 > 0.5,
               rot: 0,
             });
@@ -2033,7 +2108,10 @@ export function getOrBakeTilemapCanvas(
     ctx.save();
     if (!isMireRiver) {
       traceRiverShape(ctx, 18);
-      ctx.fillStyle = "rgba(16, 44, 46, 0.24)";
+      ctx.fillStyle = "rgba(18, 42, 46, 0.22)";
+      ctx.fill();
+      traceRiverShape(ctx, 8);
+      ctx.fillStyle = "rgba(32, 68, 66, 0.34)";
       ctx.fill();
     } else {
       traceRiverShape(ctx, 20);
@@ -2254,8 +2332,8 @@ export function getOrBakeTilemapCanvas(
 
   // 6. Soft twilight atmospheric tint on Eastern Void half (lighter when sunlitWestWash blueprint palette is active)
   const voidGrad = ctx.createLinearGradient(Math.round(def.voidStartX * s), 0, cw, 0);
-  const vMax = def.sunlitWestWash ? 0.10 : 0.28;
-  const vMid = def.sunlitWestWash ? 0.05 : 0.14;
+  const vMax = def.sunlitWestWash ? 0.10 : 0.15;
+  const vMid = def.sunlitWestWash ? 0.05 : 0.08;
   voidGrad.addColorStop(0, "rgba(32, 12, 54, 0.0)");
   voidGrad.addColorStop(0.35, `rgba(32, 12, 54, ${vMid})`);
   voidGrad.addColorStop(1, `rgba(22, 8, 42, ${vMax})`);

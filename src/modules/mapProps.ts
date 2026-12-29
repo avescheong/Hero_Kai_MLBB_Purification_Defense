@@ -96,6 +96,7 @@ export interface PlacedProp {
   scale?: number;
   flipX?: boolean;
   solid?: boolean; // Optional per-placement override (e.g., solid: false for decorative lane ornaments)
+  glowColor?: string; // Optional per-placement biome light tint override (v8.26.0)
 }
 
 export const PROP_CATALOG: Record<PropKind, PropDef> = {
@@ -608,6 +609,19 @@ export function isPointInPropBush(x: number, y: number, mapId: string): boolean 
   return false;
 }
 
+const _solidPropsCache = new Map<string, PlacedProp[]>();
+function getSolidMapProps(mapId: string): PlacedProp[] {
+  let cached = _solidPropsCache.get(mapId);
+  if (cached) return cached;
+  const all = getActiveMapProps(mapId);
+  cached = all.filter((p) => {
+    const def = PROP_CATALOG[p.kind];
+    return Boolean(def && p.solid !== false && def.solid && def.colliderR > 0);
+  });
+  _solidPropsCache.set(mapId, cached);
+  return cached;
+}
+
 export function resolvePropAndTowerColliders(
   unit: any,
   isDashing: boolean,
@@ -615,7 +629,7 @@ export function resolvePropAndTowerColliders(
   towers?: { x: number; y: number; hp: number }[]
 ): void {
   const ur = unit.r || 22;
-  const props = getActiveMapProps(mapId);
+  const props = getSolidMapProps(mapId);
 
   // 1. Solid Placed Map Props (Fountain, Trees, Walls, Boulders, Spires, Lamps)
   for (let i = 0; i < props.length; i++) {
@@ -667,7 +681,7 @@ export function steerAroundProps(
   mapId: string,
   towers?: { id?: string; x: number; y: number; hp: number; r?: number }[]
 ): { x: number; y: number } {
-  const props = getActiveMapProps(mapId);
+  const props = getSolidMapProps(mapId);
   const gdx = goalX - unit.x;
   const gdy = goalY - unit.y;
   const gLen = Math.hypot(gdx, gdy);
@@ -806,10 +820,11 @@ export function pushMapPropsToDrawList(
       fn: () => {
         const img = IMGS[def.imgKey];
         // Soft ambient lantern / fountain / spire light pool (0-alloc cached stamp)
-        if (def.glowColor && def.glowR) {
+        const activeGlowColor = p.glowColor ?? def.glowColor;
+        if (activeGlowColor && def.glowR) {
           const pulse = calmMode ? 0.95 : (0.92 + Math.sin(time * 2.6 + i) * 0.08);
           const gr = def.glowR * sc * pulse;
-          const gStamp = getCachedPropGlow(def.glowColor);
+          const gStamp = getCachedPropGlow(activeGlowColor);
           if (gStamp) {
             ctx.drawImage(gStamp, p.x - gr, p.y - 12 - gr, gr * 2, gr * 2);
           }

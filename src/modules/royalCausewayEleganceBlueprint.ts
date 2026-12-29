@@ -257,7 +257,7 @@ export function getRoyalCausewayEleganceAssembly(): MapLegoAssembly {
     [3260, 1710],
     [2410, 1480],
   ] as Array<[number, number]>) {
-    props.push({ id: pid("vcrystal"), kind: "crystal_cluster", x: cx, y: cy, scale: 0.9 });
+    props.push({ id: pid("vcrystal"), kind: "crystal_cluster", x: cx, y: cy, scale: 0.9, glowColor: "rgba(168, 85, 247, 0.28)" });
   }
 
   _cached = { groundStamps, props };

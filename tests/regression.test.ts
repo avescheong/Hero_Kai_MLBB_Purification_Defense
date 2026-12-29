@@ -5,7 +5,8 @@ import { loadKeybinds, DEFAULT_KEYBINDS, KEYBIND_STORAGE_KEY, type KeybindAction
 const ALL_ACTIONS = Object.keys(DEFAULT_KEYBINDS) as KeybindAction[];
 import { createCombatActions } from "../src/modules/combatActions";
 import { createNeutralBossState, updateNeutralBoss } from "../src/modules/neutralBoss";
-import { drawBakedTilemap2D, getOrBakeTilemapCanvas } from "../src/modules/tilemapEngine";
+import { drawBakedTilemap2D, getOrBakeTilemapCanvas, evictTilemapCache } from "../src/modules/tilemapEngine";
+import { createStatusSystem } from "../src/modules/statusSystem";
 import { isPointInPropBush, resolvePropAndTowerColliders, steerAroundProps, pushMapPropsToDrawList } from "../src/modules/mapProps";
 import { refreshAlliedVisionCircles, isPointInAllyVision, resetFogCache } from "../src/modules/fogAndWards";
 import { SpatialHashGrid as SpatialGrid } from "../src/engine/spatialGrid";
@@ -344,4 +345,38 @@ test("eventQueue: drain clears queue even if handler throws", () => {
   q.beginTick();
   q.drain(() => { called++; });
   assert.equal(called, 0, "Queue must be cleared in finally block after exception");
+});
+
+
+// ============================================================================
+// v8.27.0 Audit Regression Tests — statusSystem NaN guard & evictTilemapCache
+// ============================================================================
+test("statusSystem: ignores NaN or non-positive duration without poisoning unit.statuses", () => {
+  const sys = createStatusSystem({
+    getState: () => ({ time: 10, elemBursts: [], statusBursts: [] } as any),
+    TERRAIN: { isWaterZone: () => false },
+    t: (k: string) => k,
+    addPopup: () => {},
+    addShockwave: () => {},
+    spawnParticles: () => {},
+    applyDamageToKai: () => {},
+    applyDamageToAllyPartner: () => {},
+    damageTarget: () => {},
+    triggerSteamReaction: () => {},
+    IMGS: {},
+    drawSpriteCell: () => true,
+  });
+  const unit: any = { x: 100, y: 100, hp: 500, maxHp: 500, statuses: {} };
+  sys.applyStatus(unit, "burn", Number.NaN, 20, true, 1);
+  sys.applyStatus(unit, "poison", 0, 15, true, 1);
+  sys.applyStatus(unit, "chill", -2, 0, true, 1);
+  assert.equal(Object.keys(unit.statuses).length, 0);
+  sys.applyStatus(unit, "poison", 3.0, Number.NaN, true, 1);
+  assert.ok(unit.statuses.poison);
+  assert.equal(unit.statuses.poison.dps, 0);
+});
+
+test("tilemapEngine: evictTilemapCache runs cleanly without throwing", () => {
+  assert.doesNotThrow(() => evictTilemapCache("royal_causeway_modular"));
+  assert.doesNotThrow(() => evictTilemapCache());
 });

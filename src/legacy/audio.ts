@@ -7,9 +7,18 @@ window.KaiMLBB.AUDIO = (function () {
   let bgmTrack = 1; // 0 = Sanctuary Calm, 1 = Arena Showdown (Exciting)
   let bgmIntensity = 0;
   let modalDucked = false;
+  let calmMode = false;
+  let currentBiome = "royal_causeway_modular";
+  let suspendedByVisibility = false;
   let bgmTimer: ReturnType<typeof setInterval> | null = null;
   let bgmStep = 0;
   let activeVoices = 0;
+  // v8.27.0 Step 3: Dedicated procedural biome ambient soundscape bus (separate from SFX MAX_VOICES)
+  let ambientGain: GainNode | null = null;
+  let ambientFilter: BiquadFilterNode | null = null;
+  let ambientNoiseSrc: AudioBufferSourceNode | null = null;
+  let ambientNoiseBuf: AudioBuffer | null = null;
+  let ambientAccentTimer: ReturnType<typeof setInterval> | null = null;
   const studioFailed = [false, false];
   const MAX_VOICES = 14;
   const sfxCooldownMap: Record<string, number> = Object.create(null);
@@ -39,7 +48,149 @@ window.KaiMLBB.AUDIO = (function () {
     return els[bgmTrack] || null;
   }
 
+  function getBiomeAmbientParams(biome: string) {
+    if (biome === "sanctuary_valley_modular") return { freq: 520, q: 1.1, gain: 0.024 };
+    if (biome === "luminous_mire_modular") return { freq: 330, q: 1.5, gain: 0.022 };
+    if (biome === "sakura_shrine_modular") return { freq: 460, q: 1.25, gain: 0.021 };
+    return { freq: 420, q: 1.2, gain: 0.020 }; // royal_causeway_modular
+  }
+
+  function applyAmbientMix() {
+    if (!ambientGain || !ctx) return;
+    try {
+      const p = getBiomeAmbientParams(currentBiome);
+      const duckMult = modalDucked ? 0.35 : 1.0;
+      const calmMult = calmMode ? 0.45 : 1.0;
+      const target = (muted || !bgmEnabled) ? 0.0001 : (p.gain * duckMult * calmMult);
+      ambientGain.gain.setTargetAtTime(target, ctx.currentTime, 0.18);
+      if (ambientFilter) {
+        ambientFilter.frequency.setTargetAtTime(p.freq, ctx.currentTime, 0.25);
+        ambientFilter.Q.setTargetAtTime(p.q, ctx.currentTime, 0.25);
+      }
+    } catch (_) {}
+  }
+
+  function ensureAmbientNoiseBuffer(ac: AudioContext): AudioBuffer {
+    if (ambientNoiseBuf && ambientNoiseBuf.sampleRate === ac.sampleRate) return ambientNoiseBuf;
+    const len = Math.floor(ac.sampleRate * 2.5);
+    const buf = ac.createBuffer(1, len, ac.sampleRate);
+    const data = buf.getChannelData(0);
+    // Smooth pink-filtered noise for natural water stream / breeze bed
+    let b0 = 0, b1 = 0, b2 = 0;
+    for (let i = 0; i < len; i++) {
+      const w = Math.random() * 2 - 1;
+      b0 = 0.997 * b0 + w * 0.029;
+      b1 = 0.985 * b1 + w * 0.032;
+      b2 = 0.950 * b2 + w * 0.048;
+      data[i] = (b0 + b1 + b2 + w * 0.012) * 0.42;
+    }
+    ambientNoiseBuf = buf;
+    return buf;
+  }
+
+  function playBiomeAccent() {
+    if (muted || !bgmEnabled || calmMode || modalDucked || !ctx || ctx.state !== "running") return;
+    if (activeVoices >= MAX_VOICES - 5) return;
+    try {
+      const now = ctx.currentTime;
+      if (currentBiome === "sakura_shrine_modular") {
+        // Subtle Kyoto pentatonic wind chime (D6, E6, G6, A6, B6)
+        const chimes = [1174.66, 1318.51, 1567.98, 1760.0, 1975.53];
+        const f = chimes[Math.floor(Math.random() * chimes.length)];
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(f, now);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(0.012, now + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 1.1);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.onended = () => { try { osc.disconnect(); g.disconnect(); } catch (_) {} };
+        osc.start(now);
+        osc.stop(now + 1.15);
+      } else if (currentBiome === "luminous_mire_modular") {
+        // Delicate marsh cricket double-chirp
+        const f = 4350 + Math.random() * 420;
+        for (let k = 0; k < 2; k++) {
+          const t0 = now + k * 0.095;
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(f, t0);
+          g.gain.setValueAtTime(0.0001, t0);
+          g.gain.linearRampToValueAtTime(0.009, t0 + 0.012);
+          g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.065);
+          osc.connect(g);
+          g.connect(ctx.destination);
+          osc.onended = () => { try { osc.disconnect(); g.disconnect(); } catch (_) {} };
+          osc.start(t0);
+          osc.stop(t0 + 0.075);
+        }
+      }
+    } catch (_) {}
+  }
+
+  function startAmbientBed() {
+    if (muted || !bgmEnabled || !ctx || ctx.state !== "running") return;
+    try {
+      if (!ambientGain) {
+        ambientGain = ctx.createGain();
+        ambientGain.gain.setValueAtTime(0.0001, ctx.currentTime);
+        ambientGain.connect(ctx.destination);
+      }
+      if (!ambientFilter) {
+        ambientFilter = ctx.createBiquadFilter();
+        ambientFilter.type = "bandpass";
+        const p = getBiomeAmbientParams(currentBiome);
+        ambientFilter.frequency.setValueAtTime(p.freq, ctx.currentTime);
+        ambientFilter.Q.setValueAtTime(p.q, ctx.currentTime);
+        ambientFilter.connect(ambientGain);
+      }
+      if (!ambientNoiseSrc) {
+        const src = ctx.createBufferSource();
+        src.buffer = ensureAmbientNoiseBuffer(ctx);
+        src.loop = true;
+        src.connect(ambientFilter);
+        src.start();
+        ambientNoiseSrc = src;
+      }
+      applyAmbientMix();
+      if (!ambientAccentTimer) {
+        ambientAccentTimer = setInterval(playBiomeAccent, 4600);
+      }
+    } catch (_) {}
+  }
+
+  function stopAmbientBed() {
+    if (ambientAccentTimer) { clearInterval(ambientAccentTimer); ambientAccentTimer = null; }
+    if (ambientNoiseSrc) {
+      try { ambientNoiseSrc.stop(); ambientNoiseSrc.disconnect(); } catch (_) {}
+      ambientNoiseSrc = null;
+    }
+    if (ambientFilter) {
+      try { ambientFilter.disconnect(); } catch (_) {}
+      ambientFilter = null;
+    }
+    if (ambientGain) {
+      try { ambientGain.disconnect(); } catch (_) {}
+      ambientGain = null;
+    }
+  }
+
+  function setBiome(mapId: string) {
+    if (!mapId || mapId === currentBiome) return;
+    currentBiome = mapId;
+    applyAmbientMix();
+  }
+
+  function setCalmMode(v: boolean) {
+    calmMode = Boolean(v);
+    applyAmbientMix();
+  }
+
   function applyStudioMix() {
+    applyAmbientMix();
     const el = getActiveEl();
     if (!el) return;
     const baseVol = bgmIntensity === 2 ? 0.56 : (bgmIntensity === 1 ? 0.48 : 0.38);
@@ -100,11 +251,14 @@ window.KaiMLBB.AUDIO = (function () {
   }
 
   function suspend() {
+    suspendedByVisibility = false;
     stopBgm();
+    stopAmbientBed();
     if (ctx && ctx.state === "running") ctx.suspend().catch(() => {});
   }
 
   function resume() {
+    suspendedByVisibility = false;
     if (!muted) {
       if (!ctx) arm();
       else if (ctx.state === "suspended") ctx.resume().catch(() => {});
@@ -181,14 +335,15 @@ window.KaiMLBB.AUDIO = (function () {
         activeVoices = Math.max(0, activeVoices - 1);
         try { osc.disconnect(); gain.disconnect(); } catch (_) {}
       };
-      const safetyTimer = setTimeout(releaseVoice, Math.ceil((dur + 0.15) * 1000));
-      osc.onended = () => { clearTimeout(safetyTimer); releaseVoice(); };
+      let safetyTimer: ReturnType<typeof setTimeout> | null = null;
+      osc.onended = () => { if (safetyTimer) clearTimeout(safetyTimer); releaseVoice(); };
       osc.start(now);
       activeVoices++;
+      safetyTimer = setTimeout(releaseVoice, Math.ceil((delay + dur + 0.18) * 1000));
       try {
         osc.stop(now + dur + 0.03);
       } catch (_) {
-        clearTimeout(safetyTimer);
+        if (safetyTimer) clearTimeout(safetyTimer);
         releaseVoice();
       }
     } catch (_) {}
@@ -218,15 +373,23 @@ window.KaiMLBB.AUDIO = (function () {
   function startBgm() {
     if (!bgmEnabled || muted) return;
     if (!startStudioBgm()) startFallbackBgm();
+    startAmbientBed();
   }
   function stopBgm() {
     stopStudioBgm();
     stopFallbackBgm();
+    stopAmbientBed();
   }
 
   const onVisibilityChange = () => {
-    if (document.hidden) suspend();
-    else resume();
+    if (document.hidden) {
+      if (!muted && ctx && ctx.state === "running") {
+        suspend();
+        suspendedByVisibility = true;
+      }
+    } else if (suspendedByVisibility) {
+      resume();
+    }
   };
   if (typeof document !== "undefined") {
     document.addEventListener("visibilitychange", onVisibilityChange);
@@ -235,6 +398,11 @@ window.KaiMLBB.AUDIO = (function () {
     stopBgm();
     if (typeof document !== "undefined") {
       document.removeEventListener("visibilitychange", onVisibilityChange);
+    }
+    if (ctx) {
+      try { ctx.close().catch(() => {}); } catch (_) {}
+      ctx = null;
+      ambientNoiseBuf = null;
     }
   }
 
@@ -419,7 +587,7 @@ window.KaiMLBB.AUDIO = (function () {
     }
   }
 
-  return { arm, suspend, resume, setMuted, isMuted, setBgmEnabled, isBgmEnabled, setBgmTrack, getBgmTrack, cycleBgmTrack, setBgmIntensity, setModalDucked, dispose, startBgm, stopBgm, playTone, sfx };
+  return { arm, suspend, resume, setMuted, isMuted, setBgmEnabled, isBgmEnabled, setBgmTrack, getBgmTrack, cycleBgmTrack, setBgmIntensity, setModalDucked, setBiome, setCalmMode, dispose, startBgm, stopBgm, playTone, sfx };
 })();
 
 export {};

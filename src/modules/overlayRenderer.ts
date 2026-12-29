@@ -37,7 +37,7 @@ export interface OverlayRendererDeps {
   isKaiHiddenFromRival: () => boolean;
   hasAllyMinionNear: (x: number, y: number, dist?: number) => boolean;
   renderUnitStatuses: (unit: any, x: number, y: number, size: number) => void;
-  renderMinimap: () => void;
+  renderMinimap: (camBounds?: { x: number; y: number; w: number; h: number }) => void;
 }
 
 
@@ -70,6 +70,7 @@ function getSoftBloomStamp(color: string): HTMLCanvasElement | null {
   if (typeof document === "undefined") return null;
   let c = _softBloomCache.get(color);
   if (c) return c;
+  if (_softBloomCache.size >= 32) _softBloomCache.clear();
   c = document.createElement("canvas");
   c.width = 96; c.height = 96;
   const bctx = c.getContext("2d");
@@ -86,23 +87,59 @@ function getSoftBloomStamp(color: string): HTMLCanvasElement | null {
 }
 
 let _vignetteCache: HTMLCanvasElement | null = null;
-let _vignetteW = 0, _vignetteH = 0;
-function getViewportVignette(vw: number, vh: number): HTMLCanvasElement | null {
+let _vignetteW = 0, _vignetteH = 0, _vignetteKey = "";
+function getViewportVignette(vw: number, vh: number, mapId = ""): HTMLCanvasElement | null {
   if (typeof document === "undefined" || vw <= 0 || vh <= 0) return null;
-  if (_vignetteCache && _vignetteW === vw && _vignetteH === vh) return _vignetteCache;
+  if (_vignetteCache && _vignetteW === vw && _vignetteH === vh && _vignetteKey === mapId) return _vignetteCache;
   const c = document.createElement("canvas");
   c.width = vw; c.height = vh;
   const vctx = c.getContext("2d");
   if (vctx) {
     const cx = vw * 0.5, cy = vh * 0.5;
     const outerR = Math.hypot(cx, cy);
-    const g = vctx.createRadialGradient(cx, cy, outerR * 0.54, cx, cy, outerR);
+    const edgeColor =
+      mapId === "sakura_shrine_modular" ? "rgba(22, 12, 28, 0.20)" :
+      mapId === "royal_causeway_modular" ? "rgba(18, 16, 28, 0.20)" :
+      mapId === "luminous_mire_modular" ? "rgba(6, 18, 22, 0.22)" :
+      "rgba(10, 18, 16, 0.19)";
+    const g = vctx.createRadialGradient(cx, cy, outerR * 0.56, cx, cy, outerR);
     g.addColorStop(0, "rgba(0,0,0,0)");
-    g.addColorStop(1, "rgba(4, 14, 10, 0.22)");
+    g.addColorStop(1, edgeColor);
     vctx.fillStyle = g;
     vctx.fillRect(0, 0, vw, vh);
+
+    // Subtle NW diagonal cinema sunlight shaft glaze (anchored to West Sanctuary lighting)
+    const sunShaft = vctx.createLinearGradient(0, 0, vw * 0.58, vh * 0.62);
+    const shaftCol =
+      mapId === "luminous_mire_modular" ? "rgba(186, 250, 232, 0.055)" :
+      mapId === "sakura_shrine_modular" ? "rgba(255, 236, 214, 0.06)" :
+      "rgba(255, 246, 198, 0.06)";
+    sunShaft.addColorStop(0, shaftCol);
+    sunShaft.addColorStop(0.55, "rgba(255, 246, 210, 0.02)");
+    sunShaft.addColorStop(1, "rgba(255, 246, 210, 0)");
+    vctx.fillStyle = sunShaft;
+    vctx.fillRect(0, 0, vw, vh);
   }
-  _vignetteCache = c; _vignetteW = vw; _vignetteH = vh;
+  _vignetteCache = c; _vignetteW = vw; _vignetteH = vh; _vignetteKey = mapId;
+  return c;
+}
+
+let _unitShadowStamp: HTMLCanvasElement | null = null;
+function getUnitSoftShadowStamp(): HTMLCanvasElement | null {
+  if (_unitShadowStamp) return _unitShadowStamp;
+  if (typeof document === "undefined") return null;
+  const c = document.createElement("canvas");
+  c.width = 64; c.height = 64;
+  const sctx = c.getContext("2d");
+  if (sctx) {
+    const g = sctx.createRadialGradient(32, 32, 4, 32, 32, 31);
+    g.addColorStop(0, "rgba(10, 14, 22, 0.42)");
+    g.addColorStop(0.58, "rgba(10, 14, 22, 0.24)");
+    g.addColorStop(1, "rgba(10, 14, 22, 0)");
+    sctx.fillStyle = g;
+    sctx.fillRect(0, 0, 64, 64);
+  }
+  _unitShadowStamp = c;
   return c;
 }
 
@@ -137,8 +174,15 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
   function drawShadow(x: number, y: number, rx: number, ry: number) {
     if (!inView(x, y, Math.max(80, rx + 20))) return;
     const ctx = deps.getCtx(); if (!ctx) return;
+    const stamp = getUnitSoftShadowStamp();
+    if (stamp) {
+      const drx = rx * 1.18;
+      const dry = ry * 1.18;
+      ctx.drawImage(stamp, x - drx, y + 14 - dry, drx * 2, dry * 2);
+      return;
+    }
     ctx.save();
-    ctx.fillStyle = "rgba(8, 18, 12, 0.36)";
+    ctx.fillStyle = "rgba(10, 14, 22, 0.34)";
     ctx.beginPath();
     ctx.ellipse(x, y + 14, rx, ry, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -271,6 +315,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
     const ctx = deps.getCtx();
     const canvas = deps.getCanvas();
     if (!ctx || !canvas || !deps.getState()) return;
+    refreshAlliedVisionCircles(deps.getState()!, deps.getWorld());
     const vw = canvas.clientWidth, vh = canvas.clientHeight;
 
     const sx = deps.getState()!.camera.shake > 0 ? (Math.random() - 0.5) * deps.getState()!.camera.shake : 0;
@@ -280,7 +325,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
     const effH = vh / Math.max(0.15, curZ);
     const camX = clamp(deps.getState()!.camera.x + sx, 0, Math.max(0, deps.getWorld().W - effW));
     const camY = clamp(deps.getState()!.camera.y + sy, 0, Math.max(0, deps.getWorld().H - effH));
-    activeCamBounds = { x: camX, y: camY, w: effW, h: effH };
+    activeCamBounds.x = camX; activeCamBounds.y = camY; activeCamBounds.w = effW; activeCamBounds.h = effH;
     const pixiBridge = getBridge();
     pixiGpuFrameActive = Boolean(pixiBridge && pixiBridge.isActive());
     let pixiBackdropReady = false;
@@ -369,21 +414,52 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
     ctx.fillRect(0, 0, deps.getState()!.sunlitFrontX + 220, deps.getWorld().H);
     ctx.restore();
     if (!deps.getCalmMode()) {
+      const stShim = deps.getState()!;
+      const tShim = stShim.time;
+      const wHShim = deps.getWorld().H;
+      const _curMapShimmer = deps.getSelectedMapId ? deps.getSelectedMapId() : "";
+      const hasWaterCheck = Boolean(TERRAIN && typeof TERRAIN.getZone === "function" && typeof TERRAIN.isWaterZone === "function");
+      const sfShim = stShim.sunlitFrontX;
       ctx.save();
-      ctx.strokeStyle = "rgba(224, 242, 254, 0.36)";
-      ctx.lineWidth = 2.8;
-      for (let i = 0; i < 8; i++) {
-        const wy = ((deps.getState()!.time * 32 + i * 210) % deps.getWorld().H);
-        const _curMapShimmer = deps.getSelectedMapId ? deps.getSelectedMapId() : "";
-        const _riverCenterX = _curMapShimmer === "sanctuary_valley_modular" ? 2560 : (_curMapShimmer === "luminous_mire_modular" ? 2100 : 1920);
-        const wx = _riverCenterX + Math.sin(deps.getState()!.time * 1.4 + i) * 52;
-        if (TERRAIN && typeof TERRAIN.getZone === "function" && typeof TERRAIN.isWaterZone === "function") {
-          const sf = deps.getState()!.sunlitFrontX;
-          if (!TERRAIN.isWaterZone(TERRAIN.getZone(wx, wy, sf)) ||
-              !TERRAIN.isWaterZone(TERRAIN.getZone(wx - 28, wy, sf)) ||
-              !TERRAIN.isWaterZone(TERRAIN.getZone(wx + 28, wy, sf))) continue;
+      ctx.fillStyle = _curMapShimmer === "luminous_mire_modular" ? "rgba(186, 255, 244, 0.34)" : "rgba(224, 246, 255, 0.36)";
+      const glintCount = 20;
+      for (let i = 0; i < glintCount; i++) {
+        const wy = ((tShim * (24 + (i % 3) * 8) + i * (wHShim / glintCount)) % wHShim);
+        const frac = wy / wHShim;
+        let wx = 1920;
+        if (_curMapShimmer === "sanctuary_valley_modular") {
+          // Follow Y-fork NW/NE upper branches + central lagoon + lower trunk
+          if (wy < 1180) {
+            const branchSign = (i % 2 === 0) ? -1 : 1;
+            const spread = (1 - wy / 1180) * 820;
+            wx = 2560 + branchSign * (220 + spread) + Math.sin(tShim * 1.2 + i) * 44;
+          } else {
+            const lagSpread = Math.exp(-Math.pow((wy - 1440) / 420, 2)) * 280;
+            wx = 2560 + Math.sin(i * 2.1 + tShim * 0.9) * (95 + lagSpread) - (wy > 1800 ? (wy - 1800) * 0.36 : 0);
+          }
+        } else if (_curMapShimmer === "luminous_mire_modular") {
+          const lagSpread = Math.exp(-Math.pow((wy - 1180) / 460, 2)) * 310;
+          wx = 2100 + Math.sin(i * 1.9 + tShim * 0.85) * (90 + lagSpread);
+        } else if (_curMapShimmer === "royal_causeway_modular") {
+          // Follow S-curve river centerline from NW (1540) through (1920,1080) to SE (2020)
+          wx = 1780 + frac * 240 + Math.sin(frac * Math.PI * 2.6 - 0.6) * 195 + Math.sin(tShim * 1.3 + i) * 42;
+        } else {
+          // Sakura Shrine gentle S-curve + central lagoon swell
+          const lagSpread = Math.exp(-Math.pow((wy - 1140) / 380, 2)) * 185;
+          wx = 1920 + Math.sin(frac * Math.PI * 2) * 52 + Math.sin(i * 2.3 + tShim * 1.0) * (72 + lagSpread);
         }
-        ctx.beginPath(); ctx.moveTo(wx - 28, wy); ctx.lineTo(wx + 28, wy); ctx.stroke();
+        if (!inView(wx, wy, 48)) continue;
+        if (TERRAIN && hasWaterCheck) {
+          if (!TERRAIN.isWaterZone(TERRAIN.getZone(wx, wy, sfShim)) ||
+              !TERRAIN.isWaterZone(TERRAIN.getZone(wx - 24, wy, sfShim)) ||
+              !TERRAIN.isWaterZone(TERRAIN.getZone(wx + 24, wy, sfShim))) continue;
+        }
+        const twk = 0.45 + 0.55 * Math.sin(tShim * 2.4 + i * 1.7);
+        const rxG = 18 + (i % 4) * 6;
+        ctx.globalAlpha = 0.42 * twk;
+        ctx.beginPath();
+        ctx.ellipse(wx, wy, rxG, 2.4, 0, 0, Math.PI * 2);
+        ctx.fill();
       }
       ctx.restore();
     }
@@ -437,6 +513,13 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
       citadelImg.naturalWidth > 0 &&
       inView(citadelLayout.x + citadelLayout.w * 0.5, citadelLayout.y + citadelLayout.h * 0.5, Math.max(citadelLayout.w, citadelLayout.h) * 0.65)
     ) {
+      const aoW = getUnitSoftShadowStamp();
+      if (aoW) {
+        ctx.save();
+        ctx.globalAlpha = 0.45;
+        ctx.drawImage(aoW, citadelLayout.x + citadelLayout.w * 0.06, citadelLayout.y + citadelLayout.h * 0.14, citadelLayout.w * 0.88, citadelLayout.h * 0.82);
+        ctx.restore();
+      }
       ctx.drawImage(citadelImg, citadelLayout.x, citadelLayout.y, citadelLayout.w, citadelLayout.h);
     }
 
@@ -472,7 +555,24 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
       eastCitadelImg.naturalWidth > 0 &&
       inView(eastCitadelLayout.x + eastCitadelLayout.w * 0.5, eastCitadelLayout.y + eastCitadelLayout.h * 0.5, Math.max(eastCitadelLayout.w, eastCitadelLayout.h) * 0.65)
     ) {
+      const aoE = getUnitSoftShadowStamp();
+      if (aoE) {
+        ctx.save();
+        ctx.globalAlpha = 0.50;
+        ctx.drawImage(aoE, eastCitadelLayout.x + eastCitadelLayout.w * 0.06, eastCitadelLayout.y + eastCitadelLayout.h * 0.14, eastCitadelLayout.w * 0.88, eastCitadelLayout.h * 0.82);
+        ctx.restore();
+      }
       ctx.drawImage(eastCitadelImg, eastCitadelLayout.x, eastCitadelLayout.y, eastCitadelLayout.w, eastCitadelLayout.h);
+      const riftBloom = getSoftBloomStamp("rgba(168, 85, 247, 0.28)");
+      if (riftBloom) {
+        const rCx = eastCitadelLayout.x + eastCitadelLayout.w * 0.50;
+        const rCy = eastCitadelLayout.y + eastCitadelLayout.h * 0.52;
+        const rRad = eastCitadelLayout.w * 0.24;
+        ctx.save();
+        ctx.globalAlpha = 0.68 + 0.18 * Math.sin(deps.getState()!.time * 2.2);
+        ctx.drawImage(riftBloom, rCx - rRad, rCy - rRad, rRad * 2, rRad * 2);
+        ctx.restore();
+      }
     }
 
     // Z=2: Telegraphs, Shockwaves, Aim Indicator, Revitalize Spring
@@ -743,28 +843,52 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         const twLv = (tw as any).tier === 3 || (Boolean(tw.requires) && anyOuterDown) ? 3 : (tw.requires ? 2 : 1);
         if (((tw as any).fireFlashT || 0) > 0) {
           const fa = Math.min(1, ((tw as any).fireFlashT || 0) / 0.18);
+          const flashCol = tw.team === "ally" ? "rgba(125, 211, 252, 0.55)" : "rgba(251, 113, 133, 0.55)";
+          const flashBloom = getSoftBloomStamp(flashCol);
           ctx.save();
-          ctx.globalAlpha = fa * 0.9;
-          ctx.fillStyle = twLv === 3 ? (tw.team === "ally" ? "#7dd3fc" : "#fda4af") : (twLv === 2 ? "#38bdf8" : "#fb923c");
-          ctx.beginPath(); ctx.arc(tw.x, tw.y - 72, 16 + (1 - fa) * 12, 0, Math.PI * 2); ctx.fill();
+          if (flashBloom) {
+            const br = 36 + (1 - fa) * 20;
+            ctx.globalAlpha = fa * 0.85;
+            ctx.drawImage(flashBloom, tw.x - br, tw.y - 72 - br, br * 2, br * 2);
+          }
+          ctx.globalAlpha = fa * 0.92;
+          ctx.fillStyle = twLv === 3 ? (tw.team === "ally" ? "#e0f2fe" : "#ffe4e6") : (twLv === 2 ? "#7dd3fc" : "#fed7aa");
+          ctx.beginPath(); ctx.arc(tw.x, tw.y - 72, 11 + (1 - fa) * 8, 0, Math.PI * 2); ctx.fill();
           ctx.restore();
         }
         if (((tw as any).beamTimer || 0) > 0 && typeof (tw as any).beamX === "number") {
           const ba = Math.min(1, ((tw as any).beamTimer || 0) / 0.28);
+          const bx = (tw as any).beamX, by = (tw as any).beamY;
+          const impBloom = getSoftBloomStamp(tw.team === "ally" ? "rgba(56, 189, 248, 0.58)" : "rgba(244, 63, 94, 0.58)");
           ctx.save();
           ctx.lineCap = "round";
           ctx.strokeStyle = tw.team === "ally" ? `rgba(56, 189, 248, ${0.78 * ba})` : `rgba(244, 63, 94, ${0.84 * ba})`;
           ctx.lineWidth = 14 * ba;
-          ctx.beginPath(); ctx.moveTo(tw.x, tw.y - 72); ctx.lineTo((tw as any).beamX, (tw as any).beamY); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(tw.x, tw.y - 72); ctx.lineTo(bx, by); ctx.stroke();
           ctx.strokeStyle = `rgba(255, 255, 255, ${0.96 * ba})`;
           ctx.lineWidth = 4.5 * ba;
-          ctx.beginPath(); ctx.moveTo(tw.x, tw.y - 72); ctx.lineTo((tw as any).beamX, (tw as any).beamY); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(tw.x, tw.y - 72); ctx.lineTo(bx, by); ctx.stroke();
+          if (impBloom) {
+            const ir = 28 * ba;
+            ctx.globalAlpha = ba * 0.9;
+            ctx.drawImage(impBloom, bx - ir, by - ir, ir * 2, ir * 2);
+          }
           ctx.fillStyle = "#ffffff";
-          ctx.beginPath(); ctx.arc((tw as any).beamX, (tw as any).beamY, 10 * ba, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(bx, by, 8 * ba, 0, Math.PI * 2); ctx.fill();
           ctx.restore();
         }
       }});
     });
+    const drawMinionStrip4 = (img: HTMLImageElement, frameIdx: number, dx: number, dy: number, dw: number, dh: number) => {
+      if (img.naturalWidth >= img.naturalHeight * 3.5) {
+        const cw = img.naturalWidth / 4;
+        const ch = img.naturalHeight;
+        const col = ((Math.floor(frameIdx) % 4) + 4) % 4;
+        ctx.drawImage(img, col * cw, 0, cw, ch, dx, dy, dw, dh);
+      } else {
+        ctx.drawImage(img, dx, dy, dw, dh);
+      }
+    };
     const drawMinionSlashArc = (x: number, y: number, dir: number, p: number, r: number, color: string, coreColor: string) => {
       if (p <= 0 || p >= 1) return;
       const alpha = Math.sin(p * Math.PI);
@@ -836,13 +960,14 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
           const sy = 1 + hopLift * 0.065 - (1 - mB) * Math.sin(tA * 3.8) * 0.025 - aSwing * 0.08;
           const lunge = aSwing * 14;
           const bob = -hopLift * 5.4 + (1 - mB) * Math.sin(tA * 3.8) * 1.4;
-          const tilt = waddle * 0.11 + mB * 0.045 + aSwing * 0.22;
+          const tilt = waddle * 0.045 + mB * 0.035 + aSwing * 0.22;
           ctx.translate(a.x + lunge, a.y - 4 + bob);
           ctx.rotate(tilt);
           ctx.scale(sx, sy);
           ctx.beginPath(); ctx.arc(0, 14, 24, 0, Math.PI * 2);
           ctx.strokeStyle = "rgba(250, 204, 21, 0.85)"; ctx.lineWidth = 2.6; ctx.stroke();
-          ctx.drawImage(IMGS.allyT3Melee, -37, -37, 74, 74);
+          const fWalk = mB > 0.15 ? Math.floor(wp * (2 / Math.PI)) % 4 : (aSwing > 0.15 ? 2 : 0);
+          drawMinionStrip4(IMGS.allyT3Melee, fWalk, -37, -37, 74, 74);
           ctx.restore();
           drawMinionSlashArc(a.x, a.y, 1, aAtkP, 30, "rgba(250, 204, 21, 0.92)", "#fef9c3");
         } else if (a.summonKind === "ally_t3_ranged" && IMGS.allyT3Ranged && IMGS.allyT3Ranged.complete && IMGS.allyT3Ranged.naturalWidth > 0) {
@@ -855,20 +980,22 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
           ctx.scale(1 + aSwing * 0.08 - mB * 0.02, 1 - aSwing * 0.05 + mB * 0.02);
           ctx.beginPath(); ctx.arc(0, 16, 20, 0, Math.PI * 2);
           ctx.strokeStyle = "rgba(52, 211, 153, 0.85)"; ctx.lineWidth = 2.4; ctx.stroke();
-          ctx.drawImage(IMGS.allyT3Ranged, -34, -34, 68, 68);
+          const fWing = Math.floor(tA * (mB > 0.15 ? 8.5 : 5.5)) % 4;
+          drawMinionStrip4(IMGS.allyT3Ranged, fWing, -34, -34, 68, 68);
           ctx.restore();
           drawMinionMuzzleBurst(a.x, a.y + hover, 1, aAtkP, 18, "#fde047");
         } else if (a.summonKind === "ally_t2_melee" && IMGS.allyT2Melee && IMGS.allyT2Melee.complete && IMGS.allyT2Melee.naturalWidth > 0) {
           const lunge = aSwing * 12;
           const bob = -hopLift * 5.2 + (1 - mB) * Math.sin(tA * 3.8) * 1.3;
-          const tilt = waddle * 0.12 + mB * 0.05 + aSwing * 0.20;
+          const tilt = waddle * 0.045 + mB * 0.035 + aSwing * 0.20;
           const sx = 1 - hopLift * 0.055 + aSwing * 0.10;
           const sy = 1 + hopLift * 0.065 - aSwing * 0.07;
           ctx.save();
           ctx.translate(a.x + lunge, a.y - 6 + bob);
           ctx.rotate(tilt);
           ctx.scale(sx, sy);
-          ctx.drawImage(IMGS.allyT2Melee, -32, -32, 64, 64);
+          const fWalk = mB > 0.15 ? Math.floor(wp * (2 / Math.PI)) % 4 : (aSwing > 0.15 ? 2 : 0);
+          drawMinionStrip4(IMGS.allyT2Melee, fWalk, -32, -32, 64, 64);
           ctx.restore();
           drawMinionSlashArc(a.x, a.y, 1, aAtkP, 26, "rgba(52, 211, 153, 0.9)", "#d1fae5");
         } else if (a.summonKind === "ally_t2_ranged" && IMGS.allyT2Ranged && IMGS.allyT2Ranged.complete && IMGS.allyT2Ranged.naturalWidth > 0) {
@@ -879,7 +1006,8 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
           ctx.translate(a.x + recoil, a.y - 6 + bob);
           ctx.rotate(tilt);
           ctx.scale(1 + aSwing * 0.07, 1 - aSwing * 0.05);
-          ctx.drawImage(IMGS.allyT2Ranged, -30, -30, 60, 60);
+          const fWing = Math.floor(tA * (mB > 0.15 ? 8.5 : 5.5)) % 4;
+          drawMinionStrip4(IMGS.allyT2Ranged, fWing, -30, -30, 60, 60);
           ctx.restore();
           drawMinionMuzzleBurst(a.x, a.y + bob, 1, aAtkP, 15, "#6ee7b7");
         } else if (a.summonKind === "lotus_spirit" && IMGS.extraSummons && IMGS.extraSummons.complete && IMGS.extraSummons.naturalWidth > 0) {
@@ -956,13 +1084,14 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
             const sy = 1 + hopLift * 0.065 - (1 - mB) * Math.sin(tE * 3.8) * 0.025 - eSwing * 0.08;
             const lunge = -eSwing * 14;
             const bob = -hopLift * 5.4 + (1 - mB) * Math.sin(tE * 3.8) * 1.4;
-            const tilt = waddle * 0.11 - mB * 0.045 - eSwing * 0.22;
+            const tilt = waddle * 0.045 - mB * 0.035 - eSwing * 0.22;
             ctx.translate(e.x + lunge, e.y - 4 + bob);
             ctx.rotate(tilt);
             ctx.scale(sx, sy);
             ctx.beginPath(); ctx.arc(0, 14, 24, 0, Math.PI * 2);
             ctx.strokeStyle = "rgba(250, 204, 21, 0.78)"; ctx.lineWidth = 2.6; ctx.stroke();
-            ctx.drawImage(IMGS.enemyT3Melee, -38, -38, 76, 76);
+            const fWalk = mB > 0.15 ? Math.floor(wp * (2 / Math.PI)) % 4 : (eSwing > 0.15 ? 2 : 0);
+            drawMinionStrip4(IMGS.enemyT3Melee, fWalk, -38, -38, 76, 76);
             ctx.restore();
             drawMinionSlashArc(e.x, e.y, -1, eAtkP, 30, "rgba(244, 63, 94, 0.92)", "#fde047");
           } else if (e.kind === "enemy_t3_ranged" && IMGS.enemyT3Ranged && IMGS.enemyT3Ranged.complete && IMGS.enemyT3Ranged.naturalWidth > 0) {
@@ -976,7 +1105,8 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
             ctx.scale(1 + eSwing * 0.08 - mB * 0.02, 1 - eSwing * 0.05 + mB * 0.02);
             ctx.beginPath(); ctx.arc(0, 16, 20, 0, Math.PI * 2);
             ctx.strokeStyle = "rgba(217, 70, 239, 0.75)"; ctx.lineWidth = 2.4; ctx.stroke();
-            ctx.drawImage(IMGS.enemyT3Ranged, -35, -35, 70, 70);
+            const fWing = Math.floor(tE * (mB > 0.15 ? 8.5 : 5.5)) % 4;
+            drawMinionStrip4(IMGS.enemyT3Ranged, fWing, -35, -35, 70, 70);
             ctx.restore();
             drawMinionMuzzleBurst(e.x, e.y + hover, -1, eAtkP, 18, "#e879f9");
           } else if (e.kind === "enemy_t2_melee" && IMGS.enemyT2Melee && IMGS.enemyT2Melee.complete && IMGS.enemyT2Melee.naturalWidth > 0) {
@@ -984,13 +1114,14 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
             if (e.flashTimer > 0) ctx.globalAlpha = 0.6;
             const lunge = -eSwing * 12;
             const bob = -hopLift * 5.2 + (1 - mB) * Math.sin(tE * 3.8) * 1.3;
-            const tilt = waddle * 0.12 - mB * 0.05 - eSwing * 0.20;
+            const tilt = waddle * 0.045 - mB * 0.035 - eSwing * 0.20;
             const sx = 1 - hopLift * 0.055 + eSwing * 0.10;
             const sy = 1 + hopLift * 0.065 - eSwing * 0.07;
             ctx.translate(e.x + lunge, e.y - 5 + bob);
             ctx.rotate(tilt);
             ctx.scale(sx, sy);
-            ctx.drawImage(IMGS.enemyT2Melee, -33, -33, 66, 66);
+            const fWalk = mB > 0.15 ? Math.floor(wp * (2 / Math.PI)) % 4 : (eSwing > 0.15 ? 2 : 0);
+            drawMinionStrip4(IMGS.enemyT2Melee, fWalk, -33, -33, 66, 66);
             ctx.restore();
             drawMinionSlashArc(e.x, e.y, -1, eAtkP, 26, "rgba(244, 63, 94, 0.9)", "#fbcfe8");
           } else if (e.kind === "enemy_t2_ranged" && IMGS.enemyT2Ranged && IMGS.enemyT2Ranged.complete && IMGS.enemyT2Ranged.naturalWidth > 0) {
@@ -1002,7 +1133,8 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
             ctx.translate(e.x + recoil, e.y - 5 + hoverY);
             ctx.rotate(tilt);
             ctx.scale(1 + eSwing * 0.07, 1 - eSwing * 0.05);
-            ctx.drawImage(IMGS.enemyT2Ranged, -31, -31, 62, 62);
+            const fWing = Math.floor(tE * (mB > 0.15 ? 8.5 : 5.5)) % 4;
+            drawMinionStrip4(IMGS.enemyT2Ranged, fWing, -31, -31, 62, 62);
             ctx.restore();
             drawMinionMuzzleBurst(e.x, e.y + hoverY, -1, eAtkP, 15, "#c084fc");
           } else if ((e.kind === "void_lancer" || e.kind === "shadow_wisp") && IMGS.extraSummons && IMGS.extraSummons.complete && IMGS.extraSummons.naturalWidth > 0) {
@@ -1014,7 +1146,8 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
             ctx.translate(e.x + lunge, e.y + hoverY);
             ctx.rotate(tilt);
             ctx.scale(1 - hopLift * 0.045, 1 + hopLift * 0.055);
-            drawSpriteCell(IMGS.extraSummons, frame, sRow, 0, 0, 58, 58, true, e.flashTimer > 0 ? 0.6 : 1);
+            const fExtra = (e.kind === "void_lancer") ? (mB > 0.15 ? Math.floor(wp * (2 / Math.PI)) % 4 : 0) : frame;
+            drawSpriteCell(IMGS.extraSummons, fExtra, sRow, 0, 0, 58, 58, true, e.flashTimer > 0 ? 0.6 : 1);
             ctx.restore();
             drawMinionSlashArc(e.x, e.y + hoverY, -1, eAtkP, 22, "rgba(244, 63, 94, 0.82)", "#fecdd3");
           } else {
@@ -1130,7 +1263,8 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
       if (!rv2 || rv2.respawnTimer > 0 || !inView(rv2.x, rv2.y, 180)) return;
       drawList.push({ y: rv2.y, fn: () => {
         if (rv2.stunTimer > 0) drawStunStars(rv2.x, rv2.y);
-        const rv2Tier = rv2.level >= 8 ? 3 : (rv2.level >= 4 ? 2 : 1);
+        const rv2Relics = rv2.relics ? rv2.relics.length : 0;
+        const rv2Tier = (rv2Relics >= 4 || rv2.level >= 8) ? 3 : ((rv2Relics >= 2 || rv2.level >= 4) ? 2 : 1);
         const rv2TierKey = rv2Tier === 3 ? `${rv2.imgKey}T3` : (rv2Tier === 2 ? `${rv2.imgKey}T2` : rv2.imgKey);
         const rv2Img = (IMGS[rv2TierKey] && IMGS[rv2TierKey].complete && IMGS[rv2TierKey].naturalWidth > 0) ? IMGS[rv2TierKey] : IMGS[rv2.imgKey];
         const rv2Upgraded = rv2Img !== IMGS[rv2.imgKey];
@@ -1177,7 +1311,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         ctx.translate(rv2.x + lunge, rv2.y - 8 + hover);
         ctx.rotate(rv2.smoothTilt);
         const a2 = rv2.flashTimer > 0 ? 0.65 : 1;
-        const flipRv2 = rv2.nativeFacing === -1 ? (rv2.facing > 0) : (rv2.facing < 0);
+        const flipRv2 = (!rv2Upgraded && rv2.nativeFacing === -1) ? (rv2.facing > 0) : (rv2.facing < 0);
         const rv2Sz = rv2Tier === 3 ? 106 : (rv2Tier === 2 ? 101 : 96);
         if (rv2Img && rv2Img.complete) {
           if (rv2StaticCol !== null) drawSpriteCell(rv2Img, rv2StaticCol, rv2Row, 0, 0, rv2Sz, rv2Sz, flipRv2, a2);
@@ -1209,7 +1343,6 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
     }
     if (deps.getState()!.kai.respawnTimer <= 0) {
       drawList.push({ y: deps.getState()!.kai.y, fn: () => {
-        refreshAlliedVisionCircles(deps.getState()!, deps.getWorld());
     const k = deps.getState()!.kai;
         const speedMag = Math.hypot(k.vx, k.vy);
         const moveRatio = Math.min(1, speedMag / Math.max(1, k.speed));
@@ -1578,9 +1711,31 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
     // Z=4.8: Golden Petal & Void Dash Afterimages + Animated Cleanse Bursts
     deps.getState()!.afterimages.forEach((ai: any) => {
       const a = Math.max(0, (ai.life / ai.maxLife) * 0.45);
-      if (ai.kind === "kai") { const hi = (deps.getState()!.kai.imgKey && IMGS[deps.getState()!.kai.imgKey]) || IMGS.kai; drawSpriteCell(hi, 1, 1, ai.x, ai.y - 6, 76, 76, ai.facing < 0, a); }
-      else if (ai.kind === "parallel" && IMGS[ai.imgKey]) drawSpriteCell(IMGS[ai.imgKey], 2, 2, ai.x, ai.y - 8, 92, 92, ai.facing < 0, a);
-      else drawSpriteCell(IMGS.bugKing, 1, 0, ai.x, ai.y - 8, 92, 92, ai.facing > 0, a);
+      const st = deps.getState()!;
+      if (ai.kind === "kai") {
+        const kSt = st.kai;
+        const kItems = (kSt.items && kSt.items.length) || 0;
+        const kT = (kItems >= 4 || kSt.level >= 8) ? 3 : ((kItems >= 2 || kSt.level >= 4) ? 2 : 1);
+        const baseK = kSt.imgKey || "kai";
+        const kKey = kT === 3 ? `${baseK}T3` : (kT === 2 ? `${baseK}T2` : baseK);
+        const hi = (IMGS[kKey] && IMGS[kKey].complete && IMGS[kKey].naturalWidth > 0) ? IMGS[kKey] : (IMGS[baseK] || IMGS.kai);
+        drawSpriteCell(hi, 1, 1, ai.x, ai.y - 6, 76, 76, ai.facing < 0, a);
+      } else if (ai.kind === "parallel" && IMGS[ai.imgKey]) {
+        const pr = (st.parallelRivals || []).find((r: any) => r && r.imgKey === ai.imgKey);
+        const prRelics = pr && pr.relics ? pr.relics.length : 0;
+        const prT = pr ? ((prRelics >= 4 || pr.level >= 8) ? 3 : ((prRelics >= 2 || pr.level >= 4) ? 2 : 1)) : 1;
+        const prKey = prT === 3 ? `${ai.imgKey}T3` : (prT === 2 ? `${ai.imgKey}T2` : ai.imgKey);
+        const pImg = (IMGS[prKey] && IMGS[prKey].complete && IMGS[prKey].naturalWidth > 0) ? IMGS[prKey] : IMGS[ai.imgKey];
+        const pUp = pImg !== IMGS[ai.imgKey];
+        const pFlip = (!pUp && pr && pr.nativeFacing === -1) ? (ai.facing > 0) : (ai.facing < 0);
+        drawSpriteCell(pImg, 2, 2, ai.x, ai.y - 8, 92, 92, pFlip, a);
+      } else {
+        const rvSt = st.rival;
+        const rvT = (rvSt.relics.length >= 4 || rvSt.level >= 8) ? 3 : ((rvSt.relics.length >= 2 || rvSt.level >= 4) ? 2 : 1);
+        const rvKey = rvT === 3 ? "bugKingT3" : (rvT === 2 ? "bugKingT2" : "bugKing");
+        const rvImg = (IMGS[rvKey] && IMGS[rvKey].complete && IMGS[rvKey].naturalWidth > 0) ? IMGS[rvKey] : IMGS.bugKing;
+        drawSpriteCell(rvImg, 1, rvImg !== IMGS.bugKing ? 1 : 0, ai.x, ai.y - 8, 92, 92, ai.facing > 0, a);
+      }
     });
     deps.getState()!.statusBursts.forEach((sb: any) => {
       if (IMGS.statusVfx && IMGS.statusVfx.complete) {
@@ -1819,24 +1974,87 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
       ctx.save();
       ctx.globalAlpha = 0.45;
       const isSakuraMap = curMapForCitadel === "sakura_shrine_modular";
+      const wHWorld = deps.getWorld().H;
+      const voidEmberStamp = getSoftBloomStamp("rgba(192, 132, 252, 0.45)");
       for (let i = 0; i < motes.length; i++) {
         const m = motes[i];
         const mx = (m.x + tNow * (isSakuraMap ? m.spd * 1.25 : m.spd)) % wW;
-        const my = m.y + Math.sin(tNow * 1.3 + m.phase) * (isSakuraMap ? 26 : 18);
-        if (!inView(mx, my, 24)) continue;
-        if (isSakuraMap) {
+        const isEastVoid = mx >= wW * 0.58;
+        const my = isEastVoid
+          ? (((m.y - tNow * (16 + (i % 3) * 6)) % wHWorld) + wHWorld) % wHWorld
+          : (m.y + Math.sin(tNow * 1.3 + m.phase) * (isSakuraMap ? 26 : 18));
+        if (!inView(mx, my, 28)) continue;
+        if (isSakuraMap && !isEastVoid) {
           ctx.save();
           ctx.translate(mx, my);
           ctx.rotate(tNow * 1.1 + m.phase);
           ctx.globalAlpha = 0.52;
-          ctx.fillStyle = mx < wW * 0.56 ? "#fbcfe8" : "#ddd6fe";
+          ctx.fillStyle = "#fbcfe8";
           ctx.beginPath();
           ctx.ellipse(0, 0, m.size * 1.7, m.size * 0.85, 0, 0, Math.PI * 2);
           ctx.fill();
           ctx.restore();
+        } else if (isEastVoid) {
+          const ep = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(tNow * 2.5 + m.phase));
+          if (voidEmberStamp) {
+            const er = m.size * 4.2;
+            ctx.globalAlpha = 0.42 * ep;
+            ctx.drawImage(voidEmberStamp, mx - er, my - er, er * 2, er * 2);
+          }
+          ctx.globalAlpha = 0.72 * ep;
+          ctx.fillStyle = "#e9d5ff";
+          ctx.beginPath(); ctx.arc(mx, my, m.size * 0.95, 0, Math.PI * 2); ctx.fill();
         } else {
-          ctx.fillStyle = mx < wW * 0.58 ? "#fef08a" : "#d8b4fe";
+          ctx.globalAlpha = 0.48;
+          ctx.fillStyle = "#fef08a";
           ctx.beginPath(); ctx.arc(mx, my, m.size, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+
+
+      // v8.27.0 Step 3: Map 4 (Sakura Shrine) Animated Warm Lantern Firefly Trails on the 3 Vermilion Bridges
+      if (isSakuraMap) {
+        const ffBloom = getSoftBloomStamp("rgba(255, 206, 108, 0.62)");
+        const bridgeCenters = [
+          [1920, 480, 240, 62],
+          [1920, 1065, 390, 88],
+          [1920, 1820, 240, 62],
+        ];
+        for (let bIdx = 0; bIdx < bridgeCenters.length; bIdx++) {
+          const bx = bridgeCenters[bIdx][0];
+          const by = bridgeCenters[bIdx][1];
+          const spanX = bridgeCenters[bIdx][2];
+          const spanY = bridgeCenters[bIdx][3];
+          if (!inView(bx, by, spanX + 120)) continue;
+          const count = bIdx === 1 ? 10 : 6;
+          for (let f = 0; f < count; f++) {
+            const seed = bIdx * 19.7 + f * 3.17;
+            const driftT = tNow * (0.34 + (f % 3) * 0.08) + seed;
+            const fx = bx + Math.sin(driftT * 0.85 + f * 1.1) * spanX;
+            const fy = by + Math.cos(driftT * 1.25 + f * 0.7) * spanY - Math.sin(driftT * 2.1) * 14;
+            const pulse = 0.42 + 0.58 * (0.5 + 0.5 * Math.sin(tNow * 3.1 + seed * 2.3));
+            // 2 subtle warm trailing embers behind each firefly
+            for (let tr = 1; tr <= 2; tr++) {
+              const tBack = driftT - tr * 0.14;
+              const tx = bx + Math.sin(tBack * 0.85 + f * 1.1) * spanX;
+              const ty = by + Math.cos(tBack * 1.25 + f * 0.7) * spanY - Math.sin(tBack * 2.1) * 14;
+              ctx.globalAlpha = pulse * (tr === 1 ? 0.34 : 0.18);
+              ctx.fillStyle = "#fdba74";
+              ctx.beginPath();
+              ctx.arc(tx, ty, tr === 1 ? 2.1 : 1.4, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            if (ffBloom) {
+              const br = 13 + pulse * 6;
+              ctx.globalAlpha = 0.46 * pulse;
+              ctx.drawImage(ffBloom, fx - br, fy - br, br * 2, br * 2);
+            }
+            ctx.globalAlpha = 0.88 * pulse;
+            ctx.fillStyle = "#fef08a";
+            ctx.beginPath();
+            ctx.arc(fx, fy, 2.4 + pulse * 0.9, 0, Math.PI * 2);
+            ctx.fill();
+          }
         }
       }
 
@@ -1954,6 +2172,23 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
             ctx.beginPath(); ctx.arc(wx, wy, coreR, 0, Math.PI * 2); ctx.fill();
           }
         }
+        // v8.26.0: Warm brass lantern glow blooms on all 10 Luminous Mire boardwalk lantern posts
+        const mireLanterns: Array<[number, number]> = [
+          [975, 650], [1725, 525], [2475, 525], [3225, 650],
+          [975, 1630], [1725, 1745], [2475, 1745], [3225, 1630],
+          [785, 840], [785, 1440],
+        ];
+        const lanternBloom = getSoftBloomStamp("rgba(253, 224, 71, 0.36)");
+        if (lanternBloom) {
+          for (let li = 0; li < mireLanterns.length; li++) {
+            const [lx, ly] = mireLanterns[li];
+            if (!inView(lx, ly, 120)) continue;
+            const lp = 0.84 + 0.16 * Math.sin(tNow * 2.6 + li * 1.1);
+            const lr = 78 * lp;
+            ctx.globalAlpha = 0.72 * lp;
+            ctx.drawImage(lanternBloom, lx - lr, ly - lr, lr * 2, lr * 2);
+          }
+        }
       }
       ctx.restore();
     }
@@ -1999,8 +2234,8 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
     if (!(typeof location !== "undefined" && location.search.includes("overview=1"))) {
       renderFogOfWarOverlay(ctx, vw, vh, camX, camY, curZ, deps.getState()!, deps.getWorld());
     }
-    if (!deps.getCalmMode()) {
-      const vig = getViewportVignette(vw, vh);
+    if (!deps.getCalmMode() && !(typeof location !== "undefined" && location.search.includes("overview=1"))) {
+      const vig = getViewportVignette(vw, vh, curMapForCitadel);
       if (vig) ctx.drawImage(vig, 0, 0);
     }
     if (COMBAT && COMBAT.renderComicEdgeSpeedlines) {
@@ -2010,7 +2245,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
       TERRAIN.renderTerrainDebugLegend(ctx, vw, vh);
     }
     miniAcc += 1;
-    if (miniAcc >= 5) { miniAcc = 0; renderMinimap(); }
+    if (miniAcc >= 5) { miniAcc = 0; renderMinimap(activeCamBounds); }
     if (pixiGpuFrameActive && pixiBridge) pixiBridge.endFrame();
     pixiGpuFrameActive = false;
   }

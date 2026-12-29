@@ -37,6 +37,7 @@ export interface AtelierShopDeps {
   setKeybinds: (kb: KeybindMap) => void;
   syncKeybindUi: () => void;
   openKeybindsFromShop: () => void;
+  castSkill?: (slot: string, aimX: number, aimY: number) => void;
   t: (key: string) => string;
   ASSETS: { relics: string; consumables: string; skills: string; [k: string]: string };
   RELICS: RelicDef[];
@@ -668,7 +669,7 @@ export function createAtelierShop(deps: AtelierShopDeps) {
             const icoStyle = customUrl
               ? `background-image:url('${customUrl}');background-size:contain;background-position:center`
               : `background-image:url('${sheet}');background-position:${iconBgPos(meta.col, meta.row)}`;
-            const refund = Math.round(meta.cost * 0.7 * (slot.kind === "consumable" ? slot.qty : 1));
+            const refund = Math.round((meta.cost || 0) * 0.7 * (slot.kind === "consumable" ? slot.qty : 1));
             const qtyBadge = slot.kind === "consumable" ? `<span class="eq-slot-qty">×${slot.qty}</span>` : "";
             const safeName = escapeHtml(meta.name[deps.getLang()]);
             const safeSell = escapeHtml(t("sellBtn"));
@@ -818,7 +819,9 @@ export function createAtelierShop(deps: AtelierShopDeps) {
       btn.innerHTML = `<span class="shop-icon" style="background-image:url('${ASSETS.relics}');background-position:${iconBgPos(r.col, r.row)}"></span><span><strong>${atBase ? "⚡ " : "↺ "}${escapeHtml(r.name[deps.getLang()])}</strong><br>${subTxt}</span>`;
       btn.addEventListener("click", () => {
         if (isKaiAtBaseShop()) buyRelic(r.id);
-        else {
+        else if (deps.castSkill) {
+          deps.castSkill("recall", 0, 0);
+        } else {
           const recBtn = document.getElementById("btn-recall");
           if (recBtn) recBtn.click();
         }
@@ -837,7 +840,9 @@ export function createAtelierShop(deps: AtelierShopDeps) {
       const item = deps.getState()!.kai.inventory[i];
       const slot = document.createElement("button");
       slot.type = "button";
-      const isMythic = Boolean(item && (item.kind === "mythic" || item.kind === "boss_relic"));
+      const isBossRelic = Boolean(item && item.kind === "boss_relic");
+      const isUsableMythic = Boolean(item && item.kind === "mythic");
+      const isMythic = isUsableMythic || isBossRelic;
       const isCons = Boolean(item && item.kind === "consumable");
       const isListening = listeningInvSlot === i;
       const cdLeft = (item && isMythic) ? Math.ceil(item.cd || 0) : 0;
@@ -881,7 +886,7 @@ export function createAtelierShop(deps: AtelierShopDeps) {
           slot.addEventListener("click", () => {
             if (performance.now() < suppressClickUntil) return;
             if (hudInvEditMode) { startInvKeyListen(i); return; }
-            if (isCons || isMythic) useInventorySlot(i);
+            if (isCons || isUsableMythic) useInventorySlot(i);
             else openShopDialog();
           });
         }

@@ -400,7 +400,7 @@ export function renderFogOfWarOverlay(
   fctx.globalCompositeOperation = "source-over";
   fctx.clearRect(0, 0, fw, fh);
   // Soft Sanctuary emerald-twilight mist (atmospheric, never harsh black)
-  fctx.fillStyle = "rgba(6, 18, 13, 0.56)";
+  fctx.fillStyle = "rgba(10, 13, 24, 0.52)";
   fctx.fillRect(0, 0, fw, fh);
 
   fctx.globalCompositeOperation = "destination-out";
@@ -454,7 +454,7 @@ export function renderFogAndWardsMinimap(
       mf.save();
       mf.globalCompositeOperation = "source-over";
       mf.clearRect(0, 0, tw, th);
-      mf.fillStyle = "rgba(5, 16, 11, 0.52)";
+      mf.fillStyle = "rgba(10, 13, 22, 0.46)";
       mf.fillRect(0, 0, tw, th);
       mf.globalCompositeOperation = "destination-out";
       const stamp = getFogCutoutStamp();

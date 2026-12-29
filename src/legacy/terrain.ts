@@ -548,7 +548,25 @@ window.KaiMLBB.TERRAIN = (function () {
     return x >= rect.x1 && x <= rect.x2 && y >= rect.y1 && y <= rect.y2;
   }
 
+  const polyBboxCache = new WeakMap<Point2D[], [number, number, number, number]>();
+  function getPolyBbox(poly: Point2D[]): [number, number, number, number] {
+    let box = polyBboxCache.get(poly);
+    if (box) return box;
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (let i = 0; i < poly.length; i++) {
+      const px = poly[i][0], py = poly[i][1];
+      if (px < minX) minX = px; if (px > maxX) maxX = px;
+      if (py < minY) minY = py; if (py > maxY) maxY = py;
+    }
+    box = [minX, maxX, minY, maxY];
+    polyBboxCache.set(poly, box);
+    return box;
+  }
+
   function pointInPoly(x: number, y: number, poly: Point2D[]): boolean {
+    if (!poly || poly.length < 3) return false;
+    const box = getPolyBbox(poly);
+    if (x < box[0] || x > box[1] || y < box[2] || y > box[3]) return false;
     let inside = false;
     for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
       const xi = poly[i][0], yi = poly[i][1];

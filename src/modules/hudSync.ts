@@ -107,13 +107,22 @@ export function createHudSync(deps: HudSyncDeps) {
     `;
   }
 
-  function renderMinimap() {
+  let _miniCssW = 0;
+  let _miniCssH = 0;
+  if (typeof window !== "undefined") {
+    window.addEventListener("resize", () => { _miniCssW = 0; _miniCssH = 0; }, { passive: true });
+  }
+  function renderMinimap(camBounds?: { x: number; y: number; w: number; h: number }) {
     const miniCanvas = deps.getMiniCanvas();
     const miniCtx = deps.getMiniCtx();
     if (!miniCanvas || !miniCtx || !deps.getState()) return;
     const miniDpr = Math.min(window.devicePixelRatio || 1, 2);
-    const cssW = miniCanvas.clientWidth || 168;
-    const cssH = miniCanvas.clientHeight || 76;
+    if (_miniCssW <= 0 || _miniCssH <= 0) {
+      _miniCssW = miniCanvas.clientWidth || 168;
+      _miniCssH = miniCanvas.clientHeight || 76;
+    }
+    const cssW = _miniCssW;
+    const cssH = _miniCssH;
     const targetW = Math.max(1, Math.round(cssW * miniDpr));
     const targetH = Math.max(1, Math.round(cssH * miniDpr));
     if (miniCanvas.width !== targetW || miniCanvas.height !== targetH) {
@@ -154,12 +163,12 @@ export function createHudSync(deps: HudSyncDeps) {
           const mctx = miniBgCache.getContext("2d")!;
           mctx.setTransform(miniDpr, 0, 0, miniDpr, 0, 0);
           mctx.drawImage(baked.canvas, 0, 0, mw, mh);
-          mctx.fillStyle = "rgba(6, 18, 12, 0.24)";
+          mctx.fillStyle = "rgba(10, 14, 24, 0.16)";
           mctx.fillRect(0, 0, mw, mh);
         }
         miniCtx.drawImage(miniBgCache, 0, 0, mw, mh);
       } else {
-        miniCtx.fillStyle = "#10281c";
+        miniCtx.fillStyle = "#121826";
         miniCtx.fillRect(0, 0, mw, mh);
       }
     } else if (IMGS.backdrop && IMGS.backdrop.complete && IMGS.backdrop.naturalWidth > 0) {
@@ -305,6 +314,18 @@ export function createHudSync(deps: HudSyncDeps) {
     miniCtx.fillRect(deps.getWorld().SHOP_ZONE.x * sx - 3, deps.getWorld().SHOP_ZONE.y * sy - 3, 6, 6);
     miniCtx.fillStyle = "#ffffff";
     miniCtx.beginPath(); miniCtx.arc(deps.getState()!.kai.x * sx, deps.getState()!.kai.y * sy, 4, 0, Math.PI * 2); miniCtx.fill();
+    if (camBounds && camBounds.w > 0 && camBounds.h > 0) {
+      miniCtx.save();
+      miniCtx.strokeStyle = "rgba(254, 249, 195, 0.72)";
+      miniCtx.lineWidth = 1.1;
+      miniCtx.strokeRect(
+        Math.max(0.5, camBounds.x * sx),
+        Math.max(0.5, camBounds.y * sy),
+        Math.min(mw - 1, camBounds.w * sx),
+        Math.min(mh - 1, camBounds.h * sy)
+      );
+      miniCtx.restore();
+    }
   }
 
   function syncHud() {
@@ -452,7 +473,9 @@ export function createHudSync(deps: HudSyncDeps) {
       stripEl.hidden = !isSquadStrip;
       stripEl.classList.toggle("is-7boss", eHeroesAll.length >= 6);
       if (isSquadStrip) {
-        if (stripEl.children.length !== eHeroesAll.length) {
+        const squadSig = eHeroesAll.map((rv: any) => `${rv.variantKey || "void"}:${rv.color || ""}`).join("|");
+        if (_hudCache._squadStripSig !== squadSig || stripEl.children.length !== eHeroesAll.length) {
+          _hudCache._squadStripSig = squadSig;
           stripEl.innerHTML = eHeroesAll.map((rv: any) => {
             const vk = rv.variantKey || "void";
             const pKey = (BANNERS && BANNERS.BOSS_PORTRAIT_MAP && BANNERS.BOSS_PORTRAIT_MAP[vk]) || "portraitVoid";
@@ -645,7 +668,7 @@ export function createHudSync(deps: HudSyncDeps) {
   }
 
 
-  function invalidateMinimapCache() { miniBgCache = null; }
+  function invalidateMinimapCache() { miniBgCache = null; _miniCssW = 0; _miniCssH = 0; }
 
   return {
     renderMvpScorecard,
