@@ -597,12 +597,15 @@ export function createSimTick(deps: SimTickDeps) {
       for (let j = 0; j < eH.length && !tgt; j++) {
         const rv = eH[j];
         if (rv && rv.respawnTimer <= 0) {
+          if (TERRAIN && typeof TERRAIN.isBlockedByWall === "function" && TERRAIN.isBlockedByWall(a.x, a.y, rv.x, rv.y)) continue;
           const dx = rv.x - a.x, dy = rv.y - a.y, dSq = dx * dx + dy * dy;
           if (dSq <= rSqA) tgt = { type: "rival", ref: rv, dist: Math.sqrt(dSq) };
         }
       }
       for (let j = 0; j < stA.enemies.length && !tgt; j++) {
         const en = stA.enemies[j];
+        if (!en || en.hp <= 0 || en.isColossus) continue;
+        if (TERRAIN && typeof TERRAIN.isBlockedByWall === "function" && TERRAIN.isBlockedByWall(a.x, a.y, en.x, en.y)) continue;
         const dx = en.x - a.x, dy = en.y - a.y, dSq = dx * dx + dy * dy;
         if (dSq <= rSqA) tgt = { type: "enemy", ref: en, dist: Math.sqrt(dSq) };
       }
@@ -619,7 +622,10 @@ export function createSimTick(deps: SimTickDeps) {
       }
       const spd = a.spd * (k.overdriveTimer > 0 ? 1.25 : 1.0);
       const aAtkRange = (a as any).isRanged ? ((a as any).atkRange || 235) : 56;
-      if (tgt && tgt.dist < aAtkRange) {
+      const effAtkRange = (tgt && (tgt.type === "tower" || tgt.type === "rift"))
+        ? Math.max(aAtkRange, (tgt.type === "rift" ? 84 : 36) + (a.r || 18) + 14)
+        : aAtkRange;
+      if (tgt && tgt.dist < effAtkRange) {
         if (a.atkCd <= 0) {
           a.atkCd = (a as any).isRanged ? 1.15 : 1.0;
           if ((a as any).isRanged) {
@@ -640,8 +646,14 @@ export function createSimTick(deps: SimTickDeps) {
         a.x += (dx / d) * spd * dt; a.y += (dy / d) * spd * dt;
       } else {
         const converge = Math.abs(deps.getWorld().RIFT.x - a.x) < 920;
-        const targetY = converge ? deps.getWorld().LANE_Y : (a.laneY || deps.getWorld().LANE_Y);
-        const dx = deps.getWorld().RIFT.x - a.x, dy = targetY - a.y, d = Math.hypot(dx, dy) || 1;
+        const baseLaneY = converge ? deps.getWorld().LANE_Y : (a.laneY || deps.getWorld().LANE_Y);
+        const lookX = Math.min(deps.getWorld().RIFT.x, a.x + 72);
+        const bridgeY = (!converge && TERRAIN && typeof TERRAIN.getBridgeDeckTargetY === "function")
+          ? TERRAIN.getBridgeDeckTargetY(lookX, baseLaneY)
+          : null;
+        const tx = bridgeY !== null ? lookX : deps.getWorld().RIFT.x;
+        const ty = bridgeY !== null ? bridgeY : baseLaneY;
+        const dx = tx - a.x, dy = ty - a.y, d = Math.hypot(dx, dy) || 1;
         a.x += (dx / d) * spd * dt; a.y += (dy / d) * spd * dt;
       }
     }
@@ -661,6 +673,11 @@ export function createSimTick(deps: SimTickDeps) {
           m1.x -= nx * push; m1.y -= ny * push;
           m2.x += nx * push; m2.y += ny * push;
         }
+      }
+    }
+    if (TERRAIN && typeof TERRAIN.resolveObstacles === "function") {
+      for (let i = 0; i < allyList.length; i++) {
+        TERRAIN.resolveObstacles(allyList[i], false, deps.getWorld().W, deps.getWorld().H);
       }
     }
 
@@ -695,20 +712,35 @@ export function createSimTick(deps: SimTickDeps) {
       const eSearchR = eRanged ? 250 : 120;
       const eAtkRange = eRanged ? ((e as any).atkRange || 235) : 62;
       let target = null, kind = null;
-      const nearAlly = deps.getState()!.allies.find((a) => a.hp > 0 && Math.hypot(a.x - e.x, a.y - e.y) < eSearchR);
+      const nearAlly = deps.getState()!.allies.find((a) =>
+        a.hp > 0 &&
+        Math.hypot(a.x - e.x, a.y - e.y) < eSearchR &&
+        !(TERRAIN && typeof TERRAIN.isBlockedByWall === "function" && TERRAIN.isBlockedByWall(e.x, e.y, a.x, a.y))
+      );
       if (nearAlly) { target = nearAlly; kind = "ally"; }
       if (!target && deps.getState()!.allyPartners) {
-        const nearPartner = deps.getState()!.allyPartners.find((ap) => ap && ap.respawnTimer <= 0 && ap.hp > 0 && Math.hypot(ap.x - e.x, ap.y - e.y) < eSearchR);
+        const nearPartner = deps.getState()!.allyPartners.find((ap) =>
+          ap && ap.respawnTimer <= 0 && ap.hp > 0 &&
+          Math.hypot(ap.x - e.x, ap.y - e.y) < eSearchR &&
+          !(TERRAIN && typeof TERRAIN.isBlockedByWall === "function" && TERRAIN.isBlockedByWall(e.x, e.y, ap.x, ap.y))
+        );
         if (nearPartner) { target = nearPartner; kind = "partner"; }
       }
       if (!target) {
-        const tw = deps.getState()!.towers.find((t2) => t2.team === "ally" && t2.hp > 0 && Math.hypot(t2.x - e.x, t2.y - e.y) < Math.max(62, eAtkRange));
+        const tw = deps.getState()!.towers.find((t2) => t2.team === "ally" && t2.hp > 0 && Math.hypot(t2.x - e.x, t2.y - e.y) < Math.max(76, eAtkRange));
         if (tw) { target = tw; kind = "tower"; }
       }
       if (!target && Math.hypot(deps.getState()!.heart.x - e.x, deps.getState()!.heart.y - e.y) < Math.max(82, eAtkRange)) { target = deps.getState()!.heart; kind = "heart"; }
-      if (!target && k.respawnTimer <= 0 && Math.hypot(k.x - e.x, k.y - e.y) < (eRanged ? eAtkRange : 58)) { target = k; kind = "kai"; }
+      if (!target && k.respawnTimer <= 0 &&
+          Math.hypot(k.x - e.x, k.y - e.y) < (eRanged ? eAtkRange : 58) &&
+          !(TERRAIN && typeof TERRAIN.isBlockedByWall === "function" && TERRAIN.isBlockedByWall(e.x, e.y, k.x, k.y))) {
+        target = k; kind = "kai";
+      }
 
-      if (target && Math.hypot(target.x - e.x, target.y - e.y) < eAtkRange) {
+      const effEnemyAtkRange = (kind === "tower" || kind === "heart")
+        ? Math.max(eAtkRange, (kind === "heart" ? 84 : 36) + (e.r || 18) + 14)
+        : eAtkRange;
+      if (target && Math.hypot(target.x - e.x, target.y - e.y) < effEnemyAtkRange) {
         if (e.atkCd <= 0) {
           e.atkCd = eRanged ? 1.2 : 1.05;
           if (eRanged) {
@@ -747,8 +779,13 @@ export function createSimTick(deps: SimTickDeps) {
         }
       } else {
         const converge = Math.abs(e.x - deps.getWorld().HEART.x) < 920;
-        const tx = target ? target.x : deps.getWorld().HEART.x;
-        const ty = target ? target.y : (converge ? deps.getWorld().LANE_Y : (e.laneY || deps.getWorld().LANE_Y));
+        const baseLaneY = converge ? deps.getWorld().LANE_Y : (e.laneY || deps.getWorld().LANE_Y);
+        const lookX = Math.max(deps.getWorld().HEART.x, e.x - 72);
+        const bridgeY = (!target && !converge && TERRAIN && typeof TERRAIN.getBridgeDeckTargetY === "function")
+          ? TERRAIN.getBridgeDeckTargetY(lookX, baseLaneY)
+          : null;
+        const tx = target ? target.x : (bridgeY !== null ? lookX : deps.getWorld().HEART.x);
+        const ty = target ? target.y : (bridgeY !== null ? bridgeY : baseLaneY);
         const dx = tx - e.x, dy = ty - e.y, d = Math.hypot(dx, dy) || 1;
         const spd = e.spd * (e.slowTimer > 0 ? 0.55 : 1.0);
         e.x += (dx / d) * spd * dt; e.y += (dy / d) * spd * dt;
@@ -771,6 +808,14 @@ export function createSimTick(deps: SimTickDeps) {
           const nx = sdx / sd, ny = sdy / sd;
           m1.x -= nx * push; m1.y -= ny * push;
           m2.x += nx * push; m2.y += ny * push;
+        }
+      }
+    }
+    if (TERRAIN && typeof TERRAIN.resolveObstacles === "function") {
+      for (let i = 0; i < enemyList.length; i++) {
+        const m = enemyList[i];
+        if (m && !m.isColossus) {
+          TERRAIN.resolveObstacles(m, false, deps.getWorld().W, deps.getWorld().H);
         }
       }
     }

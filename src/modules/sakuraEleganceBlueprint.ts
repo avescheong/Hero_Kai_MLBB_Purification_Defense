@@ -127,8 +127,8 @@ export function getSakuraEleganceAssembly(): MapLegoAssembly {
 
   // Subtle tower plinth pads at all 9 exact tower coordinates
   for (const [tx, ty] of [
-    [1080, 1110], [1380, 1110], [1320, 505], [1320, 1810],
-    [2460, 1110], [2760, 1110], [2500, 505], [2500, 1810], [2960, 1110],
+    [935, 1110], [1380, 1110], [1320, 505], [1320, 1810],
+    [2460, 1110], [2915, 800], [2500, 505], [2500, 1810], [2915, 1480],
   ]) {
     groundStamps.push({ imgKey: "legoJunglePadStone", x: tx, y: ty, w: 146, h: 146, alpha: 0.84 });
   }

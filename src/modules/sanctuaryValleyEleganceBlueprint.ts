@@ -53,8 +53,8 @@ export function getSanctuaryValleyEleganceAssembly(): MapLegoAssembly {
 
   // 3. TOWER PLINTHS & LANE LANTERNS (exact 8 blueprint-paced tower positions + 3 bridgehead pairs)
   for (const [tx, ty] of [
-    [1400, 560], [2320, 560], [1360, 2320], [1760, 2320],
-    [2800, 560], [3720, 560], [2880, 2320], [3720, 2320],
+    [1380, 622], [2320, 560], [1135, 2065], [1760, 2320],
+    [2800, 560], [3740, 622], [2880, 2320], [3805, 2065],
   ]) {
     groundStamps.push({ imgKey: "legoSylvanCampShrineRing", x: tx, y: ty, w: 158, h: 124, alpha: 0.42 });
   }

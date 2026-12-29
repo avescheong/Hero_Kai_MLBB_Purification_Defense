@@ -465,16 +465,16 @@ window.KaiMLBB.DATA = {
       COLOSSUS_PIT: { x: 2560, y: 1440, r: 135 },
       RELIC_BOSS_PIT: { x: 2560, y: 2320, r: 116 },
       ALLIED_TOWERS: [
-        { id: "msv_ally_n_inner", lane: 0, requires: "msv_ally_n_outer", x: 1400, y: 560, r: 46, maxHp: 5200 },
+        { id: "msv_ally_n_inner", lane: 0, requires: "msv_ally_n_outer", x: 1380, y: 622, r: 46, maxHp: 5200 },
         { id: "msv_ally_n_outer", lane: 0, requires: null, x: 2320, y: 560, r: 46, maxHp: 4200 },
-        { id: "msv_ally_s_inner", lane: 1, requires: "msv_ally_s_outer", x: 1360, y: 2320, r: 46, maxHp: 5200 },
+        { id: "msv_ally_s_inner", lane: 1, requires: "msv_ally_s_outer", x: 1135, y: 2065, r: 46, maxHp: 5200 },
         { id: "msv_ally_s_outer", lane: 1, requires: null, x: 1760, y: 2320, r: 46, maxHp: 4200 }
       ],
       ENEMY_TOWERS: [
         { id: "msv_enemy_n_outer", lane: 0, requires: null, x: 2800, y: 560, r: 46, maxHp: 4200 },
-        { id: "msv_enemy_n_inner", lane: 0, requires: "msv_enemy_n_outer", x: 3720, y: 560, r: 46, maxHp: 5200 },
+        { id: "msv_enemy_n_inner", lane: 0, requires: "msv_enemy_n_outer", x: 3740, y: 622, r: 46, maxHp: 5200 },
         { id: "msv_enemy_s_outer", lane: 1, requires: null, x: 2880, y: 2320, r: 46, maxHp: 4200 },
-        { id: "msv_enemy_s_inner", lane: 1, requires: "msv_enemy_s_outer", x: 3720, y: 2320, r: 46, maxHp: 5200 }
+        { id: "msv_enemy_s_inner", lane: 1, requires: "msv_enemy_s_outer", x: 3805, y: 2065, r: 46, maxHp: 5200 }
       ],
       BUSHES: [
         { x: 1280, y: 920, r: 78 },
@@ -573,17 +573,17 @@ window.KaiMLBB.DATA = {
       COLOSSUS_PIT: { x: 1920, y: 1230, r: 128 },
       RELIC_BOSS_PIT: { x: 1920, y: 820, r: 112 },
       ALLIED_TOWERS: [
-        { id: "ske_a_mid_in", x: 1080, y: 1110, lane: 1, requires: "ske_a_mid_out", maxHp: 2200, range: 350, atk: 125, cd: 1.22, name: { en: "Mid Inner Shrine", zh: "中路內社塔" } },
+        { id: "ske_a_mid_in", x: 935, y: 1110, lane: 1, requires: "ske_a_mid_out", maxHp: 2200, range: 350, atk: 125, cd: 1.22, name: { en: "Mid Inner Shrine", zh: "中路內社塔" } },
         { id: "ske_a_mid_out", x: 1380, y: 1110, lane: 1, maxHp: 2100, range: 350, atk: 122, cd: 1.24, name: { en: "Mid Lotus Gate", zh: "中路蓮華門" } },
         { id: "ske_a_top", x: 1320, y: 505, lane: 0, maxHp: 2100, range: 350, atk: 120, cd: 1.25, name: { en: "Top Sakura Watch", zh: "上路櫻庭塔" } },
         { id: "ske_a_bot", x: 1320, y: 1810, lane: 2, maxHp: 2100, range: 350, atk: 120, cd: 1.25, name: { en: "Bot Koi Watch", zh: "下路錦鯉塔" } }
       ],
       ENEMY_TOWERS: [
         { id: "ske_e_mid_v", x: 2460, y: 1110, lane: 1, maxHp: 2350, range: 360, atk: 132, cd: 1.18, name: { en: "Void Mid Vanguard", zh: "虛空中路前鋒塔" } },
-        { id: "ske_e_mid_in", x: 2760, y: 1110, lane: 1, requires: "ske_e_mid_v", maxHp: 2650, range: 365, atk: 140, cd: 1.15, name: { en: "Void Mid Inner", zh: "虛空中路內塔" } },
+        { id: "ske_e_mid_in", x: 2915, y: 800, lane: 0, requires: "ske_e_top", maxHp: 2650, range: 365, atk: 140, cd: 1.15, name: { en: "Void Top Inner", zh: "虛空上路內塔" } },
         { id: "ske_e_top", x: 2500, y: 505, lane: 0, maxHp: 2300, range: 360, atk: 128, cd: 1.20, name: { en: "Void Top Spire", zh: "虛空上路尖塔" } },
         { id: "ske_e_bot", x: 2500, y: 1810, lane: 2, maxHp: 2300, range: 360, atk: 128, cd: 1.20, name: { en: "Void Bot Spire", zh: "虛空下路尖塔" } },
-        { id: "ske_e_cit", x: 2960, y: 1110, lane: 1, requires: "ske_e_mid_in", maxHp: 2950, range: 375, atk: 148, cd: 1.12, name: { en: "Citadel Obsidian Guard", zh: "黑曜聖殿護塔" } }
+        { id: "ske_e_cit", x: 2915, y: 1480, lane: 2, requires: "ske_e_bot", maxHp: 2650, range: 365, atk: 140, cd: 1.15, name: { en: "Void Bot Inner", zh: "虛空下路內塔" } }
       ],
       BUSHES: [
         { x: 1670, y: 705, r: 74 },

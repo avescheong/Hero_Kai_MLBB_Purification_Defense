@@ -86,6 +86,86 @@ function buildLagoonRiverPoly(
   return [...left, ...right.reverse()];
 }
 
+interface CurvedBridgeSpec {
+  idPrefix: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  rotation?: number;
+  flipX?: boolean;
+  northRailUV: Array<[number, number]>;
+  southRailUV: Array<[number, number]>;
+  deckPadLeftU?: number;
+  deckPadRightU?: number;
+  railRadius?: number;
+}
+
+function buildCurvedBridge(spec: CurvedBridgeSpec) {
+  const {
+    idPrefix, x, y, w, h,
+    rotation = 0, flipX = false,
+    northRailUV, southRailUV,
+    deckPadLeftU, deckPadRightU,
+    railRadius = 8,
+  } = spec;
+  const xform = (u: number, v: number): Point2D => {
+    let lx = (u - 0.5) * w;
+    const ly = (v - 0.5) * h;
+    if (flipX) lx = -lx;
+    if (rotation) {
+      const c = Math.cos(rotation);
+      const s = Math.sin(rotation);
+      return [Math.round(x + lx * c - ly * s), Math.round(y + lx * s + ly * c)];
+    }
+    return [Math.round(x + lx), Math.round(y + ly)];
+  };
+  let northPts = northRailUV.map(([u, v]) => xform(u, v));
+  let southPts = southRailUV.map(([u, v]) => xform(u, v));
+  if (flipX) {
+    northPts = northPts.reverse();
+    southPts = southPts.reverse();
+  }
+  const deckNorth = [...northPts];
+  const deckSouth = [...southPts];
+  if (deckPadLeftU !== undefined) {
+    const nl = xform(deckPadLeftU, northRailUV[0][1]);
+    const sl = xform(deckPadLeftU, southRailUV[0][1]);
+    if (flipX) { deckNorth.push(nl); deckSouth.push(sl); }
+    else { deckNorth.unshift(nl); deckSouth.unshift(sl); }
+  }
+  if (deckPadRightU !== undefined) {
+    const nr = xform(deckPadRightU, northRailUV[northRailUV.length - 1][1]);
+    const sr = xform(deckPadRightU, southRailUV[southRailUV.length - 1][1]);
+    if (flipX) { deckNorth.unshift(nr); deckSouth.unshift(sr); }
+    else { deckNorth.push(nr); deckSouth.push(sr); }
+  }
+  const deckPoly: Point2D[] = [...deckNorth, ...deckSouth.reverse()];
+  const obstacles: Array<Record<string, any>> = [];
+  const pushChain = (side: "n" | "s", pts: Point2D[]) => {
+    const first = pts[0];
+    const last = pts[pts.length - 1];
+    for (let i = 0; i < pts.length - 1; i++) {
+      obstacles.push({
+        id: `${idPrefix}_${side}${i + 1}`,
+        x1: pts[i][0],
+        y1: pts[i][1],
+        x2: pts[i + 1][0],
+        y2: pts[i + 1][1],
+        r: railRadius,
+        vaultable: true,
+        chainLeftX: first[0],
+        chainLeftY: first[1],
+        chainRightX: last[0],
+        chainRightY: last[1],
+      });
+    }
+  };
+  pushChain("n", northPts);
+  pushChain("s", southPts);
+  return { deckPoly, obstacles };
+}
+
 function segmentsIntersect(
   ax: number, ay: number, bx: number, by: number,
   cx: number, cy: number, dx: number, dy: number
@@ -101,7 +181,66 @@ window.KaiMLBB = window.KaiMLBB || {};
 window.KaiMLBB.TERRAIN = (function () {
   const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
 
-  /* === MULTI-MAP TERRAIN PROFILES (1-Lane Causeway 3840x1646 & 2-Lane Valley 5120x2880) === */
+  /* === MULTI-MAP TERRAIN PROFILES (1-Lane Causeway 3840x2160 & 2/3-Lane Arenas) === */
+  const SV_NW_BRIDGE = buildCurvedBridge({
+    idPrefix: "v_rail_nw",
+    x: 1885, y: 538, w: 610, h: 374, rotation: 0.23,
+    northRailUV: [[0.043, 0.618], [0.233, 0.456], [0.451, 0.332], [0.659, 0.258], [0.848, 0.229]],
+    southRailUV: [[0.215, 0.885], [0.425, 0.680], [0.630, 0.575], [0.800, 0.565], [0.955, 0.600]],
+  });
+  const SV_NE_BRIDGE = buildCurvedBridge({
+    idPrefix: "v_rail_ne",
+    x: 3235, y: 538, w: 610, h: 374, flipX: true, rotation: -0.23,
+    northRailUV: [[0.043, 0.618], [0.233, 0.456], [0.451, 0.332], [0.659, 0.258], [0.848, 0.229]],
+    southRailUV: [[0.215, 0.885], [0.425, 0.680], [0.630, 0.575], [0.800, 0.565], [0.955, 0.600]],
+  });
+  const SV_BOT_BRIDGE = buildCurvedBridge({
+    idPrefix: "v_rail_s",
+    x: 2180, y: 2320, w: 660, h: 286, rotation: 0.02,
+    northRailUV: [[0.095, 0.335], [0.295, 0.235], [0.500, 0.200], [0.705, 0.235], [0.905, 0.335]],
+    southRailUV: [[0.065, 0.760], [0.280, 0.645], [0.500, 0.610], [0.720, 0.645], [0.935, 0.760]],
+    deckPadLeftU: 0.03,
+    deckPadRightU: 0.97,
+  });
+  const LM_TOP_BRIDGE = buildCurvedBridge({
+    idPrefix: "lm_rail_t",
+    x: 2100, y: 655, w: 880, h: 370,
+    northRailUV: [[0.160, 0.370], [0.330, 0.240], [0.500, 0.200], [0.670, 0.240], [0.840, 0.370]],
+    southRailUV: [[0.140, 0.695], [0.320, 0.565], [0.500, 0.520], [0.680, 0.565], [0.860, 0.695]],
+    deckPadLeftU: 0.04,
+    deckPadRightU: 0.96,
+  });
+  const LM_BOT_BRIDGE = buildCurvedBridge({
+    idPrefix: "lm_rail_b",
+    x: 2100, y: 1705, w: 880, h: 370,
+    northRailUV: [[0.160, 0.370], [0.330, 0.240], [0.500, 0.200], [0.670, 0.240], [0.840, 0.370]],
+    southRailUV: [[0.140, 0.695], [0.320, 0.565], [0.500, 0.520], [0.680, 0.565], [0.860, 0.695]],
+    deckPadLeftU: 0.04,
+    deckPadRightU: 0.96,
+  });
+  const SL_TOP_BRIDGE = buildCurvedBridge({
+    idPrefix: "sl_rail_t",
+    x: 1920, y: 480, w: 585, h: 224,
+    northRailUV: [[0.185, 0.330], [0.340, 0.200], [0.500, 0.160], [0.660, 0.200], [0.815, 0.330]],
+    southRailUV: [[0.165, 0.760], [0.325, 0.625], [0.500, 0.580], [0.675, 0.625], [0.835, 0.760]],
+    deckPadLeftU: 0.03,
+    deckPadRightU: 0.97,
+  });
+  const SL_MID_BRIDGE = buildCurvedBridge({
+    idPrefix: "sl_rail_c",
+    x: 1920, y: 1065, w: 930, h: 344,
+    northRailUV: [[0.028, 0.500], [0.295, 0.260], [0.500, 0.205], [0.705, 0.260], [0.972, 0.500]],
+    southRailUV: [[0.018, 0.875], [0.285, 0.625], [0.500, 0.560], [0.715, 0.625], [0.982, 0.875]],
+  });
+  const SL_BOT_BRIDGE = buildCurvedBridge({
+    idPrefix: "sl_rail_b",
+    x: 1920, y: 1820, w: 585, h: 224,
+    northRailUV: [[0.185, 0.330], [0.340, 0.200], [0.500, 0.160], [0.660, 0.200], [0.815, 0.330]],
+    southRailUV: [[0.165, 0.760], [0.325, 0.625], [0.500, 0.580], [0.675, 0.625], [0.835, 0.760]],
+    deckPadLeftU: 0.03,
+    deckPadRightU: 0.97,
+  });
+
   const TERRAIN_PROFILES: Record<string, any> = {
     royal_causeway: {
       W: 3840,
@@ -132,14 +271,14 @@ window.KaiMLBB.TERRAIN = (function () {
         { bx: 1875, by: 1815, dx: 115, dy: 240 }
       ],
       obstacles: [
-        { id: "bridge_rail_n1", x1: 1600, y1: 952, x2: 1760, y2: 876, r: 8, vaultable: true },
-        { id: "bridge_rail_n2", x1: 1760, y1: 876, x2: 1920, y2: 848, r: 8, vaultable: true },
-        { id: "bridge_rail_n3", x1: 1920, y1: 848, x2: 2080, y2: 876, r: 8, vaultable: true },
-        { id: "bridge_rail_n4", x1: 2080, y1: 876, x2: 2240, y2: 952, r: 8, vaultable: true },
-        { id: "bridge_rail_s1", x1: 1600, y1: 1180, x2: 1760, y2: 1112, r: 8, vaultable: true },
-        { id: "bridge_rail_s2", x1: 1760, y1: 1112, x2: 1920, y2: 1080, r: 8, vaultable: true },
-        { id: "bridge_rail_s3", x1: 1920, y1: 1080, x2: 2080, y2: 1112, r: 8, vaultable: true },
-        { id: "bridge_rail_s4", x1: 2080, y1: 1112, x2: 2240, y2: 1180, r: 8, vaultable: true }
+        { id: "bridge_rail_n1", x1: 1600, y1: 952, x2: 1760, y2: 876, r: 8, vaultable: true, chainLeftX: 1600, chainLeftY: 952, chainRightX: 2240, chainRightY: 952 },
+        { id: "bridge_rail_n2", x1: 1760, y1: 876, x2: 1920, y2: 848, r: 8, vaultable: true, chainLeftX: 1600, chainLeftY: 952, chainRightX: 2240, chainRightY: 952 },
+        { id: "bridge_rail_n3", x1: 1920, y1: 848, x2: 2080, y2: 876, r: 8, vaultable: true, chainLeftX: 1600, chainLeftY: 952, chainRightX: 2240, chainRightY: 952 },
+        { id: "bridge_rail_n4", x1: 2080, y1: 876, x2: 2240, y2: 952, r: 8, vaultable: true, chainLeftX: 1600, chainLeftY: 952, chainRightX: 2240, chainRightY: 952 },
+        { id: "bridge_rail_s1", x1: 1600, y1: 1180, x2: 1760, y2: 1112, r: 8, vaultable: true, chainLeftX: 1600, chainLeftY: 1180, chainRightX: 2240, chainRightY: 1180 },
+        { id: "bridge_rail_s2", x1: 1760, y1: 1112, x2: 1920, y2: 1080, r: 8, vaultable: true, chainLeftX: 1600, chainLeftY: 1180, chainRightX: 2240, chainRightY: 1180 },
+        { id: "bridge_rail_s3", x1: 1920, y1: 1080, x2: 2080, y2: 1112, r: 8, vaultable: true, chainLeftX: 1600, chainLeftY: 1180, chainRightX: 2240, chainRightY: 1180 },
+        { id: "bridge_rail_s4", x1: 2080, y1: 1112, x2: 2240, y2: 1180, r: 8, vaultable: true, chainLeftX: 1600, chainLeftY: 1180, chainRightX: 2240, chainRightY: 1180 }
       ],
       cliffPolys: [
         [[375, 0], [895, 0], [905, 310], [815, 420], [645, 450], [475, 420], [385, 310]],
@@ -207,11 +346,8 @@ window.KaiMLBB.TERRAIN = (function () {
     sanctuary_valley: {
       W: 5120,
       H: 2880,
-      bridgeDecks: [
-        { x1: 1580, y1: 420, x2: 2190, y2: 660 },
-        { x1: 2930, y1: 420, x2: 3540, y2: 660 },
-        { x1: 1850, y1: 2180, x2: 2510, y2: 2460 }
-      ],
+      bridgeDecks: [],
+      bridgePolys: [SV_NW_BRIDGE.deckPoly, SV_NE_BRIDGE.deckPoly, SV_BOT_BRIDGE.deckPoly],
       roads: [
         { x1: 920, y1: 470, x2: 4200, y2: 650 },
         { x1: 920, y1: 2230, x2: 4200, y2: 2410 }
@@ -221,13 +357,10 @@ window.KaiMLBB.TERRAIN = (function () {
       voidBastion: { x1: 4050, y1: 600, x2: 5040, y2: 2280 },
       woodlandZone: { x1: 1080, y1: 720, x2: 2220, y2: 2160 },
       waterPolys: [
-        [[1420, 0], [1740, 0], [1980, 355], [1660, 355]],
-        [[3380, 0], [3700, 0], [3460, 355], [3140, 355]],
-        [[1760, 605], [2120, 605], [2460, 1180], [2080, 1260]],
-        [[3000, 605], [3360, 605], [3040, 1260], [2660, 1180]],
+        [[1420, 0], [1740, 0], [2120, 605], [2460, 1180], [2080, 1260], [1760, 605]],
+        [[3380, 0], [3700, 0], [3360, 605], [3040, 1260], [2660, 1180], [3000, 605]],
         [[2060, 1080], [3060, 1080], [3020, 1840], [2100, 1840]],
-        [[2140, 1820], [2540, 1820], [2340, 2275], [1960, 2275]],
-        [[1960, 2525], [2340, 2525], [2140, 2880], [1760, 2880]]
+        [[2140, 1820], [2540, 1820], [2140, 2880], [1760, 2880]]
       ],
       dryIslands: [
         { x: 2560, y: 1440, r: 215 }
@@ -239,12 +372,9 @@ window.KaiMLBB.TERRAIN = (function () {
         { bx: 2310, by: 1875, dx: -120, dy: 255 }
       ],
       obstacles: [
-        { id: "v_rail_nw_n", x1: 1595, y1: 420, x2: 2175, y2: 420, r: 12, vaultable: true },
-        { id: "v_rail_nw_s", x1: 1595, y1: 660, x2: 2175, y2: 660, r: 12, vaultable: true },
-        { id: "v_rail_ne_n", x1: 2945, y1: 420, x2: 3525, y2: 420, r: 12, vaultable: true },
-        { id: "v_rail_ne_s", x1: 2945, y1: 660, x2: 3525, y2: 660, r: 12, vaultable: true },
-        { id: "v_rail_sn", x1: 1865, y1: 2180, x2: 2495, y2: 2180, r: 12, vaultable: true },
-        { id: "v_rail_ss", x1: 1865, y1: 2460, x2: 2495, y2: 2460, r: 12, vaultable: true }
+        ...SV_NW_BRIDGE.obstacles,
+        ...SV_NE_BRIDGE.obstacles,
+        ...SV_BOT_BRIDGE.obstacles
       ],
       cliffPolys: [
         [[0, 0], [1260, 0], [1160, 240], [640, 290], [0, 360]],
@@ -268,7 +398,7 @@ window.KaiMLBB.TERRAIN = (function () {
       riverShrine: { x: 2560, y: 1140, r: 96, active: false, cooldown: 18, progress: 0, capturer: null },
       voidVents: [
         { id: "v_vent_1", x: 3820, y: 760, r: 48, timer: 1.5, phase: "idle", purified: false },
-        { id: "v_vent_2", x: 3820, y: 2120, r: 48, timer: 2.8, phase: "idle", purified: false },
+        { id: "v_vent_2", x: 3560, y: 2245, r: 48, timer: 2.8, phase: "idle", purified: false },
         { id: "v_vent_3", x: 4160, y: 1180, r: 48, timer: 0.4, phase: "idle", purified: false },
         { id: "v_vent_4", x: 4160, y: 1700, r: 48, timer: 2.0, phase: "idle", purified: false }
       ]
@@ -276,10 +406,8 @@ window.KaiMLBB.TERRAIN = (function () {
     luminous_mire: {
       W: 4200,
       H: 2360,
-      bridgeDecks: [
-        { x1: 1660, y1: 550, x2: 2540, y2: 760 },
-        { x1: 1660, y1: 1600, x2: 2540, y2: 1810 }
-      ],
+      bridgeDecks: [],
+      bridgePolys: [LM_TOP_BRIDGE.deckPoly, LM_BOT_BRIDGE.deckPoly],
       mudZones: [
         { x: 725, y: 380, rx: 230, ry: 165 },
         { x: 725, y: 1980, rx: 230, ry: 165 },
@@ -296,10 +424,11 @@ window.KaiMLBB.TERRAIN = (function () {
       fountainWall: { y1: 850, y2: 1510, minX: 340 },
       voidBastion: { x1: 3360, y1: 650, x2: 4140, y2: 1710 },
       woodlandZone: { x1: 940, y1: 790, x2: 1900, y2: 1570 },
+      dryIslands: [
+        { x: 2100, y: 1205, r: 265 }
+      ],
       waterPolys: [
-        buildLagoonRiverPoly(2100, 0, 550, 2360, 210, 355, 565, 24, 12),
-        buildLagoonRiverPoly(2100, 760, 1600, 2360, 210, 355, 565, 24, 12),
-        buildLagoonRiverPoly(2100, 1810, 2360, 2360, 210, 355, 565, 24, 12)
+        buildLagoonRiverPoly(2100, 0, 2360, 2360, 210, 355, 565, 24, 12)
       ],
       rapidsN: [[1930, 220], [2270, 220], [2270, 470], [1930, 470]],
       rapidsS: [[1930, 1890], [2270, 1890], [2270, 2140], [1930, 2140]],
@@ -308,10 +437,8 @@ window.KaiMLBB.TERRAIN = (function () {
         { bx: 2100, by: 1915, dx: 0, dy: 210 }
       ],
       obstacles: [
-        { id: "lm_rail_tn", x1: 1680, y1: 550, x2: 2520, y2: 550, r: 12, vaultable: true },
-        { id: "lm_rail_ts", x1: 1680, y1: 760, x2: 2520, y2: 760, r: 12, vaultable: true },
-        { id: "lm_rail_bn", x1: 1680, y1: 1600, x2: 2520, y2: 1600, r: 12, vaultable: true },
-        { id: "lm_rail_bs", x1: 1680, y1: 1810, x2: 2520, y2: 1810, r: 12, vaultable: true }
+        ...LM_TOP_BRIDGE.obstacles,
+        ...LM_BOT_BRIDGE.obstacles
       ],
       dewBuds: [
         { id: "lm_bud_1", x: 1520, y: 820, r: 30, ready: false, respawnTimer: 10 },
@@ -336,11 +463,8 @@ window.KaiMLBB.TERRAIN = (function () {
     sakura_lotus_shrine: {
       W: 3840,
       H: 2160,
-      bridgeDecks: [
-        { x1: 1628, y1: 368, x2: 2212, y2: 592 },
-        { x1: 1455, y1: 930, x2: 2385, y2: 1200 },
-        { x1: 1628, y1: 1708, x2: 2212, y2: 1932 }
-      ],
+      bridgeDecks: [],
+      bridgePolys: [SL_TOP_BRIDGE.deckPoly, SL_MID_BRIDGE.deckPoly, SL_BOT_BRIDGE.deckPoly],
       roads: [
         { x1: 720, y1: 400, x2: 3120, y2: 560 },
         { x1: 720, y1: 990, x2: 3120, y2: 1150 },
@@ -354,10 +478,7 @@ window.KaiMLBB.TERRAIN = (function () {
         { x: 1920, y: 1225, r: 185 }
       ],
       waterPolys: [
-        buildLagoonRiverPoly(1920, 0, 368, 2160, 205, 240, 445, 56, 12),
-        buildLagoonRiverPoly(1920, 592, 930, 2160, 205, 240, 445, 56, 12),
-        buildLagoonRiverPoly(1920, 1200, 1708, 2160, 205, 240, 445, 56, 12),
-        buildLagoonRiverPoly(1920, 1932, 2160, 2160, 205, 240, 445, 56, 12)
+        buildLagoonRiverPoly(1920, 0, 2160, 2160, 205, 240, 445, 56, 12)
       ],
       rapidsN: [[1720, 620], [2120, 620], [2120, 890], [1720, 890]],
       rapidsS: [[1720, 1410], [2120, 1410], [2120, 1680], [1720, 1680]],
@@ -366,12 +487,9 @@ window.KaiMLBB.TERRAIN = (function () {
         { bx: 1920, by: 1435, dx: 0, dy: 220 }
       ],
       obstacles: [
-        { id: "sl_rail_tn", x1: 1640, y1: 368, x2: 2200, y2: 368, r: 12, vaultable: true },
-        { id: "sl_rail_ts", x1: 1640, y1: 592, x2: 2200, y2: 592, r: 12, vaultable: true },
-        { id: "sl_rail_cn", x1: 1475, y1: 930, x2: 2365, y2: 930, r: 12, vaultable: true },
-        { id: "sl_rail_cs", x1: 1475, y1: 1200, x2: 2365, y2: 1200, r: 12, vaultable: true },
-        { id: "sl_rail_bn", x1: 1640, y1: 1708, x2: 2200, y2: 1708, r: 12, vaultable: true },
-        { id: "sl_rail_bs", x1: 1640, y1: 1932, x2: 2200, y2: 1932, r: 12, vaultable: true }
+        ...SL_TOP_BRIDGE.obstacles,
+        ...SL_MID_BRIDGE.obstacles,
+        ...SL_BOT_BRIDGE.obstacles
       ],
       cliffPolys: [
         [[0, 0], [520, 0], [420, 210], [310, 490], [310, 620], [0, 640]],
@@ -497,9 +615,12 @@ window.KaiMLBB.TERRAIN = (function () {
   }
 
   function isLuminousMirePlatform(x: number, y: number): { onPlatform: boolean; kind: "bridge" | "sanctuary" | "road" | "swamp" } {
-    // 1. Two Grand Arched Timber Lantern Bridges (Top & Bottom)
-    if (x >= 1640 && x <= 2560 && ((y >= 540 && y <= 770) || (y >= 1590 && y <= 1820))) {
-      return { onPlatform: true, kind: "bridge" };
+    // 1. Two Grand Arched Timber Lantern Bridges (Top & Bottom — synced to curved bridgePolys)
+    const lmBridges: Point2D[][] = TERRAIN_PROFILES.luminous_mire.bridgePolys || [];
+    for (let i = 0; i < lmBridges.length; i++) {
+      if (pointInPoly(x, y, lmBridges[i])) {
+        return { onPlatform: true, kind: "bridge" };
+      }
     }
     // 2. West Lantern-Root Sanctuary Platform & Wooden Marsh Piers
     if (x <= 1020 && y >= 760 && y <= 1600) {
@@ -592,6 +713,64 @@ window.KaiMLBB.TERRAIN = (function () {
     }
 
     return { zone, isWater, speedMult, currVx, currVy, mpRegenMult };
+  }
+
+  function isBlockedByWall(x1: number, y1: number, x2: number, y2: number): boolean {
+    const obsList = active.obstacles;
+    for (let i = 0; i < obsList.length; i++) {
+      const o = obsList[i];
+      if (segmentsIntersect(x1, y1, x2, y2, o.x1, o.y1, o.x2, o.y2)) return true;
+    }
+    return false;
+  }
+
+  function getBridgeDeckTargetY(x: number, laneY: number): number | null {
+    const margin = 80;
+    const polys: Point2D[][] = active.bridgePolys || [];
+    for (let p = 0; p < polys.length; p++) {
+      const poly = polys[p];
+      if (!poly || poly.length < 3) continue;
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (let i = 0; i < poly.length; i++) {
+        if (poly[i][0] < minX) minX = poly[i][0];
+        if (poly[i][0] > maxX) maxX = poly[i][0];
+        if (poly[i][1] < minY) minY = poly[i][1];
+        if (poly[i][1] > maxY) maxY = poly[i][1];
+      }
+      if (x < minX - margin || x > maxX + margin) continue;
+      if (laneY < minY - 120 || laneY > maxY + 120) continue;
+      const qx = clamp(x, minX + 4, maxX - 4);
+      let yTop = Infinity, yBot = -Infinity;
+      for (let i = 0; i < poly.length; i++) {
+        const a = poly[i];
+        const b = poly[(i + 1) % poly.length];
+        if ((a[0] <= qx && b[0] > qx) || (b[0] <= qx && a[0] > qx)) {
+          const t = (qx - a[0]) / ((b[0] - a[0]) || 1e-9);
+          const iy = a[1] + t * (b[1] - a[1]);
+          if (iy < yTop) yTop = iy;
+          if (iy > yBot) yBot = iy;
+        }
+      }
+      if (yTop < Infinity && yBot > -Infinity) {
+        const centerY = (yTop + yBot) * 0.5;
+        let blend = 1;
+        if (x < minX) blend = clamp((x - (minX - margin)) / margin, 0, 1);
+        else if (x > maxX) blend = clamp(((maxX + margin) - x) / margin, 0, 1);
+        return laneY + (centerY - laneY) * blend;
+      }
+    }
+    const decks: Rect2D[] = active.bridgeDecks || [];
+    for (let i = 0; i < decks.length; i++) {
+      const d = decks[i];
+      if (x < d.x1 - margin || x > d.x2 + margin) continue;
+      if (laneY < d.y1 - 120 || laneY > d.y2 + 120) continue;
+      const centerY = (d.y1 + d.y2) * 0.5;
+      let blend = 1;
+      if (x < d.x1) blend = clamp((x - (d.x1 - margin)) / margin, 0, 1);
+      else if (x > d.x2) blend = clamp(((d.x2 + margin) - x) / margin, 0, 1);
+      return laneY + (centerY - laneY) * blend;
+    }
+    return null;
   }
 
   function resolveObstacles(unit: any, isDashing: boolean, worldW: number, worldH: number) {
@@ -687,13 +866,16 @@ window.KaiMLBB.TERRAIN = (function () {
       const midY = (o.y1 + o.y2) * 0.5;
       const crossingY = (unit.y < midY && goalY > midY) || (unit.y > midY && goalY < midY);
       if (hitSeg || (crossingY && ((unit.x >= minX && unit.x <= maxX) || (goalX >= minX && goalX <= maxX)))) {
-        const leftEnd = Math.min(o.x1, o.x2) - 65;
-        const rightEnd = Math.max(o.x1, o.x2) + 65;
+        const leftEnd = (o.chainLeftX ?? Math.min(o.x1, o.x2)) - 60;
+        const rightEnd = (o.chainRightX ?? Math.max(o.x1, o.x2)) + 60;
         const costLeft = Math.abs(unit.x - leftEnd) + Math.abs(goalX - leftEnd);
         const costRight = Math.abs(unit.x - rightEnd) + Math.abs(goalX - rightEnd);
         const exitX = costLeft <= costRight ? leftEnd : rightEnd;
-        // Blend y slightly toward the safe side of the rail so companions enter bridge mouth cleanly
-        const safeY = unit.y < midY ? Math.min(unit.y, midY - 36) : Math.max(unit.y, midY + 36);
+        const endY = costLeft <= costRight
+          ? (o.chainLeftY ?? midY)
+          : (o.chainRightY ?? midY);
+        // Blend y slightly toward the safe side of the rail/mouth so companions enter curved bridge mouths cleanly
+        const safeY = unit.y < midY ? Math.min(endY, unit.y, midY - 36) : Math.max(endY, unit.y, midY + 36);
         return { x: exitX, y: safeY };
       }
     }
@@ -1402,6 +1584,15 @@ window.KaiMLBB.TERRAIN = (function () {
         });
       }
       ctx.clip("evenodd");
+      if (active.dryIslands?.length) {
+        ctx.beginPath();
+        ctx.rect(0, 0, active.W, active.H);
+        active.dryIslands.forEach((isl: { x: number; y: number; r: number }) => {
+          ctx.moveTo(isl.x + isl.r, isl.y);
+          ctx.arc(isl.x, isl.y, isl.r, 0, Math.PI * 2);
+        });
+        ctx.clip("evenodd");
+      }
       ctx.fillStyle = "rgba(56, 189, 248, 0.34)";
       ctx.strokeStyle = "#38bdf8";
       ctx.lineWidth = 2.5;
@@ -1438,6 +1629,14 @@ window.KaiMLBB.TERRAIN = (function () {
         ctx.fillRect(rd.x1, rd.y1, rd.x2 - rd.x1, rd.y2 - rd.y1);
         ctx.strokeRect(rd.x1, rd.y1, rd.x2 - rd.x1, rd.y2 - rd.y1);
       });
+      if (active.dryIslands?.length) {
+        active.dryIslands.forEach((isl: { x: number; y: number; r: number }) => {
+          ctx.beginPath();
+          ctx.arc(isl.x, isl.y, isl.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        });
+      }
       ctx.setLineDash([]);
       // Bridge Decks & Arched Bridge Polygons (+10% out-of-combat, overrides water)
       ctx.fillStyle = "rgba(253, 224, 71, 0.34)";
@@ -1667,6 +1866,8 @@ window.KaiMLBB.TERRAIN = (function () {
     getTerrainEffect,
     resolveObstacles,
     steerAroundObstacles,
+    isBlockedByWall,
+    getBridgeDeckTargetY,
     createTerrainState,
     popDewBud,
     updateTerrain,
