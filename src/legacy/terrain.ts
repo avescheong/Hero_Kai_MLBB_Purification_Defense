@@ -58,6 +58,34 @@ function buildSplineRiverPoly(
   return [...left, ...right.reverse()];
 }
 
+function buildLagoonRiverPoly(
+  cx: number,
+  yMin: number,
+  yMax: number,
+  H: number,
+  baseHalfW: number,
+  swellAmp: number,
+  basinR: number,
+  bendAmp: number,
+  insetPx = 12
+): Point2D[] {
+  const steps = Math.max(6, Math.ceil((yMax - yMin) / 48));
+  const left: Point2D[] = [];
+  const right: Point2D[] = [];
+  const midY = H * 0.5;
+  for (let i = 0; i <= steps; i++) {
+    const y = yMin + ((yMax - yMin) * i) / steps;
+    const yn = (y - midY) / Math.max(1, midY);
+    const bend = Math.sin(yn * Math.PI * 1.15) * bendAmp;
+    const distMid = Math.abs(y - midY);
+    const swell = distMid < basinR ? Math.cos((distMid / basinR) * Math.PI * 0.5) * swellAmp : 0;
+    const hw = Math.max(36, baseHalfW + swell - insetPx);
+    left.push([Math.round(cx + bend - hw), Math.round(y)]);
+    right.push([Math.round(cx + bend + hw), Math.round(y)]);
+  }
+  return [...left, ...right.reverse()];
+}
+
 function segmentsIntersect(
   ax: number, ay: number, bx: number, by: number,
   cx: number, cy: number, dx: number, dy: number
@@ -180,9 +208,9 @@ window.KaiMLBB.TERRAIN = (function () {
       W: 5120,
       H: 2880,
       bridgeDecks: [
-        { x1: 1580, y1: 435, x2: 2180, y2: 685 },
-        { x1: 2940, y1: 435, x2: 3540, y2: 685 },
-        { x1: 1860, y1: 2195, x2: 2500, y2: 2445 }
+        { x1: 1580, y1: 420, x2: 2190, y2: 660 },
+        { x1: 2930, y1: 420, x2: 3540, y2: 660 },
+        { x1: 1850, y1: 2180, x2: 2510, y2: 2460 }
       ],
       roads: [
         { x1: 920, y1: 470, x2: 4200, y2: 650 },
@@ -201,19 +229,28 @@ window.KaiMLBB.TERRAIN = (function () {
         [[2140, 1820], [2540, 1820], [2340, 2275], [1960, 2275]],
         [[1960, 2525], [2340, 2525], [2140, 2880], [1760, 2880]]
       ],
-      rapidsN: [[2320, 120], [2800, 120], [2800, 580], [2320, 580]],
-      rapidsS: [[2320, 2300], [2800, 2300], [2800, 2760], [2320, 2760]],
+      dryIslands: [
+        { x: 2560, y: 1440, r: 215 }
+      ],
+      rapidsN: [[1480, 40], [1740, 40], [1920, 340], [1660, 340]],
+      rapidsS: [[2140, 1850], [2500, 1850], [2340, 2165], [1990, 2165]],
       rapidStreaks: [
-        { bx: 2560, by: 150, dx: 0, dy: 380 },
-        { bx: 2560, by: 2330, dx: 0, dy: 380 }
+        { bx: 1640, by: 60, dx: 150, dy: 250 },
+        { bx: 2310, by: 1875, dx: -120, dy: 255 }
       ],
       obstacles: [
-        { id: "v_rail_nw_n", x1: 1660, y1: 630, x2: 2180, y2: 630, r: 16, vaultable: true },
-        { id: "v_rail_nw_s", x1: 1660, y1: 890, x2: 2180, y2: 890, r: 16, vaultable: true },
-        { id: "v_rail_ne_n", x1: 3000, y1: 630, x2: 3520, y2: 630, r: 16, vaultable: true },
-        { id: "v_rail_ne_s", x1: 3000, y1: 890, x2: 3520, y2: 890, r: 16, vaultable: true },
-        { id: "v_rail_sn", x1: 1880, y1: 1990, x2: 2460, y2: 1990, r: 16, vaultable: true },
-        { id: "v_rail_ss", x1: 1880, y1: 2250, x2: 2460, y2: 2250, r: 16, vaultable: true }
+        { id: "v_rail_nw_n", x1: 1595, y1: 420, x2: 2175, y2: 420, r: 12, vaultable: true },
+        { id: "v_rail_nw_s", x1: 1595, y1: 660, x2: 2175, y2: 660, r: 12, vaultable: true },
+        { id: "v_rail_ne_n", x1: 2945, y1: 420, x2: 3525, y2: 420, r: 12, vaultable: true },
+        { id: "v_rail_ne_s", x1: 2945, y1: 660, x2: 3525, y2: 660, r: 12, vaultable: true },
+        { id: "v_rail_sn", x1: 1865, y1: 2180, x2: 2495, y2: 2180, r: 12, vaultable: true },
+        { id: "v_rail_ss", x1: 1865, y1: 2460, x2: 2495, y2: 2460, r: 12, vaultable: true }
+      ],
+      cliffPolys: [
+        [[0, 0], [1260, 0], [1160, 240], [640, 290], [0, 360]],
+        [[0, 2520], [640, 2590], [1160, 2640], [1260, 2880], [0, 2880]],
+        [[3880, 0], [5120, 0], [5120, 380], [4520, 300], [3980, 230]],
+        [[3980, 2650], [4520, 2580], [5120, 2500], [5120, 2880], [3880, 2880]]
       ],
       dewBuds: [
         { id: "v_bud_1", x: 1860, y: 920, r: 30, ready: false, respawnTimer: 10 },
@@ -240,21 +277,16 @@ window.KaiMLBB.TERRAIN = (function () {
       W: 4200,
       H: 2360,
       bridgeDecks: [
-        { x1: 1790, y1: 610, x2: 2410, y2: 770 },
-        { x1: 1790, y1: 1590, x2: 2410, y2: 1750 },
-        { x1: 1320, y1: 620, x2: 1600, y2: 760 },
-        { x1: 2600, y1: 620, x2: 2880, y2: 760 },
-        { x1: 1320, y1: 1600, x2: 1600, y2: 1740 },
-        { x1: 2600, y1: 1600, x2: 2880, y2: 1740 },
-        { x1: 1700, y1: 1110, x2: 2500, y2: 1250 }
+        { x1: 1660, y1: 550, x2: 2540, y2: 760 },
+        { x1: 1660, y1: 1600, x2: 2540, y2: 1810 }
       ],
       mudZones: [
-        { x: 1360, y: 1180, rx: 195, ry: 115 },
-        { x: 1680, y: 870, rx: 175, ry: 100 },
-        { x: 1680, y: 1490, rx: 175, ry: 100 },
-        { x: 2520, y: 870, rx: 175, ry: 100 },
-        { x: 2520, y: 1490, rx: 175, ry: 100 },
-        { x: 2840, y: 1180, rx: 195, ry: 115 }
+        { x: 725, y: 380, rx: 230, ry: 165 },
+        { x: 725, y: 1980, rx: 230, ry: 165 },
+        { x: 3475, y: 380, rx: 230, ry: 165 },
+        { x: 3475, y: 1980, rx: 230, ry: 165 },
+        { x: 1355, y: 1180, rx: 135, ry: 100 },
+        { x: 2845, y: 1180, rx: 135, ry: 100 }
       ],
       roads: [
         { x1: 860, y1: 620, x2: 3340, y2: 760 },
@@ -265,10 +297,9 @@ window.KaiMLBB.TERRAIN = (function () {
       voidBastion: { x1: 3360, y1: 650, x2: 4140, y2: 1710 },
       woodlandZone: { x1: 940, y1: 790, x2: 1900, y2: 1570 },
       waterPolys: [
-        [[1920, 0], [2280, 0], [2280, 610], [1920, 610]],
-        [[1920, 770], [2280, 770], [2280, 1110], [1920, 1110]],
-        [[1920, 1250], [2280, 1250], [2280, 1590], [1920, 1590]],
-        [[1920, 1750], [2280, 1750], [2280, 2360], [1920, 2360]]
+        buildLagoonRiverPoly(2100, 0, 550, 2360, 210, 355, 565, 24, 12),
+        buildLagoonRiverPoly(2100, 760, 1600, 2360, 210, 355, 565, 24, 12),
+        buildLagoonRiverPoly(2100, 1810, 2360, 2360, 210, 355, 565, 24, 12)
       ],
       rapidsN: [[1930, 220], [2270, 220], [2270, 470], [1930, 470]],
       rapidsS: [[1930, 1890], [2270, 1890], [2270, 2140], [1930, 2140]],
@@ -276,7 +307,12 @@ window.KaiMLBB.TERRAIN = (function () {
         { bx: 2100, by: 245, dx: 0, dy: 210 },
         { bx: 2100, by: 1915, dx: 0, dy: 210 }
       ],
-      obstacles: [],
+      obstacles: [
+        { id: "lm_rail_tn", x1: 1680, y1: 550, x2: 2520, y2: 550, r: 12, vaultable: true },
+        { id: "lm_rail_ts", x1: 1680, y1: 760, x2: 2520, y2: 760, r: 12, vaultable: true },
+        { id: "lm_rail_bn", x1: 1680, y1: 1600, x2: 2520, y2: 1600, r: 12, vaultable: true },
+        { id: "lm_rail_bs", x1: 1680, y1: 1810, x2: 2520, y2: 1810, r: 12, vaultable: true }
+      ],
       dewBuds: [
         { id: "lm_bud_1", x: 1520, y: 820, r: 30, ready: false, respawnTimer: 10 },
         { id: "lm_bud_2", x: 1520, y: 1540, r: 30, ready: false, respawnTimer: 10 },
@@ -301,36 +337,47 @@ window.KaiMLBB.TERRAIN = (function () {
       W: 3840,
       H: 2160,
       bridgeDecks: [
-        { x1: 1680, y1: 250, x2: 2160, y2: 455 },
-        { x1: 1460, y1: 960, x2: 2380, y2: 1200 },
-        { x1: 1680, y1: 1705, x2: 2160, y2: 1910 }
+        { x1: 1628, y1: 368, x2: 2212, y2: 592 },
+        { x1: 1455, y1: 930, x2: 2385, y2: 1200 },
+        { x1: 1628, y1: 1708, x2: 2212, y2: 1932 }
       ],
       roads: [
-        { x1: 720, y1: 290, x2: 3120, y2: 430 },
-        { x1: 720, y1: 1000, x2: 3120, y2: 1160 },
-        { x1: 720, y1: 1730, x2: 3120, y2: 1870 }
+        { x1: 720, y1: 400, x2: 3120, y2: 560 },
+        { x1: 720, y1: 990, x2: 3120, y2: 1150 },
+        { x1: 720, y1: 1740, x2: 3120, y2: 1900 }
       ],
       fountainPlaza: { x1: 160, y1: 720, x2: 820, y2: 1440 },
       fountainWall: { y1: 720, y2: 1440, minX: 185 },
       voidBastion: { x1: 2880, y1: 320, x2: 3780, y2: 1840 },
       woodlandZone: { x1: 860, y1: 480, x2: 1640, y2: 1680 },
-      waterPolys: [
-        [[1710, 0], [2130, 0], [2130, 250], [1710, 250]],
-        [[1710, 455], [2130, 455], [2130, 820], [1710, 820]],
-        [[1710, 1340], [2130, 1340], [2130, 1705], [1710, 1705]],
-        [[1710, 1910], [2130, 1910], [2130, 2160], [1710, 2160]]
+      dryIslands: [
+        { x: 1920, y: 1225, r: 185 }
       ],
-      rapidsN: [[1720, 480], [2120, 480], [2120, 780], [1720, 780]],
-      rapidsS: [[1720, 1380], [2120, 1380], [2120, 1680], [1720, 1680]],
+      waterPolys: [
+        buildLagoonRiverPoly(1920, 0, 368, 2160, 205, 240, 445, 56, 12),
+        buildLagoonRiverPoly(1920, 592, 930, 2160, 205, 240, 445, 56, 12),
+        buildLagoonRiverPoly(1920, 1200, 1708, 2160, 205, 240, 445, 56, 12),
+        buildLagoonRiverPoly(1920, 1932, 2160, 2160, 205, 240, 445, 56, 12)
+      ],
+      rapidsN: [[1720, 620], [2120, 620], [2120, 890], [1720, 890]],
+      rapidsS: [[1720, 1410], [2120, 1410], [2120, 1680], [1720, 1680]],
       rapidStreaks: [
-        { bx: 1920, by: 510, dx: 0, dy: 240 },
-        { bx: 1920, by: 1410, dx: 0, dy: 240 }
+        { bx: 1920, by: 625, dx: 0, dy: 240 },
+        { bx: 1920, by: 1435, dx: 0, dy: 220 }
       ],
       obstacles: [
-        { id: "sl_rail_tn", x1: 1700, y1: 245, x2: 2140, y2: 245, r: 16, vaultable: true },
-        { id: "sl_rail_ts", x1: 1700, y1: 460, x2: 2140, y2: 460, r: 16, vaultable: true },
-        { id: "sl_rail_bn", x1: 1700, y1: 1700, x2: 2140, y2: 1700, r: 16, vaultable: true },
-        { id: "sl_rail_bs", x1: 1700, y1: 1915, x2: 2140, y2: 1915, r: 16, vaultable: true }
+        { id: "sl_rail_tn", x1: 1640, y1: 368, x2: 2200, y2: 368, r: 12, vaultable: true },
+        { id: "sl_rail_ts", x1: 1640, y1: 592, x2: 2200, y2: 592, r: 12, vaultable: true },
+        { id: "sl_rail_cn", x1: 1475, y1: 930, x2: 2365, y2: 930, r: 12, vaultable: true },
+        { id: "sl_rail_cs", x1: 1475, y1: 1200, x2: 2365, y2: 1200, r: 12, vaultable: true },
+        { id: "sl_rail_bn", x1: 1640, y1: 1708, x2: 2200, y2: 1708, r: 12, vaultable: true },
+        { id: "sl_rail_bs", x1: 1640, y1: 1932, x2: 2200, y2: 1932, r: 12, vaultable: true }
+      ],
+      cliffPolys: [
+        [[0, 0], [520, 0], [420, 210], [310, 490], [310, 620], [0, 640]],
+        [[0, 1520], [310, 1540], [310, 1690], [420, 1950], [520, 2160], [0, 2160]],
+        [[3380, 0], [3840, 0], [3840, 240], [3460, 190]],
+        [[3460, 1970], [3840, 1920], [3840, 2160], [3380, 2160]]
       ],
       dewBuds: [
         { id: "sl_bud_nw", x: 1440, y: 660, r: 30, ready: false, respawnTimer: 11 },
@@ -344,7 +391,7 @@ window.KaiMLBB.TERRAIN = (function () {
         { id: "sl_brz_e1", x: 2780, y: 780, r: 44, cd: 0 },
         { id: "sl_brz_e2", x: 2780, y: 1380, r: 44, cd: 0 }
       ],
-      riverShrine: { x: 1920, y: 840, r: 92, active: false, cooldown: 16, progress: 0, capturer: null },
+      riverShrine: { x: 1920, y: 1520, r: 92, active: false, cooldown: 16, progress: 0, capturer: null },
       voidVents: [
         { id: "sl_vent_1", x: 2820, y: 520, r: 48, timer: 1.2, phase: "idle", purified: false },
         { id: "sl_vent_2", x: 2820, y: 1640, r: 48, timer: 2.4, phase: "idle", purified: false },
@@ -421,6 +468,12 @@ window.KaiMLBB.TERRAIN = (function () {
     for (let i = 0; i < active.bridgeDecks.length; i++) {
       if (pointInRect(x, y, active.bridgeDecks[i])) return "bridge";
     }
+    if (active.dryIslands) {
+      for (let i = 0; i < active.dryIslands.length; i++) {
+        const isl = active.dryIslands[i];
+        if (Math.hypot(x - isl.x, y - isl.y) <= isl.r) return "road";
+      }
+    }
     if (pointInPoly(x, y, active.rapidsN)) return "rapids_n";
     if (pointInPoly(x, y, active.rapidsS)) return "rapids_s";
     for (let i = 0; i < active.waterPolys.length; i++) {
@@ -489,7 +542,7 @@ window.KaiMLBB.TERRAIN = (function () {
       const plat = isLuminousMirePlatform(unit.x, unit.y);
       let zone: string = plat.onPlatform ? plat.kind : getZone(unit.x, unit.y, sunlitFrontX);
       let isWater = !plat.onPlatform && isWaterZone(zone);
-      let speedMult = plat.onPlatform ? 1.0 : 0.75;
+      let speedMult = plat.onPlatform ? (((plat.kind === "road" || plat.kind === "bridge") && (unit.combatTimer || 0) <= 0) ? 1.10 : 1.0) : 0.75;
       let currVx = 0;
       let currVy = 0;
       const mpRegenMult = (!plat.onPlatform && zone === "void") ? 0.75 : 1.0;
@@ -544,6 +597,8 @@ window.KaiMLBB.TERRAIN = (function () {
   function resolveObstacles(unit: any, isDashing: boolean, worldW: number, worldH: number) {
     const ur = unit.r || 22;
     const obsList = active.obstacles;
+    const liveTowers = (window as any).KaiMLBB?.ENGINE?.getState?.()?.towers;
+    for (let pass = 0; pass < 2; pass++) {
     for (let i = 0; i < obsList.length; i++) {
       const obs = obsList[i];
       const hit = distToSegment(unit.x, unit.y, obs.x1, obs.y1, obs.x2, obs.y2);
@@ -611,8 +666,8 @@ window.KaiMLBB.TERRAIN = (function () {
     }
 
     // v7.2.0 Data-Driven Solid Map Props + Standing Tower Colliders
-    const liveTowers = (window as any).KaiMLBB?.ENGINE?.getState?.()?.towers;
     resolvePropAndTowerColliders(unit, isDashing, activeMapId, liveTowers);
+    }
 
     unit.x = clamp(unit.x, 60, worldW - 60);
     unit.y = clamp(unit.y, 85, worldH - 85);
@@ -632,8 +687,14 @@ window.KaiMLBB.TERRAIN = (function () {
       const midY = (o.y1 + o.y2) * 0.5;
       const crossingY = (unit.y < midY && goalY > midY) || (unit.y > midY && goalY < midY);
       if (hitSeg || (crossingY && ((unit.x >= minX && unit.x <= maxX) || (goalX >= minX && goalX <= maxX)))) {
-        const midX = (o.x1 + o.x2) * 0.5;
-        return { x: unit.x < midX ? Math.min(o.x1, o.x2) - 65 : Math.max(o.x1, o.x2) + 65, y: unit.y };
+        const leftEnd = Math.min(o.x1, o.x2) - 65;
+        const rightEnd = Math.max(o.x1, o.x2) + 65;
+        const costLeft = Math.abs(unit.x - leftEnd) + Math.abs(goalX - leftEnd);
+        const costRight = Math.abs(unit.x - rightEnd) + Math.abs(goalX - rightEnd);
+        const exitX = costLeft <= costRight ? leftEnd : rightEnd;
+        // Blend y slightly toward the safe side of the rail so companions enter bridge mouth cleanly
+        const safeY = unit.y < midY ? Math.min(unit.y, midY - 36) : Math.max(unit.y, midY + 36);
+        return { x: exitX, y: safeY };
       }
     }
     const cliffs: Point2D[][] = active.cliffPolys || [];
@@ -677,7 +738,8 @@ window.KaiMLBB.TERRAIN = (function () {
         }
       }
     }
-    return steerAroundProps(unit, goalX, goalY, activeMapId);
+    const liveTowers = (window as any).KaiMLBB?.ENGINE?.getState?.()?.towers;
+    return steerAroundProps(unit, goalX, goalY, activeMapId, liveTowers);
   }
 
   function createTerrainState() {
@@ -768,11 +830,13 @@ window.KaiMLBB.TERRAIN = (function () {
       u.terrainCurrVy = eff.currVy;
 
       if (eff.isWater) {
-        // Extinguish Solar Burn in water -> Scalding Steam Cloud reaction!
+        // Extinguish Solar Burn in water -> Scalding Steam Cloud reaction (4.5s ICD)!
         if (u.statuses && u.statuses.burn) {
-          if (typeof api.triggerSteamReaction === "function") {
+          const nowT = S.time || 0;
+          if (typeof api.triggerSteamReaction === "function" && (!u._steamNextT || nowT >= u._steamNextT)) {
+            u._steamNextT = nowT + 4.5;
             api.triggerSteamReaction(u);
-          } else {
+          } else if (typeof api.triggerSteamReaction !== "function") {
             delete u.statuses.burn;
             spawnParticles(u.x, u.y - 10, "#e0f2fe", 10);
             if (S.elemBursts) S.elemBursts.push({ x: u.x, y: u.y - 10, row: 3, colOverride: 1, rot: 0, size: 112, life: 0.42, maxLife: 0.42 });
@@ -922,8 +986,11 @@ window.KaiMLBB.TERRAIN = (function () {
         shrine.progress = 0;
         shrine.capturer = null;
         if (winner === "ally") {
-          S.kai.riverTideTimer = 20;
-          S.kai.wardTimer = Math.max(S.kai.wardTimer || 0, 12);
+          if (S.kai) {
+            S.kai.riverTideTimer = 20;
+            S.kai.wardTimer = Math.max(S.kai.wardTimer || 0, 12);
+          }
+          (S.allyPartners || []).forEach((ap: any) => { if (ap && ap.respawnTimer <= 0) ap.riverTideTimer = 20; });
           addShockwave(shrine.x, shrine.y, 220, "#38bdf8");
           if (S.elemBursts) S.elemBursts.push({ x: shrine.x, y: shrine.y, row: 3, colOverride: 3, rot: 0, size: 220, life: 0.65, maxLife: 0.65 });
           spawnParticles(shrine.x, shrine.y, "#fde047", 24);
@@ -1050,10 +1117,16 @@ window.KaiMLBB.TERRAIN = (function () {
           ctx.restore();
         }
         if (ready) {
-          ctx.font = "800 10px system-ui, sans-serif";
+          ctx.save();
+          ctx.font = "800 10.5px system-ui, sans-serif";
           ctx.textAlign = "center";
-          ctx.fillStyle = "#a7f3d0";
+          ctx.lineJoin = "round";
+          ctx.strokeStyle = "rgba(6, 20, 14, 0.88)";
+          ctx.lineWidth = 3.2;
+          ctx.strokeText(t("breezeLabel"), pad.x, pad.y - pad.r - 6);
+          ctx.fillStyle = "#d1fae5";
           ctx.fillText(t("breezeLabel"), pad.x, pad.y - pad.r - 6);
+          ctx.restore();
         } else {
           const pct = 1 - pad.cd / 12;
           ctx.beginPath();

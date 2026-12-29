@@ -181,12 +181,22 @@ export function loadKeybinds(): KeybindMap {
       }
     }
     // Repair any collisions created if an earlier slot took another slot's default
+    const FALLBACK_POOL = [
+      "KeyW", "KeyS", "KeyA", "KeyD", "KeyQ", "KeyE", "KeyR", "KeyT", "KeyG", "KeyB", "KeyV",
+      "KeyC", "KeyX", "KeyZ", "KeyN", "KeyM", "KeyH", "KeyJ", "KeyK", "KeyL", "KeyU", "KeyI",
+      "KeyO", "KeyP", "KeyY", "Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Digit6",
+      "Digit7", "Digit8", "Digit9", "Digit0", "Space", "ShiftLeft", "Tab",
+      "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight",
+    ];
     const seen = new Set<string>();
     for (const act of ALL_ACTIONS) {
       if (seen.has(out[act])) {
         const def = DEFAULT_KEYBINDS[act];
         if (!seen.has(def)) {
           out[act] = def;
+        } else {
+          const spare = FALLBACK_POOL.find((code) => !seen.has(code) && isValidBindCode(code));
+          if (spare) out[act] = spare;
         }
       }
       seen.add(out[act]);

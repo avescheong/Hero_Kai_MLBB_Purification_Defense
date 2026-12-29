@@ -20,6 +20,7 @@ export class SpatialHashGrid {
   }
 
   insert(id: number, x: number, y: number, ref: unknown): void {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
     const cx = Math.floor(x * this.invCell);
     const cy = Math.floor(y * this.invCell);
     const k = this.key(cx, cy);
@@ -33,6 +34,7 @@ export class SpatialHashGrid {
 
   queryRadiusSq<T>(x: number, y: number, radius: number, out: T[] = []): T[] {
     out.length = 0;
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(radius) || radius < 0) return out;
     const rSq = radius * radius;
     const span = Math.max(1, Math.ceil(radius * this.invCell));
     const cx0 = Math.floor(x * this.invCell);

@@ -389,10 +389,10 @@ export const PROP_CATALOG: Record<PropKind, PropDef> = {
   lego_fountain_wall_w:      { imgKey: "legoFountainWallW",     w: 390, h: 400, anchorY: 200, solid: true,  colliderR: 88, vaultable: false, shadowRx: 155, shadowRy: 58, glowColor: "rgba(96, 225, 255, 0.24)", glowR: 165 },
   lego_colonnade_arch_nw:    { imgKey: "legoColonnadeArchNw",   w: 620, h: 342, anchorY: 245, solid: false, colliderR: 0,  vaultable: false, shadowRx: 0, shadowRy: 0 },
   lego_terrace_balcony_sw:   { imgKey: "legoTerraceBalconySw",  w: 510, h: 318, anchorY: 168, solid: false, colliderR: 0,  vaultable: false, shadowRx: 0, shadowRy: 0 },
-  lego_balustrade_h:         { imgKey: "legoBalustradeH",       w: 290, h: 84,  anchorY: 44,  solid: true,  colliderR: 32, vaultable: true,  shadowRx: 0,  shadowRy: 0 },
+  lego_balustrade_h:         { imgKey: "legoBalustradeH",       w: 290, h: 84,  anchorY: 44,  solid: true,  colliderR: 32, vaultable: true,  shadowRx: 126, shadowRy: 16 },
   lego_balustrade_diag:      { imgKey: "legoBalustradeDiag",    w: 240, h: 260, anchorY: 132, solid: true,  colliderR: 48, vaultable: true,  shadowRx: 0,  shadowRy: 0 },
   lego_hedge_trim_h:         { imgKey: "legoHedgeTrimH",        w: 248, h: 90,  anchorY: 48,  solid: true,  colliderR: 28, vaultable: true,  shadowRx: 108, shadowRy: 18 },
-  lego_brazier_gold_pillar:  { imgKey: "legoBrazierGoldPillar", w: 108, h: 146, anchorY: 72,  solid: true,  colliderR: 22, vaultable: true,  shadowRx: 24,  shadowRy: 9,  glowColor: "rgba(255, 198, 72, 0.28)", glowR: 88 },
+  lego_brazier_gold_pillar:  { imgKey: "legoBrazierGoldPillar", w: 108, h: 146, anchorY: 72,  solid: true,  colliderR: 22, vaultable: true,  shadowRx: 30,  shadowRy: 11, glowColor: "rgba(255, 198, 72, 0.28)", glowR: 88 },
   lego_void_gatehouse_e:     { imgKey: "legoVoidGatehouseE",    w: 370, h: 410, anchorY: 205, solid: true,  colliderR: 92, vaultable: false, shadowRx: 148, shadowRy: 58, glowColor: "rgba(168, 85, 247, 0.28)", glowR: 175 },
   lego_void_rampart_diag:    { imgKey: "legoVoidRampartDiag",   w: 256, h: 272, anchorY: 138, solid: true,  colliderR: 54, vaultable: false, shadowRx: 0,  shadowRy: 0 },
   lego_void_bastion_tower:   { imgKey: "legoVoidBastionTower",  w: 136, h: 206, anchorY: 132, solid: true,  colliderR: 36, vaultable: false, shadowRx: 54,  shadowRy: 22, glowColor: "rgba(168, 85, 247, 0.30)", glowR: 105 },
@@ -406,7 +406,7 @@ export const PROP_CATALOG: Record<PropKind, PropDef> = {
   short_shrub_bloom:         { imgKey: "propShortShrubBloom",   w: 138, h: 84,  anchorY: 28,  solid: false, colliderR: 0,  vaultable: false, shadowRx: 44, shadowRy: 14 },
   // v8.1.0 Sanctuary Valley · Sylvan Elegance [Preview] Architectural & Botanical Props
   lego_sylvan_bridge_arch_wisteria: { imgKey: "legoSylvanBridgeArchWisteria", w: 176, h: 210, anchorY: 78, solid: false, colliderR: 0,  vaultable: false, shadowRx: 64,  shadowRy: 20, glowColor: "rgba(216, 180, 254, 0.16)", glowR: 110 },
-  lego_sylvan_aqueduct_ruin:        { imgKey: "legoSylvanAqueductRuin",       w: 274, h: 230, anchorY: 78, solid: true,  colliderR: 36, vaultable: true,  shadowRx: 102, shadowRy: 30 },
+  lego_sylvan_aqueduct_ruin:        { imgKey: "legoSylvanAqueductRuin",       w: 274, h: 230, anchorY: 78, solid: true,  colliderR: 36, vaultable: true,  shadowRx: 118, shadowRy: 36 },
   lego_sylvan_fern_stealth_thicket: { imgKey: "legoSylvanFernStealthThicket", w: 190, h: 146, anchorY: 36, solid: false, colliderR: 0,  stealth: true, stealthR: 78, shadowRx: 72, shadowRy: 26 },
   // v8.2.0 Blueprint Fidelity Valley Amphitheater & Botanical Props
   lego_sylvan_perimeter_wall:       { imgKey: "legoSylvanPerimeterWall",      w: 840, h: 416, anchorY: 200, solid: true,  colliderR: 0,  vaultable: false, shadowRx: 0,  shadowRy: 0 },
@@ -418,7 +418,7 @@ export const PROP_CATALOG: Record<PropKind, PropDef> = {
   lego_mire_terrace_wall_w:         { imgKey: "legoMireTerraceWallW",         w: 690, h: 365, anchorY: 120, solid: true,  colliderR: 0,  vaultable: false, shadowRx: 280, shadowRy: 58 },
   lego_mire_root_rampart_e:         { imgKey: "legoMireRootRampartE",         w: 690, h: 320, anchorY: 110, solid: true,  colliderR: 0,  vaultable: false, glowColor: "rgba(168, 85, 247, 0.16)", glowR: 180, shadowRx: 280, shadowRy: 56 },
   // v8.6.0 Royal Causeway · Imperial Elegance [Preview] Architectural Props
-  lego_rc_void_parapet_h:           { imgKey: "legoRcVoidParapetH",           w: 310, h: 105, anchorY: 48,  solid: true,  colliderR: 32, vaultable: true,  glowColor: "rgba(168, 85, 247, 0.24)", glowR: 96,  shadowRx: 0,   shadowRy: 0 },
+  lego_rc_void_parapet_h:           { imgKey: "legoRcVoidParapetH",           w: 310, h: 105, anchorY: 48,  solid: true,  colliderR: 32, vaultable: true,  glowColor: "rgba(168, 85, 247, 0.24)", glowR: 96,  shadowRx: 132, shadowRy: 18 },
   prop_rc_rune_shrine_ne:           { imgKey: "propRcRuneShrineNe",           w: 245, h: 204, anchorY: 76,  solid: false, colliderR: 0,  vaultable: false, glowColor: "rgba(56, 189, 248, 0.30)", glowR: 155, shadowRx: 88,  shadowRy: 32 },
   rc_nw_rainbow_waterfall:          { imgKey: "rcNwRainbowWaterfallCliff",    w: 580, h: 568, anchorY: 220, solid: false, colliderR: 0,  vaultable: false, shadowRx: 0, shadowRy: 0 },
   rc_sw_corner_waterfall:           { imgKey: "rcSwCornerWaterfallCliff",     w: 540, h: 532, anchorY: 200, solid: false, colliderR: 0,  vaultable: false, shadowRx: 0, shadowRy: 0 },
@@ -600,7 +600,7 @@ export function isPointInPropBush(x: number, y: number, mapId: string): boolean 
   for (let i = 0; i < props.length; i++) {
     const p = props[i];
     const def = PROP_CATALOG[p.kind];
-    if (!def.stealth || !def.stealthR) continue;
+    if (!def || !def.stealth || !def.stealthR) continue;
     const r = def.stealthR * (p.scale || 1);
     const dx = x - p.x, dy = y - p.y;
     if (dx * dx + dy * dy <= r * r) return true;
@@ -621,7 +621,7 @@ export function resolvePropAndTowerColliders(
   for (let i = 0; i < props.length; i++) {
     const p = props[i];
     const def = PROP_CATALOG[p.kind];
-    if (p.solid === false || !def.solid || def.colliderR <= 0) continue;
+    if (!def || p.solid === false || !def.solid || def.colliderR <= 0) continue;
     const pr = def.colliderR * (p.scale || 1);
     const minSep = pr + ur;
     const dx = unit.x - p.x;
@@ -661,10 +661,11 @@ export function resolvePropAndTowerColliders(
 }
 
 export function steerAroundProps(
-  unit: { x: number; y: number; r?: number },
+  unit: { x: number; y: number; r?: number; _steerSide?: number; _steerObsKey?: string },
   goalX: number,
   goalY: number,
-  mapId: string
+  mapId: string,
+  towers?: { id?: string; x: number; y: number; hp: number; r?: number }[]
 ): { x: number; y: number } {
   const props = getActiveMapProps(mapId);
   const gdx = goalX - unit.x;
@@ -673,12 +674,34 @@ export function steerAroundProps(
   if (gLen < 12) return { x: goalX, y: goalY };
   const ux = gdx / gLen;
   const uy = gdy / gLen;
+  const ur = unit.r || 22;
+
+  let bestObs: { key: string; x: number; y: number; pr: number; proj: number; vx: number; vy: number } | null = null;
+
+  // Check standing towers first (prevents companions/rivals pinning behind Allied/Enemy Lotus Towers!)
+  if (towers && towers.length) {
+    for (let i = 0; i < towers.length; i++) {
+      const tw = towers[i];
+      if (!tw || tw.hp <= 0) continue;
+      const pr = 36 + ur + 20;
+      const vx = tw.x - unit.x;
+      const vy = tw.y - unit.y;
+      const proj = vx * ux + vy * uy;
+      if (proj <= -18 || proj >= Math.min(gLen, 210)) continue;
+      const perpX = vx - proj * ux;
+      const perpY = vy - proj * uy;
+      const perpD = Math.hypot(perpX, perpY);
+      if (perpD < pr && (!bestObs || proj < bestObs.proj)) {
+        bestObs = { key: "tw_" + (tw.id || i), x: tw.x, y: tw.y, pr, proj, vx, vy };
+      }
+    }
+  }
 
   for (let i = 0; i < props.length; i++) {
     const p = props[i];
     const def = PROP_CATALOG[p.kind];
-    if (p.solid === false || !def.solid || def.colliderR <= 0) continue;
-    const pr = def.colliderR * (p.scale || 1) + (unit.r || 22) + 18;
+    if (!def || p.solid === false || !def.solid || def.colliderR <= 0) continue;
+    const pr = def.colliderR * (p.scale || 1) + ur + 18;
     const vx = p.x - unit.x;
     const vy = p.y - unit.y;
     const proj = vx * ux + vy * uy;
@@ -686,18 +709,77 @@ export function steerAroundProps(
     const perpX = vx - proj * ux;
     const perpY = vy - proj * uy;
     const perpD = Math.hypot(perpX, perpY);
-    if (perpD < pr) {
-      // Steer tangentially around the blocking prop
-      const side = (vx * uy - vy * ux) >= 0 ? 1 : -1;
-      const tx = -uy * side;
-      const ty = ux * side;
-      return {
-        x: p.x + tx * (pr + 26),
-        y: p.y + ty * (pr + 26),
-      };
+    if (perpD < pr && (!bestObs || proj < bestObs.proj)) {
+      bestObs = { key: "pr_" + (p.id || i), x: p.x, y: p.y, pr, proj, vx, vy };
     }
   }
+
+  if (bestObs) {
+    // Lock detour side while near the same obstacle to eliminate dead-center left/right oscillation
+    let side: number;
+    if (unit._steerObsKey === bestObs.key && (unit._steerSide === 1 || unit._steerSide === -1)) {
+      side = unit._steerSide;
+    } else {
+      const cross = bestObs.vx * uy - bestObs.vy * ux;
+      side = Math.abs(cross) < 4 ? (unit._steerSide || 1) : (cross >= 0 ? 1 : -1);
+      unit._steerObsKey = bestObs.key;
+      unit._steerSide = side;
+    }
+    const tx = -uy * side;
+    const ty = ux * side;
+    return {
+      x: bestObs.x + tx * (bestObs.pr + 28) + ux * 22,
+      y: bestObs.y + ty * (bestObs.pr + 28) + uy * 22,
+    };
+  }
+  unit._steerObsKey = undefined;
   return { x: goalX, y: goalY };
+}
+
+const _propGlowCache = new Map<string, HTMLCanvasElement>();
+let _propSoftShadowCanvas: HTMLCanvasElement | null = null;
+
+function getCachedPropGlow(color: string): HTMLCanvasElement | null {
+  if (typeof document === "undefined") return null;
+  let c = _propGlowCache.get(color);
+  if (c) return c;
+  c = document.createElement("canvas");
+  c.width = 128; c.height = 128;
+  const gctx = c.getContext("2d");
+  if (gctx) {
+    const grad = gctx.createRadialGradient(64, 64, 4, 64, 64, 62);
+    grad.addColorStop(0, color);
+    grad.addColorStop(0.55, color.replace(/[\d.]+\)$/, (m) => `${(parseFloat(m) * 0.42).toFixed(3)})`));
+    grad.addColorStop(1, "rgba(0,0,0,0)");
+    gctx.fillStyle = grad;
+    gctx.fillRect(0, 0, 128, 128);
+  }
+  _propGlowCache.set(color, c);
+  return c;
+}
+
+function getCachedPropSoftShadow(): HTMLCanvasElement | null {
+  if (typeof document === "undefined") return null;
+  if (_propSoftShadowCanvas) return _propSoftShadowCanvas;
+  const c = document.createElement("canvas");
+  c.width = 128; c.height = 64;
+  const sctx = c.getContext("2d");
+  if (sctx) {
+    sctx.save();
+    sctx.translate(64, 32);
+    sctx.scale(1, 0.5);
+    const grad = sctx.createRadialGradient(0, 0, 8, 0, 0, 60);
+    grad.addColorStop(0, "rgba(7, 16, 11, 0.34)");
+    grad.addColorStop(0.62, "rgba(7, 16, 11, 0.16)");
+    grad.addColorStop(1, "rgba(7, 16, 11, 0)");
+    sctx.fillStyle = grad;
+    sctx.beginPath();
+    sctx.arc(0, 0, 60, 0, Math.PI * 2);
+    sctx.fill();
+    sctx.restore();
+  }
+  _propSoftShadowCanvas = c;
+  return c;
 }
 
 export function pushMapPropsToDrawList(
@@ -706,12 +788,14 @@ export function pushMapPropsToDrawList(
   mapId: string,
   IMGS: Record<string, HTMLImageElement>,
   time: number,
-  inView: (x: number, y: number, pad?: number) => boolean
+  inView: (x: number, y: number, pad?: number) => boolean,
+  calmMode = false
 ): void {
   const props = getActiveMapProps(mapId);
   for (let i = 0; i < props.length; i++) {
     const p = props[i];
     const def = PROP_CATALOG[p.kind];
+    if (!def) continue;
     const sc = p.scale || 1;
     const w = def.w * sc;
     const h = def.h * sc;
@@ -721,28 +805,31 @@ export function pushMapPropsToDrawList(
       y: p.y,
       fn: () => {
         const img = IMGS[def.imgKey];
-        // Soft ambient lantern / fountain / spire light pool
+        // Soft ambient lantern / fountain / spire light pool (0-alloc cached stamp)
         if (def.glowColor && def.glowR) {
-          const pulse = 0.92 + Math.sin(time * 2.6 + i) * 0.08;
+          const pulse = calmMode ? 0.95 : (0.92 + Math.sin(time * 2.6 + i) * 0.08);
           const gr = def.glowR * sc * pulse;
-          ctx.save();
-          const grad = ctx.createRadialGradient(p.x, p.y - 12, 6, p.x, p.y - 12, gr);
-          grad.addColorStop(0, def.glowColor);
-          grad.addColorStop(1, "rgba(0,0,0,0)");
-          ctx.fillStyle = grad;
-          ctx.beginPath();
-          ctx.arc(p.x, p.y - 12, gr, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
+          const gStamp = getCachedPropGlow(def.glowColor);
+          if (gStamp) {
+            ctx.drawImage(gStamp, p.x - gr, p.y - 12 - gr, gr * 2, gr * 2);
+          }
         }
-        // Contact shadow (suppressed when shadowRx/Ry are 0, e.g. diagonal balustrades)
+        // Soft feathered contact shadow (0-alloc cached stamp)
         if (def.shadowRx > 0 && def.shadowRy > 0) {
-          ctx.save();
-          ctx.fillStyle = "rgba(7, 15, 11, 0.30)";
-          ctx.beginPath();
-          ctx.ellipse(p.x, p.y + 8 * sc, def.shadowRx * sc, def.shadowRy * sc, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
+          const sStamp = getCachedPropSoftShadow();
+          const srx = def.shadowRx * sc * 1.08;
+          const sry = def.shadowRy * sc * 1.08;
+          const syOff = p.kind === "lego_brazier_gold_pillar" ? 3 * sc : 6 * sc;
+          if (sStamp) {
+            ctx.drawImage(sStamp, p.x - srx, p.y + syOff - sry, srx * 2, sry * 2);
+          } else {
+            ctx.save();
+            ctx.fillStyle = "rgba(7, 15, 11, 0.30)";
+            ctx.beginPath();
+            ctx.ellipse(p.x, p.y + syOff, def.shadowRx * sc, def.shadowRy * sc, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
         }
 
         if (img && img.complete && img.naturalWidth > 0) {
@@ -755,7 +842,7 @@ export function pushMapPropsToDrawList(
             const isTall = p.kind === "cypress_tall" || p.kind === "canopy_giant";
             const amp = isSmall ? 0.018 : isTall ? 0.010 : 0.012;
             const freq = isSmall ? 2.2 : isTall ? 1.3 : 1.5;
-            const sway = Math.sin(time * freq + i * 1.3) * amp;
+            const sway = calmMode ? 0 : Math.sin(time * freq + i * 1.3) * amp;
             ctx.rotate(sway);
           }
           ctx.drawImage(img, -w / 2, -h / 2, w, h);

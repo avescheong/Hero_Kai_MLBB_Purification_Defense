@@ -326,6 +326,30 @@ export function createInputControls(deps: InputControlsDeps) {
     };
     document.getElementById("btn-track-quick")?.addEventListener("click", cycleTrack);
     document.getElementById("btn-track-pause")?.addEventListener("click", cycleTrack);
+    const hudMoreBtn = document.getElementById("btn-hud-more");
+    const closeHudTools = () => {
+      if (!hudMoreBtn) return;
+      const row = hudMoreBtn.closest(".icon-btn-row");
+      if (row && row.classList.contains("hud-tools-open")) {
+        row.classList.remove("hud-tools-open");
+        hudMoreBtn.setAttribute("aria-expanded", "false");
+      }
+    };
+    if (hudMoreBtn) {
+      hudMoreBtn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        const row = hudMoreBtn.closest(".icon-btn-row");
+        if (!row) return;
+        const open = row.classList.toggle("hud-tools-open");
+        hudMoreBtn.setAttribute("aria-expanded", String(open));
+      });
+      document.addEventListener("pointerdown", (ev) => {
+        const row = hudMoreBtn.closest(".icon-btn-row");
+        if (row && row.classList.contains("hud-tools-open") && !row.contains(ev.target as Node)) {
+          closeHudTools();
+        }
+      });
+    }
     document.getElementById("btn-pause")!.addEventListener("click", openPauseDialog);
 
     // AI Enemy HP sliders (70%–200%) & preset buttons on Start and Pause menus
@@ -588,6 +612,7 @@ export function createInputControls(deps: InputControlsDeps) {
     const closeModalAndResume = (dlgId: string) => {
       const dlg = (document.getElementById(dlgId) as HTMLDialogElement | null);
       if (dlg && dlg.open) dlg.close();
+      if (document.querySelector("dialog[open]")) return;
       AUDIO.setModalDucked(false);
       const st = deps.getState();
       if (st && st.running && !st.ended) { st.paused = false; deps.resetLastTs(); }
@@ -637,11 +662,19 @@ export function createInputControls(deps: InputControlsDeps) {
         return;
       }
       if (e.code === "Escape" || action === "pause") {
+        closeHudTools();
         if (shopDlg && shopDlg.open) { closeShopDialog(); return; }
         const skillsDlg = (document.getElementById("skills-dialog") as HTMLDialogElement | null);
         if (skillsDlg && skillsDlg.open) { closeModalAndResume("skills-dialog"); return; }
         const loreDlg = (document.getElementById("lore-dialog") as HTMLDialogElement | null);
         if (loreDlg && loreDlg.open) { closeModalAndResume("lore-dialog"); return; }
+        const startDlg = (document.getElementById("start-dialog") as HTMLDialogElement | null);
+        if (startDlg && startDlg.open && deps.getState()?.running && !deps.getState()?.ended) {
+          restoreSetupSnapshot();
+          startDlg.close();
+          resumeIfNoModal();
+          return;
+        }
         if (deps.getState()! && deps.getState()!.running && !deps.getState()!.ended && !anyModalOpen) openPauseDialog();
         else if (pauseDlg && pauseDlg.open) resumeFromPause();
         return;

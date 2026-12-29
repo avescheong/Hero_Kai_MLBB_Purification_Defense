@@ -203,9 +203,15 @@ export function createAtelierShop(deps: AtelierShopDeps) {
           if (slotItem) {
             const meta = getItemMeta(slotItem);
             if (meta) {
-              const sheet = (slotItem.kind === "relic" || slotItem.kind === "mythic") ? ASSETS.relics : ASSETS.consumables;
-              ghost.style.backgroundImage = `url('${sheet}')`;
-              ghost.style.backgroundPosition = iconBgPos(meta.col, meta.row);
+              if ((meta as any).imgKey && ASSETS[(meta as any).imgKey]) {
+                ghost.style.backgroundImage = `url('${ASSETS[(meta as any).imgKey]}')`;
+                ghost.style.backgroundSize = "contain";
+                ghost.style.backgroundPosition = "center";
+              } else {
+                const sheet = (slotItem.kind === "relic" || slotItem.kind === "mythic") ? ASSETS.relics : ASSETS.consumables;
+                ghost.style.backgroundImage = `url('${sheet}')`;
+                ghost.style.backgroundPosition = iconBgPos(meta.col, meta.row);
+              }
             }
           } else {
             ghost.textContent = String(fromIdx + 1);
@@ -230,6 +236,7 @@ export function createAtelierShop(deps: AtelierShopDeps) {
         window.removeEventListener("pointermove", onMove);
         window.removeEventListener("pointerup", onUp);
         window.removeEventListener("pointercancel", onCancel);
+        window.removeEventListener("blur", cleanup);
         srcEl.classList.remove("is-dragging");
         clearHover();
         if (ghost) { ghost.remove(); ghost = null; }
@@ -259,6 +266,7 @@ export function createAtelierShop(deps: AtelierShopDeps) {
       window.addEventListener("pointermove", onMove);
       window.addEventListener("pointerup", onUp);
       window.addEventListener("pointercancel", onCancel);
+      window.addEventListener("blur", cleanup);
     });
   }
 
@@ -310,6 +318,11 @@ export function createAtelierShop(deps: AtelierShopDeps) {
     });
     window.addEventListener("keydown", (e: KeyboardEvent) => {
       if (listeningInvSlot === null) return;
+      const otherOpen = Array.from(document.querySelectorAll("dialog[open]")).some((d) => d.id !== "shop-dialog");
+      if (otherOpen) {
+        cancelInvKeyListen();
+        return;
+      }
       if (e.isComposing || e.keyCode === 229) return;
       e.preventDefault();
       e.stopPropagation();
@@ -392,10 +405,11 @@ export function createAtelierShop(deps: AtelierShopDeps) {
     const meta = getItemMeta(slot);
     if (!meta) return;
     let refund = 0;
-    if (slot.kind === "relic" || slot.kind === "mythic") {
+    if (slot.kind === "relic" || slot.kind === "mythic" || slot.kind === "boss_relic") {
       if ("unapply" in meta && typeof meta.unapply === "function") meta.unapply(k);
       k.relics = k.relics.filter((id) => id !== slot.id);
-      refund = Math.round(meta.cost * 0.7);
+      if (slot.kind === "boss_relic") k.hasSpecialRelic = false;
+      refund = Math.round((meta.cost || 0) * 0.7);
     } else {
       refund = Math.round(meta.cost * 0.7 * slot.qty);
     }
@@ -646,12 +660,16 @@ export function createAtelierShop(deps: AtelierShopDeps) {
         if (slot) {
           const meta = getItemMeta(slot);
           if (meta) {
+            const customUrl = (meta as any).imgKey ? ASSETS[(meta as any).imgKey] : "";
             const sheet = (slot.kind === "relic" || slot.kind === "mythic") ? ASSETS.relics : ASSETS.consumables;
+            const icoStyle = customUrl
+              ? `background-image:url('${customUrl}');background-size:contain;background-position:center`
+              : `background-image:url('${sheet}');background-position:${iconBgPos(meta.col, meta.row)}`;
             const refund = Math.round(meta.cost * 0.7 * (slot.kind === "consumable" ? slot.qty : 1));
             const qtyBadge = slot.kind === "consumable" ? `<span class="eq-slot-qty">×${slot.qty}</span>` : "";
             const safeName = escapeHtml(meta.name[deps.getLang()]);
             const safeSell = escapeHtml(t("sellBtn"));
-            box.innerHTML = `${keyBtnHtml}<span class="shop-inv-ico" style="background-image:url('${sheet}');background-position:${iconBgPos(meta.col, meta.row)}" title="${safeName}"></span>${qtyBadge}<button type="button" class="shop-sell-btn" ${!atBase ? "disabled" : ""} title="${safeName}" aria-label="${safeSell} ${safeName} +${refund}">${safeSell} +${refund}✨</button>`;
+            box.innerHTML = `${keyBtnHtml}<span class="shop-inv-ico" style="${icoStyle}" title="${safeName}"></span>${qtyBadge}<button type="button" class="shop-sell-btn" ${!atBase ? "disabled" : ""} title="${safeName}" aria-label="${safeSell} ${safeName} +${refund}">${safeSell} +${refund}✨</button>`;
             box.querySelector(".shop-sell-btn")?.addEventListener("click", () => {
               if (performance.now() < suppressClickUntil) return;
               sellInventorySlot(i);

@@ -9,6 +9,7 @@ import { createRivalAi } from "../modules/rivalAi";
 import { createCombatActions } from "../modules/combatActions";
 import { createOverlayRenderer } from "../modules/overlayRenderer";
 import { createNeutralBossState } from "../modules/neutralBoss";
+import { resetFogCache } from "../modules/fogAndWards";
 import { createSimTick, triggerHitStop } from "../modules/simTick";
 import { createInputControls } from "../modules/inputControls";
 import { buildControlsHint, formatKeyCode, loadKeybinds, type KeybindMap } from "../modules/keybinds";
@@ -129,6 +130,7 @@ window.KaiMLBB.ENGINE = (function () {
   function selectMap(rawMapId: string) {
     const mapId = LEGACY_MAP_ALIAS[rawMapId] || rawMapId;
     if (!MAPS || !MAPS[mapId]) return;
+    resetFogCache();
     selectedMapId = mapId;
     WORLD = MAPS[mapId];
     if (!userSetZoom) baseZoom = getDefaultViewportZoom();
@@ -329,10 +331,10 @@ window.KaiMLBB.ENGINE = (function () {
   function createInitialState(): any {
     const diff = getDiff();
     const allyTowers = structuredClone(WORLD.ALLIED_TOWERS).map((tw: any) => ({
-      ...tw, team: "ally", hp: tw.maxHp, cd: 0, range: 305, shield: 0, lockTarget: null, ramp: 0
+      ...tw, team: "ally", hp: tw.maxHp, cd: 0, range: tw.range ?? 305, shield: 0, lockTarget: null, ramp: 0
     }));
     const enemyTowers = structuredClone(WORLD.ENEMY_TOWERS).map((tw: any) => ({
-      ...tw, team: "enemy", hp: tw.maxHp, cd: 0, range: 305, shield: 0, lockTarget: null, ramp: 0
+      ...tw, team: "enemy", hp: tw.maxHp, cd: 0, range: tw.range ?? 305, shield: 0, lockTarget: null, ramp: 0
     }));
     const rivalScale = selectedMatchMode === "4v5_sanctuary" ? 0.88
       : ((selectedMatchMode === "3v5_vanguard" || selectedMatchMode === "4v7_omega") ? 0.78
@@ -367,7 +369,7 @@ window.KaiMLBB.ENGINE = (function () {
       _appliedAiHpPct: aiHpPct,
       time: 0,
       hitStop: 0,
-      waveTimer: 1.4,
+      waveTimer: 16.5,
       colossusTimer: 22,
       kaiKills: 0, multiKillCount: 0, multiKillTimer: 0, multiKillFlash: 0, multiKillFlashCol: "#fde047",
       aiMultiKillCount: 0, aiMultiKillTimer: 0,
@@ -423,7 +425,7 @@ window.KaiMLBB.ENGINE = (function () {
         passiveStacks: 0,
         resonance: 20,      // 0..100% Kindness Resonance
         overdriveTimer: 0,  // 10s Radiant Blooming Overdrive!
-        cds: { s1: 0, s2: 0, ult: 0, spell: 0, regen: 0, recall: 0 },
+        cds: { s1: 0, s2: 0, ult: 0, spell: 0, regen: 0, recall: 0, statusHex: 0 },
         ultTimer: 0,
         ultTickCd: 0,
         s2PendingBloom: null,
@@ -501,7 +503,7 @@ window.KaiMLBB.ENGINE = (function () {
         ...sc, r: 34, hp: sc.maxHp, discovered: false, claimed: false,
         flashTimer: 0, animT: 0
       })),
-      neutralBoss: createNeutralBossState(WORLD.RELIC_BOSS_PIT || { x: WORLD.W * 0.5, y: WORLD.H * 0.78 }),
+      neutralBoss: createNeutralBossState(WORLD.RELIC_BOSS_PIT || { x: WORLD.W * 0.5, y: WORLD.H * 0.78 }, getAiHpMult()),
       pickups: [],
       projectiles: [],
       telegraphs: [],
@@ -977,21 +979,22 @@ window.KaiMLBB.ENGINE = (function () {
       showAnnouncer(lang === "zh" ? "我方首塔失守！虛空進階近戰＋遠程攻城隊來襲！" : "ALLY TOWER FALLEN! VOID TIER-2 MELEE & RANGED SIEGE INCOMING!");
     }
     lanes.forEach((laneY: any, laneIdx: any) => {
-      if (S.allies.length < allyCap) {
-        const aHp = empoweredAllies ? (490 + S.kai.level * 30) : (305 + S.kai.level * 24);
-        const allyApexWave = (S.kai.level >= 8 || S.waveCount >= 6 || (S.kai.items && S.kai.items.length >= 4));
+      const laneAllies = S.allies.filter((a: any) => a.laneIdx === laneIdx).length;
+      if (laneAllies < 10 && S.allies.length < allyCap) {
+        const aHp = empoweredAllies ? (500 + S.kai.level * 32) : (328 + S.kai.level * 26);
+        const allyApexWave = (S.kai.level >= 8 || S.waveCount >= 14 || (S.kai.relics && S.kai.relics.length >= 4));
         if (enemyTowerDown || allyApexWave) {
-          // v8.18.0 Tier-3 Apex Allied Wave (Sanctuary Vanguard + Seraph Marksman) vs Tier-2 Post-Tower Wave
+          // v8.21.0 Tier-3 Apex Allied Wave (HP-aligned within ±5% of enemy waves)
           const t2AllySpecs = allyApexWave ? [
-            { kind: "ally_t3_melee",  isRanged: false, atkRange: 66,  hpMult: 1.92, spd: 88, atkMult: 1.58, r: 21 },
-            { kind: "ally_t3_melee",  isRanged: false, atkRange: 66,  hpMult: 1.92, spd: 88, atkMult: 1.58, r: 21 },
-            { kind: "ally_t3_ranged", isRanged: true,  atkRange: 255, hpMult: 1.35, spd: 92, atkMult: 1.52, r: 18 },
-            { kind: "ally_t3_ranged", isRanged: true,  atkRange: 255, hpMult: 1.35, spd: 92, atkMult: 1.52, r: 18 },
+            { kind: "ally_t3_melee",  isRanged: false, atkRange: 66,  hpMult: 2.22, spd: 88, atkMult: 1.60, r: 21 },
+            { kind: "ally_t3_melee",  isRanged: false, atkRange: 66,  hpMult: 2.22, spd: 88, atkMult: 1.60, r: 21 },
+            { kind: "ally_t3_ranged", isRanged: true,  atkRange: 255, hpMult: 1.54, spd: 92, atkMult: 1.54, r: 18 },
+            { kind: "ally_t3_ranged", isRanged: true,  atkRange: 255, hpMult: 1.54, spd: 92, atkMult: 1.54, r: 18 },
           ] : [
-            { kind: "ally_t2_melee",  isRanged: false, atkRange: 60,  hpMult: 1.52, spd: 84, atkMult: 1.32, r: 19 },
-            { kind: "ally_t2_melee",  isRanged: false, atkRange: 60,  hpMult: 1.52, spd: 84, atkMult: 1.32, r: 19 },
-            { kind: "ally_t2_ranged", isRanged: true,  atkRange: 235, hpMult: 1.08, spd: 88, atkMult: 1.28, r: 16 },
-            { kind: "ally_t2_ranged", isRanged: true,  atkRange: 235, hpMult: 1.08, spd: 88, atkMult: 1.28, r: 16 },
+            { kind: "ally_t2_melee",  isRanged: false, atkRange: 60,  hpMult: 1.72, spd: 84, atkMult: 1.35, r: 19 },
+            { kind: "ally_t2_melee",  isRanged: false, atkRange: 60,  hpMult: 1.72, spd: 84, atkMult: 1.35, r: 19 },
+            { kind: "ally_t2_ranged", isRanged: true,  atkRange: 235, hpMult: 1.18, spd: 88, atkMult: 1.30, r: 16 },
+            { kind: "ally_t2_ranged", isRanged: true,  atkRange: 235, hpMult: 1.18, spd: 88, atkMult: 1.30, r: 16 },
           ];
           t2AllySpecs.forEach((sp, i) => {
             const hpVal = Math.round(aHp * sp.hpMult);
@@ -1036,9 +1039,10 @@ window.KaiMLBB.ENGINE = (function () {
           }
         }
       }
-      if (!empoweredAllies && S.enemies.filter((e: MinionUnit) => !e.isColossus).length < enemyCap) {
+      const laneEnemies = S.enemies.filter((e: MinionUnit) => !e.isColossus && e.laneIdx === laneIdx).length;
+      if (!empoweredAllies && laneEnemies < 11 && S.enemies.filter((e: MinionUnit) => !e.isColossus).length < enemyCap) {
         const isEliteWave = (S.waveCount % 2 === 1);
-        const enemyApexWave = (S.rival.level >= 8 || S.waveCount >= 6 || (S.rival.relics && S.rival.relics.length >= 4));
+        const enemyApexWave = (S.rival.level >= 8 || S.waveCount >= 14 || (S.rival.relics && S.rival.relics.length >= 4));
         const specs = enemyApexWave ? [
           // v8.17.0 Tier-3 Apex Late-Game Enemy Elite Melee + Ranged Artillery
           { kind: "enemy_t3_melee",  isRanged: false, atkRange: 68,  hp: 760 + S.rival.level * 58, atk: 36 + Math.floor(S.rival.level * 2.2), baseShards: 26, lastHitBonus: 30, r: 22 },
@@ -1219,6 +1223,7 @@ window.KaiMLBB.ENGINE = (function () {
     updateShopUI,
     renderEquippedStrip,
     isListeningInvKey,
+    cancelInvKeyListen,
     isHudInvEditMode,
     toggleHudInvEditMode,
     exitHudInvEditMode,
@@ -1389,6 +1394,22 @@ window.KaiMLBB.ENGINE = (function () {
         e.maxHp = Math.max(50, Math.round(e.baseMaxHp * mult));
         e.hp = Math.max(1, Math.min(e.maxHp, Math.round(e.maxHp * frac)));
       });
+      if (S.neutralBoss) {
+        const nb = S.neutralBoss;
+        const rawBase = Math.round((nb.baseMaxHp || 4600) / Math.max(0.1, nb.aiHpMult || prevMult));
+        nb.aiHpMult = mult;
+        nb.baseMaxHp = Math.max(1200, Math.round(rawBase * mult));
+        const scale = 1 + (nb.cycle || 0) * 0.12;
+        const frac = nb.maxHp > 0 ? nb.hp / nb.maxHp : 1;
+        nb.maxHp = Math.round(nb.baseMaxHp * scale);
+        if (nb.hp > 0) nb.hp = Math.max(1, Math.min(nb.maxHp, Math.round(nb.maxHp * frac)));
+        (nb.lackies || []).forEach((lk: any) => {
+          if (!lk || lk.hp <= 0) return;
+          const lFrac = lk.maxHp > 0 ? lk.hp / lk.maxHp : 1;
+          lk.maxHp = Math.max(120, Math.round(680 * scale * mult));
+          lk.hp = Math.max(1, Math.min(lk.maxHp, Math.round(lk.maxHp * lFrac)));
+        });
+      }
       S._appliedAiHpPct = aiHpPct;
     }
     syncAiHpUi();
@@ -1573,6 +1594,7 @@ window.KaiMLBB.ENGINE = (function () {
     const shopDlgOpen = (document.getElementById("shop-dialog") as HTMLDialogElement | null);
     if (shopDlgOpen && shopDlgOpen.open) renderShopDialog();
     syncHud();
+    (window as any).__KAI_QA = { getState: () => S, getWorld: () => WORLD, panTo: (x: number, y: number) => { if (S && S.kai) { S.kai.x = x; S.kai.y = y; if (S.camera) { S.camera.x = x - window.innerWidth * 0.5; S.camera.y = y - window.innerHeight * 0.5; } } } };
   }
 
   function renderHeroPartnerPickers() {
@@ -1587,8 +1609,7 @@ window.KaiMLBB.ENGINE = (function () {
     if (hSub) hSub.textContent = isZh ? "出戰英雄" : "Your Hero";
     const pSub = document.getElementById("partner-pick-sub");
     if (pSub) pSub.textContent = isZh ? "首選夥伴" : "Primary Partner";
-    const mapLbl = document.getElementById("sec-map-label");
-    if (mapLbl) mapLbl.textContent = isZh ? "2. 選擇戰場地圖" : "2. Arena Map";
+    /* sec-map-label synced canonically via t("secMap") */
 
     if (heroRow) {
       heroRow.innerHTML = "";
@@ -1654,17 +1675,29 @@ window.KaiMLBB.ENGINE = (function () {
     const row = document.getElementById("map-row");
     if (!row || !MAPS) return;
     row.innerHTML = "";
+    const themeMap: Record<string, string> = {
+      royal_causeway_modular: "royal",
+      sanctuary_valley_modular: "sylvan",
+      luminous_mire_modular: "mire",
+      sakura_shrine_modular: "sakura",
+    };
     (Object.values(MAPS) as any[]).forEach(mp => {
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "seg-btn";
+      btn.className = "seg-btn map-card-btn";
+      btn.dataset.mapTheme = themeMap[mp.id] || "royal";
+      const fullLabel = String(mp.label[lang] || mp.label.en || "");
+      const parts = fullLabel.split("·").map(s => s.trim());
+      const titleHtml = `<span class="map-card-title">${escapeHtml(parts[0] || fullLabel)}</span>` +
+        (parts[1] ? `<span class="map-card-sub">${escapeHtml(parts[1])}</span>` : "");
+      let tagsHtml = "";
       if (mp.modularBadge) {
-        btn.innerHTML = `${escapeHtml(mp.label[lang] || mp.label.en)} <span style="display:inline-block;margin-left:5px;padding:1px 6px;border-radius:999px;background:#047857;border:1px solid #064e3b;color:#ffffff;font-size:10px;font-weight:800;letter-spacing:0.04em;vertical-align:middle;">${escapeHtml(mp.modularBadge[lang] || mp.modularBadge.en)}</span>`;
-      } else if (mp.aiAdvantage && mp.aiAdvantage.enabled) {
-        btn.innerHTML = `${escapeHtml(mp.label[lang] || mp.label.en)} <span style="display:inline-block;margin-left:5px;padding:1px 6px;border-radius:999px;background:#be123c;border:1px solid #881337;color:#ffffff;font-size:10px;font-weight:800;letter-spacing:0.04em;vertical-align:middle;">${escapeHtml(mp.aiAdvantage.badge[lang] || mp.aiAdvantage.badge.en)}</span>`;
-      } else {
-        btn.textContent = mp.label[lang] || mp.label.en;
+        tagsHtml += `<span class="map-badge">${escapeHtml(mp.modularBadge[lang] || mp.modularBadge.en)}</span>`;
       }
+      if (mp.aiAdvantage && mp.aiAdvantage.enabled && mp.aiAdvantage.badge) {
+        tagsHtml += `<span class="map-badge map-badge--adv">${escapeHtml(mp.aiAdvantage.badge[lang] || mp.aiAdvantage.badge.en)}</span>`;
+      }
+      btn.innerHTML = `<span class="map-card-copy">${titleHtml}</span>${tagsHtml ? `<span class="map-card-tags">${tagsHtml}</span>` : ""}`;
       btn.setAttribute("aria-pressed", String(mp.id === selectedMapId));
       btn.addEventListener("click", () => { selectMap(mp.id); renderMapPicker(); });
       row.appendChild(btn);
@@ -1855,7 +1888,7 @@ window.KaiMLBB.ENGINE = (function () {
     const endDlg = (document.getElementById("end-dialog") as HTMLDialogElement | null);
     if (S && S.running && !S.ended) {
       S.paused = true; clearInputs(); AUDIO.suspend();
-      _setupSnapshot = { mapId: selectedMapId, modeId: selectedMatchMode, diffId: selectedDiffId, spellId: selectedSpellId, statusSkillId: selectedStatusSkillId, zoom: baseZoom };
+      _setupSnapshot = { mapId: selectedMapId, modeId: selectedMatchMode, diffId: selectedDiffId, spellId: selectedSpellId, statusSkillId: selectedStatusSkillId, heroKey: selectedHeroKey, partnerKey: selectedPartnerKey, zoom: baseZoom, userSetZoom } as any;
     } else {
       _setupSnapshot = null;
     }
@@ -1885,6 +1918,9 @@ window.KaiMLBB.ENGINE = (function () {
     selectedDiffId = snap.diffId;
     selectedSpellId = snap.spellId;
     if (snap.statusSkillId) selectedStatusSkillId = snap.statusSkillId;
+    if ((snap as any).heroKey) selectedHeroKey = (snap as any).heroKey;
+    if ((snap as any).partnerKey) selectedPartnerKey = (snap as any).partnerKey;
+    if (typeof (snap as any).userSetZoom === "boolean") userSetZoom = (snap as any).userSetZoom;
     baseZoom = snap.zoom;
     updateZoomButtons();
     updateStatusSkillIcon();
@@ -1893,6 +1929,7 @@ window.KaiMLBB.ENGINE = (function () {
 
   function openPauseDialog() {
     if (!S || !S.running || S.ended) return;
+    cancelInvKeyListen();
     S.paused = true; clearInputs(); AUDIO.suspend();
     updatePauseMatchCard();
     const dlg = (document.getElementById("pause-dialog") as HTMLDialogElement | null);
@@ -1926,6 +1963,10 @@ window.KaiMLBB.ENGINE = (function () {
 
   function startNewMatch() {
     _setupSnapshot = null;
+    resetFogCache();
+    cancelInvKeyListen();
+    if (duoStripTimer) { window.clearTimeout(duoStripTimer); duoStripTimer = null; }
+    if (duoHideTimer) { window.clearTimeout(duoHideTimer); duoHideTimer = null; }
     clearInputs();
     AUDIO.arm();
     AUDIO.resume();
@@ -2163,7 +2204,7 @@ window.KaiMLBB.ENGINE = (function () {
     const duoBtn = document.getElementById("btn-duo-combo");
     if (duoBtn) duoBtn.addEventListener("click", () => triggerPartnerDuoCombo());
     window.addEventListener("keydown", (ev: KeyboardEvent) => {
-      if (ev.code === "KeyF" && !ev.repeat) {
+      if (ev.code === "KeyF" && !ev.repeat && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
         const tag = (ev.target as HTMLElement | null)?.tagName;
         if (tag === "INPUT" || tag === "TEXTAREA" || document.querySelector("dialog[open]")) return;
         triggerPartnerDuoCombo();
@@ -2221,6 +2262,7 @@ window.KaiMLBB.ENGINE = (function () {
 
   window.addEventListener("load", init);
   let duoStripTimer: number | null = null;
+  let duoHideTimer: number | null = null;
   function showDuoComicStrip(comboKey: string) {
     const strip = document.getElementById("duo-comic-strip");
     const imgEl = document.getElementById("duo-comic-img") as HTMLImageElement | null;
@@ -2245,9 +2287,11 @@ window.KaiMLBB.ENGINE = (function () {
     void strip.offsetWidth;
     strip.classList.add("show");
     if (duoStripTimer) window.clearTimeout(duoStripTimer);
+    if (duoHideTimer) { window.clearTimeout(duoHideTimer); duoHideTimer = null; }
     duoStripTimer = window.setTimeout(() => {
+      duoStripTimer = null;
       strip.classList.remove("show");
-      window.setTimeout(() => { strip.hidden = true; }, 220);
+      duoHideTimer = window.setTimeout(() => { duoHideTimer = null; strip.hidden = true; }, 220);
     }, 1050);
   }
 
@@ -2280,7 +2324,13 @@ window.KaiMLBB.ENGINE = (function () {
 
     const midX = (k.x + partner.x) * 0.5;
     const midY = (k.y + partner.y) * 0.5;
+    const heroSet = new Set(S.enemyHeroes || [S.rival]);
+    const neutralSet = new Set(S.neutrals || []);
     const enemies = [...(S.enemyHeroes || [S.rival]), ...S.enemies, ...(S.neutrals || [])].filter((e: any) => e && e.hp > 0 && (e.respawnTimer || 0) <= 0);
+    const dealDuoDamage = (e: any, dmg: number) => {
+      const tType = heroSet.has(e) ? "rival" : (neutralSet.has(e) ? "neutral" : "enemy");
+      damageTarget({ type: tType, ref: e, dist: 0 }, dmg, true, "skill");
+    };
 
     if (comboKey === "ironwood") {
       k.shield = Math.min(k.maxHp * 0.65, (k.shield || 0) + 320);
@@ -2289,9 +2339,9 @@ window.KaiMLBB.ENGINE = (function () {
       addPopup(midX, midY - 68, lang === "zh" ? "⚡ 蒼竹神盾震擊!" : "⚡ AEGIS FORTRESS SLAM!", "#fbbf24");
       enemies.forEach((e: any) => {
         if (Math.hypot(e.x - midX, e.y - midY) <= 310) {
-          e.hp = Math.max(0, e.hp - 260);
           e.slowTimer = Math.max(e.slowTimer || 0, 1.6);
           e.hitAnimT = 0.3;
+          dealDuoDamage(e, 260);
           addPopup(e.x, e.y - 42, "-260 STUN!", "#fbbf24");
         }
       });
@@ -2324,8 +2374,8 @@ window.KaiMLBB.ENGINE = (function () {
       addPopup(partner.x, partner.y - 54, `+${healP} CLEANSE!`, "#2dd4bf");
       enemies.forEach((e: any) => {
         if (Math.hypot(e.x - midX, e.y - midY) <= 330) {
-          e.hp = Math.max(0, e.hp - 220);
           e.hitAnimT = 0.25;
+          dealDuoDamage(e, 220);
           addPopup(e.x, e.y - 42, "-220 PURIFY!", "#6ee7b7");
         }
       });

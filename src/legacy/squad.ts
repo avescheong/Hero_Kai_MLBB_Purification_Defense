@@ -209,7 +209,7 @@ window.KaiMLBB.SQUAD = (function () {
       p.hp = Math.min(p.maxHp, p.hp + hpGain);
       p.maxMp += 22;
       p.mp = Math.min(p.maxMp, p.mp + 22);
-      p.atk += p.role === "marksman" ? 9 : 6;
+      p.atk += p.role === "marksman" ? 7 : 6;
     }
 
     if (p.respawnTimer > 0) {
@@ -240,11 +240,36 @@ window.KaiMLBB.SQUAD = (function () {
 
     const retreatThresh = p.role === "tank" ? 0.22 : 0.28;
     if (p.hp < p.maxHp * retreatThresh) p.retreating = true;
-    if (p.statuses && p.statuses.freeze) { p.vx = 0; p.vy = 0; return; }
+    if (p.statuses && p.statuses.freeze) { p.vx = 0; p.vy = 0; p.recallTimer = 0; return; }
     const pSilenced = Boolean(p.statuses && p.statuses.silence);
 
     const aliveEnemies: any[] = (S.enemyHeroes || []).filter((rv: any) => rv && rv.respawnTimer <= 0);
     const nearEnemyHeroes = aliveEnemies.filter((rv: any) => Math.hypot(rv.x - p.x, rv.y - p.y) < 380);
+
+    // v8.21.1 Safe 3.2s recall channel for retreating companions far from base (prevents 15-20s walkback on 5120px maps)
+    if (p.recallTimer > 0) {
+      if (!p.retreating || nearEnemyHeroes.length > 0 || p.hitAnimT > 0) {
+        p.recallTimer = 0;
+      } else {
+        p.vx = 0; p.vy = 0;
+        p.recallTimer -= dt;
+        if (p.recallTimer <= 0) {
+          p.x = WORLD.HEART.x + 115;
+          p.y = WORLD.HEART.y;
+          p.hp = p.maxHp;
+          p.mp = p.maxMp;
+          p.retreating = false;
+          if (addShockwave) addShockwave(p.x, p.y, 95, p.color || "#34d399");
+          if (spawnParticles) spawnParticles(p.x, p.y, "#6ee7b7", 14);
+        }
+        return;
+      }
+    } else if (p.retreating && !atBase && distBase > 680 && nearEnemyHeroes.length === 0 && (p.hitAnimT || 0) <= 0) {
+      p.recallTimer = 3.2;
+      p.vx = 0; p.vy = 0;
+      if (addPopup) addPopup(p.x, p.y - 46, "↺ RECALL", "#5eead4");
+      return;
+    }
     const closestDiverToKai = aliveEnemies
       .slice()
       .sort((a: any, b: any) => Math.hypot(a.x - k.x, a.y - k.y) - Math.hypot(b.x - k.x, b.y - k.y))[0];
@@ -496,21 +521,53 @@ window.KaiMLBB.SQUAD = (function () {
     const pChillMult = (p.statuses && p.statuses.chill) ? Math.max(0.4, 1 - 0.20 * (p.statuses.chill.stacks || 1)) : 1.0;
     const pChronoMult = (p.statuses && p.statuses.chrono) ? 0.75 : 1.0;
     const spd = p.speed * (p.slowTimer > 0 ? 0.65 : 1.0) * pChillMult * pChronoMult * (p.terrainSpeedMult || 1.0);
+    const prevX = p.x, prevY = p.y;
+    const goalDist = Math.hypot(goalX - p.x, goalY - p.y);
     if (dist > 22) {
-      p.vx = (dx / dist) * spd;
-      p.vy = (dy / dist) * spd;
+      let mx = dx / dist, my = dy / dist;
+      // v8.20.0 Tangent slide when nudging against a tower or bridge corner
+      if ((p._stuckT || 0) >= 0.45) {
+        const side = Math.floor((p._stuckT || 0) / 0.9) % 2 === 0 ? 1 : -1;
+        const tx = -my * side, ty = mx * side;
+        mx = mx * 0.35 + tx * 0.94;
+        my = my * 0.35 + ty * 0.94;
+        const mLen = Math.hypot(mx, my) || 1;
+        mx /= mLen; my /= mLen;
+      }
+      p.vx = mx * spd;
+      p.vy = my * spd;
       p.x += (p.vx + (p.terrainCurrVx || 0)) * dt;
       p.y += (p.vy + (p.terrainCurrVy || 0)) * dt;
       if (TERRAIN) TERRAIN.resolveObstacles(p, false, WORLD.W, WORLD.H);
       p.facing = (targetObj ? targetObj.ref.x - p.x : p.vx) >= 0 ? 1 : -1;
+
+      const moved = Math.hypot(p.x - prevX, p.y - prevY);
+      const expected = Math.max(12, spd * dt * 0.32);
+      if (goalDist > 42 && moved < expected) {
+        p._stuckT = (p._stuckT || 0) + dt;
+      } else {
+        p._stuckT = Math.max(0, (p._stuckT || 0) - dt * 2.5);
+      }
     } else {
       p.vx = 0; p.vy = 0;
+      p._stuckT = Math.max(0, (p._stuckT || 0) - dt * 2.5);
       if (TERRAIN && (p.terrainCurrVx || p.terrainCurrVy)) {
         p.x += (p.terrainCurrVx || 0) * dt;
         p.y += (p.terrainCurrVy || 0) * dt;
         TERRAIN.resolveObstacles(p, false, WORLD.W, WORLD.H);
       }
       if (targetObj) p.facing = targetObj.ref.x >= p.x ? 1 : -1;
+    }
+
+    // v8.20.0 Emergency Lotus-Step leash-blink if wedged >= 1.35s or separated > 820px from Hero Kai
+    const distToKai = Math.hypot(S.kai.x - p.x, S.kai.y - p.y);
+    if (S.kai.respawnTimer <= 0 && !p.retreating && ((p._stuckT || 0) >= 1.35 || distToKai > 820)) {
+      const ang = Math.atan2(p.y - S.kai.y, p.x - S.kai.x);
+      p.x = S.kai.x + Math.cos(ang) * 78;
+      p.y = S.kai.y + Math.sin(ang) * 78;
+      if (TERRAIN) TERRAIN.resolveObstacles(p, false, WORLD.W, WORLD.H);
+      p._stuckT = 0;
+      if (spawnParticles) spawnParticles(p.x, p.y, "#6ee7b7", 8);
     }
 
     p.inBush = (WORLD.BUSHES || []).some((b: any) => Math.hypot(p.x - b.x, p.y - b.y) <= b.r);
@@ -584,7 +641,7 @@ window.KaiMLBB.SQUAD = (function () {
           });
           AUDIO.sfx("s1");
         } else if (p.cds.atk <= 0 && dT < p.atkRange) {
-          p.cds.atk = 0.72;
+          p.cds.atk = 0.80;
           p.attackAnimT = 0.20;
           if (S.projectiles.length < 250) S.projectiles.push({
             x: p.x, y: p.y, vx: Math.cos(ang) * 590, vy: Math.sin(ang) * 590,

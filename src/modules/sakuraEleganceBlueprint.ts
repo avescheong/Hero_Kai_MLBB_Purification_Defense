@@ -130,7 +130,7 @@ export function getSakuraEleganceAssembly(): MapLegoAssembly {
     [1080, 1110], [1380, 1110], [1320, 505], [1320, 1810],
     [2460, 1110], [2760, 1110], [2500, 505], [2500, 1810], [2960, 1110],
   ]) {
-    groundStamps.push({ imgKey: "legoJunglePadStone", x: tx, y: ty, w: 142, h: 142, alpha: 0.35 });
+    groundStamps.push({ imgKey: "legoJunglePadStone", x: tx, y: ty, w: 146, h: 146, alpha: 0.84 });
   }
 
   // =========================================================================

@@ -63,6 +63,48 @@ function getProjGlowStamp(color: string): HTMLCanvasElement | null {
   return c;
 }
 
+
+const _softBloomCache = new Map<string, HTMLCanvasElement>();
+function getSoftBloomStamp(color: string): HTMLCanvasElement | null {
+  if (typeof document === "undefined") return null;
+  let c = _softBloomCache.get(color);
+  if (c) return c;
+  c = document.createElement("canvas");
+  c.width = 96; c.height = 96;
+  const bctx = c.getContext("2d");
+  if (bctx) {
+    const g = bctx.createRadialGradient(48, 48, 2, 48, 48, 46);
+    g.addColorStop(0, color);
+    g.addColorStop(0.45, color);
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    bctx.fillStyle = g;
+    bctx.fillRect(0, 0, 96, 96);
+  }
+  _softBloomCache.set(color, c);
+  return c;
+}
+
+let _vignetteCache: HTMLCanvasElement | null = null;
+let _vignetteW = 0, _vignetteH = 0;
+function getViewportVignette(vw: number, vh: number): HTMLCanvasElement | null {
+  if (typeof document === "undefined" || vw <= 0 || vh <= 0) return null;
+  if (_vignetteCache && _vignetteW === vw && _vignetteH === vh) return _vignetteCache;
+  const c = document.createElement("canvas");
+  c.width = vw; c.height = vh;
+  const vctx = c.getContext("2d");
+  if (vctx) {
+    const cx = vw * 0.5, cy = vh * 0.5;
+    const outerR = Math.hypot(cx, cy);
+    const g = vctx.createRadialGradient(cx, cy, outerR * 0.54, cx, cy, outerR);
+    g.addColorStop(0, "rgba(0,0,0,0)");
+    g.addColorStop(1, "rgba(4, 14, 10, 0.22)");
+    vctx.fillStyle = g;
+    vctx.fillRect(0, 0, vw, vh);
+  }
+  _vignetteCache = c; _vignetteW = vw; _vignetteH = vh;
+  return c;
+}
+
 export function createOverlayRenderer(deps: OverlayRendererDeps) {
   const {
     t,
@@ -331,7 +373,9 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
       ctx.lineWidth = 2.8;
       for (let i = 0; i < 8; i++) {
         const wy = ((deps.getState()!.time * 32 + i * 210) % deps.getWorld().H);
-        const wx = 1860 + Math.sin(deps.getState()!.time * 1.4 + i) * 44;
+        const _curMapShimmer = deps.getSelectedMapId ? deps.getSelectedMapId() : "";
+        const _riverCenterX = _curMapShimmer === "sanctuary_valley_modular" ? 2560 : (_curMapShimmer === "luminous_mire_modular" ? 2100 : 1920);
+        const wx = _riverCenterX + Math.sin(deps.getState()!.time * 1.4 + i) * 52;
         if (TERRAIN && typeof TERRAIN.getZone === "function" && typeof TERRAIN.isWaterZone === "function") {
           const sf = deps.getState()!.sunlitFrontX;
           if (!TERRAIN.isWaterZone(TERRAIN.getZone(wx, wy, sf)) ||
@@ -468,10 +512,14 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         const w = 19 + ((deps.getState()!.kai.skillRanks.s1 || 1) - 1) * 3.5;
         ctx.translate(deps.getState()!.kai.x, deps.getState()!.kai.y);
         ctx.rotate(ang);
-        ctx.fillStyle = "rgba(251, 146, 60, 0.16)";
-        ctx.fillRect(0, -w, 540, w * 2);
-        ctx.strokeStyle = "#fde047"; ctx.lineWidth = 2.5; ctx.setLineDash([8, 6]);
-        ctx.strokeRect(0, -w, 540, w * 2);
+        const aimGrad = ctx.createLinearGradient(0, 0, 540, 0);
+        aimGrad.addColorStop(0, "rgba(253, 224, 71, 0.26)");
+        aimGrad.addColorStop(0.75, "rgba(251, 146, 60, 0.16)");
+        aimGrad.addColorStop(1, "rgba(251, 146, 60, 0.02)");
+        ctx.beginPath();
+        ctx.moveTo(0, -w); ctx.lineTo(522, -w); ctx.lineTo(544, 0); ctx.lineTo(522, w); ctx.lineTo(0, w); ctx.closePath();
+        ctx.fillStyle = aimGrad; ctx.fill();
+        ctx.strokeStyle = "rgba(253, 224, 71, 0.78)"; ctx.lineWidth = 2; ctx.setLineDash([8, 6]); ctx.stroke();
       }
       ctx.restore();
     }
@@ -557,19 +605,23 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
       ctx.restore();
     });
 
-    // Z=2.5: Base Botanical Atelier Interaction Floor Ring
+    // Z=2.5: Base Botanical Atelier Soft Ground Halo (replaces harsh roof-cutting dashed circle)
     const atBaseNow = isKaiAtBaseShop();
     ctx.save();
     const sz = deps.getWorld().SHOP_ZONE;
-    const pulse = 1 + Math.sin(deps.getState()!.time * 3.2) * 0.03;
-    const shopRingR = citadelLayout ? sz.r - 48 : sz.r - 22;
-    const shopRingY = citadelLayout ? sz.y + 4 : sz.y + 42;
-    ctx.beginPath(); ctx.arc(sz.x, shopRingY, shopRingR * pulse, 0, Math.PI * 2);
-    ctx.fillStyle = atBaseNow ? "rgba(253, 224, 71, 0.14)" : "rgba(52, 211, 153, 0.08)";
-    ctx.fill();
-    ctx.strokeStyle = atBaseNow ? "rgba(251, 191, 36, 0.85)" : "rgba(110, 231, 183, 0.45)";
-    ctx.lineWidth = atBaseNow ? 3.5 : 2;
-    ctx.setLineDash([10, 8]); ctx.stroke();
+    const pulse = deps.getCalmMode() ? 1 : (1 + Math.sin(deps.getState()!.time * 2.6) * 0.025);
+    const shopRingR = citadelLayout ? Math.min(76, sz.r * 0.45) : sz.r - 28;
+    const shopRingX = citadelLayout ? citadelLayout.courtyardX : sz.x;
+    const shopRingY = citadelLayout ? citadelLayout.waterY + 18 : sz.y + 42;
+    const haloStamp = getSoftBloomStamp(atBaseNow ? "rgba(253, 224, 71, 0.24)" : "rgba(52, 211, 153, 0.14)");
+    if (haloStamp) {
+      const hr = shopRingR * pulse * 1.15;
+      ctx.drawImage(haloStamp, shopRingX - hr, shopRingY - hr, hr * 2, hr * 2);
+    }
+    ctx.beginPath(); ctx.arc(shopRingX, shopRingY, shopRingR * pulse, 0, Math.PI * 2);
+    ctx.strokeStyle = atBaseNow ? "rgba(251, 191, 36, 0.55)" : "rgba(110, 231, 183, 0.26)";
+    ctx.lineWidth = atBaseNow ? 2.2 : 1.4;
+    ctx.stroke();
     ctx.restore();
 
     // Z=3 & Z=4: Contact Shadows + Y-Sorted Architectural Props & Entities
@@ -670,6 +722,8 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
           ctx.lineWidth = 2.5; ctx.setLineDash([6, 4]); ctx.stroke();
         }
         ctx.restore();
+        const twGlow = getSoftBloomStamp(tw.team === "ally" ? "rgba(52, 211, 153, 0.24)" : "rgba(244, 63, 94, 0.24)");
+        if (twGlow) ctx.drawImage(twGlow, tw.x - 62, tw.y - 44, 124, 124);
         drawShadow(tw.x, tw.y + 18, 48, 20);
         const tImg = tw.team === "ally" ? IMGS.allyTower : IMGS.enemyTower;
         if (tImg && tImg.complete && tImg.naturalWidth > 0) {
@@ -1335,7 +1389,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
       }});
     });
 
-    pushMapPropsToDrawList(drawList, ctx, deps.getSelectedMapId(), IMGS, deps.getState()!.time, inView);
+    pushMapPropsToDrawList(drawList, ctx, deps.getSelectedMapId(), IMGS, deps.getState()!.time, inView, deps.getCalmMode());
     drawList.sort((a, b) => a.y - b.y);
     drawList.forEach(item => item.fn());
 
@@ -1629,7 +1683,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
       ctx.restore();
     });
 
-    renderSpyWardsWorld(ctx, deps.getState()!, deps.getState()!.time, IMGS, drawHpBar, inView);
+    renderSpyWardsWorld(ctx, deps.getState()!, deps.getState()!.time, IMGS, drawHpBar, inView, deps.getCalmMode());
     renderNeutralBoss(ctx, deps.getState()!, deps.getState()!.time, IMGS, drawSpriteCell, drawHpBar, inView, deps.getLang());
 
     if (!deps.getCalmMode()) {
@@ -1638,13 +1692,26 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
       const tNow = deps.getState()!.time;
       ctx.save();
       ctx.globalAlpha = 0.45;
+      const isSakuraMap = curMapForCitadel === "sakura_shrine_modular";
       for (let i = 0; i < motes.length; i++) {
         const m = motes[i];
-        const mx = (m.x + tNow * m.spd) % wW;
-        const my = m.y + Math.sin(tNow * 1.3 + m.phase) * 18;
+        const mx = (m.x + tNow * (isSakuraMap ? m.spd * 1.25 : m.spd)) % wW;
+        const my = m.y + Math.sin(tNow * 1.3 + m.phase) * (isSakuraMap ? 26 : 18);
         if (!inView(mx, my, 24)) continue;
-        ctx.fillStyle = mx < wW * 0.58 ? "#fef08a" : "#d8b4fe";
-        ctx.beginPath(); ctx.arc(mx, my, m.size, 0, Math.PI * 2); ctx.fill();
+        if (isSakuraMap) {
+          ctx.save();
+          ctx.translate(mx, my);
+          ctx.rotate(tNow * 1.1 + m.phase);
+          ctx.globalAlpha = 0.52;
+          ctx.fillStyle = mx < wW * 0.56 ? "#fbcfe8" : "#ddd6fe";
+          ctx.beginPath();
+          ctx.ellipse(0, 0, m.size * 1.7, m.size * 0.85, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        } else {
+          ctx.fillStyle = mx < wW * 0.58 ? "#fef08a" : "#d8b4fe";
+          ctx.beginPath(); ctx.arc(mx, my, m.size, 0, Math.PI * 2); ctx.fill();
+        }
       }
 
       // v7.9.0: Animated Waterfall Foam Sparkles & Warm Citadel/Atelier Fireflies (0-alloc, frustum-culled)
@@ -1719,33 +1786,30 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         }
       }
       if (curMapForCitadel === "luminous_mire_modular") {
-        // v7.8.0: Luminous Mire Twilight Bioluminescent Will-o'-Wisps & Drifting Swamp Mist Ribbons (0-alloc, frustum-culled)
+        // v8.22.0: Luminous Mire Feathered Bioluminescent Will-o'-Wisps & Optical Swamp Mist (4200x2360 synced, 0-alloc)
         const wispAnchors: Array<[number, number, number, number]> = [
-          [820, 740, 180, 120],
-          [1360, 1050, 260, 175],
-          [1680, 740, 220, 150],
-          [1680, 1360, 220, 150],
-          [2100, 1050, 280, 210],
-          [2520, 740, 220, 150],
-          [2520, 1360, 220, 150],
-          [2840, 1050, 250, 170],
+          [725, 380, 190, 130],
+          [725, 1980, 190, 130],
+          [1380, 950, 240, 165],
+          [1380, 1410, 240, 165],
+          [2100, 1180, 310, 230],
+          [2820, 950, 240, 165],
+          [2820, 1410, 240, 165],
+          [3475, 380, 190, 130],
+          [3475, 1980, 190, 130],
         ];
+        const mistStamp = getSoftBloomStamp("rgba(94, 234, 212, 0.22)");
+        const goldStamp = getSoftBloomStamp("rgba(252, 211, 77, 0.55)");
+        const tealStamp = getSoftBloomStamp("rgba(45, 212, 191, 0.55)");
         for (let c = 0; c < wispAnchors.length; c++) {
           const [cx, cy, rx, ry] = wispAnchors[c];
-          if (!inView(cx, cy, rx + 50)) continue;
-          ctx.globalAlpha = 0.08 + 0.04 * Math.sin(tNow * 0.55 + c * 1.4);
-          ctx.fillStyle = "#5eead4";
-          ctx.beginPath();
-          ctx.ellipse(
-            cx + Math.sin(tNow * 0.25 + c) * 28,
-            cy + Math.cos(tNow * 0.2 + c) * 14,
-            rx * 0.72,
-            ry * 0.42,
-            0,
-            0,
-            Math.PI * 2
-          );
-          ctx.fill();
+          if (!inView(cx, cy, rx + 60)) continue;
+          if (mistStamp) {
+            ctx.globalAlpha = 0.24 + 0.10 * Math.sin(tNow * 0.55 + c * 1.4);
+            const mx = cx + Math.sin(tNow * 0.25 + c) * 26;
+            const my = cy + Math.cos(tNow * 0.2 + c) * 14;
+            ctx.drawImage(mistStamp, mx - rx * 0.85, my - ry * 0.52, rx * 1.7, ry * 1.04);
+          }
           for (let i = 0; i < 6; i++) {
             const seed = c * 19 + i * 2.71;
             const wx = cx + Math.sin(tNow * (0.36 + (i % 3) * 0.09) + seed) * rx * 0.78;
@@ -1753,9 +1817,12 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
             const pulse = 0.28 + 0.72 * (0.5 + 0.5 * Math.sin(tNow * (1.8 + (i % 3) * 0.5) + seed * 1.9));
             const coreR = 2.0 + (i % 3) * 0.65;
             const isGold = (i % 3) === 0;
-            ctx.globalAlpha = pulse * 0.28;
-            ctx.fillStyle = isGold ? "#fcd34d" : "#2dd4bf";
-            ctx.beginPath(); ctx.arc(wx, wy, coreR * 4.0, 0, Math.PI * 2); ctx.fill();
+            const bStamp = isGold ? goldStamp : tealStamp;
+            if (bStamp) {
+              const br = coreR * 6.5;
+              ctx.globalAlpha = pulse * 0.62;
+              ctx.drawImage(bStamp, wx - br, wy - br, br * 2, br * 2);
+            }
             ctx.globalAlpha = pulse * 0.92;
             ctx.fillStyle = isGold ? "#fef9c3" : "#ccfbf1";
             ctx.beginPath(); ctx.arc(wx, wy, coreR, 0, Math.PI * 2); ctx.fill();
@@ -1805,6 +1872,10 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
     ctx.restore();
     if (!(typeof location !== "undefined" && location.search.includes("overview=1"))) {
       renderFogOfWarOverlay(ctx, vw, vh, camX, camY, curZ, deps.getState()!, deps.getWorld());
+    }
+    if (!deps.getCalmMode()) {
+      const vig = getViewportVignette(vw, vh);
+      if (vig) ctx.drawImage(vig, 0, 0);
     }
     if (COMBAT && COMBAT.renderComicEdgeSpeedlines) {
       COMBAT.renderComicEdgeSpeedlines(ctx, vw, vh, deps.getState()!.comicEdgeFx, deps.getCalmMode());

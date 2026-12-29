@@ -1,4 +1,5 @@
 import { isPointInAllyVision, renderFogAndWardsMinimap } from "./fogAndWards";
+import { getOrBakeTilemapCanvas, isModularTilemap } from "./tilemapEngine";
 import { escapeHtml } from "./hudHelpers";
 import type { GameState, LangCode, WorldDef } from "./engineTypes";
 import { formatKeyCode, type KeybindMap } from "./keybinds";
@@ -127,31 +128,52 @@ export function createHudSync(deps: HudSyncDeps) {
     if (worldTiles && worldTiles.length) {
       const allReady = worldTiles.every((tl) => IMGS[tl.key] && IMGS[tl.key].complete && IMGS[tl.key].naturalWidth > 0);
       if (allReady) {
-        if (!miniBgCache || miniBgCache.width !== mw || miniBgCache.height !== mh || (miniBgCache as HTMLCanvasElement & { _mapId?: string })._mapId !== deps.getSelectedMapId()) {
+        if (!miniBgCache || miniBgCache.width !== targetW || miniBgCache.height !== targetH || (miniBgCache as HTMLCanvasElement & { _mapId?: string })._mapId !== deps.getSelectedMapId()) {
           miniBgCache = document.createElement("canvas");
-          miniBgCache.width = mw; miniBgCache.height = mh;
+          miniBgCache.width = targetW; miniBgCache.height = targetH;
           (miniBgCache as HTMLCanvasElement & { _mapId?: string })._mapId = deps.getSelectedMapId();
           const mctx = miniBgCache.getContext("2d")!;
+          mctx.setTransform(miniDpr, 0, 0, miniDpr, 0, 0);
           worldTiles.forEach((tl) => mctx.drawImage(IMGS[tl.key], tl.x * sx, tl.y * sy, tl.w * sx, tl.h * sy));
           mctx.fillStyle = "rgba(8, 20, 14, 0.28)";
           mctx.fillRect(0, 0, mw, mh);
         }
-        miniCtx.drawImage(miniBgCache, 0, 0);
+        miniCtx.drawImage(miniBgCache, 0, 0, mw, mh);
+      } else {
+        miniCtx.fillStyle = "#10281c";
+        miniCtx.fillRect(0, 0, mw, mh);
+      }
+    } else if (isModularTilemap(deps.getSelectedMapId())) {
+      const baked = getOrBakeTilemapCanvas(deps.getSelectedMapId(), IMGS);
+      if (baked && baked.canvas && baked.canvas.width > 0) {
+        const cacheKey = `${deps.getSelectedMapId()}_v${baked.version}`;
+        if (!miniBgCache || miniBgCache.width !== targetW || miniBgCache.height !== targetH || (miniBgCache as HTMLCanvasElement & { _mapId?: string })._mapId !== cacheKey) {
+          miniBgCache = document.createElement("canvas");
+          miniBgCache.width = targetW; miniBgCache.height = targetH;
+          (miniBgCache as HTMLCanvasElement & { _mapId?: string })._mapId = cacheKey;
+          const mctx = miniBgCache.getContext("2d")!;
+          mctx.setTransform(miniDpr, 0, 0, miniDpr, 0, 0);
+          mctx.drawImage(baked.canvas, 0, 0, mw, mh);
+          mctx.fillStyle = "rgba(6, 18, 12, 0.24)";
+          mctx.fillRect(0, 0, mw, mh);
+        }
+        miniCtx.drawImage(miniBgCache, 0, 0, mw, mh);
       } else {
         miniCtx.fillStyle = "#10281c";
         miniCtx.fillRect(0, 0, mw, mh);
       }
     } else if (IMGS.backdrop && IMGS.backdrop.complete && IMGS.backdrop.naturalWidth > 0) {
-      if (!miniBgCache || miniBgCache.width !== mw || miniBgCache.height !== mh || (miniBgCache as HTMLCanvasElement & { _mapId?: string })._mapId !== deps.getSelectedMapId()) {
+      if (!miniBgCache || miniBgCache.width !== targetW || miniBgCache.height !== targetH || (miniBgCache as HTMLCanvasElement & { _mapId?: string })._mapId !== deps.getSelectedMapId()) {
         miniBgCache = document.createElement("canvas");
-        miniBgCache.width = mw; miniBgCache.height = mh;
+        miniBgCache.width = targetW; miniBgCache.height = targetH;
         (miniBgCache as HTMLCanvasElement & { _mapId?: string })._mapId = deps.getSelectedMapId();
         const mctx = miniBgCache.getContext("2d")!;
+        mctx.setTransform(miniDpr, 0, 0, miniDpr, 0, 0);
         mctx.drawImage(IMGS.backdrop, 0, 0, mw, mh);
         mctx.fillStyle = "rgba(8, 20, 14, 0.32)";
         mctx.fillRect(0, 0, mw, mh);
       }
-      miniCtx.drawImage(miniBgCache, 0, 0);
+      miniCtx.drawImage(miniBgCache, 0, 0, mw, mh);
     } else {
       miniCtx.fillStyle = "#10281c";
       miniCtx.fillRect(0, 0, mw, mh);
@@ -339,8 +361,8 @@ export function createHudSync(deps: HudSyncDeps) {
     }
     else setHudText("btn-overdrive", `${t("overdriveLabel")} ${Math.floor(k.resonance)}%`);
 
-    [["s1", "cd-s1"], ["s2", "cd-s2"], ["ult", "cd-ult"], ["spell", "cd-spell"], ["regen", "cd-regen"], ["recall", "cd-recall"]].forEach(([key, id]) => {
-      const v = k.cds[key];
+    [["s1", "cd-s1"], ["s2", "cd-s2"], ["ult", "cd-ult"], ["spell", "cd-spell"], ["regen", "cd-regen"], ["statusHex", "cd-recall"]].forEach(([key, id]) => {
+      const v = key === "statusHex" ? Math.max((k.cds as any).statusHex || 0, k.cds.recall || 0) : k.cds[key];
       if (v > 0.05) { setHudText(id, String(Math.ceil(v))); setHudClass(id, "active", true); }
       else { setHudClass(id, "active", false); }
     });
@@ -373,7 +395,7 @@ export function createHudSync(deps: HudSyncDeps) {
     if (wrap2) {
       if (isSquadStrip) { setHudClass("boss2-bar-wrap", "active", false); } else
       if (deps.getState()!.rival2 && deps.getState()!.rival2.respawnTimer <= 0) {
-        const pk = PARALLEL_KINGS[deps.getState()!.rival2.variantKey];
+        const pk = PARALLEL_KINGS[deps.getState()!.rival2.variantKey] || PARALLEL_KINGS.frost;
         wrap2.classList.add("active");
         wrap2.style.borderColor = deps.getState()!.rival2.color;
         setHudText("boss2-bar-name", `${pk.name[deps.getLang()]} (Lv.${deps.getState()!.rival2.level})`);
@@ -391,7 +413,7 @@ export function createHudSync(deps: HudSyncDeps) {
     if (wrap3) {
       if (isSquadStrip) { setHudClass("boss3-bar-wrap", "active", false); } else
       if (deps.getState()!.rival3 && deps.getState()!.rival3.respawnTimer <= 0) {
-        const pk3 = PARALLEL_KINGS[deps.getState()!.rival3.variantKey];
+        const pk3 = PARALLEL_KINGS[deps.getState()!.rival3.variantKey] || PARALLEL_KINGS.frost;
         wrap3.classList.add("active");
         wrap3.style.borderColor = deps.getState()!.rival3.color;
         setHudText("boss3-bar-name", `${pk3.name[deps.getLang()]} (Lv.${deps.getState()!.rival3.level})`);

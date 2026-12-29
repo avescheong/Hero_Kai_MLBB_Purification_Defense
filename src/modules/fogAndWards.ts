@@ -49,6 +49,11 @@ let _miniFogCtx: CanvasRenderingContext2D | null = null;
 let _cachedCircles: VisionCircle[] = [];
 let _cachedCircleCount = 0;
 
+export function resetFogCache(): void {
+  _cachedCircleCount = 0;
+  _cachedCircles.length = 0;
+}
+
 let _activeVisionMult = 1.0;
 function ensureVisionSlot(idx: number, x: number, y: number, r: number) {
   r = Math.round(r * _activeVisionMult);
@@ -123,7 +128,7 @@ export function refreshAlliedVisionCircles(S: any, WORLD: any): VisionCircle[] {
 
 export function isPointInAllyVision(x: number, y: number, S: any, WORLD?: any): boolean {
   if (!S) return true;
-  if (S.kai && (S.kai.wardTimer || 0) > 0) return true;
+  if (S.kai && S.kai.respawnTimer <= 0 && (S.kai.wardTimer || 0) > 0) return true;
   if (_cachedCircleCount === 0 && WORLD) refreshAlliedVisionCircles(S, WORLD);
   for (let i = 0; i < _cachedCircleCount; i++) {
     const c = _cachedCircles[i];
@@ -305,12 +310,13 @@ export function renderSpyWardsWorld(
   time: number,
   IMGS: Record<string, HTMLImageElement>,
   drawHpBar: (x: number, y: number, w: number, h: number, ratio: number, col: string) => void,
-  inView: (x: number, y: number, pad?: number) => boolean
+  inView: (x: number, y: number, pad?: number) => boolean,
+  calmMode = false
 ): void {
   const wards: SpyWardUnit[] = S?.wards;
   if (!Array.isArray(wards) || wards.length === 0) return;
 
-  const globalReveal = Boolean(S.kai && (S.kai.wardTimer || 0) > 0);
+  const globalReveal = Boolean(S.kai && S.kai.respawnTimer <= 0 && (S.kai.wardTimer || 0) > 0);
   for (let i = 0; i < wards.length; i++) {
     const w = wards[i];
     if (!inView(w.x, w.y, 120)) continue;
@@ -320,7 +326,7 @@ export function renderSpyWardsWorld(
     const remMin = Math.floor(remTotal / 60);
     const remSec = Math.floor(remTotal % 60);
     const timerStr = `${remMin}:${remSec < 10 ? "0" : ""}${remSec}`;
-    const pulse = 0.85 + Math.sin(time * 3.2 + w.id) * 0.15;
+    const pulse = calmMode ? 0.92 : (0.85 + Math.sin(time * 3.2 + w.id) * 0.15);
 
     ctx.save();
     // Subtle ground sight ring
@@ -334,7 +340,7 @@ export function renderSpyWardsWorld(
 
     // Ward sprite
     const img = IMGS.spyWard;
-    const bob = Math.sin(time * 3 + w.id) * 2.5;
+    const bob = calmMode ? 0 : Math.sin(time * 3 + w.id) * 2.5;
     if (w.flashTimer > 0) ctx.globalAlpha = 0.55;
     if (img && img.complete && img.naturalWidth > 0) {
       ctx.drawImage(img, w.x - 28, w.y - 46 + bob, 56, 56);
@@ -372,7 +378,7 @@ export function renderFogOfWarOverlay(
   WORLD: any
 ): void {
   if (!S || !WORLD) return;
-  if (S.kai && (S.kai.wardTimer || 0) > 0) return; // Temporary global Lantern reveal clears mist!
+  if (S.kai && S.kai.respawnTimer <= 0 && (S.kai.wardTimer || 0) > 0) return; // Temporary global Lantern reveal clears mist!
 
   const fw = 240;
   const fh = Math.max(96, Math.round((vh / Math.max(1, vw)) * fw));
@@ -408,10 +414,11 @@ export function renderFogOfWarOverlay(
     }
     const fx = screenX * sx;
     const fy = screenY * sy;
-    const fr = Math.max(4, screenR * sx);
+    const frx = Math.max(4, screenR * sx);
+    const fry = Math.max(4, screenR * sy);
     const stamp = getFogCutoutStamp();
     if (stamp) {
-      fctx.drawImage(stamp, fx - fr, fy - fr, fr * 2, fr * 2);
+      fctx.drawImage(stamp, fx - frx, fy - fry, frx * 2, fry * 2);
     }
   }
   fctx.restore();
@@ -431,7 +438,7 @@ export function renderFogAndWardsMinimap(
 ): void {
   if (!S) return;
   // Soft fog tint on unrevealed minimap zones
-  if (!(S.kai && (S.kai.wardTimer || 0) > 0)) {
+  if (!(S.kai && S.kai.respawnTimer <= 0 && (S.kai.wardTimer || 0) > 0)) {
     const tw = Math.max(1, Math.round(mw));
     const th = Math.max(1, Math.round(mh));
     if (!_miniFogCanvas) {
@@ -450,12 +457,18 @@ export function renderFogAndWardsMinimap(
       mf.fillStyle = "rgba(5, 16, 11, 0.52)";
       mf.fillRect(0, 0, tw, th);
       mf.globalCompositeOperation = "destination-out";
+      const stamp = getFogCutoutStamp();
       for (let i = 0; i < _cachedCircleCount; i++) {
         const c = _cachedCircles[i];
-        const rx = Math.max(5, c.r * sx);
-        mf.beginPath();
-        mf.arc(c.x * sx, c.y * sy, rx, 0, Math.PI * 2);
-        mf.fill();
+        const rx = Math.max(6, c.r * sx * 1.18);
+        const ry = Math.max(6, c.r * sy * 1.18);
+        if (stamp) {
+          mf.drawImage(stamp, c.x * sx - rx, c.y * sy - ry, rx * 2, ry * 2);
+        } else {
+          mf.beginPath();
+          mf.ellipse(c.x * sx, c.y * sy, rx, ry, 0, 0, Math.PI * 2);
+          mf.fill();
+        }
       }
       mf.restore();
       miniCtx.drawImage(_miniFogCanvas, 0, 0, mw, mh);
@@ -466,7 +479,7 @@ export function renderFogAndWardsMinimap(
   const wards: SpyWardUnit[] = S.wards || [];
   for (let i = 0; i < wards.length; i++) {
     const w = wards[i];
-    const isEnemyRevealed = w.team === "enemy" && (w.age >= w.vulnerableAfter || (S.kai && (S.kai.wardTimer || 0) > 0)) && isPointInAllyVision(w.x, w.y, S);
+    const isEnemyRevealed = w.team === "enemy" && (w.age >= w.vulnerableAfter || (S.kai && S.kai.respawnTimer <= 0 && (S.kai.wardTimer || 0) > 0)) && isPointInAllyVision(w.x, w.y, S);
     if (w.team !== "ally" && !isEnemyRevealed) continue;
     const isStealthed = w.age < w.vulnerableAfter;
     miniCtx.save();

@@ -55,6 +55,7 @@ export interface NeutralBossState {
   aggroTarget: any | null;
   aggroTimer: number;
   statuses: Record<string, any>;
+  aiHpMult?: number;
   lackies: BossLackey[];
   altar: RelicAltarState;
 }
@@ -96,8 +97,8 @@ const LACKEY_OFFSETS: [number, number][] = [
   [86, 62],
 ];
 
-export function spawnBossLackies(pitX: number, pitY: number, cycle: number): BossLackey[] {
-  const hpScale = 1 + cycle * 0.12;
+export function spawnBossLackies(pitX: number, pitY: number, cycle: number, aiHpMult = 1.0): BossLackey[] {
+  const hpScale = (1 + cycle * 0.12) * aiHpMult;
   return LACKEY_OFFSETS.map(([ox, oy], idx) => {
     const maxHp = Math.round(680 * hpScale);
     return {
@@ -121,8 +122,8 @@ export function spawnBossLackies(pitX: number, pitY: number, cycle: number): Bos
   });
 }
 
-export function createNeutralBossState(pit: { x: number; y: number }): NeutralBossState {
-  const baseMaxHp = 4600;
+export function createNeutralBossState(pit: { x: number; y: number }, aiHpMult = 1.0): NeutralBossState {
+  const baseMaxHp = Math.max(1200, Math.round(4600 * aiHpMult));
   return {
     id: "obsidian_warden_boss",
     pitX: pit.x,
@@ -133,6 +134,7 @@ export function createNeutralBossState(pit: { x: number; y: number }): NeutralBo
     hp: baseMaxHp,
     maxHp: baseMaxHp,
     baseMaxHp,
+    aiHpMult,
     atk: 46,
     spd: 92,
     leashR: 340,
@@ -146,7 +148,7 @@ export function createNeutralBossState(pit: { x: number; y: number }): NeutralBo
     aggroTarget: null,
     aggroTimer: 0,
     statuses: {},
-    lackies: spawnBossLackies(pit.x, pit.y, 0),
+    lackies: spawnBossLackies(pit.x, pit.y, 0, aiHpMult),
     altar: {
       active: false,
       x: pit.x,
@@ -198,6 +200,7 @@ export function onNeutralBossDefeated(
   nb.altar.capturerRef = null;
   nb.altar.capturerTeam = null;
   nb.altar.contested = false;
+  (nb.altar as any).expireTimer = 75;
   deps.AUDIO.sfx("colossus");
   deps.addShockwave(nb.pitX, nb.pitY, 170, "#fbbf24");
   deps.spawnParticles(nb.pitX, nb.pitY, "#fde047", 30);
@@ -330,8 +333,18 @@ export function updateNeutralBoss(
     }
   }
 
-  // 2. Boss Respawn Countdown (only ticks once altar is claimed)
+  // 2. Boss Respawn Countdown (altar expires after 75s if unclaimed or deadlocked so boss never stalls)
   if (nb.hp <= 0) {
+    if (alt.active && (alt.contested || alt.progress <= 0)) {
+      (alt as any).expireTimer = ((alt as any).expireTimer ?? 75) - dt;
+      if ((alt as any).expireTimer <= 0) {
+        alt.active = false;
+        alt.progress = 0;
+        alt.contested = false;
+        alt.capturerRef = null;
+        alt.capturerTeam = null;
+      }
+    }
     if (!alt.active && nb.respawnTimer > 0) {
       nb.respawnTimer -= dt;
       if (nb.respawnTimer <= 0) {
@@ -343,7 +356,7 @@ export function updateNeutralBoss(
         nb.y = nb.pitY;
         nb.atk = Math.round(46 * scale);
         nb.aggroTarget = null;
-        nb.lackies = spawnBossLackies(nb.pitX, nb.pitY, nb.cycle);
+        nb.lackies = spawnBossLackies(nb.pitX, nb.pitY, nb.cycle, nb.aiHpMult || 1.0);
         deps.addShockwave(nb.pitX, nb.pitY, 150, "#c084fc");
         deps.showAnnouncer(
           deps.lang === "zh"
@@ -386,6 +399,8 @@ export function updateNeutralBoss(
     } else if (target && target.hp > 0) {
       target.hp = Math.max(1, target.hp - dmg);
       target.flashTimer = 0.14;
+      target.hitAnimT = 0.14;
+      if (target.recallTimer > 0) target.recallTimer = 0;
     }
   };
 

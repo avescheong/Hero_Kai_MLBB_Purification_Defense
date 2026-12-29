@@ -52,9 +52,13 @@ export function createStatusSystem(deps: StatusSystemDeps) {
     if (!unit.statuses) unit.statuses = {};
     const S = deps.getState();
 
-    // Reaction: Burn in Water -> Scalding Steam Cloud Blind
+    // Reaction: Burn in Water -> Scalding Steam Cloud Blind (4.5s per-unit ICD)
     if (type === "burn" && deps.TERRAIN && deps.TERRAIN.isWaterZone(unit.terrainZone)) {
-      deps.triggerSteamReaction(unit);
+      const nowT = (S && typeof S.time === "number") ? S.time : 0;
+      if (!unit._steamNextT || nowT >= unit._steamNextT) {
+        unit._steamNextT = nowT + 4.5;
+        deps.triggerSteamReaction(unit);
+      }
       return;
     }
     if (type === "freeze") {
@@ -187,7 +191,7 @@ export function createStatusSystem(deps: StatusSystemDeps) {
           st.tickCd = 0.65;
           let tickDmg = (st.dps || 0) * 0.65 * (1 + (st.stacks - 1) * 0.25);
           if (type === "burn") {
-            tickDmg += (unit.maxHp || 400) * 0.018;
+            tickDmg += Math.min((unit.maxHp || 400) * 0.015, 55);
           } else if (type === "bleed") {
             const moved = Math.hypot((unit.x || 0) - (st.lastX ?? unit.x), (unit.y || 0) - (st.lastY ?? unit.y));
             if (moved > 14) tickDmg *= 1.5;

@@ -452,11 +452,12 @@ export function createSimTick(deps: SimTickDeps) {
       if (tw.cd > 0) return;
       const isHeroTgt = (tgt === k || (deps.getState()!.allyPartners && deps.getState()!.allyPartners.includes(tgt)) || eHeroes.includes(tgt));
       tw.ramp = isHeroTgt ? Math.min(4, tw.ramp + 1) : 0;
-      const baseDmg = isHeroTgt ? (tw.team === "ally" ? 255 : 245) : 115;
-      const dmg = Math.round(baseDmg * (1 + tw.ramp * 0.45));
+      const heroScaleDmg = (tw.team === "ally" ? 185 : 180) + Math.min(70, Math.max(0, (k.level || 1) - 1) * 14);
+      const baseDmg = isHeroTgt ? heroScaleDmg : 115;
+      const dmg = Math.round(baseDmg * (1 + tw.ramp * 0.40));
       const stT = deps.getState()!;
-      const anyOuterFallen = stT.towers.some((ot: TowerUnit) => ot.team === tw.team && !ot.requires && ot.hp <= 0);
-      const twLv = (tw as any).tier === 3 || (Boolean(tw.requires) && anyOuterFallen) ? 3 : (tw.requires ? 2 : 1);
+      const reqOuterFallen = tw.requires ? stT.towers.some((ot: TowerUnit) => ot.id === tw.requires && ot.hp <= 0) : false;
+      const twLv = (tw as any).tier === 3 || (Boolean(tw.requires) && reqOuterFallen) ? 3 : (tw.requires ? 2 : 1);
       (tw as any).towerLevel = twLv;
       (tw as any).fireFlashT = 0.18;
       tw.cd = twLv === 3 ? 0.78 : (twLv === 2 ? 0.84 : 0.90);
@@ -645,6 +646,24 @@ export function createSimTick(deps: SimTickDeps) {
       }
     }
 
+    // v8.20.0 Lightweight pairwise minion separation (prevents clumping around tower bases)
+    const allyList = deps.getState()!.allies;
+    const allyCap = Math.min(allyList.length, 32);
+    for (let i = 0; i < allyCap; i++) {
+      const m1 = allyList[i];
+      for (let j = i + 1; j < allyCap; j++) {
+        const m2 = allyList[j];
+        const sdx = m2.x - m1.x, sdy = m2.y - m1.y;
+        const sd = Math.hypot(sdx, sdy);
+        if (sd > 0.01 && sd < 28) {
+          const push = (28 - sd) * 0.25;
+          const nx = sdx / sd, ny = sdy / sd;
+          m1.x -= nx * push; m1.y -= ny * push;
+          m2.x += nx * push; m2.y += ny * push;
+        }
+      }
+    }
+
     // Enemies
     for (let i = deps.getState()!.enemies.length - 1; i >= 0; i--) {
       const e = deps.getState()!.enemies[i];
@@ -736,6 +755,26 @@ export function createSimTick(deps: SimTickDeps) {
       }
     }
 
+    // v8.21.0 Lightweight pairwise enemy minion separation (matches allied minions)
+    const enemyList = deps.getState()!.enemies;
+    const enemyCap = Math.min(enemyList.length, 32);
+    for (let i = 0; i < enemyCap; i++) {
+      const m1 = enemyList[i];
+      if (!m1 || m1.isColossus) continue;
+      for (let j = i + 1; j < enemyCap; j++) {
+        const m2 = enemyList[j];
+        if (!m2 || m2.isColossus) continue;
+        const sdx = m2.x - m1.x, sdy = m2.y - m1.y;
+        const sd = Math.hypot(sdx, sdy);
+        if (sd > 0.01 && sd < 28) {
+          const push = (28 - sd) * 0.25;
+          const nx = sdx / sd, ny = sdy / sd;
+          m1.x -= nx * push; m1.y -= ny * push;
+          m2.x += nx * push; m2.y += ny * push;
+        }
+      }
+    }
+
     // Telegraphs, Projectiles, Shockwaves, Particles, Butterflies, Popups
     for (let i = deps.getState()!.telegraphs.length - 1; i >= 0; i--) {
       const tg = deps.getState()!.telegraphs[i];
@@ -776,6 +815,14 @@ export function createSimTick(deps: SimTickDeps) {
                   al.splice(ai, 1);
                   awardNearbyRivalsXp(a.x, a.y, 38, tg.fromRivalRef || null, 24);
                 }
+              }
+            }
+            const aps = deps.getState()!.allyPartners || [];
+            for (let pi = 0; pi < aps.length; pi++) {
+              const ap = aps[pi];
+              if (ap && ap.respawnTimer <= 0 && Math.hypot(ap.x - tg.x, ap.y - tg.y) <= tg.r + (ap.r || 22)) {
+                applyDamageToAllyPartner(ap, Math.round(tg.dmg * 0.72));
+                if (tg.statusType) applyStatus(ap, tg.statusType, 3.6, ((tg.fromRivalRef && tg.fromRivalRef.atk) || deps.getState()!.rival.atk) * 0.24, false);
               }
             }
           }
@@ -1020,8 +1067,10 @@ export function createSimTick(deps: SimTickDeps) {
       }
     });
     for (let i = deps.getState()!.enemies.length - 1; i >= 0; i--) {
-      updateUnitStatuses(deps.getState()!.enemies[i], dt, "enemy");
-      if (deps.getState()!.enemies[i] && deps.getState()!.enemies[i].lotusMarkTimer > 0) deps.getState()!.enemies[i].lotusMarkTimer = Math.max(0, deps.getState()!.enemies[i].lotusMarkTimer - dt);
+      const en = deps.getState()!.enemies[i];
+      if (!en) continue;
+      updateUnitStatuses(en, dt, "enemy");
+      if (en.hp > 0 && en.lotusMarkTimer > 0) en.lotusMarkTimer = Math.max(0, en.lotusMarkTimer - dt);
     }
 
     for (let i = deps.getState()!.afterimages.length - 1; i >= 0; i--) {

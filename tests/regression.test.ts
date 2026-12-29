@@ -1,0 +1,347 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import { loadKeybinds, DEFAULT_KEYBINDS, KEYBIND_STORAGE_KEY, type KeybindAction } from "../src/modules/keybinds";
+const ALL_ACTIONS = Object.keys(DEFAULT_KEYBINDS) as KeybindAction[];
+import { createCombatActions } from "../src/modules/combatActions";
+import { createNeutralBossState, updateNeutralBoss } from "../src/modules/neutralBoss";
+import { drawBakedTilemap2D, getOrBakeTilemapCanvas } from "../src/modules/tilemapEngine";
+import { isPointInPropBush, resolvePropAndTowerColliders, steerAroundProps, pushMapPropsToDrawList } from "../src/modules/mapProps";
+import { refreshAlliedVisionCircles, isPointInAllyVision, resetFogCache } from "../src/modules/fogAndWards";
+import { SpatialHashGrid as SpatialGrid } from "../src/engine/spatialGrid";
+import { DeferredCombatQueue as EventQueue } from "../src/engine/eventQueue";
+
+// Minimal DOM/Storage shims for headless Node unit testing
+function installLocalStorageShim(initial: Record<string, string> = {}) {
+  const store = new Map<string, string>(Object.entries(initial));
+  (globalThis as any).localStorage = {
+    getItem: (k: string) => (store.has(k) ? store.get(k)! : null),
+    setItem: (k: string, v: string) => { store.set(k, String(v)); },
+    removeItem: (k: string) => { store.delete(k); },
+    clear: () => { store.clear(); },
+  };
+  return store;
+}
+
+function installWindowShim() {
+  if (!(globalThis as any).window) (globalThis as any).window = globalThis;
+  (globalThis as any).window.KaiMLBB = {
+    ANTI_HANG: {
+      eventQueue: {
+        canEnterDamage: () => true,
+        enterDamage: () => {},
+        leaveDamage: () => {},
+      },
+    },
+  };
+}
+
+// ============================================================================
+// 1. keybinds.ts — Partial localStorage collision repair (HIGH #6)
+// ============================================================================
+test("keybinds: repairs partial localStorage collision when earlier slot steals later default", () => {
+  installLocalStorageShim({
+    [KEYBIND_STORAGE_KEY]: JSON.stringify({ moveUp: "KeyS" }),
+  });
+  const kb = loadKeybinds();
+  assert.equal(kb.moveUp, "KeyS");
+  assert.notEqual(kb.moveDown, "KeyS", "moveDown must not collide with moveUp");
+  const values = ALL_ACTIONS.map((a) => kb[a]);
+  assert.equal(new Set(values).size, ALL_ACTIONS.length, "All 24 keybinds must be unique");
+});
+
+test("keybinds: repairs multi-slot collisions and ignores blocked/invalid codes", () => {
+  installLocalStorageShim({
+    [KEYBIND_STORAGE_KEY]: JSON.stringify({
+      moveUp: "KeyS",
+      moveLeft: "KeyD",
+      s1: "Escape", // blocked
+      s2: 12345,    // invalid type
+    }),
+  });
+  const kb = loadKeybinds();
+  assert.equal(kb.s1, DEFAULT_KEYBINDS.s1);
+  assert.equal(kb.s2, DEFAULT_KEYBINDS.s2);
+  const values = ALL_ACTIONS.map((a) => kb[a]);
+  assert.equal(new Set(values).size, ALL_ACTIONS.length, "All 24 keybinds must remain unique");
+});
+
+// ============================================================================
+// 2. combatActions.ts — damageTarget NaN/<=0 boss guard & applyDamageToKai (HIGH #2 + MED)
+// ============================================================================
+test("combatActions: damageTarget blocks NaN and <=0 damage on neutral_boss and boss_lackey", () => {
+  installWindowShim();
+  const boss = createNeutralBossState({ x: 1600, y: 1100 }, 1.0);
+  const lackey = boss.lackies[0];
+  const initBossHp = boss.hp;
+  const initLackeyHp = lackey.hp;
+
+  const state: any = {
+    kai: { x: 1600, y: 1100, hp: 1000, maxHp: 1000, mp: 200, maxMp: 200, shards: 0, respawnTimer: 0, shield: 0, statuses: {}, cds: {}, atk: 80, atkCd: 0, atkCdMult: 1, passiveStacks: 0, facing: 1 },
+    rival: { x: 2000, y: 700, hp: 1000, maxHp: 1000, respawnTimer: 0, stealthRevealT: 0, statuses: {} },
+    enemyHeroes: [],
+    towers: [{ team: "ally", hp: 1000, x: 1600, y: 1100, range: 500, heroAggroTarget: null, heroAggroTimer: 0 }],
+    enemies: [],
+    allies: [],
+    neutrals: [],
+    neutralBoss: boss,
+    camera: { shake: 0 },
+    elemBursts: [],
+    vfxBursts: [],
+    slashes: [],
+    projectiles: [],
+  };
+
+  const actions = createCombatActions({
+    getState: () => state,
+    getWorld: () => ({ W: 3200, H: 1400, RIFT: { x: 3000, y: 700 } }),
+    getLang: () => "en",
+    getCalmMode: () => false,
+    getSelectedStatusSkillId: () => "frost",
+    getSelectedSpellId: () => "flash",
+    AUDIO: { sfx: () => {} },
+    TERRAIN: null,
+    MANA_COST: {},
+    STATUS_SKILLS: {},
+    BATTLE_SPELLS: {},
+    t: (k: string) => k,
+    addPopup: () => {},
+    addComicCallout: () => {},
+    addShockwave: () => {},
+    spawnParticles: () => {},
+    showAnnouncer: () => {},
+    showUltComicBanner: () => {},
+    addResonance: () => {},
+    gainKaiXp: () => {},
+    awardNearbyRivalsXp: () => {},
+    isKaiNear: () => true,
+    updateShopUI: () => {},
+    applyStatus: () => {},
+    getEnemyTargetsInRange: () => [],
+    findKaiTarget: () => null,
+    registerClashHit: () => {},
+    finishMatch: () => {},
+  } as any);
+
+  // NaN / 0 / negative must NOT damage or poison boss or lackey
+  actions.damageTarget({ type: "neutral_boss" as any, ref: boss, dist: 0 }, Number.NaN, true, "skill");
+  actions.damageTarget({ type: "neutral_boss" as any, ref: boss, dist: 0 }, 0, true, "skill");
+  actions.damageTarget({ type: "neutral_boss" as any, ref: boss, dist: 0 }, -150, true, "skill");
+  assert.equal(boss.hp, initBossHp, "neutral_boss HP must be untouched by NaN/0/negative damage");
+
+  actions.damageTarget({ type: "boss_lackey" as any, ref: lackey, dist: 0 }, Number.NaN, true, "skill");
+  actions.damageTarget({ type: "boss_lackey" as any, ref: lackey, dist: 0 }, 0, true, "skill");
+  actions.damageTarget({ type: "boss_lackey" as any, ref: lackey, dist: 0 }, -20, true, "skill");
+  assert.equal(lackey.hp, initLackeyHp, "boss_lackey HP must be untouched by NaN/0/negative damage");
+
+  // Positive damage works cleanly
+  actions.damageTarget({ type: "boss_lackey" as any, ref: lackey, dist: 0 }, 100, true, "skill");
+  assert.equal(lackey.hp, initLackeyHp - 100);
+
+  // applyDamageToKai ignores NaN/0 and does NOT trigger stealthRevealT or tower aggro
+  actions.applyDamageToKai(Number.NaN, true, state.rival);
+  actions.applyDamageToKai(0, true, state.rival);
+  assert.equal(state.kai.hp, 1000);
+  assert.equal(state.rival.stealthRevealT, 0);
+  assert.equal(state.towers[0].heroAggroTarget, null);
+});
+
+// ============================================================================
+// 3. neutralBoss.ts — Contested altar expireTimer + recall interrupt + aiHpMult (HIGH #3, #4 + MED)
+// ============================================================================
+test("neutralBoss: contested altar expires after 75s and respawn preserves aiHpMult", () => {
+  const nb = createNeutralBossState({ x: 1600, y: 1100 }, 1.5);
+  nb.hp = 0;
+  nb.respawnTimer = 10;
+  nb.altar.active = true;
+  nb.altar.progress = 0.5;
+  nb.altar.contested = true;
+  (nb.altar as any).expireTimer = 2.0;
+
+  const state: any = {
+    neutralBoss: nb,
+    kai: { x: 1600, y: 1100, hp: 1000, maxHp: 1000, respawnTimer: 0, r: 24 },
+    allyPartners: [],
+    enemyHeroes: [{ x: 1600, y: 1100, hp: 1000, maxHp: 1000, respawnTimer: 0, r: 24 }],
+  };
+  const deps: any = {
+    lang: "en",
+    AUDIO: { sfx: () => {} },
+    addShockwave: () => {},
+    spawnParticles: () => {},
+    addPopup: () => {},
+    showAnnouncer: () => {},
+    applyDamageToKai: () => {},
+  };
+
+  // Both heroes standing in altar -> contested stays true, expireTimer must still tick down & expire
+  updateNeutralBoss(1.5, state, deps);
+  assert.equal(nb.altar.active, true);
+  updateNeutralBoss(1.0, state, deps);
+  assert.equal(nb.altar.active, false, "Contested altar must expire after timeout");
+  assert.equal(nb.altar.progress, 0);
+  assert.equal(nb.altar.contested, false);
+
+  // Now respawn countdown completes -> lackies must inherit 1.5x aiHpMult
+  updateNeutralBoss(11.0, state, deps);
+  assert.ok(nb.hp > 0, "Boss should respawn once altar expires");
+  const expectedLackeyHp = Math.round(680 * (1 + nb.cycle * 0.12) * 1.5);
+  assert.equal(nb.lackies[0].maxHp, expectedLackeyHp, "Respawned lackies must preserve aiHpMult");
+});
+
+test("neutralBoss: boss hit interrupts retreating companion recallTimer", () => {
+  const nb = createNeutralBossState({ x: 1600, y: 1100 }, 1.0);
+  nb.atkCd = 0;
+  const partner: any = { x: 1620, y: 1100, hp: 800, maxHp: 800, respawnTimer: 0, r: 22, recallTimer: 2.5, hitAnimT: 0, flashTimer: 0 };
+  nb.aggroTarget = partner;
+  const state: any = {
+    neutralBoss: nb,
+    kai: { x: 200, y: 200, hp: 1000, maxHp: 1000, respawnTimer: 0, r: 24 },
+    allyPartners: [partner],
+    enemyHeroes: [],
+  };
+  const deps: any = {
+    lang: "en",
+    AUDIO: { sfx: () => {} },
+    addShockwave: () => {},
+    spawnParticles: () => {},
+    addPopup: () => {},
+    showAnnouncer: () => {},
+    applyDamageToKai: () => {},
+  };
+
+  updateNeutralBoss(0.1, state, deps);
+  assert.ok(partner.hp < 800, "Boss should damage adjacent partner");
+  assert.equal(partner.recallTimer, 0, "Boss hit must interrupt partner recallTimer");
+  assert.ok(partner.hitAnimT > 0, "Boss hit must set hitAnimT");
+});
+
+// ============================================================================
+// 4. tilemapEngine.ts — drawBakedTilemap2D source-rect clamping (HIGH #10)
+// ============================================================================
+test("tilemapEngine: drawBakedTilemap2D clamps out-of-bounds viewport to baked canvas", () => {
+  // Minimal HTMLCanvasElement shim so getOrBakeTilemapCanvas produces a real-sized offscreen canvas
+  const fakeCtx = {
+    fillStyle: "",
+    strokeStyle: "",
+    globalAlpha: 1,
+    lineWidth: 1,
+    save: () => {},
+    restore: () => {},
+    translate: () => {},
+    scale: () => {},
+    rotate: () => {},
+    beginPath: () => {},
+    closePath: () => {},
+    moveTo: () => {},
+    lineTo: () => {},
+    arc: () => {},
+    ellipse: () => {},
+    rect: () => {},
+    quadraticCurveTo: () => {},
+    bezierCurveTo: () => {},
+    fill: () => {},
+    stroke: () => {},
+    fillRect: () => {},
+    clearRect: () => {},
+    clip: () => {},
+    setLineDash: () => {},
+    drawImage: () => {},
+    createLinearGradient: () => ({ addColorStop: () => {} }),
+    createRadialGradient: () => ({ addColorStop: () => {} }),
+  };
+  (globalThis as any).document = {
+    createElement: () => ({
+      width: 0,
+      height: 0,
+      getContext: () => fakeCtx,
+    }),
+  };
+
+  const baked = getOrBakeTilemapCanvas("royal_causeway_modular", {});
+  assert.ok(baked && baked.canvas.width > 0 && baked.canvas.height > 0);
+
+  const calls: number[][] = [];
+  const targetCtx: any = {
+    drawImage: (_img: any, sx: number, sy: number, sw: number, sh: number, dx: number, dy: number, dw: number, dh: number) => {
+      calls.push([sx, sy, sw, sh, dx, dy, dw, dh]);
+    },
+  };
+
+  // Out-of-bounds view rect (negative left/top and oversized right/bottom)
+  const ok = drawBakedTilemap2D(targetCtx, "royal_causeway_modular", {}, -400, -300, 9999, 9999);
+  assert.equal(ok, true);
+  assert.equal(calls.length, 1);
+  const [sx, sy, sw, sh] = calls[0];
+  assert.ok(sx >= 0 && sy >= 0, "Source x/y must be clamped >= 0");
+  assert.ok(sx + sw <= baked!.canvas.width + 0.01, "Source right edge must not exceed baked width");
+  assert.ok(sy + sh <= baked!.canvas.height + 0.01, "Source bottom edge must not exceed baked height");
+
+  // Completely off-screen view rect should not call drawImage with negative/zero dimensions
+  calls.length = 0;
+  drawBakedTilemap2D(targetCtx, "royal_causeway_modular", {}, -900, -900, -100, -100);
+  assert.equal(calls.length, 0);
+});
+
+// ============================================================================
+// 5. fogAndWards.ts — resetFogCache + dead-Kai wardTimer gate (HIGH #9 + MED)
+// ============================================================================
+test("fogAndWards: resetFogCache clears stale circles and dead Kai wardTimer does not grant global vision", () => {
+  resetFogCache();
+  const S: any = {
+    kai: { x: 300, y: 700, respawnTimer: 0, wardTimer: 0 },
+    allyPartners: [],
+    towers: [],
+    allies: [],
+    wards: [],
+  };
+  const WORLD = { W: 3200, H: 1400, HEART: { x: 200, y: 700 } };
+  refreshAlliedVisionCircles(S, WORLD);
+  assert.equal(isPointInAllyVision(300, 700, S), true);
+
+  // Reset cache and verify point far from Heart is not revealed when Kai is dead even with wardTimer > 0
+  resetFogCache();
+  S.kai.respawnTimer = 6.0;
+  S.kai.wardTimer = 12.0;
+  assert.equal(isPointInAllyVision(2800, 700, S, WORLD), false, "Dead Kai wardTimer must not reveal entire map");
+});
+
+// ============================================================================
+// 6. mapProps.ts, spatialGrid.ts & eventQueue.ts invariants (HIGH #11 + MED)
+// ============================================================================
+test("mapProps: all 4 modular maps run collision/steering/draw checks cleanly", () => {
+  const maps = ["royal_causeway_modular", "sylvan_sanctuary_modular", "luminous_mire_modular", "sakura_shrine_modular"];
+  for (const m of maps) {
+    const unit = { x: 1600, y: 700, r: 22 };
+    assert.doesNotThrow(() => isPointInPropBush(1600, 700, m));
+    assert.doesNotThrow(() => resolvePropAndTowerColliders(unit, false, m, []));
+    assert.doesNotThrow(() => steerAroundProps(unit, 2400, 700, m, []));
+    const list: { y: number; fn: () => void }[] = [];
+    assert.doesNotThrow(() => pushMapPropsToDrawList(list, {} as any, m, {}, 1.0, () => true, false));
+  }
+});
+
+test("spatialGrid: ignores non-finite coordinates without throwing", () => {
+  const grid = new SpatialGrid(128);
+  grid.insert(1, Number.NaN, 100, { id: 1 });
+  grid.insert(2, 200, Infinity, { id: 2 });
+  grid.insert(3, 100, 100, { id: 3 });
+  assert.deepEqual(grid.queryRadiusSq(Number.NaN, 100, 50), []);
+  assert.deepEqual(grid.queryRadiusSq(100, 100, -10), []);
+  assert.equal(grid.queryRadiusSq(100, 100, 50).length, 1);
+});
+
+test("eventQueue: drain clears queue even if handler throws", () => {
+  const q = new EventQueue();
+  q.beginTick();
+  q.enqueue({ type: "damage", sourceId: 1, targetId: 2, amount: 10, chainDepth: 0 });
+  q.enqueue({ type: "damage", sourceId: 1, targetId: 3, amount: 10, chainDepth: 0 });
+  assert.throws(() => {
+    q.drain(() => { throw new Error("boom"); });
+  }, /boom/);
+  // Queue must be empty on subsequent drain
+  let called = 0;
+  q.beginTick();
+  q.drain(() => { called++; });
+  assert.equal(called, 0, "Queue must be cleared in finally block after exception");
+});

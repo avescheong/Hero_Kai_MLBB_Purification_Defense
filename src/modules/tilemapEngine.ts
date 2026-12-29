@@ -81,7 +81,7 @@ export const MODULAR_TILEMAPS: Record<string, TilemapDef> = {
     riverX1: 1715,
     riverX2: 2125,
     voidStartX: 2125,
-    centerIsland: { x: 1920, y: 1080, r: 235 },
+    centerIsland: { x: 1920, y: 1225, r: 235 },
     centerBasinR: 445,
     westPlaza: { x1: 150, y1: 680, x2: 820, y2: 1480 },
     eastPlaza: { x1: 3020, y1: 680, x2: 3690, y2: 1480 },
@@ -100,7 +100,7 @@ export const MODULAR_TILEMAPS: Record<string, TilemapDef> = {
       { assetKey: "decalSakuraPetals", x: 560,  y: 1380, size: 205, rotDeg: 148, alpha: 0.88 },
       { assetKey: "decalSakuraPetals", x: 960,  y: 360,  size: 180, rotDeg: 310, alpha: 0.84 },
       { assetKey: "decalSakuraPetals", x: 960,  y: 1800, size: 180, rotDeg: 44,  alpha: 0.84 },
-      { assetKey: "decalSakuraPetals", x: 1220, y: 1080, size: 190, rotDeg: 198, alpha: 0.82 },
+      { assetKey: "decalSakuraPetals", x: 1220, y: 1080, size: 190, rotDeg: 198, alpha: 0.34 },
       { assetKey: "decalSakuraPetals", x: 1540, y: 460,  size: 175, rotDeg: 112, alpha: 0.86 },
       { assetKey: "decalSakuraPetals", x: 1540, y: 1700, size: 175, rotDeg: 288, alpha: 0.86 },
       { assetKey: "decalSylvanWildflowers", x: 860,  y: 590,  size: 195, rotDeg: 22,  alpha: 0.72 },
@@ -759,9 +759,9 @@ export function getOrBakeTilemapCanvas(
       [[940, 820], [1040, 620], [1110, 420]],
       [[1495, 1210], [1540, 1400], [1560, 1540]],
     ] : isMireCurved ? [
-      [[760, 1050], [1080, 1050], [1380, 820], [1660, 840], [1880, 960]],
-      [[760, 1050], [1080, 1050], [1380, 1280], [1660, 1260], [1880, 1140]],
-      [[1360, 620], [1380, 820], [1380, 1280], [1360, 1480]],
+      [[760, 1180], [1080, 1180], [1380, 950], [1660, 960], [1880, 1090]],
+      [[760, 1180], [1080, 1180], [1380, 1410], [1660, 1400], [1880, 1270]],
+      [[1360, 740], [1380, 950], [1380, 1410], [1360, 1620]],
     ] : [
       [[860, 1440], [1220, 1440], [1560, 1160], [1860, 1120], [2200, 1260]],
       [[860, 1440], [1220, 1440], [1560, 1720], [1860, 1760], [2200, 1620]],
@@ -780,9 +780,9 @@ export function getOrBakeTilemapCanvas(
       [[2320, 620], [2460, 500], [2560, 410], [2760, 680], [2840, 960]],
       [[2380, 1680], [2620, 1520], [2860, 1240]],
     ] : isMireCurved ? [
-      [[2320, 960], [2540, 840], [2820, 820], [3120, 1050], [3440, 1050]],
-      [[2320, 1140], [2540, 1260], [2820, 1280], [3120, 1050], [3440, 1050]],
-      [[2840, 620], [2820, 820], [2820, 1280], [2840, 1480]],
+      [[2320, 1090], [2540, 960], [2820, 950], [3120, 1180], [3440, 1180]],
+      [[2320, 1270], [2540, 1400], [2820, 1410], [3120, 1180], [3440, 1180]],
+      [[2840, 740], [2820, 950], [2820, 1410], [2840, 1620]],
     ] : [
       [[2920, 1260], [3360, 1140], [3760, 1320], [4220, 1440]],
       [[2920, 1620], [3360, 1740], [3760, 1560], [4220, 1440]],
@@ -888,14 +888,17 @@ export function getOrBakeTilemapCanvas(
       ctx.lineCap = "butt";
       ctx.lineJoin = "round";
       traceFn(ctx);
-      ctx.strokeStyle = isMireCurved ? "rgba(8, 16, 20, 0.42)" : "rgba(18, 28, 18, 0.30)";
-      ctx.lineWidth = roadW + 22;
+      ctx.strokeStyle = isMireCurved ? "rgba(8, 16, 20, 0.36)" : "rgba(18, 30, 18, 0.14)";
+      ctx.lineWidth = roadW + 28 * s;
+      ctx.stroke();
+      ctx.strokeStyle = isMireCurved ? "rgba(8, 16, 20, 0.42)" : "rgba(24, 38, 22, 0.22)";
+      ctx.lineWidth = roadW + 16 * s;
       ctx.stroke();
       ctx.strokeStyle = outerCurb;
-      ctx.lineWidth = roadW + 12;
+      ctx.lineWidth = roadW + 10 * s;
       ctx.stroke();
       ctx.strokeStyle = innerCurb;
-      ctx.lineWidth = roadW + 4;
+      ctx.lineWidth = roadW + 4 * s;
       ctx.stroke();
       ctx.restore();
       const patTile = document.createElement("canvas");
@@ -923,7 +926,10 @@ export function getOrBakeTilemapCanvas(
 
     if (isRoyalCurved) {
       const eastImg = (def.eastRoadTileKey && IMGS[def.eastRoadTileKey]) || roadImg;
-      strokeCurvedRibbon(traceWestHalf, roadImg, "#dfd0a6", "#8c7d55", "rgba(255, 244, 198, 0.14)");
+      const royalWarmGrad = ctx.createLinearGradient(890 * s, 0, 1140 * s, 0);
+      royalWarmGrad.addColorStop(0, "rgba(252, 236, 188, 0.34)");
+      royalWarmGrad.addColorStop(1, "rgba(255, 244, 198, 0.14)");
+      strokeCurvedRibbon(traceWestHalf, roadImg, "#dfd0a6", "#8c7d55", royalWarmGrad);
       strokeCurvedRibbon(traceEastHalf, eastImg, "#5a4d75", "#2d243f", "rgba(46, 32, 76, 0.24)");
     } else if (isMireCurved) {
       // Dedicated Luminous Mire Master Blueprint Sweeping Elliptical Timber Boardwalk with Post-and-Rail Fences!
@@ -956,7 +962,7 @@ export function getOrBakeTilemapCanvas(
       // Bot-East: ~pi*0.08 -> pi*0.415 (enters East Fortress ~3440,1350, ends at Bot Bridge East ~2325,1720)
       // Bot-West: ~pi*0.585 -> pi*0.92 (starts at Bot Bridge West ~1875,1720, enters West Citadel ~760,1350)
       const mireArcs = [
-        buildArcPts(Math.PI * 1.072, Math.PI * 1.418, 96),
+        buildArcPts(Math.PI * 1.045, Math.PI * 1.418, 96),
         buildArcPts(Math.PI * 1.582, Math.PI * 1.940, 96),
         buildArcPts(Math.PI * 0.060, Math.PI * 0.418, 96),
         buildArcPts(Math.PI * 0.582, Math.PI * 0.928, 96),
@@ -2276,12 +2282,20 @@ export function drawBakedTilemap2D(
   if (!baked) return false;
 
   const s = def.bakeScale;
-  const visW = Math.max(1, viewR - viewL);
-  const visH = Math.max(1, viewB - viewT);
+  const cw = baked.canvas.width;
+  const ch = baked.canvas.height;
+  if (cw <= 0 || ch <= 0 || s <= 0) return false;
+  const sx0 = Math.max(0, Math.min(cw, viewL * s));
+  const sy0 = Math.max(0, Math.min(ch, viewT * s));
+  const sx1 = Math.max(0, Math.min(cw, viewR * s));
+  const sy1 = Math.max(0, Math.min(ch, viewB * s));
+  const sw = sx1 - sx0;
+  const sh = sy1 - sy0;
+  if (sw < 1 || sh < 1) return true;
   ctx.drawImage(
     baked.canvas,
-    viewL * s, viewT * s, visW * s, visH * s,
-    viewL, viewT, visW, visH
+    sx0, sy0, sw, sh,
+    sx0 / s, sy0 / s, sw / s, sh / s
   );
   return true;
 }

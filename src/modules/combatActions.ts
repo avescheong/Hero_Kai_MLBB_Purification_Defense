@@ -190,6 +190,7 @@ export function createCombatActions(deps: CombatActionsDeps) {
     const k = deps.getState()!.kai;
     const ref = tObj.ref;
     if (ref.hp <= 0) return;
+    if (!Number.isFinite(rawAmount) || rawAmount <= 0) return;
     if ((tObj.type as string) === "neutral_boss") {
       const nbRef = ref;
       const bMult = getBossDamageMultiplier(nbRef);
@@ -318,8 +319,9 @@ export function createCombatActions(deps: CombatActionsDeps) {
       else if (sourceType === "skill") mult *= 0.30;
       else if (sourceType === "item") mult *= 0.25;
     }
+    mult = Math.min(mult, 1.85);
     let backdoorShield = false;
-    if ((tObj.type === "tower" || tObj.type === "rift") && !hasAllyMinionNear(ref.x, ref.y, 315)) {
+    if ((tObj.type === "tower" || tObj.type === "rift" || tObj.type === "heart") && !hasAllyMinionNear(ref.x, ref.y, 315)) {
       mult *= 0.35;
       backdoorShield = true;
     }
@@ -522,18 +524,20 @@ export function createCombatActions(deps: CombatActionsDeps) {
   }
 
   function applyDamageToKai(dmg: number, fromRival = false, attackerRef: RivalHero | null = null) {
-    const atkHero = attackerRef || (fromRival && deps.getState()! ? deps.getState()!.rival : null);
+    if (!Number.isFinite(dmg) || dmg <= 0) return;
+    const st = deps.getState();
+    if (!st || !st.kai || st.kai.respawnTimer > 0) return;
+    const k = st.kai;
+    const atkHero = attackerRef || (fromRival ? st.rival : null);
     if (fromRival && atkHero) {
       atkHero.stealthRevealT = 1.25;
-      deps.getState()!.towers.forEach((tw: TowerUnit) => {
+      st.towers.forEach((tw: TowerUnit) => {
         if (tw.team === "ally" && tw.hp > 0 && Math.hypot(atkHero.x - tw.x, atkHero.y - tw.y) <= tw.range) {
           tw.heroAggroTarget = atkHero;
           tw.heroAggroTimer = 2.6;
         }
       });
     }
-    const k = deps.getState()!.kai;
-    if (k.respawnTimer > 0) return;
     if (atkHero && atkHero.statuses && atkHero.statuses.blind) dmg = Math.round(dmg * 0.65);
     if (k.statuses && k.statuses.shred) dmg = Math.round(dmg * 1.18);
     if (k.statuses && k.statuses.freeze) {
@@ -672,7 +676,7 @@ export function createCombatActions(deps: CombatActionsDeps) {
       }
     });
     if (landed > 0) {
-      const mpGain = empowered ? 26 : 12;
+      const mpGain = empowered ? 18 : 8;
       k.mp = Math.min(k.maxMp, k.mp + mpGain);
       addResonance(empowered ? 6 : 3);
       if (empowered) {
@@ -692,7 +696,8 @@ export function createCombatActions(deps: CombatActionsDeps) {
       AUDIO.sfx("warn");
       return;
     }
-    if (k.cds[slot] > 0 && k.cds[slot] <= 0.12) {
+    const cdKey = slot === "status_hex" ? "statusHex" : slot;
+    if (k.cds[cdKey] > 0 && k.cds[cdKey] <= 0.12) {
       k.bufferedAction = { type: "skill", slot, dx: dirX, dy: dirY };
       k.bufferTimer = 0.12;
       return;
@@ -870,9 +875,9 @@ export function createCombatActions(deps: CombatActionsDeps) {
       cleanseStatuses(k);
       addPopup(k.x, k.y - 30, "+HP", "#34d399");
       AUDIO.sfx("purify");
-    } else if (slot === "status_hex" && k.cds.recall <= 0) {
+    } else if (slot === "status_hex" && (k.cds.statusHex || 0) <= 0) {
       const stSk = deps.STATUS_SKILLS.find((s: any) => s.id === deps.getSelectedStatusSkillId()) || deps.STATUS_SKILLS[0];
-      k.cds.recall = (stSk.cd || 12) * k.cdMult * odCd;
+      k.cds.statusHex = (stSk.cd || 12) * k.cdMult * odCd;
       k.castAnimT = 0.28;
       k.stealthRevealT = 1.25;
       AUDIO.sfx("s1");

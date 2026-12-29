@@ -157,9 +157,8 @@ window.KaiMLBB.BANNERS = (function () {
   const isCompactMobileViewport = () => typeof window !== "undefined" && Math.min(window.innerWidth, window.innerHeight) <= 500;
   function restartCssAnimation(el: HTMLElement): void {
     el.style.animation = "none";
-    requestAnimationFrame(() => {
-      el.style.animation = "";
-    });
+    void el.offsetWidth;
+    el.style.animation = "";
   }
 
   function applyProfileToBanner(el: HTMLElement | null, porEl: HTMLElement | null, tagEl: HTMLElement | null, titleEl: HTMLElement | null, actorEl: HTMLElement | null, prof: UltComicProfile | undefined, sideClass: string, ASSETS: Record<string, string> | undefined, lang: string) {
@@ -251,11 +250,17 @@ window.KaiMLBB.BANNERS = (function () {
     clashBannerActive = true;
     if (ctx.AUDIO) ctx.AUDIO.sfx(isCoop ? "twin_ult" : "ult_clash");
     if (ctx.onClash) ctx.onClash(mode, key);
+    const clashMs = isCompactMobileViewport() ? 1150 : 1850;
     if (clashBannerTimer !== null) { clearTimeout(clashBannerTimer); clashBannerTimer = null; }
+    if (ultBannerTimer !== null) { clearTimeout(ultBannerTimer); ultBannerTimer = null; }
     clashBannerTimer = setTimeout(() => {
       hideClash();
       if (mainEl) mainEl.classList.remove("is-clash");
-    }, isCompactMobileViewport() ? 1150 : 1850);
+    }, clashMs);
+    ultBannerTimer = setTimeout(() => {
+      hideClash();
+      flushUltComicBanner(ctx);
+    }, clashMs + 60);
     return true;
   }
 
@@ -265,6 +270,7 @@ window.KaiMLBB.BANNERS = (function () {
       ultBannerActive = false;
       ultActiveSide = null;
       ultActiveKey = null;
+      if (clashBannerActive) hideClash();
       if (el) { el.hidden = true; el.classList.remove("is-clash"); }
       return;
     }

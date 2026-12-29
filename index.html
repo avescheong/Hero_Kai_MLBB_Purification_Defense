@@ -86,13 +86,14 @@
             <span id="shop-btn-label">Shop</span> <span id="shop-chip-shards">160✨</span>
           </button>
           <button id="btn-skills-guide" type="button" class="hud-chip skills-chip" aria-label="Skill Guide & Explainers">? Skills</button>
-          <button id="btn-lang-quick" type="button" class="hud-chip lang-chip" aria-label="Switch Language EN / 繁體中文" title="Switch EN / 繁體中文">繁</button>
-          <button id="btn-bgm-quick" type="button" class="hud-chip bgm-chip" aria-label="Toggle Ambient Sanctuary Music" aria-pressed="true" title="Sanctuary Music On/Off">♪</button>
-          <button id="btn-track-quick" type="button" class="hud-chip track-chip" aria-label="Switch Music Track (Sanctuary / Arena Battle)" title="Switch Track 1 / Track 2">♫2</button>
-          <button id="btn-lore" type="button" class="hud-chip">Jing Si</button>
-          <button id="btn-zoom-quick" type="button" class="hud-chip zoom-chip" aria-label="Toggle Camera Zoom (1x / 0.85x)" title="Toggle Camera Zoom (X)">1×</button>
-          <button id="btn-orient-quick" type="button" class="hud-chip orient-chip" aria-label="Switch Portrait or Landscape" title="Switch Portrait / Landscape">⟲</button>
-          <button id="btn-fullscreen-quick" type="button" class="hud-chip fs-chip" aria-label="Toggle Fullscreen" aria-pressed="false" title="Toggle Fullscreen"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg></button>
+          <button id="btn-hud-more" type="button" class="hud-chip hud-more-chip" aria-label="Toggle Quick Utility Controls" aria-expanded="false" title="Quick Utilities (Audio, Language, Zoom, Fullscreen)">⋯</button>
+          <button id="btn-lang-quick" type="button" class="hud-chip lang-chip hud-chip--secondary" aria-label="Switch Language EN / 繁體中文" title="Switch EN / 繁體中文">繁</button>
+          <button id="btn-bgm-quick" type="button" class="hud-chip bgm-chip hud-chip--secondary" aria-label="Toggle Ambient Sanctuary Music" aria-pressed="true" title="Sanctuary Music On/Off">♪</button>
+          <button id="btn-track-quick" type="button" class="hud-chip track-chip hud-chip--secondary" aria-label="Switch Music Track (Sanctuary / Arena Battle)" title="Switch Track 1 / Track 2">♫2</button>
+          <button id="btn-lore" type="button" class="hud-chip hud-chip--secondary">Jing Si</button>
+          <button id="btn-zoom-quick" type="button" class="hud-chip zoom-chip hud-chip--secondary" aria-label="Toggle Camera Zoom (1x / 0.85x)" title="Toggle Camera Zoom (X)">1×</button>
+          <button id="btn-orient-quick" type="button" class="hud-chip orient-chip hud-chip--secondary" aria-label="Switch Portrait or Landscape" title="Switch Portrait / Landscape">⟲</button>
+          <button id="btn-fullscreen-quick" type="button" class="hud-chip fs-chip hud-chip--secondary" aria-label="Toggle Fullscreen" aria-pressed="false" title="Toggle Fullscreen"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg></button>
           <button id="btn-pause" type="button" class="hud-chip">Menu</button>
         </div>
         <div id="enemy-squad-strip" class="enemy-squad-strip" aria-label="Enemy Boss Squad" hidden></div>
@@ -297,16 +298,18 @@
         <button id="btn-keybinds-start" type="button" class="btn-secondary keybinds-launch-btn">Keyboard Shortcuts</button>
         <button id="btn-aphorism-mute-start" type="button" class="btn-secondary keybinds-launch-btn" aria-pressed="false">Jing Si Toasts: On</button>
       </div>
-      <div class="btn-row">
+      <div class="btn-row start-sticky-footer">
         <button id="btn-resume-from-start" type="button" class="btn-secondary" hidden>Resume Current Match</button>
         <button id="btn-start-game" type="button" class="btn-primary">Enter the Royal Causeway</button>
       </div>
     </dialog>
 
-    <dialog id="shop-dialog" class="kai-dialog" role="dialog" aria-modal="true" aria-labelledby="shop-title">
-      <div class="shop-header">
-        <h2 id="shop-title" class="dialog-title" style="margin:0;">Base Botanical Upgrade Atelier</h2>
-        <span id="shop-balance" class="shop-balance">160✨</span>
+    <dialog id="shop-dialog" class="kai-dialog shop-atelier-dialog" role="dialog" aria-modal="true" aria-labelledby="shop-title">
+      <div class="sanctuary-dialog-hero compact shop-dialog-hero">
+        <div class="shop-header">
+          <h2 id="shop-title" class="dialog-title" style="margin:0;">Base Botanical Upgrade Atelier</h2>
+          <span id="shop-balance" class="shop-balance">160✨</span>
+        </div>
       </div>
       <div id="shop-location-banner" class="shop-location-banner">
         <span id="shop-location-text">At Base Atelier — Ready to Craft &amp; Upgrade!</span>

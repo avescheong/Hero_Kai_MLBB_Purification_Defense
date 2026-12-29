@@ -94,9 +94,12 @@ export function createRivalAi(deps: RivalAiDeps) {
         rv.speed = pk.speed;
         rv.nextVariantKey = null;
         const lvlScale = Math.max(0, rv.level - 1);
-        rv.baseMaxHp = Math.round((1220 * pk.hpMult + lvlScale * 135) * diff.multHp * hpScale);
+        const _rAdv = (deps.getWorld() as any).aiAdvantage;
+        const _hpAdv = (_rAdv && _rAdv.enabled) ? (_rAdv.hpMult || 1.0) : 1.0;
+        const _atkAdv = (_rAdv && _rAdv.enabled) ? (_rAdv.atkMult || 1.0) : 1.0;
+        rv.baseMaxHp = Math.round((1220 * pk.hpMult + lvlScale * 115) * diff.multHp * hpScale * _hpAdv);
         rv.maxHp = Math.max(100, Math.round(rv.baseMaxHp * deps.getAiHpMult()));
-        rv.atk = Math.round((44 * pk.atkMult + lvlScale * 8) * diff.multAtk * (hpScale < 1 ? 0.90 : 1.0));
+        rv.atk = Math.round((44 * pk.atkMult + lvlScale * 8) * diff.multAtk * (hpScale < 1 ? 0.90 : 1.0) * _atkAdv);
         rv.hp = rv.maxHp;
         rv.mp = rv.maxMp;
         rv.x = deps.getWorld().RIFT.x - 280;
@@ -226,7 +229,7 @@ export function createRivalAi(deps: RivalAiDeps) {
 
     const dangerTower = deps.getState()!.towers.find((tw) => tw.team === "ally" && tw.hp > 0 && Math.hypot(rv.x - tw.x, rv.y - tw.y) < tw.range + 40);
     const hasWaveCover = deps.getState()!.enemies.some((e) => !e.isColossus && dangerTower && Math.hypot(e.x - dangerTower.x, e.y - dangerTower.y) < dangerTower.range);
-    if (dangerTower && !hasWaveCover && hpPct < 0.78) {
+    if (dangerTower && !hasWaveCover) {
       tx = Math.max(tx, dangerTower.x + dangerTower.range + 90);
     }
 
@@ -360,13 +363,15 @@ export function createRivalAi(deps: RivalAiDeps) {
         rv.hp = Math.min(rv.maxHp, rv.hp + healSelf);
         addShockwave(rv.x, rv.y, 120, "#10b981");
         addPopup(rv.x, rv.y - 44, `+${healSelf} Shield`, "#34d399");
-        (deps.getState()!.enemyHeroes || [deps.getState()!.rival, deps.getState()!.rival2, deps.getState()!.rival3]).forEach((allyB) => {
-          if (allyB && allyB !== rv && allyB.respawnTimer <= 0) {
-            const healAlly = Math.round(allyB.maxHp * 0.14);
-            allyB.hp = Math.min(allyB.maxHp, allyB.hp + healAlly);
-            addShockwave(allyB.x, allyB.y, 120, "#10b981");
-            addPopup(allyB.x, allyB.y - 44, `+${healAlly} Shield`, "#34d399");
-          }
+        const nearAllies = (deps.getState()!.enemyHeroes || [deps.getState()!.rival, deps.getState()!.rival2, deps.getState()!.rival3])
+          .filter((allyB) => allyB && allyB !== rv && allyB.respawnTimer <= 0 && Math.hypot(allyB.x - rv.x, allyB.y - rv.y) <= 420)
+          .sort((a, b) => (a.hp / Math.max(1, a.maxHp)) - (b.hp / Math.max(1, b.maxHp)))
+          .slice(0, 2);
+        nearAllies.forEach((allyB) => {
+          const healAlly = Math.round(allyB.maxHp * 0.10);
+          allyB.hp = Math.min(allyB.maxHp, allyB.hp + healAlly);
+          addShockwave(allyB.x, allyB.y, 120, "#10b981");
+          addPopup(allyB.x, allyB.y - 44, `+${healAlly} Shield`, "#34d399");
         });
       } else if (rv.variantKey === "phantom") {
         const lowAlly = (deps.getState()!.enemyHeroes || [rv]).filter((b) => b && b.respawnTimer <= 0).sort((a, b) => (a.hp / a.maxHp) - (b.hp / b.maxHp))[0] || rv;
@@ -416,13 +421,13 @@ export function createRivalAi(deps: RivalAiDeps) {
       showUltComicBanner(rv.variantKey);
       if (rv.variantKey === "frost") {
         deps.getState()!.telegraphs.push({
-          x: rv.x, y: rv.y, r: 215, t: 0.55, maxT: 0.55,
+          x: rv.x, y: rv.y, r: 215, t: 0.78, maxT: 0.78,
           dmg: Math.round(rv.atk * 1.95), color: "#38bdf8", kind: "frost",
           fromRival: true, fromRivalRef: rv, slowOnHit: 2.8, statusType: "chill", statusStacks: 2, hitsAllies: true
         });
       } else if (rv.variantKey === "clockwork") {
         deps.getState()!.telegraphs.push({
-          x: rv.x, y: rv.y, r: 140, aimAng, t: 0.45, maxT: 0.45,
+          x: rv.x, y: rv.y, r: 140, aimAng, t: 0.70, maxT: 0.70,
           dmg: Math.round(rv.atk * 1.25), color: "#10b981", kind: "clockwork",
           fromRival: true, fromRivalRef: rv, spawnVolley: true, statusType: "chrono"
         });
@@ -552,9 +557,12 @@ export function createRivalAi(deps: RivalAiDeps) {
       rv.mp = Math.min(rv.maxMp, rv.mp + rv.mpRegen * dt);
     }
 
-    // Active 3.2s Obsidian Rift Recall Channel (interruptible by Kai damage!)
+    // Active 3.2s Obsidian Rift Recall Channel (interruptible by damage!)
     if (rv.recallTimer > 0) {
-      rv.recallTimer -= dt;
+      if ((rv.hitAnimT || 0) > 0) {
+        rv.recallTimer = 0;
+      } else {
+        rv.recallTimer -= dt;
       if (rv.recallTimer <= 0) {
         rv.x = deps.getWorld().RIFT.x - 165; rv.y = deps.getWorld().LANE_Y;
         rv.hp = rv.maxHp; rv.mp = rv.maxMp;
@@ -564,6 +572,7 @@ export function createRivalAi(deps: RivalAiDeps) {
         rivalBuyCounterRelic();
       }
       return;
+      }
     }
 
     if (rv.dashTimer > 0) {
@@ -594,7 +603,8 @@ export function createRivalAi(deps: RivalAiDeps) {
     const rvChronoMult = (rv.statuses && rv.statuses.chrono) ? 0.78 : 1.0;
     const spd = rv.speed * (rv.slowTimer > 0 ? 0.58 : 1.0) * rvChillMult * rvChronoMult * (rv.terrainSpeedMult || 1.0);
     if (rv.retreating) {
-      if (!atRiftBase && distRift > 420 && distKai > 390 && !underAllyTower) {
+      const nearAllyPartner = (deps.getState()!.allyPartners || []).some((ap: any) => ap && ap.respawnTimer <= 0 && Math.hypot(ap.x - rv.x, ap.y - rv.y) < 340);
+      if (!atRiftBase && distRift > 420 && distKai > 390 && !nearAllyPartner && !underAllyTower) {
         rv.recallTimer = 3.2;
         addPopup(rv.x, rv.y - 68, t("rivalRecalling"), "#d8b4fe");
         deps.getState()!.voidBursts.push({ x: rv.x, y: rv.y, row: 3, rot: 0, size: 140, life: 0.5, maxLife: 0.5 });
@@ -681,16 +691,24 @@ export function createRivalAi(deps: RivalAiDeps) {
       else if (contestNeutral && rv.hp > rv.maxHp * 0.55) { combatTarget = { type: "neutral", ref: contestNeutral }; goalX = contestNeutral.x + 70; goalY = contestNeutral.y; }
       else {
         const frontEnemy = deps.getState()!.enemies.find((e) => !e.isColossus);
-        goalX = frontEnemy ? Math.min(deps.getWorld().RIFT.x - 210, frontEnemy.x + 115) : deps.getWorld().W * 0.56;
-        goalY = deps.getWorld().LANE_Y + Math.sin(deps.getState()!.time * 0.9) * 55;
+        goalX = frontEnemy ? Math.min(deps.getWorld().RIFT.x - 210, frontEnemy.x + 115) : deps.getWorld().W * 0.52;
+        goalY = frontEnemy ? (frontEnemy.y + Math.sin(deps.getState()!.time * 0.9) * 28) : (deps.getWorld().LANE_Y + Math.sin(deps.getState()!.time * 0.9) * 55);
       }
     }
 
     const steerG = TERRAIN ? TERRAIN.steerAroundObstacles(rv, goalX, goalY) : { x: goalX, y: goalY };
     const gx = steerG.x - rv.x, gy = steerG.y - rv.y, gd = Math.hypot(gx, gy);
     if (gd > 18) {
-      rv.vx = (gx / gd) * spd;
-      rv.vy = (gy / gd) * spd;
+      const prevRx = rv.x, prevRy = rv.y;
+      let rmx = gx / gd, rmy = gy / gd;
+      if (((rv as any)._stuckT || 0) >= 0.55) {
+        const rSide = Math.floor(((rv as any)._stuckT || 0) / 0.9) % 2 === 0 ? 1 : -1;
+        const rtx = -rmy * rSide, rty = rmx * rSide;
+        rmx = rmx * 0.35 + rtx * 0.94; rmy = rmy * 0.35 + rty * 0.94;
+        const rLen = Math.hypot(rmx, rmy) || 1; rmx /= rLen; rmy /= rLen;
+      }
+      rv.vx = rmx * spd;
+      rv.vy = rmy * spd;
       rv.x += (rv.vx + (rv.terrainCurrVx || 0)) * dt;
       rv.y += (rv.vy + (rv.terrainCurrVy || 0)) * dt;
       if (TERRAIN) TERRAIN.resolveObstacles(rv, false, deps.getWorld().W, deps.getWorld().H);
@@ -698,6 +716,9 @@ export function createRivalAi(deps: RivalAiDeps) {
         rv.x = Math.max(60, Math.min(deps.getWorld().W - 60, rv.x));
         rv.y = Math.max(80, Math.min(deps.getWorld().H - 80, rv.y));
       }
+      const rMoved = Math.hypot(rv.x - prevRx, rv.y - prevRy);
+      if (rMoved < Math.max(8, spd * dt * 0.28)) (rv as any)._stuckT = ((rv as any)._stuckT || 0) + dt;
+      else (rv as any)._stuckT = Math.max(0, ((rv as any)._stuckT || 0) - dt * 2.5);
       rv.facing = gx >= 0 ? 1 : -1;
     } else {
       rv.vx = 0; rv.vy = 0;

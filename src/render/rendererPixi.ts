@@ -553,6 +553,7 @@ export class PixiSceneBridge {
     this.glowPool = [];
     this.backdropSprites.clear();
     this.loadingTiles.clear();
+    this.canvasTileVersions.clear();
     if (this.glowTex) { this.glowTex.destroy(true); this.glowTex = null; }
     for (const tex of singleTexCache.values()) tex.destroy(true);
     singleTexCache.clear();

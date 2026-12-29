@@ -43,16 +43,19 @@ export class DeferredCombatQueue {
   drain(handler: (ev: CombatEvent) => void): number {
     let processed = 0;
     let head = 0;
-    while (head < this.queue.length && processed < MAX_EVENTS_PER_TICK && this.eventsThisTick < MAX_EVENTS_PER_TICK) {
-      const ev = this.queue[head++];
-      this.eventsThisTick++;
-      processed++;
-      handler(ev);
+    try {
+      while (head < this.queue.length && processed < MAX_EVENTS_PER_TICK && this.eventsThisTick < MAX_EVENTS_PER_TICK) {
+        const ev = this.queue[head++];
+        this.eventsThisTick++;
+        processed++;
+        handler(ev);
+      }
+    } finally {
+      if (head < this.queue.length) {
+        this.droppedTotal += this.queue.length - head;
+      }
+      this.queue.length = 0;
     }
-    if (head < this.queue.length) {
-      this.droppedTotal += this.queue.length - head;
-    }
-    this.queue.length = 0;
     return processed;
   }
 

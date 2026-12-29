@@ -4252,3 +4252,393 @@ dialog.kai-dialog * {
     gap: 3px;
   }
 }
+
+/* === v8.22.0 CINEMA VISUAL POLISH & LUXURY UI PASS === */
+
+/* 1. Blurred Luxury Modal Backdrop & Dimmed Background HUD on Start Menu */
+dialog.kai-dialog::backdrop {
+  background: radial-gradient(circle at 50% 42%, rgba(8, 28, 20, 0.58) 0%, rgba(3, 12, 8, 0.80) 100%);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+html[data-calm-mode="true"] dialog.kai-dialog::backdrop {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+body:has(#start-dialog[open]) .topbar,
+body:has(#start-dialog[open]) .bottom-hud {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease;
+}
+
+/* 2. Start Dialog Sticky Footer & Refined Lobby Hierarchy */
+#start-dialog {
+  padding-bottom: 0;
+  border-color: rgba(251, 191, 36, 0.42);
+  box-shadow: 0 28px 70px rgba(2, 10, 7, 0.65), 0 0 0 1px rgba(255, 248, 220, 0.14) inset;
+}
+#start-dialog .start-sticky-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 12;
+  margin: 14px -22px 0;
+  padding: 12px 22px 14px;
+  background: linear-gradient(180deg, rgba(248, 244, 234, 0.88) 0%, rgba(246, 240, 226, 0.98) 38%);
+  border-top: 1px solid rgba(180, 152, 92, 0.34);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 -8px 22px rgba(6, 22, 16, 0.10);
+}
+#start-dialog .dialog-sub {
+  font-size: 12.5px;
+  line-height: 1.45;
+  max-width: 54ch;
+  margin-inline: auto;
+  opacity: 0.9;
+}
+
+/* Harmonized Hero & Partner Picker (remove dark slate slab box-in-box nesting) */
+#start-dialog .hp-col {
+  background: linear-gradient(180deg, rgba(244, 249, 245, 0.96) 0%, rgba(235, 245, 239, 0.92) 100%);
+  border: 1px solid rgba(16, 94, 68, 0.20);
+  border-radius: 12px;
+  padding: 8px;
+}
+#start-dialog .hp-sub-label {
+  color: #0f513b;
+  letter-spacing: 0.06em;
+  font-weight: 800;
+}
+#start-dialog .roster-card {
+  background: #ffffff;
+  border: 1.5px solid rgba(16, 94, 68, 0.18);
+  border-radius: 10px;
+  color: #0b291e;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+#start-dialog .roster-card:hover {
+  transform: translateY(-1px);
+  border-color: rgba(16, 128, 92, 0.55);
+  box-shadow: 0 6px 14px rgba(6, 36, 24, 0.10);
+}
+#start-dialog .roster-card[aria-pressed="true"] {
+  background: linear-gradient(135deg, #0b4a36 0%, #0f6b4d 100%);
+  border-color: #f59e0b;
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgba(6, 78, 59, 0.28), 0 0 0 1px rgba(253, 224, 71, 0.55) inset;
+}
+#start-dialog .roster-name {
+  color: inherit;
+  font-weight: 800;
+}
+#start-dialog .roster-role {
+  color: #3a5b4f;
+  text-wrap: balance;
+  line-height: 1.25;
+}
+#start-dialog .roster-card[aria-pressed="true"] .roster-role {
+  color: rgba(236, 253, 245, 0.88);
+}
+
+/* 3. Sleek 2x2 Visual Map Cards & Unified Control Corner Radii */
+#start-dialog #map-row.map-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+#start-dialog .map-card-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 9px 11px 9px 13px;
+  border-radius: 10px;
+  text-align: left;
+  position: relative;
+  overflow: hidden;
+  border: 1.5px solid rgba(16, 94, 68, 0.22);
+  background: linear-gradient(135deg, #ffffff 0%, #f5faf7 100%);
+  color: #0b291e;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+#start-dialog .map-card-btn::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: #d97706;
+}
+#start-dialog .map-card-btn[data-map-theme="sylvan"]::before { background: #10b981; }
+#start-dialog .map-card-btn[data-map-theme="mire"]::before   { background: #0d9488; }
+#start-dialog .map-card-btn[data-map-theme="sakura"]::before { background: #e11d48; }
+#start-dialog .map-card-btn[aria-pressed="true"] {
+  background: linear-gradient(135deg, #0b4a36 0%, #0f6b4d 100%);
+  border-color: #f59e0b;
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgba(6, 78, 59, 0.24);
+}
+.map-card-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.map-card-title {
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+.map-card-sub {
+  font-size: 10.5px;
+  opacity: 0.78;
+  font-weight: 600;
+}
+.map-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.map-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1.5px 6px;
+  border-radius: 6px;
+  background: rgba(4, 120, 87, 0.14);
+  border: 1px solid rgba(4, 120, 87, 0.30);
+  color: #065f46;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+#start-dialog .map-card-btn[aria-pressed="true"] .map-badge {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(253, 224, 71, 0.45);
+  color: #fef9c3;
+}
+.map-badge--adv {
+  background: #be123c;
+  border-color: #881337;
+  color: #ffffff;
+}
+#start-dialog .seg-btn:not(.map-card-btn) {
+  border-radius: 9px;
+}
+
+/* 4. Luxury Restraint Top-Right HUD (3 Primary Controls + Collapsible Utilities) */
+.icon-btn-row .hud-chip--secondary {
+  display: none !important;
+}
+.icon-btn-row.hud-tools-open .hud-chip--secondary {
+  display: inline-flex !important;
+}
+.icon-btn-row .hud-more-chip {
+  min-width: 30px;
+  padding-inline: 8px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+}
+
+/* 5. Minimap Single-Line Badge & Tabular Nums Across All Live Counters */
+.minimap-badge {
+  right: 5px;
+  max-width: calc(100% - 10px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.squad-chip-meta,
+.squad-ko-tag,
+.eq-slot-qty,
+.eq-slot-cd,
+.partner-duo-btn,
+.partner-shop-btn {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 6. Partner Stance Grid (4-column desktop, 2x2 compact mobile — no orphan Sweep button) */
+.partner-stance-row {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+}
+
+/* 7. Enter Atelier FAB Dark Contrast Halo */
+.enter-atelier-fab {
+  box-shadow: 0 0 0 2px rgba(4, 18, 12, 0.78), 0 8px 22px rgba(4, 16, 11, 0.52) !important;
+}
+
+/* 8. Desktop Fine-Pointer: Hide Mobile Virtual Joystick */
+@media (hover: hover) and (pointer: fine) {
+  #joystick-zone {
+    display: none !important;
+  }
+}
+
+/* 9. Touch Devices: Hide Desktop Hotkey Slot Numbers */
+@media (hover: none) and (pointer: coarse) {
+  .eq-slot-num {
+    display: none !important;
+  }
+}
+
+/* 10. Shop Atelier Unified Emerald-Gold Sanctuary Luxury Theme & Balanced 7-Item Grid */
+#shop-dialog.shop-atelier-dialog {
+  background: linear-gradient(180deg, #0b241b 0%, #071913 100%);
+  color: #ecfdf5;
+  border: 1.5px solid rgba(251, 191, 36, 0.42);
+  box-shadow: 0 28px 68px rgba(2, 10, 7, 0.75);
+}
+#shop-dialog .shop-dialog-hero {
+  margin: -18px -20px 12px;
+  padding: 14px 20px;
+}
+#shop-dialog .shop-dialog-hero .shop-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+}
+#shop-dialog .shop-dialog-hero .dialog-title {
+  color: #fef9c3;
+  font-size: 19px;
+}
+#shop-dialog .shop-location-banner {
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(52, 211, 153, 0.34);
+  color: #d1fae5;
+}
+#shop-dialog .seg-btn {
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(110, 231, 183, 0.24);
+  color: #d1fae5;
+}
+#shop-dialog .seg-btn[aria-pressed="true"] {
+  background: linear-gradient(135deg, #059669 0%, #047857 100%);
+  border-color: #fbbf24;
+  color: #ffffff;
+}
+#shop-dialog .shop-inv-wrap {
+  background: rgba(6, 28, 21, 0.72);
+  border: 1px solid rgba(52, 211, 153, 0.24);
+  border-radius: 12px;
+}
+#shop-dialog .shop-inv-title {
+  color: #a7f3d0;
+}
+#shop-dialog .shop-inv-slot {
+  min-height: 44px !important;
+  height: 44px !important;
+  padding-top: 12px !important;
+  background: rgba(16, 48, 36, 0.76) !important;
+  border: 1px dashed rgba(110, 231, 183, 0.38) !important;
+  color: #a7f3d0 !important;
+}
+#shop-dialog .shop-inv-slot .inv-key-badge,
+#shop-dialog .shop-inv-slot .slot-key {
+  background: rgba(5, 24, 18, 0.90) !important;
+  color: #fde68a !important;
+  border-color: rgba(251, 191, 36, 0.45) !important;
+}
+#shop-dialog .shop-card strong,
+#shop-dialog .shop-card h3,
+#shop-dialog .shop-card-name,
+#shop-dialog .shop-item-name {
+  color: #fef9c3 !important;
+}
+#shop-dialog .shop-card small,
+#shop-dialog .shop-card p,
+#shop-dialog .shop-card-desc,
+#shop-dialog .shop-item-desc,
+#shop-dialog .shop-card .shop-meta {
+  color: rgba(209, 250, 229, 0.88) !important;
+}
+#shop-dialog .shop-card button[disabled] {
+  background: rgba(255, 255, 255, 0.12) !important;
+  color: rgba(226, 232, 240, 0.82) !important;
+  border-color: rgba(148, 163, 184, 0.35) !important;
+}
+#shop-dialog .shop-grid {
+  align-items: stretch;
+}
+#shop-dialog .shop-card {
+  background: linear-gradient(160deg, rgba(14, 46, 35, 0.92) 0%, rgba(9, 31, 24, 0.96) 100%);
+  border: 1px solid rgba(110, 231, 183, 0.24);
+  color: #ecfdf5;
+  min-height: 86px;
+}
+#shop-dialog .shop-card:hover {
+  border-color: rgba(251, 191, 36, 0.58);
+}
+#shop-dialog .shop-card-name {
+  color: #fef9c3;
+}
+#shop-dialog .shop-card-desc {
+  color: rgba(209, 250, 229, 0.84);
+}
+#shop-dialog .shop-grid > .shop-card:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+  border-color: rgba(251, 191, 36, 0.48);
+  background: linear-gradient(135deg, rgba(20, 56, 42, 0.96) 0%, rgba(45, 34, 14, 0.90) 100%);
+}
+
+/* 11. Mobile Ergonomics (<= 640px) — Zero Overlap, Clean Squad Chips & Minimap */
+@media (max-width: 640px) {
+  #start-dialog #map-row.map-row {
+    grid-template-columns: 1fr;
+  }
+  #start-dialog .start-sticky-footer {
+    margin: 12px -14px 0;
+    padding: 10px 14px 12px;
+  }
+  .icon-btn-row {
+    flex-wrap: nowrap !important;
+    gap: 3px !important;
+  }
+  .icon-btn-row.hud-tools-open {
+    flex-wrap: wrap !important;
+    justify-content: flex-end !important;
+  }
+  .icon-btn-row .hud-chip {
+    padding: 4px 6px !important;
+    font-size: 10px !important;
+    min-height: 28px !important;
+    white-space: nowrap !important;
+  }
+  .icon-btn-row .hud-more-chip {
+    display: inline-flex !important;
+    min-width: 26px !important;
+    padding-inline: 5px !important;
+  }
+  .enter-atelier-fab {
+    bottom: calc(222px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  .squad-chip {
+    overflow: hidden !important;
+  }
+  .squad-chip .sq-lvl,
+  .squad-chip .sq-pct,
+  .squad-chip-meta {
+    display: none !important;
+  }
+  .minimap-wrap {
+    width: 104px !important;
+    height: 48px !important;
+  }
+  .partner-stance-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  #partner-hud-card {
+    top: 136px !important;
+    left: 8px !important;
+    max-width: 152px !important;
+  }
+  .bottom-hud .hero-center-bar,
+  .equipped-strip-wrap.flat-item-row {
+    bottom: 136px !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+  }
+}

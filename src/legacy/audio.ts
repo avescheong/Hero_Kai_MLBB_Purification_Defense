@@ -62,7 +62,14 @@ window.KaiMLBB.AUDIO = (function () {
     try {
       const p = el.play();
       if (p && typeof p.then === "function") {
-        p.then(() => { stopFallbackBgm(); applyStudioMix(); }).catch(() => {
+        p.then(() => {
+          if (muted || !bgmEnabled || getActiveEl() !== el) {
+            try { el.pause(); } catch (_) {}
+            return;
+          }
+          stopFallbackBgm();
+          applyStudioMix();
+        }).catch(() => {
           if (el.error) studioFailed[bgmTrack] = true;
           if (!bgmTimer && ctx && ctx.state === "running") startFallbackBgm();
         });
