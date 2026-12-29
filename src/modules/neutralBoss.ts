@@ -339,6 +339,7 @@ export function updateNeutralBoss(
     addPopup: (x: number, y: number, txt: string, col: string) => void;
     showAnnouncer: (msg: string) => void;
     applyDamageToKai: (dmg: number, fromRival?: boolean, ref?: any) => void;
+    applyDamageToAllyPartner?: (partner: any, dmg: number) => void;
     renderEquippedStrip: () => void;
     updateShopUI: () => void;
     TERRAIN?: any;
@@ -548,11 +549,30 @@ export function updateNeutralBoss(
   const dealBossHit = (target: any, dmg: number) => {
     if (target === k) {
       deps.applyDamageToKai(dmg, false, null);
-    } else if (target && target.hp > 0) {
-      target.hp = Math.max(1, target.hp - dmg);
+    } else if (target && target.hp > 0 && (target.respawnTimer || 0) <= 0) {
+      if (target.recallTimer > 0) target.recallTimer = 0;
+      const isPartner = Boolean(target.isPartner || (S.allyPartners && S.allyPartners.includes(target)));
+      if (isPartner && typeof deps.applyDamageToAllyPartner === "function") {
+        deps.applyDamageToAllyPartner(target, dmg);
+        if (target.hp <= 0 || (target.respawnTimer || 0) > 0) {
+          if (nb.aggroTarget === target) nb.aggroTarget = null;
+        }
+        return;
+      }
+      target.hp = Math.max(0, target.hp - dmg);
       target.flashTimer = 0.14;
       target.hitAnimT = 0.14;
-      if (target.recallTimer > 0) target.recallTimer = 0;
+      if (target.hp <= 0) {
+        target.deaths = (target.deaths || 0) + 1;
+        target.respawnTimer = 10 + (target.deaths - 1) * 3;
+        target.statuses = {};
+        target.retreating = false;
+        target.recallTimer = 0;
+        if (nb.aggroTarget === target) nb.aggroTarget = null;
+        deps.spawnParticles(target.x, target.y, nb.accentColor || "#f59e0b", 22);
+        deps.addShockwave(target.x, target.y, 110, nb.accentColor || "#f59e0b");
+        deps.addPopup(target.x, target.y - 54, deps.lang === "zh" ? "巨獸處決！" : "GUARDIAN KO!", nb.accentColor || "#f59e0b");
+      }
     }
   };
 

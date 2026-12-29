@@ -34,6 +34,7 @@ export interface InputControlsDeps {
   syncKeybindUi: () => void;
   getAiHpPct: () => number;
   setAiHpPct: (pct: number) => void;
+  setAiProfile?: (profile: string) => void;
   syncAiHpUi: () => void;
   getSelectedStatusSkillId: () => string;
   STATUS_SKILLS: any[];
@@ -368,6 +369,12 @@ export function createInputControls(deps: InputControlsDeps) {
       btn.addEventListener("click", () => {
         const val = Number(btn.dataset.aiHp);
         if (Number.isFinite(val)) deps.setAiHpPct(val);
+      });
+    });
+    document.querySelectorAll<HTMLButtonElement>("[data-ai-profile]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const prof = btn.dataset.aiProfile;
+        if (prof && typeof deps.setAiProfile === "function") deps.setAiProfile(prof);
       });
     });
 

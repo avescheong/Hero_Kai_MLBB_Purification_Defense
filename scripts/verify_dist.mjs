@@ -26,7 +26,7 @@ const webpDir = path.join(distDir, "assets", "webp");
 const audioDir = path.join(distDir, "assets", "audio");
 const webps = fs.readdirSync(webpDir).filter(f => f.endsWith(".webp"));
 const mp3s = fs.readdirSync(audioDir).filter(f => f.endsWith(".mp3"));
-if (webps.length < 328 || mp3s.length < 2) {
+if (webps.length < 330 || mp3s.length < 2) {
   throw new Error(`Unexpected asset count: ${webps.length} WebP, ${mp3s.length} MP3`);
 }
 for (const reqMp3 of ["bgm_sanctuary.mp3", "bgm_battle.mp3"]) {
@@ -88,6 +88,8 @@ const guardianSheets = [
   "CUSTOM_21_Kai_Tier3_ImpactVFX_2x2.webp",
   "CUSTOM_23_Kai_Painted_Slashes_2x2.webp",
   "CUSTOM_23_BugKing_Signature_VFX_2x2.webp",
+  "CUSTOM_23B_BugKing_Projectiles_A_2x2.webp",
+  "CUSTOM_23C_BugKing_Projectiles_B_2x2.webp",
   "CUSTOM_22_Companion_VFX_2x2.webp",
   "CUSTOM_22B_Companion_Projectiles_2x2.webp",
   "CUSTOM_28_Sage_Attack16_T1_4x4.webp",

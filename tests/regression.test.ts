@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { loadKeybinds, DEFAULT_KEYBINDS, KEYBIND_STORAGE_KEY, type KeybindAction } from "../src/modules/keybinds";
 const ALL_ACTIONS = Object.keys(DEFAULT_KEYBINDS) as KeybindAction[];
 import { createCombatActions } from "../src/modules/combatActions";
+import { createRivalAi } from "../src/modules/rivalAi";
 import { createNeutralBossState, getBiomeGuardianProfile, updateNeutralBoss } from "../src/modules/neutralBoss";
 import { drawBakedTilemap2D, getOrBakeTilemapCanvas, evictTilemapCache } from "../src/modules/tilemapEngine";
 import { createStatusSystem } from "../src/modules/statusSystem";
@@ -656,4 +657,285 @@ test("rivals: v8.34.2 covers all 7 Bug Kings (Original 6-Limb Void + 6 Parallel 
   }
   assert.ok(ovSrc.includes('drawBugKingSignatureVfx("original"'), "Original 6-Limb Void Bug King must call drawBugKingSignatureVfx");
   assert.ok(ovSrc.includes("drawBugKingSignatureVfx(rv2.variantKey"), "All 6 Parallel Bug Kings must call drawBugKingSignatureVfx");
+});
+
+test("rivals: v8.35.0 registers and wires painted signature projectiles for all 7 Bug Kings (CUSTOM_23B & CUSTOM_23C)", async () => {
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  const dataSrc = fs.readFileSync(path.resolve("src/legacy/data.ts"), "utf8");
+  const rivalSrc = fs.readFileSync(path.resolve("src/modules/rivalAi.ts"), "utf8");
+  const simSrc = fs.readFileSync(path.resolve("src/modules/simTick.ts"), "utf8");
+  const ovSrc = fs.readFileSync(path.resolve("src/modules/overlayRenderer.ts"), "utf8");
+  for (const fn of ["CUSTOM_23B_BugKing_Projectiles_A_2x2.webp", "CUSTOM_23C_BugKing_Projectiles_B_2x2.webp"]) {
+    assert.ok(dataSrc.includes(fn), `data.ts must register ${fn}`);
+    assert.ok(fs.existsSync(path.resolve("public/assets/webp", fn)), `public/assets/webp/${fn} must exist`);
+  }
+  for (const style of ["frost", "clockwork", "phantom", "venom", "storm", "solar", "void", "void_s1"]) {
+    assert.ok(rivalSrc.includes(`kingProjStyle: "${style}"`), `rivalAi.ts must tag kingProjStyle "${style}"`);
+  }
+  assert.ok(simSrc.includes('kingProjStyle: "clockwork_ult"'), 'simTick.ts must tag kingProjStyle "clockwork_ult"');
+  assert.ok(ovSrc.includes("IMGS.bugKingProjectilesA") && ovSrc.includes("IMGS.bugKingProjectilesB"), "overlayRenderer.ts must render both Bug King projectile atlases");
+});
+
+test("bundleA: symmetric backdoor shield and no dead-rival or unassisted tower-kill bounty", () => {
+  const rival: any = { id: 99999, x: 2500, y: 1000, r: 28, hp: 50, maxHp: 1200, level: 1, deaths: 0, respawnTimer: 0, variantKey: "void", shards: 60 };
+  const allyTower: any = { id: "ally_t1", team: "ally", x: 900, y: 1000, r: 36, hp: 1000, maxHp: 1000 };
+  const enemyTower: any = { id: "enemy_t1", team: "enemy", x: 2400, y: 1000, r: 36, hp: 1000, maxHp: 1000 };
+  const state: any = {
+    time: 20,
+    kaiKills: 0,
+    rivalKills: 0,
+    purifiedTotal: 0,
+    towerDamageDealt: 0,
+    multiKillCount: 0,
+    multiKillTimer: 0,
+    bossPurifications: { void: 0 },
+    kai: { x: 400, y: 1000, r: 22, hp: 1000, maxHp: 1000, level: 1, shards: 100, respawnTimer: 0, relics: [], statuses: {} },
+    rival,
+    enemyHeroes: [rival],
+    allyPartners: [],
+    allies: [],
+    enemies: [],
+    towers: [allyTower, enemyTower],
+    neutrals: [],
+    secrets: [],
+    heart: { x: 300, y: 1000, r: 70, hp: 5000, maxHp: 5000, team: "ally" },
+    rift: { x: 3300, y: 1000, r: 70, hp: 5000, maxHp: 5000, team: "enemy" },
+  };
+  const noop = () => {};
+  const ca = createCombatActions({
+    getState: () => state,
+    getWorld: () => ({ W: 3840, H: 2160, LANE_Y: 1000, HEART: state.heart, RIFT: state.rift, BUSHES: [] } as any),
+    getLang: () => "en",
+    getDiff: () => ({ multHp: 1, multAtk: 1, cdMult: 1 } as any),
+    getSelectedMatchMode: () => "1v1_duel",
+    getCalmMode: () => false,
+    t: (k: string) => k,
+    AUDIO: { sfx: noop, ult: noop },
+    PARALLEL_KINGS: {},
+    PARALLEL_ROTATION: [],
+    TERRAIN: null,
+    STATUS_SKILLS: {},
+    getSelectedStatusSkill: () => "frost_slow",
+    applyStatus: noop,
+    gainKaiXp: noop,
+    gainRivalXp: noop,
+    awardNearbyRivalsXp: () => [],
+    addResonance: noop,
+    triggerMultiKillFx: noop,
+    triggerBossClashBanner: noop,
+    showAnnouncer: noop,
+    showAphorismToast: noop,
+    addPopup: noop,
+    addShockwave: noop,
+    spawnParticles: noop,
+    spawnButterfly: noop,
+    addComicCallout: noop,
+    updateShopUI: noop,
+    finishMatch: noop,
+  } as any);
+
+  // 1. Symmetric backdoor shield: enemy tower without ally minion takes 0.35x; ally tower without enemy minion takes 0.35x
+  ca.damageTarget({ type: "tower", ref: enemyTower } as any, 100, true, "melee");
+  assert.equal(enemyTower.hp, 1000 - 35, "Enemy tower without ally minion must take 35% backdoor damage");
+  ca.damageTarget({ type: "tower", ref: allyTower } as any, 100, false, "melee", true);
+  assert.equal(allyTower.hp, 1000 - 35, "Ally tower without enemy minion must take 35% symmetric backdoor damage");
+
+  // With enemy minion near ally tower, damage is unshielded (100%)
+  state.enemies.push({ id: 1, x: allyTower.x + 50, y: allyTower.y, hp: 300 });
+  ca.damageTarget({ type: "tower", ref: allyTower } as any, 100, false, "melee", true);
+  assert.equal(allyTower.hp, 1000 - 35 - 100, "Ally tower with enemy minion cover must take full damage");
+
+  // 2. Unassisted tower kill on rival far from Kai must NOT award Kai shards or kaiKills
+  ca.damageTarget({ type: "rival", ref: rival } as any, 200, false, "tower");
+  assert.equal(rival.hp, 0);
+  assert.ok(rival.respawnTimer > 0, "Rival killed by tower must enter respawn");
+  assert.equal(state.kai.shards, 100, "Unassisted distant tower kill must not award Kai shards bounty");
+  assert.equal(state.kaiKills, 0, "Unassisted distant tower kill must not increment kaiKills");
+
+  // 3. Dead rival guard: hitting already-dead rival (respawnTimer > 0) must not increment deaths or award bounty
+  const prevDeaths = rival.deaths;
+  rival.hp = 10; // stale hp while still respawning
+  ca.damageTarget({ type: "rival", ref: rival } as any, 500, true, "melee");
+  assert.equal(rival.deaths, prevDeaths, "Dead rival with respawnTimer > 0 must not die again");
+  assert.equal(state.kai.shards, 100, "Dead rival must not grant bounty");
+});
+
+test("bundleA: engine wiring preserves sakura_shrine_modular tower atk/cd, c.shards scaling, Ironwood stunTimer, and rivalBuyCounterRelic(rv)", async () => {
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  const engSrc = fs.readFileSync(path.resolve("src/legacy/engine.ts"), "utf8");
+  const simSrc = fs.readFileSync(path.resolve("src/modules/simTick.ts"), "utf8");
+  assert.ok(engSrc.includes("function rivalBuyCounterRelic(targetRv?: any)"), "rivalBuyCounterRelic must accept targetRv");
+  assert.ok(engSrc.includes("const baseShards = c.shards ?? c.gold ?? 45;") && engSrc.includes("shards: mShards"), "Neutral pack scaling must scale c.shards");
+  assert.ok(engSrc.includes("e.stunTimer = Math.max(e.stunTimer || 0, 1.25);"), "Ironwood Duo must apply stunTimer");
+  assert.ok(engSrc.includes("baseAtk: tw.atk ?? null, baseCd: tw.cd ?? null"), "Tower init must preserve sakura_shrine_modular atk and cd");
+  assert.ok(simSrc.includes("const customAtk = typeof (tw as any).baseAtk") && simSrc.includes("const customCd = typeof (tw as any).baseCd"), "simTick must use custom tower atk/cd");
+});
+
+test("bundleB: Role-Based FSM stickiness, 750-900px hunt radius, AI Profile selector, and main Bug King targeting allyPartners/HEART/Altar", () => {
+  let activeProfile: "balanced" | "auto_hunt" | "siege" | "objective_first" = "auto_hunt";
+  let matchEndedVictory: boolean | null = null;
+  const noop = () => {};
+  const rival: any = {
+    id: 99999, x: 2000, y: 1000, vx: 0, vy: 0, facing: -1, r: 28,
+    level: 5, xp: 0, nextXp: 200, relicsOwned: 0, relics: [], shards: 60,
+    hp: 1200, maxHp: 1200, mp: 240, maxMp: 240, mpRegen: 8,
+    atk: 100, speed: 200, cdMult: 1, variantKey: "void",
+    atkCd: 0, s1Cd: 5, s2Cd: 5, ultCd: 15, respawnTimer: 0,
+    stunTimer: 0, slowTimer: 0, flashTimer: 0, animT: 0,
+    attackAnimT: 0, castAnimT: 0, ultAnimT: 0, hitAnimT: 0, stealthRevealT: 0,
+    retreating: false, recallTimer: 0, statuses: {}, aiState: "PUSH", aiStateTimer: 0,
+  };
+  const partner: any = { id: 2, isPartner: true, x: 1140, y: 1000, r: 22, hp: 900, maxHp: 900, respawnTimer: 0 };
+  const state: any = {
+    time: 30,
+    aiProfile: activeProfile,
+    kai: { x: 200, y: 1000, r: 22, hp: 1000, maxHp: 1000, respawnTimer: 5, statuses: {} },
+    rival,
+    enemyHeroes: [rival],
+    allyPartners: [partner],
+    allies: [],
+    enemies: [],
+    towers: [],
+    neutrals: [],
+    secrets: [],
+    projectiles: [],
+    slashes: [],
+    voidBursts: [],
+    telegraphs: [],
+    afterimages: [],
+    wards: [],
+    heart: { x: 400, y: 1000, r: 76, hp: 150, maxHp: 5000, team: "ally" },
+    rift: { x: 3400, y: 1000, r: 80, hp: 5000, maxHp: 5000, team: "enemy" },
+    neutralBoss: { x: 1920, y: 695, hp: 0, respawnTimer: 40, altar: { active: false, x: 1920, y: 695, r: 90, contested: false } },
+  };
+
+  let partnerDmgReceived = 0;
+  const rai = createRivalAi({
+    getState: () => state,
+    getWorld: () => ({ W: 3840, H: 2160, LANE_Y: 1000, HEART: state.heart, RIFT: state.rift, COLOSSUS_PIT: { x: 1920, y: 1455 }, BUSHES: [] } as any),
+    getLang: () => "en",
+    getDiff: () => ({ multHp: 1, multAtk: 1, cdMult: 1 } as any),
+    getAiHpMult: () => 1,
+    getAiProfile: () => activeProfile,
+    finishMatch: (v: boolean) => { matchEndedVictory = v; },
+    t: (k: string) => k,
+    AUDIO: { sfx: noop },
+    PARALLEL_KINGS: {},
+    TERRAIN: null,
+    RIVAL_MANA_COST: { bolt: 15, s1: 35, s2: 30, ult: 60 },
+    isKaiHiddenFromRival: () => false,
+    hasAllyMinionNear: () => false,
+    hasEnemyMinionNear: (x: number, y: number, r = 315) => state.enemies.some((e: any) => Math.hypot(e.x - x, e.y - y) <= r),
+    isPointInBush: () => false,
+    applyDamageToKai: noop,
+    applyDamageToAllyPartner: (_p: any, d: number) => { partnerDmgReceived += d; },
+    applyStatus: noop,
+    cleanseStatuses: noop,
+    damageTarget: noop,
+    gainRivalXp: noop,
+    awardNearbyRivalsXp: () => [],
+    rivalBuyCounterRelic: noop,
+    addPopup: noop,
+    addShockwave: noop,
+    spawnParticles: noop,
+    showAnnouncer: noop,
+    showBossIntroBanner: noop,
+    showUltComicBanner: noop,
+  });
+
+  // 1. Auto-Hunt detects Ally Partner at 860px (>750px, <=900px) and locks HUNT with 1.5-2.0s stickiness
+  rai.updateRivalHero(0.1);
+  assert.equal(rival.aiState, "HUNT", "Auto-Hunt must acquire Ally Partner at 860px into HUNT state");
+  assert.ok((rival.aiStateTimer || 0) >= 1.5 && (rival.aiStateTimer || 0) <= 2.0, "FSM stickiness must be in 1.5-2.0s range");
+
+  // 2. Stickiness keeps HUNT even if Altar activates while timer > 0
+  state.neutralBoss.altar.active = true;
+  rai.updateRivalHero(0.2);
+  assert.equal(rival.aiState, "HUNT", "Stickiness must prevent immediate jitter out of HUNT");
+
+  // 3. Emergency low HP breaks stickiness immediately into RETREAT
+  rival.hp = 150;
+  rai.updateRivalHero(0.1);
+  assert.equal(rival.aiState, "RETREAT", "Emergency low HP must break stickiness into RETREAT");
+
+  // 4. Objective-First prioritizes active Relic Altar once healthy & stickiness reset
+  rival.hp = 1200;
+  rival.retreating = false;
+  rival.recallTimer = 0;
+  rival.aiStateTimer = 0;
+  activeProfile = "objective_first";
+  state.aiProfile = activeProfile;
+  rai.updateRivalHero(0.1);
+  assert.equal(rival.aiState, "OBJECTIVE", "Objective-First must lock onto active Relic Altar");
+  assert.equal(rival.aiTargetKind, "altar");
+
+  // 5. Main Bug King targets & damages Ally Partner in melee
+  state.neutralBoss.altar.active = false;
+  activeProfile = "auto_hunt";
+  rival.aiStateTimer = 0;
+  partner.x = rival.x - 80;
+  partner.y = rival.y;
+  rival.atkCd = 0;
+  rai.updateRivalHero(0.1);
+  assert.ok(partnerDmgReceived > 0, "Main Bug King must attack Ally Partner");
+
+  // 6. Main Bug King sieges HEART when all ally towers are down (with symmetric backdoor shield) and can finishMatch(false)
+  partner.respawnTimer = 10;
+  activeProfile = "siege";
+  rival.aiStateTimer = 0;
+  rival.x = state.heart.x + 90;
+  rival.y = state.heart.y;
+  rival.atkCd = 0;
+  // Without enemy minion cover, 100 atk -> 35 dmg
+  rai.updateRivalHero(0.1);
+  assert.equal(state.heart.hp, 150 - 35, "Heart without enemy minion cover must take 35% backdoor damage");
+  // With enemy minion cover, full 100 atk finishes Heart
+  state.enemies.push({ id: 9, x: state.heart.x + 40, y: state.heart.y, hp: 300 });
+  rival.atkCd = 0;
+  state.heart.hp = 80;
+  rai.updateRivalHero(0.1);
+  assert.equal(state.heart.hp, 0);
+  assert.equal(matchEndedVictory, false, "Main Bug King destroying HEART must trigger finishMatch(false)");
+});
+
+test("bundleB: Biome Guardian deals lethal damage to AI rival (no 1-HP non-lethal clamp)", () => {
+  const nb = createNeutralBossState({ x: 1920, y: 695 }, 1.0, "royal_causeway_modular");
+  const rival: any = { id: 99999, x: 1920, y: 740, r: 28, hp: 30, maxHp: 1200, deaths: 0, respawnTimer: 0, recallTimer: 1.5, statuses: {} };
+  nb.respawnTimer = 0;
+  nb.hp = nb.maxHp;
+  nb.aggroTarget = rival;
+  nb.atkCd = 0;
+  nb.slamWindupT = 0.05;
+  nb.slamTargetX = rival.x;
+  nb.slamTargetY = rival.y;
+  const state: any = {
+    time: 60,
+    kai: { x: 400, y: 1000, r: 22, hp: 1000, maxHp: 1000, respawnTimer: 0, inventory: [null] },
+    rival,
+    enemyHeroes: [rival],
+    allyPartners: [],
+    neutralBoss: nb,
+  };
+  const noop = () => {};
+  const nbDeps: any = {
+    AUDIO: { sfx: noop },
+    TERRAIN: { isBlockedByWall: () => false, resolveObstacles: noop },
+    WORLD: { W: 3840, H: 2160 },
+    lang: "en",
+    addShockwave: noop,
+    spawnParticles: noop,
+    addPopup: noop,
+    showAnnouncer: noop,
+    applyDamageToKai: noop,
+    renderEquippedStrip: noop,
+    updateShopUI: noop,
+  };
+  updateNeutralBoss(0.05, state, nbDeps);
+  updateNeutralBoss(0.60, state, nbDeps);
+  assert.equal(rival.hp, 0, "Biome Guardian hit must be lethal to AI rival (not clamped at 1 HP)");
+  assert.equal(rival.deaths, 1, "Lethal Biome Guardian hit must increment rival deaths");
+  assert.ok(rival.respawnTimer >= 10, "Lethal Biome Guardian hit must start rival respawnTimer");
+  assert.equal(nb.aggroTarget, null, "Boss aggroTarget must clear when rival dies");
 });

@@ -78,6 +78,14 @@ window.KaiMLBB.ENGINE = (function () {
   } catch (_) {}
   const getAiHpPct = () => aiHpPct;
   const getAiHpMult = () => aiHpPct / 100;
+  type AiProfile = "balanced" | "auto_hunt" | "siege" | "objective_first";
+  const VALID_AI_PROFILES: AiProfile[] = ["balanced", "auto_hunt", "siege", "objective_first"];
+  let aiProfile: AiProfile = "balanced";
+  try {
+    const savedProf = localStorage.getItem("kai_mlbb_ai_profile");
+    if (savedProf && (VALID_AI_PROFILES as string[]).includes(savedProf)) aiProfile = savedProf as AiProfile;
+  } catch (_) {}
+  const getAiProfile = (): AiProfile => aiProfile;
   const getMapAiAdv = () => (WORLD && (WORLD as any).aiAdvantage && (WORLD as any).aiAdvantage.enabled)
     ? (WORLD as any).aiAdvantage
     : { enabled: false, hpMult: 1, atkMult: 1, spdMult: 1, xpMult: 1, waveCadenceMult: 1, enemyWardCdMult: 1, maxEnemyWards: 2, playerVisionMult: 1 };
@@ -310,6 +318,7 @@ window.KaiMLBB.ENGINE = (function () {
       combatTimer: 0, ambushReady: 0, lotusMarkTimer: 0,
       recallTimer: 0, respawnTimer: 0,
       retreating: false, slowTimer: 0, stunTimer: 0, flashTimer: 0,
+      aiState: "PUSH", aiStateTimer: 0, aiTargetKind: "lane",
       inBush: false, stealthRevealT: 0,
       animT: 0, smoothTilt: 0
     };
@@ -369,10 +378,10 @@ window.KaiMLBB.ENGINE = (function () {
   function createInitialState(): any {
     const diff = getDiff();
     const allyTowers = structuredClone(WORLD.ALLIED_TOWERS).map((tw: any) => ({
-      ...tw, team: "ally", hp: tw.maxHp, cd: 0, range: tw.range ?? 305, shield: 0, lockTarget: null, ramp: 0
+      ...tw, team: "ally", hp: tw.maxHp, baseAtk: tw.atk ?? null, baseCd: tw.cd ?? null, cd: 0, range: tw.range ?? 305, shield: 0, lockTarget: null, ramp: 0
     }));
     const enemyTowers = structuredClone(WORLD.ENEMY_TOWERS).map((tw: any) => ({
-      ...tw, team: "enemy", hp: tw.maxHp, cd: 0, range: tw.range ?? 305, shield: 0, lockTarget: null, ramp: 0
+      ...tw, team: "enemy", hp: tw.maxHp, baseAtk: tw.atk ?? null, baseCd: tw.cd ?? null, cd: 0, range: tw.range ?? 305, shield: 0, lockTarget: null, ramp: 0
     }));
     const rivalScale = selectedMatchMode === "4v5_sanctuary" ? 0.88
       : ((selectedMatchMode === "3v5_vanguard" || selectedMatchMode === "4v7_omega") ? 0.78
@@ -405,6 +414,7 @@ window.KaiMLBB.ENGINE = (function () {
       paused: false,
       ended: false,
       _appliedAiHpPct: aiHpPct,
+      aiProfile,
       time: 0,
       hitStop: 0,
       waveTimer: 16.5,
@@ -520,6 +530,7 @@ window.KaiMLBB.ENGINE = (function () {
         stunTimer: 0,
         lotusMarkTimer: 0,
         flashTimer: 0,
+        aiState: "PUSH", aiStateTimer: 0, aiTargetKind: "lane",
         inBush: false, stealthRevealT: 0,
         animT: 0
       },
@@ -571,14 +582,15 @@ window.KaiMLBB.ENGINE = (function () {
           const mMaxHp = Math.round((c.maxHp || 480) * m.hpMult);
           const mAtk = Math.round((c.atk || 26) * m.atkMult);
           const mXp = Math.round((c.xp || 65) * m.xpMult);
-          const mGold = Math.round((c.gold || 45) * m.goldMult);
+          const baseShards = c.shards ?? c.gold ?? 45;
+          const mShards = Math.round(baseShards * m.goldMult);
           return {
             ...c,
             id: `${c.id || "camp" + campIdx}_m${mi}`,
             name: useBiomeSheet ? biomeNames : c.name,
             x: mx, y: my, homeX: mx, homeY: my,
             r: Math.round(24 * m.scale),
-            maxHp: mMaxHp, hp: mMaxHp, atk: mAtk, xp: mXp, gold: mGold,
+            maxHp: mMaxHp, hp: mMaxHp, atk: mAtk, xp: mXp, shards: mShards, gold: mShards,
             packLevel: m.lv, packRole: m.role, isAlpha: m.alpha, packScale: m.scale,
             habitatId: `hab_${campIdx}`,
             useBiomeHabitatSheet: useBiomeSheet, biomeRow,
@@ -921,10 +933,12 @@ window.KaiMLBB.ENGINE = (function () {
     }
   }
 
-  function rivalBuyCounterRelic() {
-    const rv = S.rival;
-    const k = S.kai;
-    if (!rv || rv.relics.length >= 6) return;
+  function rivalBuyCounterRelic(targetRv?: any) {
+    const rv = targetRv || S?.rival;
+    const k = S?.kai;
+    if (!rv || !k) return;
+    if (!Array.isArray(rv.relics)) rv.relics = [];
+    if (rv.relics.length >= 6) return;
     const available = RIVAL_COUNTER_RELICS.filter((r: any) => !rv.relics.includes(r.id) && rv.shards >= r.cost);
     if (!available.length) return;
     // Adaptive counter-pick scoring based on Kai's equipped relics & skill ranks
@@ -990,8 +1004,8 @@ window.KaiMLBB.ENGINE = (function () {
         addPopup(rv.x, rv.y - 62, `${rvName} Lv.${rv.level} ↑`, rvCol);
         addShockwave(rv.x, rv.y, 105, rvCol);
       }
-      if (!rv.isParallel && Math.hypot(rv.x - WORLD.RIFT.x, rv.y - WORLD.RIFT.y) < 340) {
-        rivalBuyCounterRelic();
+      if (Math.hypot(rv.x - WORLD.RIFT.x, rv.y - WORLD.RIFT.y) < 340) {
+        rivalBuyCounterRelic(rv);
       }
     }
   }
@@ -1237,6 +1251,7 @@ window.KaiMLBB.ENGINE = (function () {
     tryDetonateLotusMark,
     isKaiHiddenFromRival,
     hasAllyMinionNear,
+    hasEnemyMinionNear,
     damageTarget,
     applyDamageToKai,
     castBasicAttack,
@@ -1256,6 +1271,9 @@ window.KaiMLBB.ENGINE = (function () {
     RIVAL_MANA_COST,
     isKaiHiddenFromRival,
     hasAllyMinionNear,
+    hasEnemyMinionNear,
+    getAiProfile,
+    finishMatch,
     isPointInBush,
     applyDamageToKai,
     applyDamageToAllyPartner,
@@ -1507,6 +1525,27 @@ window.KaiMLBB.ENGINE = (function () {
     syncHud();
   }
 
+  function syncAiProfileUi() {
+    document.querySelectorAll<HTMLButtonElement>("[data-ai-profile]").forEach((btn) => {
+      btn.setAttribute("aria-pressed", String(btn.dataset.aiProfile === aiProfile));
+    });
+    updatePauseMatchCard();
+  }
+
+  function setAiProfile(nextProfile: string) {
+    if (!(VALID_AI_PROFILES as string[]).includes(nextProfile)) return;
+    aiProfile = nextProfile as AiProfile;
+    try { localStorage.setItem("kai_mlbb_ai_profile", aiProfile); } catch (_) {}
+    if (S) {
+      S.aiProfile = aiProfile;
+      (S.enemyHeroes || [S.rival]).forEach((rv: any) => {
+        if (rv) rv.aiStateTimer = 0;
+      });
+    }
+    syncAiProfileUi();
+    syncHud();
+  }
+
   function syncKeybindUi() {
     const l = lang as "en" | "zh";
     ([
@@ -1657,6 +1696,19 @@ window.KaiMLBB.ENGINE = (function () {
     setTxt("start-ai-hp-label", t("aiHpLabel"));
     setTxt("sec-aihp-label", t("aiHpLabel"));
     setTxt("pause-ai-hp-note", t("aiHpNote"));
+    setTxt("start-ai-profile-label", t("aiProfileLabel"));
+    setTxt("pause-ai-profile-label", t("aiProfileLabel"));
+    const profMap: Record<string, string> = {
+      balanced: t("aiProfileBalanced"),
+      auto_hunt: t("aiProfileAutoHunt"),
+      siege: t("aiProfileSiege"),
+      objective_first: t("aiProfileObjective"),
+    };
+    document.querySelectorAll<HTMLButtonElement>("[data-ai-profile]").forEach((btn) => {
+      const kProf = btn.dataset.aiProfile || "";
+      if (profMap[kProf]) btn.textContent = profMap[kProf];
+    });
+    syncAiProfileUi();
     setTxt("btn-keybinds-pause", t("keybindsBtn"));
     setTxt("btn-keybinds-start", t("keybindsBtn"));
     setTxt("keybinds-title", t("keybindsTitle"));
@@ -1964,7 +2016,14 @@ window.KaiMLBB.ENGINE = (function () {
     const modeLabel = modeEntry ? (modeEntry.label[lang] || modeEntry.label.en) : selectedMatchMode;
     const diffEntry = getDiff();
     const diffLabel = diffEntry ? (diffEntry.label[lang] || diffEntry.label.en) : selectedDiffId;
-    const hpSuffix = aiHpPct !== 100 ? ` · ${t("aiHpLabel")} ${aiHpPct}%` : "";
+    const profLabelMap: Record<string, string> = {
+      balanced: t("aiProfileBalanced"),
+      auto_hunt: t("aiProfileAutoHunt"),
+      siege: t("aiProfileSiege"),
+      objective_first: t("aiProfileObjective"),
+    };
+    const profSuffix = aiProfile !== "balanced" ? ` · ${profLabelMap[aiProfile] || aiProfile}` : "";
+    const hpSuffix = (aiHpPct !== 100 ? ` · ${t("aiHpLabel")} ${aiHpPct}%` : "") + profSuffix;
     if (sumEl) sumEl.textContent = `${mapLabel} · ${modeLabel} · ${diffLabel}${hpSuffix}`;
     const eCount = (S.enemyHeroes && S.enemyHeroes.length) ? S.enemyHeroes.length : 1;
     const bossText = lang === "zh" ? `${eCount} 位魔王` : `${eCount} Boss${eCount > 1 ? "es" : ""}`;
@@ -2155,6 +2214,7 @@ window.KaiMLBB.ENGINE = (function () {
     syncKeybindUi,
     getAiHpPct,
     setAiHpPct,
+    setAiProfile,
     syncAiHpUi,
     getSelectedStatusSkillId: () => selectedStatusSkillId,
     STATUS_SKILLS,
@@ -2436,6 +2496,7 @@ window.KaiMLBB.ENGINE = (function () {
       addPopup(midX, midY - 68, lang === "zh" ? "⚡ 蒼竹神盾震擊!" : "⚡ AEGIS FORTRESS SLAM!", "#fbbf24");
       enemies.forEach((e: any) => {
         if (Math.hypot(e.x - midX, e.y - midY) <= 310) {
+          if ((e.freezeImmuneTimer || 0) <= 0) e.stunTimer = Math.max(e.stunTimer || 0, 1.25);
           e.slowTimer = Math.max(e.slowTimer || 0, 1.6);
           e.hitAnimT = 0.3;
           dealDuoDamage(e, 260);
@@ -2515,7 +2576,7 @@ window.KaiMLBB.ENGINE = (function () {
     return true;
   }
 
-  return { init, startNewMatch, openShopDialog, closeShopDialog, openPauseDialog, openBattleSetupFromPause, resumeFromPause, toggleTerrainDebug, getState, castUltDebug, triggerClashDebug, triggerPartnerDuoCombo, tryDetonateLotusMark, setPartnerStance, upgradeAllyPartners, toggleAphorismMute, isAphorismMuted: () => aphorismMuted, selectMap, toggleCameraZoom, setCameraZoom, getKeybinds: () => ({ ...keybinds }), getAiHpPct, setAiHpPct, getLazyLoaderStats: () => getLazyLoaderStats(selectedMapId, IMGS), getActiveMapProps: () => getActiveMapProps(selectedMapId), getMapAiAdvantage: () => getMapAiAdv(), getTilemapTelemetry: () => getTilemapTelemetry(selectedMapId) };
+  return { init, startNewMatch, openShopDialog, closeShopDialog, openPauseDialog, openBattleSetupFromPause, resumeFromPause, toggleTerrainDebug, getState, castUltDebug, triggerClashDebug, triggerPartnerDuoCombo, tryDetonateLotusMark, setPartnerStance, upgradeAllyPartners, toggleAphorismMute, isAphorismMuted: () => aphorismMuted, selectMap, toggleCameraZoom, setCameraZoom, getKeybinds: () => ({ ...keybinds }), getAiHpPct, setAiHpPct, getAiProfile, setAiProfile, getLazyLoaderStats: () => getLazyLoaderStats(selectedMapId, IMGS), getActiveMapProps: () => getActiveMapProps(selectedMapId), getMapAiAdvantage: () => getMapAiAdv(), getTilemapTelemetry: () => getTilemapTelemetry(selectedMapId) };
 })();
 
 export {};

@@ -1956,6 +1956,45 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         ctx.restore();
         return;
       }
+      // v8.35.0: Painted Signature Projectiles for all 7 Bug Kings (CUSTOM_23B & CUSTOM_23C)
+      if (p.kingProjStyle) {
+        const bkMap: Record<string, { atlas: "A" | "B"; col: number; row: number; wake: string; baseSz: number; spin?: boolean }> = {
+          frost:         { atlas: "A", col: 0, row: 0, wake: "#38bdf8", baseSz: 56 },
+          clockwork:     { atlas: "A", col: 1, row: 0, wake: "#10b981", baseSz: 54, spin: true },
+          solar:         { atlas: "A", col: 0, row: 1, wake: "#f97316", baseSz: 58 },
+          phantom:       { atlas: "A", col: 1, row: 1, wake: "#d946ef", baseSz: 52 },
+          void:          { atlas: "A", col: 1, row: 1, wake: "#c084fc", baseSz: 50 },
+          venom:         { atlas: "B", col: 0, row: 0, wake: "#84cc16", baseSz: 54 },
+          storm:         { atlas: "B", col: 1, row: 0, wake: "#eab308", baseSz: 60 },
+          void_s1:       { atlas: "B", col: 0, row: 1, wake: "#4ade80", baseSz: 56 },
+          clockwork_ult: { atlas: "B", col: 1, row: 1, wake: "#34d399", baseSz: 68 },
+        };
+        const spec = bkMap[p.kingProjStyle];
+        const bkAtlas = spec ? (spec.atlas === "A" ? IMGS.bugKingProjectilesA : IMGS.bugKingProjectilesB) : null;
+        if (spec && bkAtlas && bkAtlas.complete && bkAtlas.naturalWidth > 0) {
+          const ang = Math.atan2(p.vy, p.vx);
+          const tP = deps.getState()!.time;
+          const kTier = p.kingTier || 1;
+          const drawSz = Math.round(spec.baseSz * (kTier >= 3 ? 1.22 : (kTier >= 2 ? 1.10 : 1.0)));
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(ang);
+          ctx.globalCompositeOperation = "lighter";
+          ctx.globalAlpha = 0.30;
+          ctx.fillStyle = spec.wake;
+          ctx.beginPath();
+          ctx.ellipse(-drawSz * 0.24, 0, drawSz * 0.44, drawSz * 0.17, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalCompositeOperation = "source-over";
+          ctx.globalAlpha = 0.98;
+          if (spec.spin) ctx.rotate(tP * 11.5);
+          const pulse = 1 + Math.sin(tP * 24 + p.x * 0.05) * 0.045;
+          ctx.scale(pulse, pulse);
+          ctx.drawImage(bkAtlas, spec.col * 512, spec.row * 512, 512, 512, -drawSz / 2, -drawSz / 2, drawSz, drawSz);
+          ctx.restore();
+          return;
+        }
+      }
       if (p.skillSlot === "s1") {
         const ang = Math.atan2(p.vy, p.vx);
         const tP = deps.getState()!.time;

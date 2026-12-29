@@ -481,15 +481,19 @@ export function createSimTick(deps: SimTickDeps) {
       if (tw.cd > 0) return;
       const isHeroTgt = (tgt === k || (deps.getState()!.allyPartners && deps.getState()!.allyPartners.includes(tgt)) || eHeroes.includes(tgt));
       tw.ramp = isHeroTgt ? Math.min(4, tw.ramp + 1) : 0;
-      const heroScaleDmg = (tw.team === "ally" ? 185 : 180) + Math.min(70, Math.max(0, (k.level || 1) - 1) * 14);
-      const baseDmg = isHeroTgt ? heroScaleDmg : 115;
+      const customAtk = typeof (tw as any).baseAtk === "number" && (tw as any).baseAtk > 0 ? (tw as any).baseAtk : null;
+      const customCd = typeof (tw as any).baseCd === "number" && (tw as any).baseCd > 0 ? (tw as any).baseCd : null;
+      const heroScaleDmg = (customAtk ? Math.round(customAtk * 1.45) : (tw.team === "ally" ? 185 : 180)) + Math.min(70, Math.max(0, (k.level || 1) - 1) * 14);
+      const baseDmg = isHeroTgt ? heroScaleDmg : (customAtk || 115);
       const dmg = Math.round(baseDmg * (1 + tw.ramp * 0.40));
       const stT = deps.getState()!;
       const reqOuterFallen = tw.requires ? stT.towers.some((ot: TowerUnit) => ot.id === tw.requires && ot.hp <= 0) : false;
       const twLv = (tw as any).tier === 3 || (Boolean(tw.requires) && reqOuterFallen) ? 3 : (tw.requires ? 2 : 1);
       (tw as any).towerLevel = twLv;
       (tw as any).fireFlashT = 0.18;
-      tw.cd = twLv === 3 ? 0.78 : (twLv === 2 ? 0.84 : 0.90);
+      tw.cd = customCd
+        ? Number((customCd * (twLv === 3 ? 0.86 : (twLv === 2 ? 0.93 : 1.0))).toFixed(2))
+        : (twLv === 3 ? 0.78 : (twLv === 2 ? 0.84 : 0.90));
 
       if (twLv >= 3) {
         // Level 3 Tower: Sure-Hit Lock-On Laser Beam (instant guaranteed hit inside fire zone!)
@@ -877,7 +881,8 @@ export function createSimTick(deps: SimTickDeps) {
               fromKai: false, fromRival: true, fromRivalRef: tg.fromRivalRef || null, elemRow: 1,
               x: tg.x, y: tg.y,
               vx: Math.cos(baseAng + off) * 510, vy: Math.sin(baseAng + off) * 510,
-              r: 17, dmg: tg.dmg, life: 1.3, color: "#34d399", statusType: tg.statusType || null
+              r: 17, dmg: tg.dmg, life: 1.3, color: "#34d399", statusType: tg.statusType || null,
+              kingProjStyle: "clockwork_ult", kingTier: (tg.fromRivalRef && ((tg.fromRivalRef.relics && tg.fromRivalRef.relics.length >= 2) || (tg.fromRivalRef.level || 1) >= 9)) ? 3 : 2
             });
           });
           deps.getState()!.elemBursts.push({ x: tg.x, y: tg.y, row: 1, colOverride: 3, rot: 0, size: 170, life: 0.42, maxLife: 0.42 });
@@ -1114,7 +1119,30 @@ export function createSimTick(deps: SimTickDeps) {
           n.y += ((n.aggro.y - n.y) / dtgt) * n.spd * dt;
         } else if (n.atkCd <= 0) {
           n.atkCd = 1.25;
-          if (n.aggro === k) applyDamageToKai(n.atk);
+          if (n.aggro === k) {
+            applyDamageToKai(n.atk);
+          } else if (n.aggro && n.aggro.hp > 0 && (n.aggro.respawnTimer || 0) <= 0) {
+            const stN = deps.getState()!;
+            const isPartner = Boolean(n.aggro.isPartner || (stN.allyPartners && stN.allyPartners.includes(n.aggro)));
+            if (isPartner) {
+              applyDamageToAllyPartner(n.aggro, n.atk);
+            } else {
+              n.aggro.hp = Math.max(0, n.aggro.hp - n.atk);
+              n.aggro.flashTimer = 0.12;
+              n.aggro.hitAnimT = 0.12;
+              if (n.aggro.recallTimer > 0) n.aggro.recallTimer = 0;
+              if (n.aggro.hp <= 0) {
+                n.aggro.deaths = (n.aggro.deaths || 0) + 1;
+                n.aggro.respawnTimer = 10 + (n.aggro.deaths - 1) * 3;
+                n.aggro.statuses = {};
+                n.aggro.retreating = false;
+                n.aggro.recallTimer = 0;
+                spawnParticles(n.aggro.x, n.aggro.y, "#f59e0b", 18);
+                addPopup(n.aggro.x, n.aggro.y - 48, deps.getLang() === "zh" ? "野怪處決！" : "CAMP KO!", "#f59e0b");
+                n.aggro = null;
+              }
+            }
+          }
         }
       } else {
         n.aggro = null;
@@ -1239,6 +1267,7 @@ export function createSimTick(deps: SimTickDeps) {
       addPopup,
       showAnnouncer,
       applyDamageToKai,
+        applyDamageToAllyPartner,
       renderEquippedStrip,
       updateShopUI,
       TERRAIN,

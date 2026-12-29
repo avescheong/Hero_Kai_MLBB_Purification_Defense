@@ -1,5 +1,5 @@
 import { deploySpyWard } from "./fogAndWards";
-import type { DifficultyDef, GameState, LangCode, RivalHero, WorldDef } from "./engineTypes";
+import type { AiProfileKey, DifficultyDef, GameState, LangCode, RivalAiState, RivalHero, WorldDef } from "./engineTypes";
 import { clamp } from "./hudHelpers";
 
 export interface RivalAiDeps {
@@ -15,12 +15,15 @@ export interface RivalAiDeps {
   RIVAL_MANA_COST: Record<string, number>;
   isKaiHiddenFromRival: () => boolean;
   hasAllyMinionNear: (x: number, y: number, r?: number) => boolean;
+  hasEnemyMinionNear?: (x: number, y: number, r?: number) => boolean;
+  getAiProfile?: () => AiProfileKey;
+  finishMatch?: (victory: boolean) => void;
   isPointInBush: (x: number, y: number) => boolean;
   applyDamageToKai: (dmg: number, fromRival?: boolean, attackerRef?: any) => void;
   applyDamageToAllyPartner: (partner: any, dmg: number) => void;
   applyStatus: (unit: any, type: string, duration: number, dps?: number, fromKai?: boolean, addStacks?: number) => void;
   cleanseStatuses: (unit: any) => void;
-  damageTarget: (target: any, amount: number, isSkill?: boolean, src?: string, fromEnemyTeam?: boolean) => void;
+  damageTarget: (target: any, amount: number, isSkill?: boolean, src?: string, fromEnemyTeam?: boolean, attackerRef?: any) => void;
   gainRivalXp: (amount: number, targetRival?: any) => void;
   awardNearbyRivalsXp: (killX: number, killY: number, baseXp: number, killerRef?: any, assistXp?: number) => any[];
   rivalBuyCounterRelic: (rv?: RivalHero) => void;
@@ -56,6 +59,202 @@ export function createRivalAi(deps: RivalAiDeps) {
     showBossIntroBanner,
     showUltComicBanner,
   } = deps;
+
+  const AI_PROFILE_CONFIG: Record<AiProfileKey, {
+    huntRadius: number;
+    huntBias: number;
+    pushBias: number;
+    objectiveBias: number;
+    defendBias: number;
+    retreatHp: number;
+    stickiness: number;
+  }> = {
+    balanced: { huntRadius: 820, huntBias: 1.0, pushBias: 1.0, objectiveBias: 1.0, defendBias: 1.15, retreatHp: 0.30, stickiness: 1.75 },
+    auto_hunt: { huntRadius: 900, huntBias: 1.65, pushBias: 0.72, objectiveBias: 0.80, defendBias: 0.95, retreatHp: 0.24, stickiness: 1.85 },
+    siege: { huntRadius: 750, huntBias: 0.78, pushBias: 1.65, objectiveBias: 0.75, defendBias: 1.10, retreatHp: 0.26, stickiness: 1.90 },
+    objective_first: { huntRadius: 760, huntBias: 0.85, pushBias: 0.80, objectiveBias: 1.75, defendBias: 1.05, retreatHp: 0.28, stickiness: 1.80 },
+  };
+
+  function getActiveProfileConfig() {
+    const key: AiProfileKey = (deps.getAiProfile ? deps.getAiProfile() : (deps.getState()?.aiProfile || "balanced")) as AiProfileKey;
+    return AI_PROFILE_CONFIG[key] || AI_PROFILE_CONFIG.balanced;
+  }
+
+  function getRoleWeights(variantKey: string) {
+    if (variantKey === "phantom" || variantKey === "venom" || variantKey === "storm") {
+      return { hunt: 1.35, push: 0.85, objective: 0.95, defend: 0.95 };
+    }
+    if (variantKey === "clockwork" || variantKey === "solar") {
+      return { hunt: 0.90, push: 1.35, objective: 1.0, defend: 1.15 };
+    }
+    if (variantKey === "frost") {
+      return { hunt: 0.95, push: 1.05, objective: 1.25, defend: 1.25 };
+    }
+    return { hunt: 1.10, push: 1.10, objective: 1.15, defend: 1.15 };
+  }
+
+  function hasEnemyMinionCover(x: number, y: number, r = 315): boolean {
+    if (typeof deps.hasEnemyMinionNear === "function") return deps.hasEnemyMinionNear(x, y, r);
+    return deps.getState()!.enemies.some((e) => Math.hypot(e.x - x, e.y - y) <= r);
+  }
+
+  function findBestHuntHero(rv: RivalHero, kaiVisible: boolean, maxRadius: number): { type: "kai" | "partner"; ref: any; dist: number } | null {
+    const st = deps.getState()!;
+    const k = st.kai;
+    let best: { type: "kai" | "partner"; ref: any; dist: number } | null = null;
+    if (kaiVisible && k.hp > 0 && k.respawnTimer <= 0) {
+      const dk = Math.hypot(k.x - rv.x, k.y - rv.y);
+      if (dk <= maxRadius) best = { type: "kai", ref: k, dist: dk };
+    }
+    const partners = st.allyPartners || [];
+    for (let i = 0; i < partners.length; i++) {
+      const ap = partners[i];
+      if (!ap || ap.respawnTimer > 0 || ap.hp <= 0) continue;
+      const dp = Math.hypot(ap.x - rv.x, ap.y - rv.y);
+      if (dp <= maxRadius) {
+        // Slightly prefer lower-HP or closer hero target
+        const effBest = best ? best.dist - (best.ref.hp < best.ref.maxHp * 0.35 ? 110 : 0) : Infinity;
+        const effCur = dp - (ap.hp < ap.maxHp * 0.35 ? 110 : 0);
+        if (effCur < effBest) best = { type: "partner", ref: ap, dist: dp };
+      }
+    }
+    return best;
+  }
+
+  function findBaseInvader(kaiVisible: boolean): { type: "kai" | "partner"; ref: any; distToStruct: number } | null {
+    const st = deps.getState()!;
+    const world = deps.getWorld();
+    const enemyStructs: { x: number; y: number }[] = [world.RIFT];
+    for (let i = 0; i < st.towers.length; i++) {
+      const tw = st.towers[i];
+      if (tw.team === "enemy" && tw.hp > 0) enemyStructs.push(tw);
+    }
+    const candidates: { type: "kai" | "partner"; ref: any }[] = [];
+    if (kaiVisible && st.kai.respawnTimer <= 0 && st.kai.hp > 0) candidates.push({ type: "kai", ref: st.kai });
+    (st.allyPartners || []).forEach((ap: any) => {
+      if (ap && ap.respawnTimer <= 0 && ap.hp > 0) candidates.push({ type: "partner", ref: ap });
+    });
+    let best: { type: "kai" | "partner"; ref: any; distToStruct: number } | null = null;
+    for (let ci = 0; ci < candidates.length; ci++) {
+      const c = candidates[ci];
+      for (let si = 0; si < enemyStructs.length; si++) {
+        const s = enemyStructs[si];
+        const d = Math.hypot(c.ref.x - s.x, c.ref.y - s.y);
+        const radius = si === 0 ? 740 : 540;
+        if (d < radius && (!best || d < best.distToStruct)) {
+          best = { type: c.type, ref: c.ref, distToStruct: d };
+        }
+      }
+    }
+    return best;
+  }
+
+  function findObjectiveTarget(rv: RivalHero): { kind: "altar" | "neutral_boss" | "secret" | "neutral"; ref: any; x: number; y: number; dist: number; priority: number } | null {
+    const st = deps.getState()! as any;
+    const world = deps.getWorld();
+    const nb = st.neutralBoss;
+    if (nb && nb.altar && nb.altar.active && (!rv.hasSpecialRelic || nb.altar.contested)) {
+      const d = Math.hypot(nb.altar.x - rv.x, nb.altar.y - rv.y);
+      if (d < 1700) return { kind: "altar", ref: nb.altar, x: nb.altar.x, y: nb.altar.y, dist: d, priority: 1.45 };
+    }
+    if (nb && nb.hp > 0 && (nb.respawnTimer || 0) <= 0 && rv.hp > rv.maxHp * 0.52) {
+      const d = Math.hypot(nb.x - rv.x, nb.y - rv.y);
+      if (d < 1150) return { kind: "neutral_boss", ref: nb, x: nb.x, y: nb.y, dist: d, priority: 1.10 };
+    }
+    const midContestX = world.W * 0.36;
+    const contestSecret = (st.secrets || []).find((sc: any) => !sc.claimed && Math.hypot(sc.x - rv.x, sc.y - rv.y) < 760 && sc.x >= midContestX);
+    if (contestSecret && rv.hp > rv.maxHp * 0.50) {
+      return { kind: "secret", ref: contestSecret, x: contestSecret.x, y: contestSecret.y, dist: Math.hypot(contestSecret.x - rv.x, contestSecret.y - rv.y), priority: 0.95 };
+    }
+    const contestNeutral = (st.neutrals || []).find((n: any) => n.respawnTimer <= 0 && n.hp > 0 && Math.hypot(n.x - rv.x, n.y - rv.y) < 680 && n.x >= midContestX);
+    if (contestNeutral && rv.hp > rv.maxHp * 0.50) {
+      return { kind: "neutral", ref: contestNeutral, x: contestNeutral.x, y: contestNeutral.y, dist: Math.hypot(contestNeutral.x - rv.x, contestNeutral.y - rv.y), priority: 0.82 };
+    }
+    return null;
+  }
+
+  function evaluateRivalFsm(
+    rv: RivalHero,
+    dt: number,
+    opts: {
+      forceRetreat: boolean;
+      huntTarget: { type: "kai" | "partner"; ref: any; dist: number } | null;
+      invader: { type: "kai" | "partner"; ref: any; distToStruct: number } | null;
+      objective: { kind: string; ref: any; x: number; y: number; dist: number; priority: number } | null;
+    }
+  ): RivalAiState {
+    const prof = getActiveProfileConfig();
+    const role = getRoleWeights(rv.variantKey || "void");
+    rv.aiStateTimer = Math.max(0, (rv.aiStateTimer || 0) - dt);
+
+    if (opts.forceRetreat) {
+      rv.aiState = "RETREAT";
+      rv.aiStateTimer = Math.max(1.5, Math.min(2.0, prof.stickiness));
+      rv.aiTargetKind = "rift";
+      return "RETREAT";
+    }
+
+    const cur = rv.aiState as RivalAiState | undefined;
+    const isCurrentValid =
+      cur === "HUNT" ? Boolean(opts.huntTarget) :
+      cur === "DEFEND" ? Boolean(opts.invader) :
+      cur === "OBJECTIVE" ? Boolean(opts.objective) :
+      cur === "PUSH";
+
+    if (cur && cur !== "RETREAT" && rv.aiStateTimer > 0 && isCurrentValid) {
+      return cur;
+    }
+
+    const scores: Record<"HUNT" | "PUSH" | "OBJECTIVE" | "DEFEND", number> = {
+      PUSH: 1.0 * role.push * prof.pushBias,
+      HUNT: opts.huntTarget
+        ? (1.28 + Math.max(0, 1 - opts.huntTarget.dist / prof.huntRadius) * 0.55) * role.hunt * prof.huntBias
+        : -1,
+      DEFEND: opts.invader
+        ? (1.42 + (opts.invader.distToStruct < 360 ? 0.45 : 0)) * role.defend * prof.defendBias
+        : -1,
+      OBJECTIVE: opts.objective
+        ? (1.15 * opts.objective.priority) * role.objective * prof.objectiveBias
+        : -1,
+    };
+
+    let best: RivalAiState = "PUSH";
+    let bestScore = scores.PUSH;
+    (["DEFEND", "OBJECTIVE", "HUNT"] as const).forEach((stKey) => {
+      if (scores[stKey] > bestScore) {
+        bestScore = scores[stKey];
+        best = stKey;
+      }
+    });
+
+    rv.aiState = best;
+    rv.aiStateTimer = Math.max(1.5, Math.min(2.0, prof.stickiness));
+    return best;
+  }
+
+  function applyRivalDamageToAllyStructure(rv: RivalHero, structRef: any, kind: "tower" | "heart", rawDmg: number) {
+    const st = deps.getState()!;
+    if (kind === "tower") {
+      const locked = structRef.requires ? st.towers.some((t) => t.id === structRef.requires && t.hp > 0) : false;
+      if (locked) return;
+      const hasCover = hasEnemyMinionCover(structRef.x, structRef.y, 315);
+      const effDmg = Math.max(1, Math.round(rawDmg * (hasCover ? 1.0 : 0.35)));
+      const prevHp = structRef.hp;
+      let rem = effDmg;
+      if (structRef.shield > 0) { const abs = Math.min(structRef.shield, rem); structRef.shield -= abs; rem -= abs; }
+      structRef.hp = Math.max(0, structRef.hp - rem);
+      if (prevHp > 0 && structRef.hp <= 0) awardNearbyRivalsXp(structRef.x, structRef.y, 165, rv, 110);
+    } else if (kind === "heart") {
+      const heartLocked = st.towers.some((t) => t.team === "ally" && t.hp > 0);
+      if (heartLocked) return;
+      const hasCover = hasEnemyMinionCover(structRef.x, structRef.y, 315);
+      const effDmg = Math.max(1, Math.round(rawDmg * (hasCover ? 1.0 : 0.35)));
+      st.heart.hp = Math.max(0, st.heart.hp - effDmg);
+      if (st.heart.hp <= 0 && typeof deps.finishMatch === "function") {
+        deps.finishMatch(false);
+      }
+    }
+  }
 
   function updateParallelRival(rv: RivalHero | null, dt: number) {
     if (!rv) return;
@@ -106,6 +305,8 @@ export function createRivalAi(deps: RivalAiDeps) {
         rv.y = clamp(deps.getWorld().LANE_Y + rv.laneOffsetY, 260, deps.getWorld().H - 220);
         rv.statuses = {};
         rv.slowTimer = 0; rv.stunTimer = 0; rv.dashTimer = 0; rv.recallTimer = 0; rv.retreating = false;
+        rv.aiState = "PUSH"; rv.aiStateTimer = 0;
+        rivalBuyCounterRelic(rv);
         addShockwave(rv.x, rv.y, 150, rv.color);
         showAnnouncer(`${t("annParallelArrive")} ${pk.name[deps.getLang()]}`);
         AUDIO.sfx(`${pk.key}_arrive`);
@@ -120,6 +321,7 @@ export function createRivalAi(deps: RivalAiDeps) {
       const rHealMult = (rv.statuses && rv.statuses.poison) ? 0.65 : 1.0;
       rv.hp = Math.min(rv.maxHp, rv.hp + 155 * rHealMult * dt);
       cleanseStatuses(rv);
+      rivalBuyCounterRelic(rv);
     }
 
     rv.inBush = (deps.getWorld().BUSHES || []).some((b) => Math.hypot(rv.x - b.x, rv.y - b.y) <= b.r);
@@ -147,11 +349,13 @@ export function createRivalAi(deps: RivalAiDeps) {
       return;
     }
 
+    const profP = getActiveProfileConfig();
     const hpPct = rv.hp / Math.max(1, rv.maxHp);
-    if (hpPct < 0.26) rv.retreating = true;
+    if (hpPct < profP.retreatHp) rv.retreating = true;
     else if (hpPct > 0.72) rv.retreating = false;
 
     if (rv.retreating) {
+      evaluateRivalFsm(rv, dt, { forceRetreat: true, huntTarget: null, invader: null, objective: null });
       const tx = deps.getWorld().RIFT.x - 180, ty = deps.getWorld().LANE_Y + rv.laneOffsetY * 0.5;
       const steerR = TERRAIN ? TERRAIN.steerAroundObstacles(rv, tx, ty) : { x: tx, y: ty };
       const d = Math.hypot(steerR.x - rv.x, steerR.y - rv.y) || 1;
@@ -176,33 +380,41 @@ export function createRivalAi(deps: RivalAiDeps) {
     const isArtillery = rv.variantKey === "clockwork" || rv.variantKey === "phantom";
     const idealDist = rv.variantKey === "clockwork" ? 310 : (rv.variantKey === "phantom" ? 260 : 145);
 
+    const huntTargetP = findBestHuntHero(rv, kaiVisible, profP.huntRadius);
+    const invaderP = findBaseInvader(kaiVisible);
+    const objTargetP = findObjectiveTarget(rv);
+    const parState = evaluateRivalFsm(rv, dt, {
+      forceRetreat: false,
+      huntTarget: huntTargetP,
+      invader: invaderP,
+      objective: objTargetP,
+    });
+
     let tx = deps.getWorld().HEART.x + 260, ty = deps.getWorld().LANE_Y + rv.laneOffsetY;
-    let targetUnit = null;
-    if (rv.engageSlot === "lane") {
-      let nearAlly: any = null, bestAllySq = Infinity;
-      const alliesL = deps.getState()!.allies;
-      for (let ai = 0; ai < alliesL.length; ai++) {
-        const al = alliesL[ai];
-        const dSq = (al.x - rv.x) * (al.x - rv.x) + (al.y - rv.y) * (al.y - rv.y);
-        if (dSq < bestAllySq) { bestAllySq = dSq; nearAlly = al; }
-      }
-      if (nearAlly) {
-        tx = nearAlly.x + 90; ty = nearAlly.y + rv.laneOffsetY * 0.4; targetUnit = nearAlly;
-      } else {
-        tx = deps.getWorld().W * 0.50; ty = clamp(deps.getWorld().LANE_Y + rv.laneOffsetY, 260, deps.getWorld().H - 220);
-      }
-    } else if (rv.engageSlot === "partner" && rv.engagePartnerRef && rv.engagePartnerRef.respawnTimer <= 0) {
-      const ep = rv.engagePartnerRef;
-      tx = ep.x + (ep.x < rv.x ? idealDist * 0.65 : -idealDist * 0.65);
-      ty = clamp(ep.y + rv.laneOffsetY * 0.45, 250, deps.getWorld().H - 210);
-      targetUnit = ep;
-    } else if (kaiVisible && dKai < 680) {
-      tx = k.x + (k.x < rv.x ? idealDist * 0.65 : -idealDist * 0.65);
-      ty = clamp(k.y + rv.laneOffsetY * 0.8, 250, deps.getWorld().H - 210);
-      targetUnit = k;
+    let targetUnit: any = null;
+    if (parState === "DEFEND" && invaderP) {
+      const inv = invaderP.ref;
+      tx = inv.x + (inv.x < rv.x ? idealDist * 0.65 : -idealDist * 0.65);
+      ty = clamp(inv.y + rv.laneOffsetY * 0.35, 250, deps.getWorld().H - 210);
+      targetUnit = inv;
+      rv.aiTargetKind = invaderP.type;
+    } else if (parState === "OBJECTIVE" && objTargetP) {
+      tx = objTargetP.x + (objTargetP.kind === "altar" ? 0 : 65);
+      ty = clamp(objTargetP.y, 240, deps.getWorld().H - 200);
+      if (objTargetP.kind !== "altar") targetUnit = objTargetP.ref;
+      rv.aiTargetKind = objTargetP.kind;
+    } else if (parState === "HUNT" && huntTargetP) {
+      const ht = huntTargetP.ref;
+      tx = ht.x + (ht.x < rv.x ? idealDist * 0.65 : -idealDist * 0.65);
+      ty = clamp(ht.y + rv.laneOffsetY * 0.6, 250, deps.getWorld().H - 210);
+      targetUnit = ht;
+      rv.aiTargetKind = huntTargetP.type;
     } else {
-      let nearAlly: any = null, bestAllySq = 580 * 580;
-      const alliesR = deps.getState()!.allies;
+      rv.aiTargetKind = "lane";
+      const stP = deps.getState()!;
+      const allyTowersAliveP = stP.towers.some((tw) => tw.team === "ally" && tw.hp > 0);
+      let nearAlly: any = null, bestAllySq = 620 * 620;
+      const alliesR = stP.allies;
       for (let ai = 0; ai < alliesR.length; ai++) {
         const al = alliesR[ai];
         const dSq = (al.x - rv.x) * (al.x - rv.x) + (al.y - rv.y) * (al.y - rv.y);
@@ -211,19 +423,20 @@ export function createRivalAi(deps: RivalAiDeps) {
       if (nearAlly) {
         tx = nearAlly.x + 85; ty = nearAlly.y + rv.laneOffsetY * 0.45;
         targetUnit = nearAlly;
-      } else if (deps.getState()!.rival && deps.getState()!.rival.respawnTimer <= 0) {
-        tx = clamp(deps.getState()!.rival.x + (isArtillery ? 110 : -40), 420, deps.getWorld().W - 260);
-        ty = clamp(deps.getState()!.rival.y + rv.laneOffsetY, 250, deps.getWorld().H - 210);
-      }
-    }
-
-    // AI Hero Relic Altar Contest/Claim Priority (if altar active, healthy, and doesn't already hold 1 Special Relic)
-    const nbAi = (deps.getState() as any).neutralBoss;
-    if (nbAi && nbAi.altar && nbAi.altar.active && !rv.hasSpecialRelic && hpPct > 0.45) {
-      const dAlt = Math.hypot(nbAi.altar.x - rv.x, nbAi.altar.y - rv.y);
-      if (dAlt < 1200) {
-        tx = nbAi.altar.x;
-        ty = nbAi.altar.y;
+      } else if (!allyTowersAliveP && stP.heart && stP.heart.hp > 0) {
+        tx = stP.heart.x + 125; ty = stP.heart.y + rv.laneOffsetY * 0.25;
+        targetUnit = stP.heart;
+        rv.aiTargetKind = "heart";
+      } else {
+        const openAllyTower = stP.towers.find((tw) => tw.team === "ally" && tw.hp > 0 && (!tw.requires || !stP.towers.some((ot) => ot.id === tw.requires && ot.hp > 0)));
+        if (openAllyTower) {
+          tx = openAllyTower.x + 160; ty = clamp(openAllyTower.y + rv.laneOffsetY * 0.25, 250, deps.getWorld().H - 210);
+          targetUnit = openAllyTower;
+          rv.aiTargetKind = "tower";
+        } else if (stP.rival && stP.rival.respawnTimer <= 0) {
+          tx = clamp(stP.rival.x + (isArtillery ? 110 : -40), 420, deps.getWorld().W - 260);
+          ty = clamp(stP.rival.y + rv.laneOffsetY, 250, deps.getWorld().H - 210);
+        }
       }
     }
 
@@ -278,7 +491,8 @@ export function createRivalAi(deps: RivalAiDeps) {
             x: rv.x, y: rv.y,
             vx: Math.cos(aimAng + off) * 520, vy: Math.sin(aimAng + off) * 520,
             r: 13, dmg: Math.round(rv.atk * 0.92), life: 0.95,
-            color: "#38bdf8", slowOnHit: 2.2, statusType: "chill"
+            color: "#38bdf8", slowOnHit: 2.2, statusType: "chill",
+            kingProjStyle: "frost", kingTier: ((rv.relics && rv.relics.length >= 2) || (rv.level || 1) >= 9 ? 3 : ((rv.relics && rv.relics.length >= 1) || (rv.level || 1) >= 5 ? 2 : 1))
           });
         });
       } else if (rv.variantKey === "clockwork") {
@@ -289,7 +503,8 @@ export function createRivalAi(deps: RivalAiDeps) {
             x: rv.x, y: rv.y,
             vx: Math.cos(aimAng + off) * 480, vy: Math.sin(aimAng + off) * 480,
             r: 16, dmg: Math.round(rv.atk * 1.15), life: 1.25,
-            color: "#10b981", statusType: "chrono"
+            color: "#10b981", statusType: "chrono",
+            kingProjStyle: "clockwork", kingTier: ((rv.relics && rv.relics.length >= 2) || (rv.level || 1) >= 9 ? 3 : ((rv.relics && rv.relics.length >= 1) || (rv.level || 1) >= 5 ? 2 : 1))
           });
         });
       } else if (rv.variantKey === "phantom") {
@@ -300,7 +515,8 @@ export function createRivalAi(deps: RivalAiDeps) {
             x: rv.x, y: rv.y,
             vx: Math.cos(aimAng + off) * 465, vy: Math.sin(aimAng + off) * 465,
             r: 14, dmg: Math.round(rv.atk * 1.0), life: 1.15,
-            color: "#d946ef", slowOnHit: 1.8, statusType: "poison"
+            color: "#d946ef", slowOnHit: 1.8, statusType: "poison",
+            kingProjStyle: "phantom", kingTier: ((rv.relics && rv.relics.length >= 2) || (rv.level || 1) >= 9 ? 3 : ((rv.relics && rv.relics.length >= 1) || (rv.level || 1) >= 5 ? 2 : 1))
           });
         });
       } else if (rv.variantKey === "venom") {
@@ -311,7 +527,8 @@ export function createRivalAi(deps: RivalAiDeps) {
             x: rv.x, y: rv.y,
             vx: Math.cos(aimAng + off) * 500, vy: Math.sin(aimAng + off) * 500,
             r: 13, dmg: Math.round(rv.atk * 0.90), life: 1.05,
-            color: "#84cc16", slowOnHit: 1.6, statusType: "poison"
+            color: "#84cc16", slowOnHit: 1.6, statusType: "poison",
+            kingProjStyle: "venom", kingTier: ((rv.relics && rv.relics.length >= 2) || (rv.level || 1) >= 9 ? 3 : ((rv.relics && rv.relics.length >= 1) || (rv.level || 1) >= 5 ? 2 : 1))
           });
         });
       } else if (rv.variantKey === "storm") {
@@ -322,7 +539,8 @@ export function createRivalAi(deps: RivalAiDeps) {
             x: rv.x, y: rv.y,
             vx: Math.cos(aimAng + off) * 580, vy: Math.sin(aimAng + off) * 580,
             r: 12, dmg: Math.round(rv.atk * 1.06), life: 0.98,
-            color: "#eab308", statusType: "chrono"
+            color: "#eab308", statusType: "chrono",
+            kingProjStyle: "storm", kingTier: ((rv.relics && rv.relics.length >= 2) || (rv.level || 1) >= 9 ? 3 : ((rv.relics && rv.relics.length >= 1) || (rv.level || 1) >= 5 ? 2 : 1))
           });
         });
       } else {
@@ -333,7 +551,8 @@ export function createRivalAi(deps: RivalAiDeps) {
             x: rv.x, y: rv.y,
             vx: Math.cos(aimAng + off) * 540, vy: Math.sin(aimAng + off) * 540,
             r: 15, dmg: Math.round(rv.atk * 1.05), life: 0.9,
-            color: "#f97316", statusType: "burn"
+            color: "#f97316", statusType: "burn",
+            kingProjStyle: "solar", kingTier: ((rv.relics && rv.relics.length >= 2) || (rv.level || 1) >= 9 ? 3 : ((rv.relics && rv.relics.length >= 1) || (rv.level || 1) >= 5 ? 2 : 1))
           });
         });
       }
@@ -482,13 +701,24 @@ export function createRivalAi(deps: RivalAiDeps) {
           fromKai: false, fromRival: true, fromRivalRef: rv, elemRow: 1,
           x: rv.x, y: rv.y,
           vx: Math.cos(aimAng) * 490, vy: Math.sin(aimAng) * 490,
-          r: 12, dmg: rv.atk, life: 0.9, color: rv.color
+          r: 12, dmg: rv.atk, life: 0.9, color: rv.color,
+          kingProjStyle: rv.variantKey || "clockwork", kingTier: ((rv.relics && rv.relics.length >= 2) || (rv.level || 1) >= 9 ? 3 : ((rv.relics && rv.relics.length >= 1) || (rv.level || 1) >= 5 ? 2 : 1))
         });
       } else {
         if (targetUnit === k) {
           applyDamageToKai(rv.atk, true, rv);
         } else if (targetUnit.isPartner) {
           applyDamageToAllyPartner(targetUnit, rv.atk);
+        } else if (targetUnit === deps.getState()!.heart) {
+          applyRivalDamageToAllyStructure(rv, targetUnit, "heart", rv.atk);
+        } else if (deps.getState()!.towers.includes(targetUnit)) {
+          applyRivalDamageToAllyStructure(rv, targetUnit, "tower", rv.atk);
+        } else if (targetUnit === (deps.getState() as any).neutralBoss) {
+          damageTarget({ type: "neutral_boss", ref: targetUnit }, rv.atk, false, "melee", true, rv);
+        } else if (deps.getState()!.neutrals.includes(targetUnit)) {
+          damageTarget({ type: "neutral", ref: targetUnit }, rv.atk, false, "melee", true, rv);
+        } else if (deps.getState()!.secrets.includes(targetUnit)) {
+          damageTarget({ type: "secret", ref: targetUnit }, rv.atk, false, "melee", true, rv);
         } else {
           targetUnit.hp -= rv.atk;
           if (targetUnit.hp <= 0) {
@@ -536,7 +766,8 @@ export function createRivalAi(deps: RivalAiDeps) {
         rv.dashTimer = 0;
         rv.slowTimer = 0;
         rv.stunTimer = 0;
-        rivalBuyCounterRelic();
+        rv.aiState = "PUSH"; rv.aiStateTimer = 0;
+        rivalBuyCounterRelic(rv);
         addPopup(rv.x, rv.y - 42, t("rivalBack"), "#f472b6");
         AUDIO.sfx("warn");
       }
@@ -552,7 +783,7 @@ export function createRivalAi(deps: RivalAiDeps) {
       rv.hp = Math.min(rv.maxHp, rv.hp + 185 * rHealMult * dt);
       if (rv.statuses && Object.keys(rv.statuses).length) cleanseStatuses(rv);
       rv.mp = Math.min(rv.maxMp, rv.mp + 90 * dt);
-      rivalBuyCounterRelic();
+      rivalBuyCounterRelic(rv);
       if (rv.hp > rv.maxHp * 0.85 && rv.mp > rv.maxMp * 0.8) rv.retreating = false;
     } else {
       rv.mp = Math.min(rv.maxMp, rv.mp + rv.mpRegen * dt);
@@ -570,7 +801,7 @@ export function createRivalAi(deps: RivalAiDeps) {
         rv.retreating = false;
         addShockwave(rv.x, rv.y, 120, "#c084fc");
         spawnParticles(rv.x, rv.y, "#c084fc", 22);
-        rivalBuyCounterRelic();
+        rivalBuyCounterRelic(rv);
       }
       return;
       }
@@ -595,7 +826,8 @@ export function createRivalAi(deps: RivalAiDeps) {
     const distKai = kaiVisible ? Math.hypot(k.x - rv.x, k.y - rv.y) : Infinity;
     const underAllyTower = deps.getState()!.towers.some((tw) => tw.team === "ally" && tw.hp > 0 && Math.hypot(tw.x - rv.x, tw.y - rv.y) < tw.range);
     const enemyMinionsNear = deps.getState()!.enemies.some((e) => !e.isColossus && Math.hypot(e.x - rv.x, e.y - rv.y) < 180);
-    const lowHp = rv.hp < rv.maxHp * 0.30;
+    const profM = getActiveProfileConfig();
+    const lowHp = rv.hp < rv.maxHp * profM.retreatHp;
     const lowMp = rv.mp < rv.maxMp * 0.16;
     const canFinishKai = kaiVisible && k.hp < k.maxHp * 0.16 && distKai < 240;
     if ((lowHp || lowMp || (underAllyTower && !enemyMinionsNear)) && !canFinishKai) rv.retreating = true;
@@ -605,6 +837,7 @@ export function createRivalAi(deps: RivalAiDeps) {
     const rvChronoMult = (rv.statuses && rv.statuses.chrono) ? 0.78 : 1.0;
     const spd = rv.speed * (rv.slowTimer > 0 ? 0.58 : 1.0) * rvChillMult * rvChronoMult * (rv.terrainSpeedMult || 1.0);
     if (rv.retreating) {
+      evaluateRivalFsm(rv, dt, { forceRetreat: true, huntTarget: null, invader: null, objective: null });
       const nearAllyPartner = (deps.getState()!.allyPartners || []).some((ap: any) => ap && ap.respawnTimer <= 0 && Math.hypot(ap.x - rv.x, ap.y - rv.y) < 340);
       if (!atRiftBase && distRift > 420 && distKai > 390 && !nearAllyPartner && !underAllyTower) {
         rv.recallTimer = 3.2;
@@ -669,33 +902,79 @@ export function createRivalAi(deps: RivalAiDeps) {
       }
     }
 
-    const colossus = deps.getState()!.enemies.find((e) => e.isColossus);
+    const stM = deps.getState()!;
+    const colossus = stM.enemies.find((e) => e.isColossus);
     const kaiNearRiver = colossus && kaiVisible && Math.hypot(k.x - deps.getWorld().COLOSSUS_PIT.x, k.y - deps.getWorld().COLOSSUS_PIT.y) < 330;
-    let goalX = deps.getWorld().W * 0.52, goalY = deps.getWorld().LANE_Y, combatTarget = null;
+    const huntTargetM = findBestHuntHero(rv, kaiVisible, profM.huntRadius);
+    const invaderM = findBaseInvader(kaiVisible);
+    const objTargetM = findObjectiveTarget(rv);
+    const mainState = evaluateRivalFsm(rv, dt, {
+      forceRetreat: false,
+      huntTarget: huntTargetM,
+      invader: invaderM,
+      objective: objTargetM,
+    });
 
-    if (kaiNearRiver) {
-      goalX = k.x + 120; goalY = k.y;
-      if (distKai < 380) combatTarget = { type: "kai", ref: k };
-    } else if (distKai < 420) {
-      combatTarget = { type: "kai", ref: k };
-      const ang = Math.atan2(rv.y - k.y, rv.x - k.x);
+    let goalX = deps.getWorld().W * 0.52, goalY = deps.getWorld().LANE_Y;
+    let combatTarget: { type: string; ref: any } | null = null;
+
+    if (mainState === "DEFEND" && invaderM) {
+      const inv = invaderM.ref;
+      combatTarget = { type: invaderM.type, ref: inv };
+      const ang = Math.atan2(rv.y - inv.y, rv.x - inv.x);
+      const prefDist = rv.mp < RIVAL_MANA_COST.bolt ? 98 : 195;
+      goalX = inv.x + Math.cos(ang) * prefDist;
+      goalY = clamp(inv.y + Math.sin(ang + 0.3) * 120, 240, deps.getWorld().H - 180);
+      rv.aiTargetKind = invaderM.type;
+    } else if (mainState === "OBJECTIVE" && objTargetM) {
+      rv.aiTargetKind = objTargetM.kind;
+      if (objTargetM.kind === "altar") {
+        goalX = objTargetM.x;
+        goalY = objTargetM.y;
+        // Opportunistically attack nearby hero contesting the altar
+        if (huntTargetM && huntTargetM.dist < 380) combatTarget = { type: huntTargetM.type, ref: huntTargetM.ref };
+      } else {
+        combatTarget = { type: objTargetM.kind, ref: objTargetM.ref };
+        goalX = objTargetM.x + 70;
+        goalY = objTargetM.y;
+      }
+    } else if (mainState === "HUNT" && huntTargetM) {
+      const ht = huntTargetM.ref;
+      combatTarget = { type: huntTargetM.type, ref: ht };
+      rv.aiTargetKind = huntTargetM.type;
+      const ang = Math.atan2(rv.y - ht.y, rv.x - ht.x);
       const prefDist = rv.mp < RIVAL_MANA_COST.bolt ? 98 : 205;
-      goalX = k.x + Math.cos(ang) * prefDist;
-      goalY = Math.max(240, Math.min(deps.getWorld().H - 180, k.y + Math.sin(ang + 0.35) * 155));
+      goalX = ht.x + Math.cos(ang) * prefDist;
+      goalY = clamp(ht.y + Math.sin(ang + 0.35) * 155, 240, deps.getWorld().H - 180);
+    } else if (kaiNearRiver) {
+      goalX = k.x + 120; goalY = k.y;
+      rv.aiTargetKind = "kai";
+      if (distKai < 380) combatTarget = { type: "kai", ref: k };
     } else {
-      const nearAlly = deps.getState()!.allies.find((a) => Math.hypot(a.x - rv.x, a.y - rv.y) < 360);
-      const nearAllyTower = deps.getState()!.towers.find((tw) => tw.team === "ally" && tw.hp > 0 && Math.hypot(tw.x - rv.x, tw.y - rv.y) < 320);
-      const midContestX = deps.getWorld().W * 0.44;
-      const contestSecret = deps.getState()!.secrets.find((sc: { x: number; y: number; claimed?: boolean; discovered?: boolean }) => !sc.claimed && Math.hypot(sc.x - rv.x, sc.y - rv.y) < 620 && sc.x >= midContestX);
-      const contestNeutral = deps.getState()!.neutrals.find((n) => n.respawnTimer <= 0 && n.hp > 0 && Math.hypot(n.x - rv.x, n.y - rv.y) < 560 && n.x >= midContestX);
-      if (nearAlly) { combatTarget = { type: "ally", ref: nearAlly }; goalX = nearAlly.x + 150; goalY = nearAlly.y; }
-      else if (nearAllyTower && enemyMinionsNear) { combatTarget = { type: "tower", ref: nearAllyTower }; goalX = nearAllyTower.x + 185; goalY = deps.getWorld().LANE_Y; }
-      else if (contestSecret && rv.hp > rv.maxHp * 0.55) { combatTarget = { type: "secret", ref: contestSecret }; goalX = contestSecret.x + 65; goalY = contestSecret.y; }
-      else if (contestNeutral && rv.hp > rv.maxHp * 0.55) { combatTarget = { type: "neutral", ref: contestNeutral }; goalX = contestNeutral.x + 70; goalY = contestNeutral.y; }
-      else {
-        const frontEnemy = deps.getState()!.enemies.find((e) => !e.isColossus);
-        goalX = frontEnemy ? Math.min(deps.getWorld().RIFT.x - 210, frontEnemy.x + 115) : deps.getWorld().W * 0.52;
-        goalY = frontEnemy ? (frontEnemy.y + Math.sin(deps.getState()!.time * 0.9) * 28) : (deps.getWorld().LANE_Y + Math.sin(deps.getState()!.time * 0.9) * 55);
+      rv.aiTargetKind = "lane";
+      const nearAlly = stM.allies.find((a) => Math.hypot(a.x - rv.x, a.y - rv.y) < 380);
+      const allyTowersAlive = stM.towers.some((tw) => tw.team === "ally" && tw.hp > 0);
+      const openAllyTower = stM.towers
+        .filter((tw) => tw.team === "ally" && tw.hp > 0 && (!tw.requires || !stM.towers.some((ot) => ot.id === tw.requires && ot.hp > 0)))
+        .sort((a, b) => Math.hypot(a.x - rv.x, a.y - rv.y) - Math.hypot(b.x - rv.x, b.y - rv.y))[0];
+      if (nearAlly) {
+        combatTarget = { type: "ally", ref: nearAlly };
+        goalX = nearAlly.x + 145;
+        goalY = nearAlly.y;
+      } else if (!allyTowersAlive && stM.heart && stM.heart.hp > 0) {
+        combatTarget = { type: "heart", ref: stM.heart };
+        goalX = stM.heart.x + 115;
+        goalY = stM.heart.y;
+        rv.aiTargetKind = "heart";
+      } else if (openAllyTower && (enemyMinionsNear || Math.hypot(openAllyTower.x - rv.x, openAllyTower.y - rv.y) < 480)) {
+        combatTarget = { type: "tower", ref: openAllyTower };
+        goalX = openAllyTower.x + 175;
+        goalY = openAllyTower.y;
+        rv.aiTargetKind = "tower";
+      } else {
+        const frontEnemy = stM.enemies.find((e) => !e.isColossus);
+        goalX = frontEnemy ? Math.min(deps.getWorld().RIFT.x - 210, frontEnemy.x + 115) : (openAllyTower ? openAllyTower.x + 260 : deps.getWorld().W * 0.52);
+        goalY = frontEnemy ? (frontEnemy.y + Math.sin(stM.time * 0.9) * 28) : (deps.getWorld().LANE_Y + Math.sin(stM.time * 0.9) * 55);
       }
     }
 
@@ -749,8 +1028,11 @@ export function createRivalAi(deps: RivalAiDeps) {
             applyDamageToKai(rv.atk, true, rv);
             applyStatus(k, "poison", 3.6, rv.atk * 0.26, false);
             applyStatus(k, "shred", 4.0, 0, false);
-          } else if (combatTarget.type === "neutral" || combatTarget.type === "secret") {
-            damageTarget(combatTarget, rv.atk, false, "melee", true);
+          } else if (combatTarget.type === "partner") {
+            applyDamageToAllyPartner(ref, rv.atk);
+            applyStatus(ref, "poison", 3.6, rv.atk * 0.24, false);
+          } else if (combatTarget.type === "neutral" || combatTarget.type === "secret" || combatTarget.type === "neutral_boss") {
+            damageTarget(combatTarget, rv.atk, false, "melee", true, rv);
           } else if (combatTarget.type === "ally") {
             ref.hp -= rv.atk;
             if (ref.hp <= 0) {
@@ -760,14 +1042,9 @@ export function createRivalAi(deps: RivalAiDeps) {
               awardNearbyRivalsXp(ref.x, ref.y, 40, rv, 22);
             }
           } else if (combatTarget.type === "tower") {
-            const allyOuterAlive = ref.requires ? deps.getState()!.towers.some((t) => t.id === ref.requires && t.hp > 0) : false;
-            if (!allyOuterAlive) {
-              const prevHp = ref.hp;
-              let rem = rv.atk;
-              if (ref.shield > 0) { const abs = Math.min(ref.shield, rem); ref.shield -= abs; rem -= abs; }
-              ref.hp = Math.max(0, ref.hp - rem);
-              if (prevHp > 0 && ref.hp <= 0) awardNearbyRivalsXp(ref.x, ref.y, 165, rv, 110);
-            }
+            applyRivalDamageToAllyStructure(rv, ref, "tower", rv.atk);
+          } else if (combatTarget.type === "heart") {
+            applyRivalDamageToAllyStructure(rv, ref, "heart", rv.atk);
           }
           const lsMult = (rv.statuses && rv.statuses.poison) ? 0.65 : 1.0;
           if (rv.lifesteal > 0) rv.hp = Math.min(rv.maxHp, rv.hp + Math.round(rv.atk * rv.lifesteal * lsMult));
@@ -778,11 +1055,12 @@ export function createRivalAi(deps: RivalAiDeps) {
           if (deps.getState()!.projectiles.length >= 250) { deps.getState()!.projectiles.shift(); if (window.KaiMLBB.ANTI_HANG) window.KaiMLBB.ANTI_HANG.perf.cappedProjectilesTotal++; }
           deps.getState()!.projectiles.push({
             x: rv.x, y: rv.y, vx: Math.cos(ang) * 375, vy: Math.sin(ang) * 375,
-            r: 10, dmg: rv.atk, pierce: false, hitIds: new Set(), life: 0.95, color: "#c084fc", team: "enemy", fromRival: true
+            r: 10, dmg: rv.atk, pierce: false, hitIds: new Set(), life: 0.95, color: "#c084fc", team: "enemy", fromRival: true,
+            kingProjStyle: "void", kingTier: ((rv.relics && rv.relics.length >= 2) || (rv.level || 1) >= 9 ? 3 : ((rv.relics && rv.relics.length >= 1) || (rv.level || 1) >= 5 ? 2 : 1))
           });
         }
       }
-      if (!rvVoidSilenced && rv.s1Cd <= 0 && rv.mp >= RIVAL_MANA_COST.s1 && combatTarget.type === "kai") {
+      if (!rvVoidSilenced && rv.s1Cd <= 0 && rv.mp >= RIVAL_MANA_COST.s1 && (combatTarget.type === "kai" || combatTarget.type === "partner")) {
         rv.castAnimT = 0.36;
         rv.mp -= RIVAL_MANA_COST.s1;
         rv.s1Cd = 6.8 * diff.cdMult * rv.cdMult;
@@ -790,17 +1068,18 @@ export function createRivalAi(deps: RivalAiDeps) {
           if (deps.getState()!.projectiles.length >= 250) { deps.getState()!.projectiles.shift(); if (window.KaiMLBB.ANTI_HANG) window.KaiMLBB.ANTI_HANG.perf.cappedProjectilesTotal++; }
           deps.getState()!.projectiles.push({
             x: rv.x, y: rv.y, vx: Math.cos(ang + offset) * 395, vy: Math.sin(ang + offset) * 395,
-            r: 12, dmg: rv.atk * 1.1, pierce: false, hitIds: new Set(), life: 1.05, color: "#4ade80", team: "enemy", fromRival: true, statusType: "poison"
+            r: 12, dmg: rv.atk * 1.1, pierce: false, hitIds: new Set(), life: 1.05, color: "#4ade80", team: "enemy", fromRival: true, statusType: "poison",
+            kingProjStyle: "void_s1", kingTier: ((rv.relics && rv.relics.length >= 2) || (rv.level || 1) >= 9 ? 3 : ((rv.relics && rv.relics.length >= 1) || (rv.level || 1) >= 5 ? 2 : 1))
           });
         });
       }
-      if (!rvVoidSilenced && rv.ultCd <= 0 && rv.mp >= RIVAL_MANA_COST.ult && combatTarget.type === "kai" && distKai < 340) {
+      if (!rvVoidSilenced && rv.ultCd <= 0 && rv.mp >= RIVAL_MANA_COST.ult && (combatTarget.type === "kai" || combatTarget.type === "partner") && dRef < 340) {
         rv.ultAnimT = 0.55;
         rv.mp -= RIVAL_MANA_COST.ult;
         rv.ultCd = 16.5 * diff.cdMult * rv.cdMult;
         deps.getState()!._lastClashBoss = rv;
         showUltComicBanner("void");
-        deps.getState()!.telegraphs.push({ x: k.x, y: k.y, r: 108, t: 1.48, maxT: 1.48, dmg: Math.round((130 + rv.level * 12) * diff.multAtk), color: "#ec4899", kind: "void", fromRival: true, fromRivalRef: rv, statusSilence: 1.0, statusShred: 4.0 });
+        deps.getState()!.telegraphs.push({ x: ref.x, y: ref.y, r: 108, t: 1.48, maxT: 1.48, dmg: Math.round((130 + rv.level * 12) * diff.multAtk), color: "#ec4899", kind: "void", fromRival: true, fromRivalRef: rv, statusSilence: 1.0, statusShred: 4.0 });
         deps.getState()!.voidBursts.push({ x: rv.x, y: rv.y, row: 3, rot: 0, size: 170, life: 0.55, maxLife: 0.55 });
         AUDIO.sfx("void_ult");
       }

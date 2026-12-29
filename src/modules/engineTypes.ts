@@ -1,5 +1,8 @@
 export type LangCode = "en" | "zh";
 
+export type RivalAiState = "HUNT" | "PUSH" | "OBJECTIVE" | "DEFEND" | "RETREAT";
+export type AiProfileKey = "balanced" | "auto_hunt" | "siege" | "objective_first";
+
 export interface LocalizedText {
   en: string;
   zh: string;
@@ -229,7 +232,9 @@ export interface RivalHero {
   ultAnimT: number;
   hitAnimT: number;
   stealthRevealT: number;
-  aiState?: string;
+  aiState?: RivalAiState;
+  aiStateTimer?: number;
+  aiTargetKind?: string;
   aiTimer?: number;
   statuses?: StatusMap;
   [k: string]: any;
@@ -318,6 +323,7 @@ export interface TargetRef {
 }
 
 export interface GameState {
+  aiProfile?: AiProfileKey;
   time: number;
   ended: boolean;
   paused: boolean;

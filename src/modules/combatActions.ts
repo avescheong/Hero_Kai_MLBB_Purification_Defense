@@ -181,13 +181,17 @@ export function createCombatActions(deps: CombatActionsDeps) {
     return deps.getState()!.allies.some((a) => Math.hypot(a.x - x, a.y - y) <= dist);
   }
 
+  function hasEnemyMinionNear(x: number, y: number, dist = 315): boolean {
+    return deps.getState()!.enemies.some((e) => Math.hypot(e.x - x, e.y - y) <= dist);
+  }
+
   const XP_SOAK_RADIUS = 560;
   function isKaiNear(x: number, y: number): boolean {
     const k = deps.getState()!.kai;
     return Boolean(k && k.respawnTimer <= 0 && Math.hypot(k.x - x, k.y - y) <= XP_SOAK_RADIUS);
   }
 
-  function damageTarget(tObj: EnemyTargetHit, rawAmount: number, fromKai = true, sourceType = "skill", fromEnemyTeam = false) {
+  function damageTarget(tObj: EnemyTargetHit, rawAmount: number, fromKai = true, sourceType = "skill", fromEnemyTeam = false, attackerRef?: any) {
     const _ah = window.KaiMLBB.ANTI_HANG;
     if (_ah && !_ah.eventQueue.canEnterDamage()) return;
     if (_ah) _ah.eventQueue.enterDamage();
@@ -196,6 +200,7 @@ export function createCombatActions(deps: CombatActionsDeps) {
     const k = deps.getState()!.kai;
     const ref = tObj.ref;
     if (ref.hp <= 0) return;
+    if (tObj.type === "rival" && (ref.respawnTimer || 0) > 0) return;
     if (!Number.isFinite(rawAmount) || rawAmount <= 0) return;
     if ((tObj.type as string) === "neutral_boss") {
       const nbRef = ref;
@@ -345,15 +350,24 @@ export function createCombatActions(deps: CombatActionsDeps) {
     }
     mult = Math.min(mult, 1.85);
     let backdoorShield = false;
-    if ((tObj.type === "tower" || tObj.type === "rift" || tObj.type === "heart") && !hasAllyMinionNear(ref.x, ref.y, 315)) {
-      mult *= 0.35;
-      backdoorShield = true;
+    if (tObj.type === "tower" || tObj.type === "rift" || tObj.type === "heart") {
+      const isAllyStructure = tObj.type === "heart" || (tObj.type === "tower" && ref.team === "ally");
+      const hasCover = isAllyStructure
+        ? hasEnemyMinionNear(ref.x, ref.y, 315)
+        : hasAllyMinionNear(ref.x, ref.y, 315);
+      if (!hasCover) {
+        mult *= 0.35;
+        backdoorShield = true;
+      }
     }
     const dmg = Math.max(1, Math.round(rawAmount * mult));
 
     ref.hp -= dmg;
     if (fromKai && (tObj.type === "tower" || tObj.type === "rift")) deps.getState()!.towerDamageDealt += dmg;
-    if (tObj.type === "neutral" && fromKai) ref.aggro = deps.getState()!.kai;
+    if (tObj.type === "neutral") {
+      if (fromKai) ref.aggro = deps.getState()!.kai;
+      else if (attackerRef && attackerRef.hp > 0 && (attackerRef.respawnTimer || 0) <= 0) ref.aggro = attackerRef;
+    }
     if (tObj.type === "secret" && !ref.discovered) {
       ref.discovered = true;
       showAnnouncer(`${t("secretDiscovered")} ${ref.name[deps.getLang()] || ref.name.en}`);
@@ -371,17 +385,23 @@ export function createCombatActions(deps: CombatActionsDeps) {
         ref.hp = 0;
         ref.deaths = (ref.deaths || 0) + 1;
         ref.respawnTimer = 10 + (ref.deaths - 1) * 3;
-        deps.getState()!.kaiKills++;
-        deps.getState()!.purifiedTotal++;
-        const vKey = ref.variantKey || "void";
-        if (deps.getState()!.bossPurifications) deps.getState()!.bossPurifications[vKey] = (deps.getState()!.bossPurifications[vKey] || 0) + 1;
+        ref.retreating = false;
+        ref.recallTimer = 0;
+        const isEnvExecution = sourceType === "boss" || sourceType === "neutral";
+        const kaiNearKill = !isEnvExecution && isKaiNear(ref.x, ref.y);
+        const creditKaiBounty = !isEnvExecution && (fromKai || kaiNearKill);
+        if (creditKaiBounty) {
+          deps.getState()!.kaiKills++;
+          deps.getState()!.purifiedTotal++;
+          const vKey = ref.variantKey || "void";
+          if (deps.getState()!.bossPurifications) deps.getState()!.bossPurifications[vKey] = (deps.getState()!.bossPurifications[vKey] || 0) + 1;
+        }
         (deps.getState()!.allyPartners || []).forEach((ap) => {
           if (ap && ap.respawnTimer <= 0 && Math.hypot(ap.x - ref.x, ap.y - ref.y) < 420) {
             ap.assists = (ap.assists || 0) + 1;
             deps.getState()!.partnerAssists = (deps.getState()!.partnerAssists || 0) + 1;
           }
         });
-        const kaiNearKill = isKaiNear(ref.x, ref.y);
         if (kaiNearKill) {
           deps.getState()!.multiKillCount = deps.getState()!.multiKillTimer > 0 ? (deps.getState()!.multiKillCount + 1) : 1;
           deps.getState()!.multiKillTimer = 14.0;
@@ -391,13 +411,15 @@ export function createCombatActions(deps: CombatActionsDeps) {
           addPopup(ref.x, ref.y - 44, mk >= 2 ? `+${bugKingXp} XP (${mk}×!)` : `+${bugKingXp} XP`, mk >= 2 ? "#fde047" : "#a7f3d0");
           if (mk >= 2) triggerMultiKillFx(mk, ref.x, ref.y, bugKingXp);
         }
-        k.shards += ((deps.getSelectedMatchMode() === "1v3_gauntlet" || deps.getSelectedMatchMode() === "2v4_squad" || deps.getSelectedMatchMode() === "2v5_legend" || deps.getSelectedMatchMode() === "3v5_vanguard" || deps.getSelectedMatchMode() === "4v5_sanctuary" || deps.getSelectedMatchMode() === "2v7_swarm" || deps.getSelectedMatchMode() === "4v7_omega") ? 132 : 115);
-        addResonance(45);
-        triggerHitStop(deps.getState(), 0.038, deps.getCalmMode());
-        if (ref.level >= k.level + 2 || (deps.getState()!.rivalKills >= 2 && deps.getState()!.kaiKills === 1)) {
-          k.shards += 40;
-          addPopup(ref.x, ref.y - 68, t("popShutdown"), "#fbbf24");
-          AUDIO.sfx("shutdown");
+        if (creditKaiBounty) {
+          k.shards += ((deps.getSelectedMatchMode() === "1v3_gauntlet" || deps.getSelectedMatchMode() === "2v4_squad" || deps.getSelectedMatchMode() === "2v5_legend" || deps.getSelectedMatchMode() === "3v5_vanguard" || deps.getSelectedMatchMode() === "4v5_sanctuary" || deps.getSelectedMatchMode() === "2v7_swarm" || deps.getSelectedMatchMode() === "4v7_omega") ? 132 : 115);
+          addResonance(45);
+          triggerHitStop(deps.getState(), 0.038, deps.getCalmMode());
+          if (ref.level >= k.level + 2 || (deps.getState()!.rivalKills >= 2 && deps.getState()!.kaiKills === 1)) {
+            k.shards += 40;
+            addPopup(ref.x, ref.y - 68, t("popShutdown"), "#fbbf24");
+            AUDIO.sfx("shutdown");
+          }
         }
         AUDIO.sfx("colossus");
         addShockwave(ref.x, ref.y, 150, "#fde047");
@@ -490,8 +512,11 @@ export function createCombatActions(deps: CombatActionsDeps) {
         if (!fromEnemyTeam) {
           if (fromKai) deps.getState()!.neutralsCleared++;
         } else {
-          deps.getState()!.rival.shards += ref.shards;
-          awardNearbyRivalsXp(ref.x, ref.y, ref.xp);
+          const livingKiller = (attackerRef && attackerRef.respawnTimer <= 0 && attackerRef.hp > 0)
+            ? attackerRef
+            : (deps.getState()!.rival.respawnTimer <= 0 && deps.getState()!.rival.hp > 0 ? deps.getState()!.rival : null);
+          if (livingKiller) livingKiller.shards += ref.shards;
+          awardNearbyRivalsXp(ref.x, ref.y, ref.xp, livingKiller || undefined);
         }
         const dropCount = ref.buff === "jackpot" ? 3 : 2;
         for (let di = 0; di < dropCount; di++) {
@@ -531,9 +556,14 @@ export function createCombatActions(deps: CombatActionsDeps) {
           showAnnouncer(`${t("secretClaimed")} ${ref.name[deps.getLang()] || ref.name.en}`);
           updateShopUI();
         } else {
-          deps.getState()!.rival.shards += ref.shards;
-          awardNearbyRivalsXp(ref.x, ref.y, ref.xp);
-          deps.getState()!.rival.atk += 18;
+          const livingKiller = (attackerRef && attackerRef.respawnTimer <= 0 && attackerRef.hp > 0)
+            ? attackerRef
+            : (deps.getState()!.rival.respawnTimer <= 0 && deps.getState()!.rival.hp > 0 ? deps.getState()!.rival : null);
+          if (livingKiller) {
+            livingKiller.shards += ref.shards;
+            livingKiller.atk += 18;
+          }
+          awardNearbyRivalsXp(ref.x, ref.y, ref.xp, livingKiller || undefined);
         }
         AUDIO.sfx("colossus");
         addShockwave(ref.x, ref.y, 170, "#fde047");
@@ -979,6 +1009,7 @@ export function createCombatActions(deps: CombatActionsDeps) {
     tryDetonateLotusMark,
     isKaiHiddenFromRival,
     hasAllyMinionNear,
+    hasEnemyMinionNear,
     damageTarget,
     applyDamageToKai,
     castBasicAttack,
