@@ -488,7 +488,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         : curMapForCitadel === "sanctuary_valley_modular"
           ? { assetKey: "svWestCitadelBasilica", x: -20, y: 925, w: 1095, h: 1090, waterX: 465, waterY: 1440, courtyardX: 555, courtyardY: 1465 }
           : curMapForCitadel === "luminous_mire_modular"
-            ? { assetKey: "lmWestCitadelLanternTree", x: -18, y: 650, w: 1050, h: 974, waterX: 488, waterY: 1180, courtyardX: 525, courtyardY: 1180 }
+            ? { assetKey: "lmWestCitadelLanternTree", x: -18, y: 650, w: 1050, h: 974, waterX: 588, waterY: 1245, courtyardX: 588, courtyardY: 1245 }
             : curMapForCitadel === "sakura_shrine_modular"
               ? { assetKey: "sakuraCitadelWhole", x: 55, y: 675, w: 840, h: 795, waterX: 280, waterY: 1040, courtyardX: 475, courtyardY: 1080 }
               : null;
@@ -1189,6 +1189,86 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         }
       }});
     });
+  function drawBugKingSignatureVfx(
+    variantKey: string,
+    x: number,
+    y: number,
+    facing: number,
+    tier: number,
+    attackAnimT: number,
+    castAnimT: number,
+    ultAnimT: number,
+    time: number
+  ) {
+    const isUlt = ultAnimT > 0;
+    const isCast = castAnimT > 0;
+    const isAtk = attackAnimT > 0;
+    if (!ctx || (!isUlt && !isCast && !isAtk)) return;
+
+    const p = isUlt
+      ? Math.max(0, Math.min(1, 1 - ultAnimT / 0.58))
+      : isCast
+        ? Math.max(0, Math.min(1, 1 - castAnimT / 0.36))
+        : Math.max(0, Math.min(1, 1 - attackAnimT / 0.26));
+    const fade = Math.sin(p * Math.PI);
+    const tierScale = tier === 3 ? 1.36 : (tier === 2 ? 1.18 : 1.0);
+    const baseSz = (isUlt ? 196 : (isCast ? 150 : 112)) * tierScale;
+    const sz = baseSz * (0.72 + p * 0.42);
+    const ox = isUlt ? 0 : facing * (isCast ? 24 : 32);
+    const oy = isUlt ? -6 : -10;
+
+    // Map all 7 Bug Kings to their painted 2x2 VFX quadrant
+    // Q0: Void/Phantom Abyssal Rift | Q1: Frost Glacial Nova | Q2: Clockwork Brass Gear-Shockwave | Q3: Venom/Storm Toxic-Tempest
+    // Solar Sovereign uses painted Volcanic Solar Fireburst (kaiTier3ImpactVfx Q0 + guardianHeavyFloorVfx Q0 on Ult)
+    let img = IMGS.bugKingSignatureVfx;
+    let quad = 0;
+    if (variantKey === "frost") quad = 1;
+    else if (variantKey === "clockwork") quad = 2;
+    else if (variantKey === "venom" || variantKey === "storm") quad = 3;
+    else if (variantKey === "solar") {
+      img = IMGS.kaiTier3ImpactVfx;
+      quad = 0;
+    } else {
+      quad = 0; // "original" (6-Limb Void Bug King) & "phantom" (Abyssal Phantom Lord)
+    }
+
+    if (img && img.complete && img.naturalWidth > 0) {
+      const col = quad % 2;
+      const row = Math.floor(quad / 2);
+      const qw = img.naturalWidth / 2;
+      const qh = img.naturalHeight / 2;
+      const rot = (variantKey === "clockwork" ? p * 1.4 : (isUlt ? p * 0.65 : (facing < 0 ? Math.PI * 0.08 : -Math.PI * 0.08)));
+
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.globalAlpha = Math.min(0.96, fade * (isUlt ? 0.96 : (isCast ? 0.86 : 0.72)));
+      ctx.translate(x + ox, y + oy);
+      if (facing < 0) ctx.scale(-1, 1);
+      ctx.rotate(rot);
+      ctx.drawImage(img, col * qw, row * qh, qw, qh, -sz / 2, -sz / 2, sz, sz);
+      ctx.restore();
+
+      // Secondary counter-rotating crown burst on Ult or Tier 3
+      if (isUlt || tier >= 3) {
+        const subImg = (variantKey === "solar" && isUlt && IMGS.guardianHeavyFloorVfx && IMGS.guardianHeavyFloorVfx.complete)
+          ? IMGS.guardianHeavyFloorVfx
+          : img;
+        const subCol = (subImg === IMGS.guardianHeavyFloorVfx) ? 0 : col;
+        const subRow = (subImg === IMGS.guardianHeavyFloorVfx) ? 0 : row;
+        const sqw = subImg.naturalWidth / 2;
+        const sqh = subImg.naturalHeight / 2;
+        const sz2 = sz * (isUlt ? 1.18 : 0.84);
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        ctx.globalAlpha = Math.min(0.75, fade * (isUlt ? 0.68 : 0.42));
+        ctx.translate(x + ox * 0.6, y + oy);
+        ctx.rotate(-rot * 1.35 + time * 0.8);
+        ctx.drawImage(subImg, subCol * sqw, subRow * sqh, sqw, sqh, -sz2 / 2, -sz2 / 2, sz2, sz2);
+        ctx.restore();
+      }
+    }
+  }
+
     if (deps.getState()!.rival.respawnTimer <= 0 && isPointInAllyVision(deps.getState()!.rival.x, deps.getState()!.rival.y, deps.getState()!)) {
       drawList.push({ y: deps.getState()!.rival.y, fn: () => {
         if (deps.getState()!.rival.stunTimer > 0) drawStunStars(deps.getState()!.rival.x, deps.getState()!.rival.y);
@@ -1259,6 +1339,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         else if (rvRow === 1) drawSpriteCell(rvSheetImg, ((Math.floor(rvPhase) % 4) + 4) % 4, 1, 0, 0, rvSz, rvSz, rv.facing > 0, rvAlpha);
         else drawSmoothSpriteCell(rvSheetImg, rvPhase, rvRow, 0, 0, rvSz, rvSz, rv.facing > 0, rvAlpha, 4, 0);
         ctx.restore();
+        drawBugKingSignatureVfx("original", rv.x, rv.y, rv.facing || -1, rvTier, rv.attackAnimT || 0, rv.castAnimT || 0, rv.ultAnimT || 0, deps.getState()!.time || 0);
         renderUnitStatuses(rv, rv.x, rv.y - 6, 84);
         if (COMBAT && rv.lotusMarkTimer > 0) COMBAT.renderLotusMark(ctx, rv.x, rv.y, deps.getState()!.time, rv.lotusMarkTimer);
         drawHpBar(rv.x, rv.y - 65, 82, 7, rv.hp / rv.maxHp, "#ec4899");
@@ -1334,6 +1415,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
           else drawSmoothSpriteCell(rv2Img, rv2Phase, rv2Row, 0, 0, rv2Sz, rv2Sz, flipRv2, a2, 4, 0);
         }
         ctx.restore();
+        drawBugKingSignatureVfx(rv2.variantKey || "frost", rv2.x, rv2.y, rv2.facing || -1, rv2Tier, rv2.attackAnimT || 0, rv2.castAnimT || 0, rv2.ultAnimT || 0, deps.getState()!.time || 0);
         renderUnitStatuses(rv2, rv2.x, rv2.y - 6, 82);
         if (COMBAT && rv2.lotusMarkTimer > 0) COMBAT.renderLotusMark(ctx, rv2.x, rv2.y, deps.getState()!.time, rv2.lotusMarkTimer);
         drawHpBar(rv2.x, rv2.y - 64, 80, 7, rv2.hp / Math.max(1, rv2.maxHp), rv2.color);
@@ -1494,15 +1576,20 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
           ctx.beginPath(); ctx.arc(k.x, k.y - 12, 54, 0, Math.PI * 2); ctx.fill();
           ctx.restore();
         }
-        renderChoreographyUnderlay(ctx, k, tNow);
+        renderChoreographyUnderlay(ctx, k, tNow, IMGS);
         const choreoPose = evaluateChoreographyPose(k, tNow);
         const kItems = (k.items && k.items.length) || 0;
         const kLvl = k.level || 1;
         const kTier = (kItems >= 4 || kLvl >= 8) ? "T3" : ((kItems >= 2 || kLvl >= 4) ? "T2" : "");
         const hBaseKey = k.imgKey || "kai";
         const hEvoKey = kTier ? `${hBaseKey}${kTier}` : hBaseKey;
-        const heroImg = (IMGS[hEvoKey] && IMGS[hEvoKey].complete && IMGS[hEvoKey].naturalWidth > 0 ? IMGS[hEvoKey] : null)
+        const baseHeroImg = (IMGS[hEvoKey] && IMGS[hEvoKey].complete && IMGS[hEvoKey].naturalWidth > 0 ? IMGS[hEvoKey] : null)
           || IMGS[hBaseKey] || IMGS.kai;
+        const atk16Base = (hBaseKey === "kai" || hBaseKey === "lotusSage" || hBaseKey === "ironwoodTank" || hBaseKey === "sunpetalArcher") ? `${hBaseKey}Attack16` : "";
+        const atk16Key = atk16Base ? (kTier ? `${atk16Base}${kTier}` : atk16Base) : "";
+        const useHeroAtk16 = Boolean(choreoPose && choreoPose.active && choreoPose.useAttack16 && atk16Key && IMGS[atk16Key] && IMGS[atk16Key].complete && IMGS[atk16Key].naturalWidth > 0);
+        const heroImg = useHeroAtk16 ? IMGS[atk16Key] : baseHeroImg;
+        const heroDrawSz = useHeroAtk16 ? 96 : 88;
         const kHidden = k.inBush && k.stealthRevealT <= 0;
         const baseAlpha = kHidden ? 0.55 : (k.hitAnimT > 0 ? 0.72 : 1);
 
@@ -1519,7 +1606,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
               );
               ctx.rotate(choreoPose.rot * (1 - gi * 0.25));
               ctx.scale(Math.abs(gScaleX), choreoPose.scaleY);
-              drawSpriteCell(heroImg, choreoPose.col, choreoPose.row, 0, 0, 88, 88, gScaleX < 0, gFade);
+              drawSpriteCell(heroImg, choreoPose.col, choreoPose.row, 0, 0, heroDrawSz, heroDrawSz, gScaleX < 0, gFade);
               ctx.restore();
             }
           }
@@ -1527,9 +1614,9 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
           ctx.translate(k.x + choreoPose.offsetX, k.y - 6 + choreoPose.offsetY);
           ctx.rotate(choreoPose.rot);
           ctx.scale(Math.abs(choreoPose.scaleX), choreoPose.scaleY);
-          drawSpriteCell(heroImg, choreoPose.col, choreoPose.row, 0, 0, 88, 88, choreoPose.scaleX < 0, baseAlpha * choreoPose.alpha);
+          drawSpriteCell(heroImg, choreoPose.col, choreoPose.row, 0, 0, heroDrawSz, heroDrawSz, choreoPose.scaleX < 0, baseAlpha * choreoPose.alpha);
           ctx.restore();
-          renderChoreographyOverlay(ctx, k, tNow);
+          renderChoreographyOverlay(ctx, k, tNow, IMGS);
         } else {
           ctx.save();
           const kBob = moving ? (-0.6 - strideLift * 2.0 * moveRatio) : Math.sin(k.animT * 3.4) * 1.8;
@@ -1787,7 +1874,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
 
     // Z=5: Glowing 3-Hit Melee Crescent Purification Slashes
     deps.getState()!.slashes.forEach((sl: any) => {
-      if (COMBAT) { COMBAT.renderMeleeSlash(ctx, sl); return; }
+      if (COMBAT) { COMBAT.renderMeleeSlash(ctx, sl, IMGS); return; }
       const tProg = 1 - sl.life / sl.maxLife;
       const alpha = Math.max(0, sl.life / sl.maxLife);
       ctx.save();
@@ -1841,6 +1928,34 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
     // Z=5..7: Bespoke S1 Golden Petal Comet + Optical Glow Projectiles
     deps.getState()!.projectiles.forEach((p: any) => {
       if (!inView(p.x, p.y, Math.max(90, (p.r || 12) * 3))) return;
+      if ((p.heroStyle === "sage" || p.heroStyle === "sunpetal") && IMGS.companionProjectiles && IMGS.companionProjectiles.complete && IMGS.companionProjectiles.naturalWidth > 0) {
+        const ang = Math.atan2(p.vy, p.vx);
+        const tP = deps.getState()!.time;
+        const pTier = p.heroTier || (p.skillSlot === "s1" ? 2 : 1);
+        const isHigh = pTier >= 3 || (p.skillSlot === "s1" && pTier >= 2);
+        const qCol = isHigh ? 1 : 0;
+        const qRow = p.heroStyle === "sage" ? 0 : 1;
+        const baseSz = p.heroStyle === "sunpetal"
+          ? (p.isBasic ? 54 : 68)
+          : (p.isBasic ? 44 : 58);
+        const drawSz = Math.round(baseSz * (pTier >= 3 ? 1.18 : (pTier >= 2 ? 1.08 : 1.0)));
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(ang);
+        ctx.globalCompositeOperation = "lighter";
+        ctx.globalAlpha = 0.28;
+        ctx.fillStyle = p.heroStyle === "sage" ? "#f472b6" : "#fb923c";
+        ctx.beginPath();
+        ctx.ellipse(-drawSz * 0.26, 0, drawSz * 0.42, drawSz * 0.16, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalCompositeOperation = "source-over";
+        ctx.globalAlpha = 0.98;
+        const pulse = 1 + Math.sin(tP * 22 + p.x * 0.05) * 0.04;
+        ctx.scale(pulse, pulse);
+        ctx.drawImage(IMGS.companionProjectiles, qCol * 512, qRow * 512, 512, 512, -drawSz / 2, -drawSz / 2, drawSz, drawSz);
+        ctx.restore();
+        return;
+      }
       if (p.skillSlot === "s1") {
         const ang = Math.atan2(p.vy, p.vx);
         const tP = deps.getState()!.time;

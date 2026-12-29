@@ -82,6 +82,7 @@ export interface ChoreoPoseTransform {
   ghostCount: number;
   ghostSpread: number;
   auraIntensity: number;
+  useAttack16?: boolean;
 }
 
 export function getHeroTier(k: any): HeroTier {
@@ -161,6 +162,35 @@ function turnScaleX(theta: number, baseDir: number): number {
  * Computes the active turning-pose sprite frame & transform for Hero Kai.
  * Recall channel (k.recallTimer > 0) is handled directly as a progressive vortex turn.
  */
+function drawVfxQuad2x2(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement | undefined,
+  quad: number,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  rot = 0,
+  alpha = 1,
+  comp: GlobalCompositeOperation = "source-over",
+  scaleY = 1
+): boolean {
+  if (!img || !img.complete || img.naturalWidth === 0) return false;
+  const col = quad % 2;
+  const row = Math.floor(quad / 2);
+  const qw = img.naturalWidth / 2;
+  const qh = img.naturalHeight / 2;
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+  ctx.globalCompositeOperation = comp;
+  ctx.translate(x, y);
+  ctx.scale(1, scaleY);
+  if (rot) ctx.rotate(rot);
+  ctx.drawImage(img, col * qw, row * qh, qw, qh, -w / 2, -h / 2, w, h);
+  ctx.restore();
+  return true;
+}
+
 export function evaluateChoreographyPose(k: any, time: number): ChoreoPoseTransform | null {
   const baseDir = k.facing >= 0 ? 1 : -1;
 
@@ -197,70 +227,67 @@ export function evaluateChoreographyPose(k: any, time: number): ChoreoPoseTransf
   const p = Math.max(0, Math.min(1, ch.t / Math.max(0.01, ch.dur)));
   const d = ch.dir >= 0 ? 1 : -1;
 
-  // 2. Hit 1: Crisp Forward Martial Slash with Slight Shoulder Turn
+  // 2. Hit 1: Dedicated 16-Frame Row 0 — Forward Sacred Fire Slash (staff locked right)
   if (ch.kind === "combo1") {
     const ease = Math.sin(p * Math.PI);
-    const col = p < 0.22 ? 0 : (p < 0.76 ? 1 : 3);
-    const theta = Math.sin(p * Math.PI) * 0.48;
+    const col = Math.min(3, Math.floor(p * 4));
     return {
       active: true,
-      row: 2,
+      row: 0,
       col,
-      scaleX: turnScaleX(theta, d) * (1 + ease * 0.06),
+      scaleX: d * (1 + ease * 0.07),
       scaleY: 1 - ease * 0.04,
-      offsetX: Math.cos(ch.ang) * ease * 14,
-      offsetY: Math.sin(ch.ang) * ease * 14 - ease * 2,
-      rot: d * (0.20 - p * 0.36),
+      offsetX: Math.cos(ch.ang) * ease * 15,
+      offsetY: Math.sin(ch.ang) * ease * 15 - ease * 2,
+      rot: d * (0.10 - p * 0.18),
       alpha: 1,
       ghostCount: ch.tier >= 2 ? 1 : 0,
       ghostSpread: 0.22,
-      auraIntensity: 0.28 + ch.tier * 0.12,
+      auraIntensity: 0.34 + ch.tier * 0.14,
+      useAttack16: true,
     };
   }
 
-  // 3. Hit 2: 180° Reverse Pivot Backhand Crescent Sweep
+  // 3. Hit 2: Dedicated 16-Frame Row 1 — Reverse Fire Crescent Sweep
   if (ch.kind === "combo2") {
-    // Turn 180° through the strike and snap cleanly back to target facing
-    const pivotPhase = p < 0.65 ? (p / 0.65) * Math.PI : Math.PI + ((p - 0.65) / 0.35) * Math.PI;
     const ease = Math.sin(p * Math.PI);
-    const col = p < 0.18 ? 0 : (p < 0.58 ? 1 : (p < 0.85 ? 2 : 3));
+    const col = Math.min(3, Math.floor(p * 4));
     return {
       active: true,
-      row: 2,
+      row: 1,
       col,
-      scaleX: turnScaleX(pivotPhase, d) * (1 + ease * 0.08),
+      scaleX: d * (1 + ease * 0.08),
       scaleY: 1 - ease * 0.05,
-      offsetX: Math.cos(ch.ang) * ease * 17,
-      offsetY: Math.sin(ch.ang) * ease * 17 - ease * 5,
-      rot: d * (-0.24 + p * 0.48),
+      offsetX: Math.cos(ch.ang) * ease * 18,
+      offsetY: Math.sin(ch.ang) * ease * 18 - ease * 5,
+      rot: d * (-0.12 + p * 0.24),
       alpha: 1,
-      ghostCount: 2,
-      ghostSpread: 0.34,
-      auraIntensity: 0.45 + ch.tier * 0.15,
+      ghostCount: ch.tier >= 2 ? 2 : 1,
+      ghostSpread: 0.32,
+      auraIntensity: 0.50 + ch.tier * 0.16,
+      useAttack16: true,
     };
   }
 
-  // 4. Hit 3 (Empowered): 360° Rising Whirlwind Leap + Ground Slam Finisher
+  // 4. Hit 3 (Empowered): Dedicated 16-Frame Row 2 — 360° Wind Typhoon Spin + Earth Crack
   if (ch.kind === "combo3") {
-    // Full 360° spin during rising leap (0..0.72), then crisp martial slam (0.72..1.0)
-    const spinP = Math.min(1, p / 0.72);
-    const theta = spinP * Math.PI * 2;
-    const leapY = p < 0.76 ? -Math.sin((p / 0.76) * Math.PI) * 26 : 0;
-    const slamSquash = p >= 0.74 ? Math.sin(((p - 0.74) / 0.26) * Math.PI) : 0;
-    const col = p < 0.18 ? 0 : (p < 0.45 ? 1 : (p < 0.78 ? 2 : 3));
+    const leapY = p < 0.72 ? -Math.sin((p / 0.72) * Math.PI) * 24 : 0;
+    const slamSquash = p >= 0.70 ? Math.sin(((p - 0.70) / 0.30) * Math.PI) : 0;
+    const col = Math.min(3, Math.floor(p * 4));
     return {
       active: true,
       row: 2,
       col,
-      scaleX: turnScaleX(theta, d) * (1 + slamSquash * 0.18),
-      scaleY: (p < 0.74 ? 1 + Math.sin(spinP * Math.PI) * 0.08 : 1 - slamSquash * 0.16),
-      offsetX: Math.cos(ch.ang) * Math.sin(p * Math.PI) * 23,
-      offsetY: Math.sin(ch.ang) * Math.sin(p * Math.PI) * 23 + leapY,
-      rot: d * (p < 0.72 ? Math.sin(spinP * Math.PI * 2) * 0.22 : 0.24 * (1 - (p - 0.72) / 0.28)),
+      scaleX: d * (1 + slamSquash * 0.16),
+      scaleY: (p < 0.70 ? 1 + Math.sin(p * Math.PI) * 0.08 : 1 - slamSquash * 0.14),
+      offsetX: Math.cos(ch.ang) * Math.sin(p * Math.PI) * 22,
+      offsetY: Math.sin(ch.ang) * Math.sin(p * Math.PI) * 22 + leapY,
+      rot: d * (p < 0.72 ? Math.sin(p * Math.PI * 2) * 0.14 : 0.16 * (1 - (p - 0.72) / 0.28)),
       alpha: 1,
-      ghostCount: 3,
-      ghostSpread: 0.42,
-      auraIntensity: 0.8 + ch.tier * 0.15,
+      ghostCount: ch.tier >= 2 ? 3 : 2,
+      ghostSpread: 0.40,
+      auraIntensity: 0.85 + ch.tier * 0.18,
+      useAttack16: true,
     };
   }
 
@@ -310,6 +337,26 @@ export function evaluateChoreographyPose(k: any, time: number): ChoreoPoseTransf
         ghostCount: p >= 0.24 && p < 0.78 ? 2 : 0,
         ghostSpread: 0.32,
         auraIntensity: 0.95 + ch.tier * 0.12,
+      };
+    }
+    const isS1 = ch.skillSlot === "s1" || !ch.skillSlot;
+    if (isS1) {
+      const lift = -Math.sin(p * Math.PI) * 10;
+      const col = Math.min(3, Math.floor(p * 4));
+      return {
+        active: true,
+        row: 3,
+        col,
+        scaleX: d * (1 + Math.sin(p * Math.PI) * 0.07),
+        scaleY: 1 + Math.sin(p * Math.PI) * 0.06,
+        offsetX: Math.cos(ch.ang) * Math.sin(p * Math.PI) * 10,
+        offsetY: Math.sin(ch.ang) * Math.sin(p * Math.PI) * 10 + lift,
+        rot: d * Math.sin(p * Math.PI) * -0.06,
+        alpha: 1,
+        ghostCount: ch.tier >= 2 ? 2 : 1,
+        ghostSpread: 0.28,
+        auraIntensity: 0.72 + ch.tier * 0.15,
+        useAttack16: true,
       };
     }
     const theta = Math.pow(p, 0.82) * Math.PI * 2;
@@ -412,7 +459,8 @@ export function evaluateChoreographyPose(k: any, time: number): ChoreoPoseTransf
 export function renderChoreographyUnderlay(
   ctx: CanvasRenderingContext2D,
   k: any,
-  time: number
+  time: number,
+  IMGS?: Record<string, HTMLImageElement>
 ) {
   const tier = getHeroTier(k);
   const pal = getTierPalette(tier);
@@ -462,24 +510,69 @@ export function renderChoreographyUnderlay(
   const p = Math.max(0, Math.min(1, ch.t / Math.max(0.01, ch.dur)));
   const alpha = Math.sin(p * Math.PI);
 
-  if (ch.kind === "combo2" || ch.kind === "combo3") {
+  if (ch.kind === "combo1" || ch.kind === "combo2" || ch.kind === "combo3") {
+    const impactImg = IMGS?.kaiTier3ImpactVfx;
     ctx.save();
     ctx.translate(k.x, k.y + 10);
-    ctx.globalAlpha = alpha * 0.72;
-    const rad = ch.kind === "combo3" ? (48 + p * 34) : (36 + p * 18);
-    ctx.strokeStyle = ch.kind === "combo3" ? pal.primary : pal.secondary;
-    ctx.lineWidth = ch.kind === "combo3" ? 4.5 : 3;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, rad, rad * 0.44, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    if (ch.kind === "combo3" && tier >= 2) {
-      ctx.strokeStyle = pal.ring;
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, rad * 0.72, rad * 0.32, 0, 0, Math.PI * 2);
-      ctx.stroke();
+    ctx.scale(1, 0.52);
+    ctx.globalCompositeOperation = "lighter";
+    const runeR = tier === 1 ? 46 : (tier === 2 ? 58 : 72);
+    ctx.globalAlpha = alpha * (tier === 1 ? 0.48 : (tier === 2 ? 0.68 : 0.86));
+    ctx.strokeStyle = tier === 3 ? "#fde047" : (tier === 2 ? "#fbbf24" : "#f59e0b");
+    ctx.lineWidth = tier === 3 ? 3.2 : 2.2;
+    ctx.save();
+    ctx.rotate(time * 2.2);
+    ctx.setLineDash([12, 6]);
+    ctx.beginPath(); ctx.arc(0, 0, runeR, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+    if (tier >= 2) {
+      ctx.save();
+      ctx.rotate(-time * 3.1);
+      ctx.setLineDash([]);
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, 0, runeR * 0.72, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+    if (tier === 3) {
+      ctx.save();
+      ctx.rotate(time * 2.5);
+      ctx.fillStyle = "rgba(253, 224, 71, 0.16)";
+      for (let pi = 0; pi < 8; pi++) {
+        ctx.rotate(Math.PI / 4);
+        ctx.beginPath();
+        ctx.ellipse(runeR * 0.48, 0, 18, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
     }
     ctx.restore();
+
+    // Hit 3 (360° Typhoon Spin): Earth Cracks + T2/T3 Painted Impact Smoke Ring
+    if (ch.kind === "combo3" && p >= 0.32) {
+      const hp = (p - 0.32) / 0.68;
+      const hFade = 1 - hp;
+      ctx.save();
+      ctx.translate(k.x + Math.cos(ch.ang) * 18, k.y + 10);
+      ctx.scale(1, 0.54);
+      ctx.strokeStyle = tier === 3 ? "#fde047" : (tier === 2 ? "#fb923c" : "#cbd5e1");
+      ctx.lineWidth = tier === 3 ? 3.5 : 2.2;
+      ctx.globalAlpha = hFade * 0.88;
+      const rays = tier === 1 ? 5 : (tier === 2 ? 7 : 10);
+      for (let ri = 0; ri < rays; ri++) {
+        const a = ri * ((Math.PI * 2) / rays) + 0.3;
+        const len = (42 + tier * 24) * Math.min(1, hp * 3.2);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(a + 0.12) * len * 0.5, Math.sin(a + 0.12) * len * 0.5);
+        ctx.lineTo(Math.cos(a) * len, Math.sin(a) * len);
+        ctx.stroke();
+      }
+      ctx.restore();
+      if (tier >= 2 && impactImg) {
+        const smSz = (tier === 3 ? 115 : 85) + hp * (tier === 3 ? 130 : 85);
+        drawVfxQuad2x2(ctx, impactImg, 1, k.x + Math.cos(ch.ang) * 18, k.y + 12, smSz, smSz, hp * 0.35, hFade * (tier === 3 ? 0.92 : 0.72), "source-over", 0.56);
+      }
+    }
   } else if (ch.kind === "magic" || ch.kind === "teleport_arrive") {
     ctx.save();
     ctx.translate(k.x, k.y + 10);
@@ -530,7 +623,8 @@ export function renderChoreographyUnderlay(
 export function renderChoreographyOverlay(
   ctx: CanvasRenderingContext2D,
   k: any,
-  time: number
+  time: number,
+  IMGS?: Record<string, HTMLImageElement>
 ) {
   const tier = getHeroTier(k);
   const pal = getTierPalette(tier);
@@ -561,29 +655,137 @@ export function renderChoreographyOverlay(
   const p = Math.max(0, Math.min(1, ch.t / Math.max(0.01, ch.dur)));
   const fade = Math.sin(p * Math.PI);
 
-  if (ch.kind === "combo2" || ch.kind === "combo3") {
-    // Swirling ribbon arc wrapping around Kai during the pivot/whirlwind turn
-    ctx.save();
-    ctx.translate(k.x, k.y - 6);
-    ctx.globalAlpha = fade * 0.86;
-    const r = ch.kind === "combo3" ? 56 : 42;
-    const startA = p * Math.PI * (ch.kind === "combo3" ? 4.2 : 2.6) * ch.dir;
-    ctx.strokeStyle = ch.kind === "combo3" ? pal.primary : pal.secondary;
-    ctx.lineWidth = ch.kind === "combo3" ? 6.5 : 4.2;
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.ellipse(0, 0, r, r * 0.42, 0, startA, startA + Math.PI * 1.15);
-    ctx.stroke();
-
-    if (ch.kind === "combo3") {
-      ctx.strokeStyle = pal.core;
-      ctx.lineWidth = 2.6;
-      ctx.beginPath();
-      ctx.ellipse(0, -10 * fade, r * 0.82, r * 0.34, 0, startA + 0.4, startA + Math.PI * 1.0);
-      ctx.stroke();
+  const impactImg = IMGS?.kaiTier3ImpactVfx;
+  const slashImg = IMGS?.kaiPaintedSlashes;
+  const hasSlashImg = Boolean(slashImg && slashImg.complete && slashImg.naturalWidth > 0);
+  if (ch.kind === "combo1" || ch.kind === "combo2") {
+    // Hit 1 & 2: Hand-Painted Sacred Fire / Solar Lotus Crescent Slashes (CUSTOM_23) + T2/T3 Painted Explosions!
+    const isHit1 = ch.kind === "combo1";
+    const dir = isHit1 ? 1 : -1;
+    const strikeX = k.x + Math.cos(ch.ang) * 44;
+    const strikeY = k.y + Math.sin(ch.ang) * 28 - 10;
+    if (hasSlashImg) {
+      const quad = isHit1 ? 0 : 1;
+      const baseSz = tier === 1 ? 114 : (tier === 2 ? 142 : 170);
+      const sz = baseSz * (0.86 + p * 0.28);
+      const sx = k.x + Math.cos(ch.ang) * (24 + p * 12);
+      const sy = k.y + Math.sin(ch.ang) * 16 - 10;
+      const rot = isHit1
+        ? (ch.ang - Math.PI * 0.90 + p * 0.44)
+        : (ch.ang - Math.PI * 0.10 - p * 0.44);
+      drawVfxQuad2x2(ctx, slashImg, quad, sx, sy, sz, sz, rot, fade * 0.96, "source-over", 1);
+      if (tier >= 2) {
+        drawVfxQuad2x2(ctx, slashImg, quad, sx, sy, sz * 1.09, sz * 1.09, rot + dir * 0.08, fade * (tier === 3 ? 0.64 : 0.40), "lighter", 1);
+      }
+      if (tier === 3) {
+        drawVfxQuad2x2(ctx, slashImg, quad, sx - Math.cos(ch.ang) * 8, sy - 2, sz * 0.92, sz * 0.92, rot - dir * 0.18, fade * 0.48, "lighter", 1);
+      }
+    } else {
+      const layers = tier === 1 ? 1 : (tier === 2 ? 2 : 3);
+      for (let l = 0; l < layers; l++) {
+        ctx.save();
+        ctx.translate(k.x + Math.cos(ch.ang) * 24, k.y - 12);
+        ctx.rotate(ch.ang);
+        ctx.globalCompositeOperation = "lighter";
+        ctx.strokeStyle = l === 0 ? "#fb923c" : (l === 1 ? "#fde047" : "#ffffff");
+        ctx.lineWidth = (11 - l * 2.5) * fade;
+        ctx.lineCap = "round";
+        ctx.globalAlpha = fade * (0.88 - l * 0.14);
+        ctx.beginPath();
+        const r = 46 + l * 11 + p * 18;
+        ctx.arc(0, 0, r, dir > 0 ? -1.15 : 0.15, dir > 0 ? 0.95 : 2.25, dir < 0);
+        ctx.stroke();
+        ctx.restore();
+      }
     }
-    ctx.restore();
+    if (tier === 2 && p >= 0.28 && impactImg) {
+      const bp = (p - 0.28) / 0.72;
+      const sz = 62 + bp * 44;
+      drawVfxQuad2x2(ctx, impactImg, 0, strikeX, strikeY, sz, sz, 0, (1 - bp) * 0.68, "lighter", 1);
+    } else if (tier === 3 && p >= 0.22 && impactImg) {
+      const bp = (p - 0.22) / 0.78;
+      const smSz = 82 + bp * 96;
+      const exSz = 92 + Math.sin(bp * Math.PI * 0.85) * 78;
+      drawVfxQuad2x2(ctx, impactImg, 1, strikeX, strikeY + 18, smSz, smSz, bp * 0.28, (1 - bp) * 0.88, "source-over", 0.56);
+      drawVfxQuad2x2(ctx, impactImg, 0, strikeX, strikeY - 6, exSz, exSz, 0, (1 - bp * 0.82), "lighter", 1);
+    }
+  } else if (ch.kind === "combo3") {
+    // Hit 3: 360° Wind Typhoon Spin + Painted Emerald Wind-Typhoon Razor Crescents (CUSTOM_23 Q2)
+    if (tier === 1 || !impactImg) {
+      if (hasSlashImg) {
+        const wSz = 126 + p * 36;
+        drawVfxQuad2x2(ctx, slashImg, 2, k.x, k.y - 6, wSz, wSz, p * 6.2 * ch.dir, fade * 0.92, "source-over", 0.62);
+      } else {
+        ctx.save();
+        ctx.translate(k.x, k.y - 6);
+        ctx.globalAlpha = fade * 0.86;
+        const r = 56 + p * 18;
+        const startA = p * Math.PI * 4.2 * ch.dir;
+        ctx.strokeStyle = "#34d399";
+        ctx.lineWidth = 6.5;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r, r * 0.44, 0, startA, startA + Math.PI * 1.25);
+        ctx.stroke();
+        ctx.restore();
+      }
+    } else if (tier === 2) {
+      const vSz = 128 + p * 54;
+      drawVfxQuad2x2(ctx, impactImg, 2, k.x, k.y - 4, vSz, vSz, p * 6.5 * ch.dir, fade * 0.75, "lighter", 0.56);
+      if (hasSlashImg) {
+        drawVfxQuad2x2(ctx, slashImg, 2, k.x, k.y - 8, 144 + p * 44, 144 + p * 44, p * 7.2 * ch.dir, fade * 0.90, "source-over", 0.60);
+      }
+    } else {
+      const vSz = 165 + p * 78;
+      drawVfxQuad2x2(ctx, impactImg, 2, k.x, k.y, vSz, vSz, p * 8.2 * ch.dir, fade * 0.95, "lighter", 0.54);
+      drawVfxQuad2x2(ctx, impactImg, 2, k.x, k.y - 22, vSz * 0.78, vSz * 0.78, -p * 6.0 * ch.dir, fade * 0.76, "lighter", 0.48);
+      if (hasSlashImg) {
+        const wSz = 168 + p * 56;
+        drawVfxQuad2x2(ctx, slashImg, 2, k.x, k.y - 8, wSz, wSz, p * 8.4 * ch.dir, fade * 0.94, "source-over", 0.60);
+        drawVfxQuad2x2(ctx, slashImg, 2, k.x, k.y - 16, wSz * 0.92, wSz * 0.92, p * 8.4 * ch.dir + Math.PI, fade * 0.74, "lighter", 0.56);
+      }
+    }
   } else if (ch.kind === "magic") {
+    // S1 Celestial Thunder Summoning: Painted Thunder-Plasma Crescent (CUSTOM_23 Q3) + Thunder Pillars!
+    if (ch.skillSlot === "s1" && p >= 0.16) {
+      const tp = (p - 0.16) / 0.84;
+      const tAlpha = tp < 0.2 ? (tp / 0.2) : Math.max(0, 1 - (tp - 0.2) / 0.8);
+      const sx = k.x + Math.cos(ch.ang) * 68;
+      const sy = k.y + Math.sin(ch.ang) * 42;
+      if (hasSlashImg) {
+        const cSz = (tier === 1 ? 112 : (tier === 2 ? 142 : 172)) * (0.88 + tp * 0.24);
+        const cx = k.x + Math.cos(ch.ang) * 34;
+        const cy = k.y + Math.sin(ch.ang) * 20 - 12;
+        const cRot = ch.ang - Math.PI * 0.20 - tp * 0.34;
+        drawVfxQuad2x2(ctx, slashImg, 3, cx, cy, cSz, cSz, cRot, tAlpha * 0.95, "source-over", 1);
+        if (tier >= 2) {
+          drawVfxQuad2x2(ctx, slashImg, 3, cx, cy, cSz * 1.12, cSz * 1.12, cRot - 0.10, tAlpha * (tier === 3 ? 0.72 : 0.45), "lighter", 1);
+        }
+      }
+      if (tier === 1 || !impactImg) {
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        ctx.strokeStyle = "#7dd3fc";
+        ctx.lineWidth = 4.5 * tAlpha;
+        ctx.globalAlpha = tAlpha;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy - 140);
+        ctx.lineTo(sx - 10, sy - 90);
+        ctx.lineTo(sx + 10, sy - 46);
+        ctx.lineTo(sx, sy);
+        ctx.stroke();
+        ctx.restore();
+      } else if (tier === 2) {
+        drawVfxQuad2x2(ctx, impactImg, 1, sx, sy + 6, 75 + tp * 80, 75 + tp * 80, tp * 0.2, (1 - tp) * 0.75, "source-over", 0.56);
+        drawVfxQuad2x2(ctx, impactImg, 3, sx, sy - 54, 112, 148, 0, tAlpha * 0.88, "lighter", 1);
+      } else {
+        drawVfxQuad2x2(ctx, impactImg, 1, sx, sy + 8, 96 + tp * 126, 96 + tp * 126, tp * 0.35, (1 - tp) * 0.94, "source-over", 0.56);
+        drawVfxQuad2x2(ctx, impactImg, 3, sx, sy - 64, 152, 198, 0, tAlpha, "lighter", 1);
+        drawVfxQuad2x2(ctx, impactImg, 3, sx - 36, sy - 46, 84, 112, -0.14, tAlpha * 0.68, "lighter", 1);
+        drawVfxQuad2x2(ctx, impactImg, 3, sx + 36, sy - 46, 84, 112, 0.14, tAlpha * 0.68, "lighter", 1);
+        drawVfxQuad2x2(ctx, impactImg, 0, sx, sy - 12, 86 + tp * 56, 86 + tp * 56, 0, tAlpha * 0.65, "lighter", 1);
+      }
+    }
     // Orbiting focus runes — for Ultimate, orbit wide at r=60px outside Kai's silhouette so hero stays 100% unobstructed
     const isUlt = ch.skillSlot === "ult";
     ctx.save();

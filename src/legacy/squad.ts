@@ -600,11 +600,14 @@ window.KaiMLBB.SQUAD = (function () {
           if (tr.lotusMarkTimer > 0 && typeof api.triggerResonantBind === "function") api.triggerResonantBind(tr);
         } else if (p.cds.atk <= 0 && dT < p.atkRange) {
           p.cds.atk = 0.95;
-          p.attackAnimT = 0.24;
+          p.attackAnimT = 0.36;
+          p._atkRow = ((p._atkRow ?? -1) + 1) % 3;
+          const _sTier = (S.partnerUpgradeTier || 0) >= 4 ? 3 : ((S.partnerUpgradeTier || 0) >= 2 ? 2 : 1);
           if (S.projectiles.length < 250) S.projectiles.push({
             x: p.x, y: p.y, vx: Math.cos(ang) * 485, vy: Math.sin(ang) * 485,
             r: 10, dmg: p.atk, pierce: false, hitIds: new Set(),
-            life: 0.78, color: "#2dd4bf", team: "ally", fromKai: false, fromPartner: true
+            life: 0.78, color: "#2dd4bf", team: "ally", fromKai: false, fromPartner: true,
+            heroStyle: "sage", heroTier: _sTier, isBasic: true
           });
         }
       } else if (p.role === "tank") {
@@ -627,7 +630,8 @@ window.KaiMLBB.SQUAD = (function () {
           AUDIO.sfx("ironwood_ult");
         } else if (p.cds.atk <= 0 && dT < p.atkRange + 20) {
           p.cds.atk = 0.88;
-          p.attackAnimT = 0.26;
+          p.attackAnimT = 0.36;
+          p._atkRow = ((p._atkRow ?? -1) + 1) % 3;
           damageTarget(targetObj, p.atk, false, "melee");
           S.slashes.push({ x: p.x, y: p.y, ang, reach: 96, halfArc: 0.55, color: "#f59e0b", empowered: false, comboStep: 1, life: 0.20, maxLife: 0.20 });
           spawnParticles(tr.x, tr.y, "#fbbf24", 6);
@@ -637,22 +641,27 @@ window.KaiMLBB.SQUAD = (function () {
         if (!pSilenced && p.cds.s1 <= 0 && p.mp >= 40 && dT < 410) {
           p.cds.s1 = 6.5;
           p.mp -= 40;
-          p.castAnimT = 0.28;
+          p.castAnimT = 0.40;
+          const _aTier = (S.partnerUpgradeTier || 0) >= 4 ? 3 : ((S.partnerUpgradeTier || 0) >= 2 ? 2 : 1);
           [-0.18, 0, 0.18].forEach(off => {
             if (S.projectiles.length < 250) S.projectiles.push({
               x: p.x, y: p.y, vx: Math.cos(ang + off) * 580, vy: Math.sin(ang + off) * 580,
               r: 10, dmg: Math.round(p.atk * 1.05), pierce: false, hitIds: new Set(),
-              life: 0.85, color: "#fb7185", statusType: "burn", team: "ally", fromKai: false, fromPartner: true
+              life: 0.85, color: "#fb7185", statusType: "burn", team: "ally", fromKai: false, fromPartner: true,
+              heroStyle: "sunpetal", skillSlot: "s1", heroTier: _aTier
             });
           });
           AUDIO.sfx("s1");
         } else if (p.cds.atk <= 0 && dT < p.atkRange) {
           p.cds.atk = 0.80;
-          p.attackAnimT = 0.20;
+          p.attackAnimT = 0.34;
+          p._atkRow = ((p._atkRow ?? -1) + 1) % 3;
+          const _aTier = (S.partnerUpgradeTier || 0) >= 4 ? 3 : ((S.partnerUpgradeTier || 0) >= 2 ? 2 : 1);
           if (S.projectiles.length < 250) S.projectiles.push({
             x: p.x, y: p.y, vx: Math.cos(ang) * 590, vy: Math.sin(ang) * 590,
             r: 8, dmg: p.atk, pierce: false, hitIds: new Set(),
-            life: 0.78, color: "#fde047", team: "ally", fromKai: false, fromPartner: true
+            life: 0.78, color: "#fde047", team: "ally", fromKai: false, fromPartner: true,
+            heroStyle: "sunpetal", heroTier: _aTier, isBasic: true
           });
         }
       }
@@ -735,17 +744,64 @@ window.KaiMLBB.SQUAD = (function () {
     const baseKey = p.imgKey || "lotusSage";
     const evoSuffix = pTier >= 4 ? "T3" : (pTier >= 2 ? "T2" : "");
     const evoKey = evoSuffix ? `${baseKey}${evoSuffix}` : baseKey;
-    const pImg = (IMGS[evoKey] && IMGS[evoKey].complete && IMGS[evoKey].naturalWidth > 0 ? IMGS[evoKey] : null)
-      || IMGS[baseKey] || IMGS.lotusSage;
+    const atk16Key = evoSuffix ? `${baseKey}Attack16${evoSuffix}` : `${baseKey}Attack16`;
+    const isCombatAnim = (p.ultAnimT > 0 || p.castAnimT > 0 || p.attackAnimT > 0);
+    const hasAtk16 = Boolean(isCombatAnim && IMGS[atk16Key] && IMGS[atk16Key].complete && IMGS[atk16Key].naturalWidth > 0);
+    const pImg = hasAtk16
+      ? IMGS[atk16Key]
+      : ((IMGS[evoKey] && IMGS[evoKey].complete && IMGS[evoKey].naturalWidth > 0 ? IMGS[evoKey] : null)
+        || IMGS[baseKey] || IMGS.lotusSage);
     if (pImg && pImg.complete && pImg.naturalWidth > 0) {
       ctx.save();
       ctx.translate(p.x + pLungeX, p.y - 6 + bob + pLev);
       ctx.rotate(pRot);
       ctx.scale(pSquashX, pSquashY);
-      if (staticCol !== null) drawSpriteCell(pImg, staticCol, row, 0, 0, 88, 88, p.facing < 0, p.hitAnimT > 0 ? 0.72 : 1);
+      if (hasAtk16) {
+        let aRow = 0;
+        let aProg = 0;
+        if (p.ultAnimT > 0) { aRow = 3; aProg = 1 - Math.min(1, p.ultAnimT / 0.56); }
+        else if (p.castAnimT > 0) { aRow = 3; aProg = 1 - Math.min(1, p.castAnimT / 0.40); }
+        else { aRow = (p._atkRow || 0) % 3; aProg = 1 - Math.min(1, p.attackAnimT / 0.36); }
+        const aCol = Math.min(3, Math.max(0, Math.floor(aProg * 4)));
+        drawSpriteCell(pImg, aCol, aRow, 0, 0, 96, 96, p.facing < 0, p.hitAnimT > 0 ? 0.72 : 1);
+      } else if (staticCol !== null) drawSpriteCell(pImg, staticCol, row, 0, 0, 88, 88, p.facing < 0, p.hitAnimT > 0 ? 0.72 : 1);
       else if (row === 1) drawSpriteCell(pImg, ((Math.floor(phase) % 4) + 4) % 4, 1, 0, 0, 88, 88, p.facing < 0, p.hitAnimT > 0 ? 0.72 : 1);
       else drawSmoothSpriteCell(pImg, phase, row, 0, 0, 88, 88, p.facing < 0, p.hitAnimT > 0 ? 0.72 : 1, 4, 0);
       ctx.restore();
+    }
+    // v8.34.0 Painted Companion Signature VFX (CUSTOM_22_Companion_VFX_2x2.webp)
+    const compVfx = IMGS.companionVfx;
+    if (compVfx && compVfx.complete && compVfx.naturalWidth > 0) {
+      const vScale = pTier >= 4 ? 1.24 : (pTier >= 2 ? 1.10 : 0.96);
+      if (p.role === "support" && (p.castAnimT > 0 || p.ultAnimT > 0)) {
+        const prog = p.ultAnimT > 0 ? (1 - Math.min(1, p.ultAnimT / 0.52)) : (1 - Math.min(1, p.castAnimT / 0.34));
+        const sz = Math.round((p.ultAnimT > 0 ? 155 : 112) * vScale * (0.72 + prog * 0.48));
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        ctx.globalAlpha = Math.max(0, (1 - prog * 0.75) * 0.88);
+        ctx.drawImage(compVfx, 0, 0, 512, 512, p.x - sz / 2, p.y - sz / 2 - 4, sz, sz);
+        ctx.restore();
+      } else if (p.role === "tank" && (p.ultAnimT > 0 || p.castAnimT > 0 || p.shield > 40)) {
+        const pulse = 1 + Math.sin((p.animT || 0) * 6) * 0.05;
+        const activeCast = (p.ultAnimT > 0 || p.castAnimT > 0);
+        const sz = Math.round((activeCast ? 144 : 108) * vScale * pulse);
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        ctx.globalAlpha = activeCast ? 0.86 : 0.44;
+        ctx.drawImage(compVfx, 512, 0, 512, 512, p.x - sz / 2, p.y - sz / 2 - 6, sz, sz);
+        ctx.restore();
+      } else if (p.role === "marksman" && (p.castAnimT > 0 || p.ultAnimT > 0)) {
+        const isUlt = p.ultAnimT > 0;
+        const prog = isUlt ? (1 - Math.min(1, p.ultAnimT / 0.54)) : (1 - Math.min(1, p.castAnimT / 0.40));
+        const qx = isUlt ? 512 : 0;
+        const qy = 512;
+        const sz = Math.round((isUlt ? 148 : 98) * vScale * (0.75 + prog * 0.42));
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        ctx.globalAlpha = Math.max(0, (1 - prog * 0.7) * 0.88);
+        ctx.drawImage(compVfx, qx, qy, 512, 512, p.x + p.facing * 20 - sz / 2, p.y - sz / 2 - 14, sz, sz);
+        ctx.restore();
+      }
     }
     renderUnitStatuses(p, p.x, p.y - 4, 74);
     drawHpBar(p.x, p.y - 60, 68, 6.5, p.hp / Math.max(1, p.maxHp), p.color || "#2dd4bf");

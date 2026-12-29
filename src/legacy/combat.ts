@@ -2,11 +2,54 @@ window.KaiMLBB = window.KaiMLBB || {};
 
 window.KaiMLBB.COMBAT = (function () {
   /* === BATCH 3: 3-HIT MELEE CHOREOGRAPHY (zero shadowBlur!) === */
-  function renderMeleeSlash(ctx: CanvasRenderingContext2D, sl: any) {
+  function renderMeleeSlash(ctx: CanvasRenderingContext2D, sl: any, IMGS?: Record<string, HTMLImageElement>) {
     const tProg = 1 - sl.life / Math.max(0.01, sl.maxLife || 0.01);
     const alpha = Math.max(0, sl.life / Math.max(0.01, sl.maxLife || 0.01));
     const step = sl.comboStep || (sl.empowered ? 3 : 1);
     const tier = sl.tier === 3 ? 3 : (sl.tier === 2 ? 2 : 1);
+    const slashImg = IMGS?.kaiPaintedSlashes;
+    if (slashImg && slashImg.complete && slashImg.naturalWidth > 0) {
+      const qw = slashImg.naturalWidth / 2;
+      const qh = slashImg.naturalHeight / 2;
+      const fade = Math.sin(Math.min(1, tProg) * Math.PI * 0.85 + 0.15) * Math.min(1, alpha * 1.45);
+      const baseReach = Math.max(68, sl.reach || 88);
+      const sz = baseReach * (step === 3 ? 1.92 : 1.58) * (tier === 3 ? 1.18 : (tier === 2 ? 1.08 : 1.0)) * (0.86 + tProg * 0.24);
+      const drawQuad = (quad: number, ox: number, oy: number, rot: number, drawSz: number, a: number, comp: GlobalCompositeOperation = "source-over") => {
+        const col = quad % 2;
+        const row = Math.floor(quad / 2);
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, a));
+        ctx.globalCompositeOperation = comp;
+        ctx.translate(sl.x + ox, sl.y + oy);
+        ctx.rotate(rot);
+        ctx.drawImage(slashImg, col * qw, row * qh, qw, qh, -drawSz / 2, -drawSz / 2, drawSz, drawSz);
+        ctx.restore();
+      };
+      const fwd = baseReach * (step === 3 ? 0.34 : 0.28);
+      const ox = Math.cos(sl.ang) * fwd;
+      const oy = Math.sin(sl.ang) * fwd * 0.72 - 6;
+      if (step === 1) {
+        const rot = sl.ang - Math.PI * 0.88 + tProg * 0.38;
+        drawQuad(0, ox, oy, rot, sz, fade * 0.96, "source-over");
+        if (tier >= 2) {
+          drawQuad(0, ox, oy, rot + 0.08, sz * 1.08, fade * (tier === 3 ? 0.62 : 0.38), "lighter");
+        }
+      } else if (step === 2) {
+        const rot = sl.ang - Math.PI * 0.12 - tProg * 0.38;
+        drawQuad(1, ox, oy, rot, sz * 1.04, fade * 0.96, "source-over");
+        if (tier >= 2) {
+          drawQuad(1, ox, oy, rot - 0.08, sz * 1.12, fade * (tier === 3 ? 0.64 : 0.40), "lighter");
+        }
+      } else {
+        const rotWind = sl.ang - Math.PI * 0.85 + tProg * 0.52;
+        drawQuad(2, ox, oy, rotWind, sz * 1.06, fade * 0.96, "source-over");
+        if (tier >= 2) {
+          const rotBolt = sl.ang - Math.PI * 0.18 - tProg * 0.42;
+          drawQuad(3, ox, oy, rotBolt, sz * (tier === 3 ? 1.14 : 0.96), fade * (tier === 3 ? 0.88 : 0.55), "lighter");
+        }
+      }
+      return;
+    }
     ctx.save();
     ctx.translate(sl.x, sl.y);
 

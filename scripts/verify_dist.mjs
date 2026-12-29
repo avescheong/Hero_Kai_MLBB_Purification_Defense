@@ -26,7 +26,7 @@ const webpDir = path.join(distDir, "assets", "webp");
 const audioDir = path.join(distDir, "assets", "audio");
 const webps = fs.readdirSync(webpDir).filter(f => f.endsWith(".webp"));
 const mp3s = fs.readdirSync(audioDir).filter(f => f.endsWith(".mp3"));
-if (webps.length < 310 || mp3s.length < 2) {
+if (webps.length < 328 || mp3s.length < 2) {
   throw new Error(`Unexpected asset count: ${webps.length} WebP, ${mp3s.length} MP3`);
 }
 for (const reqMp3 of ["bgm_sanctuary.mp3", "bgm_battle.mp3"]) {
@@ -81,6 +81,24 @@ const guardianSheets = [
   "CUSTOM_08i_Colossus_Kitsune_Spirit_4x4.webp",
   "CUSTOM_08j_Biome_Lackeys_4x4.webp",
   "CUSTOM_17b_Biome_Habitat_Mobs_4x4.webp",
+  "CUSTOM_19_Kai_T1_Attack16_4x4.webp",
+  "CUSTOM_19B_Kai_T2_Attack16_4x4.webp",
+  "CUSTOM_19C_Kai_T3_Attack16_4x4.webp",
+  "CUSTOM_20_Guardian_HeavyFloor_VFX_2x2.webp",
+  "CUSTOM_21_Kai_Tier3_ImpactVFX_2x2.webp",
+  "CUSTOM_23_Kai_Painted_Slashes_2x2.webp",
+  "CUSTOM_23_BugKing_Signature_VFX_2x2.webp",
+  "CUSTOM_22_Companion_VFX_2x2.webp",
+  "CUSTOM_22B_Companion_Projectiles_2x2.webp",
+  "CUSTOM_28_Sage_Attack16_T1_4x4.webp",
+  "CUSTOM_28B_Sage_Attack16_T2_4x4.webp",
+  "CUSTOM_28C_Sage_Attack16_T3_4x4.webp",
+  "CUSTOM_29_Ironwood_Attack16_T1_4x4.webp",
+  "CUSTOM_29B_Ironwood_Attack16_T2_4x4.webp",
+  "CUSTOM_29C_Ironwood_Attack16_T3_4x4.webp",
+  "CUSTOM_30_Sunpetal_Attack16_T1_4x4.webp",
+  "CUSTOM_30B_Sunpetal_Attack16_T2_4x4.webp",
+  "CUSTOM_30C_Sunpetal_Attack16_T3_4x4.webp",
 ];
 for (const gFn of guardianSheets) {
   const gPath = path.join(webpDir, gFn);

@@ -246,3 +246,46 @@ Scanned all 7 JS modules before migrating:
 - **4-Step Tactical Camera Zoom down to `0.5×` (`src/legacy/engine.ts`, `src/modules/inputControls.ts`, `index.html`):** Upgraded `#btn-zoom-quick` / `#btn-zoom-pause` / `X` keybind from 2-step (`1.0× / 0.85×`) to a 4-step cycle (**`1.0× → 0.85× → 0.65× → 0.5×`**) plus `window.KaiMLBB.setCameraZoom(z)` (`0.5..1.0`), with pointer-aim `effZ` floor lowered to `0.45`.
 - **Bug King / AI Enemy HP Slider Extended to `300%` (`index.html`, `src/legacy/engine.ts`, `src/legacy/data.ts`, `src/css/theme.css`):** Raised both Start and Pause sliders & `localStorage` clamps from `70%–200%` to **`70%–300%`** (`step="5"`), added **`250%`** and **`300%`** quick-preset buttons in a responsive 6-column grid (3-column on narrow portrait), and updated EN/ZH helper notes.
 - **Verification:** `npx tsc --noEmit` (`0`), `npm test` (`17/17` PASS), `npm run build`, `npm run verify` (`310 WebP + 2 MP3`, `0` CDN), `sha256sum -c SHA256SUMS`, and Playwright Chromium live visual QA at `0.5×` zoom & `300%` AI HP (`0` errors).
+
+---
+
+## 18. v8.32.0 Duo Comic Banner, Map 3 Fountain Heart Alignment & Surgical Map 1 Citadel Gate Opening
+
+- **Uncropped Duo Combo Comic Strip (`src/css/theme.css`):** Replaced fixed `176px` `object-fit: cover` crop + `skewX/scale(1.06)` on `.duo-comic-strip` with a full-aspect flex column (`width: min(640px, 88vw)`, `object-fit: contain`, `object-position: center top`, caption bar docked below artwork) so both heroes' full heads and full `960×412` banner display cleanly.
+- **Map 3 Luminous Mire Heart Crystal Alignment (`src/legacy/data.ts`, `src/modules/overlayRenderer.ts`):** Centered `HEART` and `waterX/waterY` from `(488, 1180)` to `(588, 1245)` so the Lotus Heart crystal sits directly atop the cyan crystal fountain.
+- **Surgical Map 1 West Imperial Citadel Entrance (`public/assets/webp/RC_WEST_IMPERIAL_CITADEL_V2.webp`):** Surgically removed the curved east-facing balustrade railing across the main entrance (`x=685..860, y=345..632`, preserving exact `905×853` dimensions and 100% of all other citadel art; **zero changes to locked Map 1 `b95f0bb` terrain/colliders**).
+---
+
+## 19. v8.33.0 – v8.34.2 Cumulative Release — 16-Frame Hero Kai & Companions (T1–T3), Painted Slashes/Projectiles, 4 Biome Guardian Floor Finishers & All 7 Bug Kings Signature VFX (ACTIVE HANDOFF)
+
+- **Baseline:** Cumulative drop-in pack atop GitHub `origin/main` (`e7fe1cf`, `v8.31.0`), bundling **`v8.32.0` + `v8.33.0` + `v8.34.0` + `v8.34.1` + `v8.34.2`** in one atomic Antigravity Git Push Pack. **Map 1 (`royal_causeway_modular`) terrain/colliders (`b95f0bb`) remain 100% UNTOUCHED.**
+- **`v8.33.0` Hero Kai 16-Frame Combat Sheets (T1–T3) + Painted Guardian Heavy Floor Finishers:**
+  - Wired `CUSTOM_19_Kai_T1_Attack16_4x4.webp`, `CUSTOM_19B_Kai_T2_Attack16_4x4.webp`, `CUSTOM_19C_Kai_T3_Attack16_4x4.webp` (`1024×1024`, staff locked right, Rows 0–3 for Combo 1/2/3 + S1; Ult stays on canonical sheet and strictly honors `Row 3 Col 2` ban).
+  - Wired `CUSTOM_21_Kai_Tier3_ImpactVFX_2x2.webp` (Tier-escalating Kai FX `T1 → T2 → T3` with painted impact bursts) and `CUSTOM_20_Guardian_HeavyFloor_VFX_2x2.webp` (all 4 Biome Guardians' 3-Stage Telegraph → Eruption → 3s Painted Heavy Elemental Floor Hazard across Maps 1–4).
+- **`v8.34.0` – `v8.34.1` Allied Companions 16-Frame T1–T3 + Painted VFX/Projectiles + Kai Painted Slashes:**
+  - Generated, ACVE-cleaned, and wired all 9 Companion `1024×1024` 16-frame combat sheets (`CUSTOM_28/28B/28C` Sage Lin, `CUSTOM_29/29B/29C` Ironwood, `CUSTOM_30/30B/30C` Sunpetal) for both playable hero selection and AI `allyPartners` (`src/legacy/squad.ts`, `src/modules/heroChoreography.ts`, `src/modules/overlayRenderer.ts`).
+  - Wired `CUSTOM_22_Companion_VFX_2x2.webp` (Sacred Water-Lotus Burst, Golden Hexagonal Aegis Bastion Dome, Solar Flare Starburst, Solar Arrow-Rain Pillar), `CUSTOM_22B_Companion_Projectiles_2x2.webp` (painted Companion projectiles), and `CUSTOM_23_Kai_Painted_Slashes_2x2.webp` (Hero Kai hand-painted crescent slashes in `src/legacy/combat.ts`).
+- **`v8.34.2` All 7 Bug Kings Painted Signature VFX (`CUSTOM_23_BugKing_Signature_VFX_2x2.webp`):**
+  - Confirmed and wired all **7 Bug Kings** in `src/modules/overlayRenderer.ts` (`drawBugKingSignatureVfx`):
+    1. **Original 6-Limb Void Bug King (`bugKing`, `S.rival`)** → `CUSTOM_23` Q0 Abyssal Void Rift Eruption (+ Tier-3/Ult dual counter-rotating crown burst).
+    2. **Frost-Crystal Mantis King (`frost`)** → `CUSTOM_23` Q1 Glacial Shatter Nova.
+    3. **Clockwork Brass Emperor (`clockwork`)** → `CUSTOM_23` Q2 Chrono Brass Gear-Shockwave.
+    4. **Solar Ember Sovereign (`solar`)** → `CUSTOM_21` Q0 Volcanic Solar Fireburst (+ `CUSTOM_20` Q0 Molten Magma Crest on Ult).
+    5. **Abyssal Phantom Lord (`phantom`, `bugKingCaped`)** → `CUSTOM_23` Q0 Amethyst-Void Rift Eruption.
+    6. **Venomthorn Stag Lord (`venom`)** → `CUSTOM_23` Q3 Toxic-Tempest Storm Burst.
+    7. **Thunderwing Tempest King (`storm`)** → `CUSTOM_23` Q3 Tempest-Lightning Burst.
+- **Verification (`v8.34.2`):**
+  - `npx tsc --noEmit` → **0 errors**
+  - `npm test` → **21/21 PASS**
+  - `npm run build && npm run verify` → **`DIST VERIFY PASS: 328 WebP + 2 MP3, relative ./ paths confirmed, 0 CDN links across HTML/JS/CSS.`**
+  - `sha256sum -c SHA256SUMS` → **100% OK**
+  - Live Playwright Chromium QA (`4v7` mode, Original Void Bug King + 6 Parallel Kings + 3 Companions) → **0 console/page errors**, visually verified.
+- **Antigravity Git Push Commands (from local repo root after extracting `v8.32_to_v8.34.2` Pack):**
+  ```bash
+  npx tsc --noEmit && npm test && npm run build && npm run verify
+  sha256sum -c SHA256SUMS
+  git status -s
+  git add -A
+  git commit -m "feat(v8.32-v8.34.2): Duo comic & Map 1/3 fixes, 16F Kai & Companions T1-T3, painted VFX/slashes/projectiles, Guardian floor finishers, & all 7 Bug Kings signature VFX"
+  git push origin main
+  ```

@@ -51,6 +51,7 @@ export interface BiomeGuardianProfile {
   crackGlow: string;
   ringColor: string;
   dustColor: string;
+  floorQuad: number;
   hpMult: number;
   atkMult: number;
   spd: number;
@@ -65,6 +66,7 @@ export const BIOME_GUARDIAN_PROFILES: Record<string, BiomeGuardianProfile> = {
     crackGlow: "#fbbf24",
     ringColor: "rgba(251, 191, 36, 0.72)",
     dustColor: "#d97706",
+    floorQuad: 0,
     hpMult: 1.0,
     atkMult: 1.0,
     spd: 92,
@@ -77,6 +79,7 @@ export const BIOME_GUARDIAN_PROFILES: Record<string, BiomeGuardianProfile> = {
     crackGlow: "#6ee7b7",
     ringColor: "rgba(52, 211, 153, 0.74)",
     dustColor: "#10b981",
+    floorQuad: 1,
     hpMult: 1.04,
     atkMult: 1.0,
     spd: 88,
@@ -89,6 +92,7 @@ export const BIOME_GUARDIAN_PROFILES: Record<string, BiomeGuardianProfile> = {
     crackGlow: "#67e8f9",
     ringColor: "rgba(34, 211, 238, 0.74)",
     dustColor: "#06b6d4",
+    floorQuad: 2,
     hpMult: 1.02,
     atkMult: 1.02,
     spd: 90,
@@ -101,6 +105,7 @@ export const BIOME_GUARDIAN_PROFILES: Record<string, BiomeGuardianProfile> = {
     crackGlow: "#fda4af",
     ringColor: "rgba(251, 113, 133, 0.76)",
     dustColor: "#f43f5e",
+    floorQuad: 3,
     hpMult: 1.06,
     atkMult: 1.05,
     spd: 96,
@@ -588,7 +593,7 @@ export function updateNeutralBoss(
         const sy = nb.slamTargetY ?? (nb.y + 28);
         nb.slamImpactT = 0.42;
         (nb as any).atkAnimT = 0.42;
-        pushGroundCrack(sx, sy, 68, 2.8, true);
+        pushGroundCrack(sx, sy, 96, 3.0, true);
         deps.addShockwave(sx, sy, 92, nb.accentColor || "#f59e0b");
         deps.spawnParticles(sx, sy, nb.dustColor || "#d97706", 14);
         if (S.camera) S.camera.shake = Math.max(S.camera.shake || 0, 7);
@@ -618,7 +623,7 @@ export function updateNeutralBoss(
         (nb as any).isMoving = true;
       } else if (nb.atkCd <= 0 && (nb.slamImpactT || 0) <= 0) {
         nb.atkCd = 1.65;
-        nb.slamWindupT = 0.34;
+        nb.slamWindupT = 0.38;
         nb.slamTargetX = nb.x + (dx / d) * Math.min(46, d * 0.65);
         nb.slamTargetY = nb.y + 24 + (dy / d) * Math.min(34, d * 0.55);
       }
@@ -779,77 +784,159 @@ export function renderNeutralBoss(
         drawHpBar(lk.x, lk.y - 38, 44, 5, lk.hp / lk.maxHp, "#fbbf24");
       }
 
-      // Draw Persistent Ground-Crack Fissures beneath Boss (v8.28.0)
+      const drawAtlasQuad = (img: HTMLImageElement | undefined, q: number, x: number, y: number, w: number, h: number, rot = 0, alpha = 1, comp: GlobalCompositeOperation = "source-over", scaleY = 1) => {
+        if (!img || !img.complete || img.naturalWidth === 0) return false;
+        const col = q % 2, row = Math.floor(q / 2);
+        const qw = img.naturalWidth / 2, qh = img.naturalHeight / 2;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+        ctx.globalCompositeOperation = comp;
+        ctx.translate(x, y);
+        ctx.scale(1, scaleY);
+        if (rot) ctx.rotate(rot);
+        ctx.drawImage(img, col * qw, row * qh, qw, qh, -w / 2, -h / 2, w, h);
+        ctx.restore();
+        return true;
+      };
+      const floorAtlas = IMGS.guardianHeavyFloorVfx;
+      const impactAtlas = IMGS.kaiTier3ImpactVfx;
+      const gFloorQuad = nb.variantKey === "sylvan_treant" ? 1
+        : nb.variantKey === "mire_behemoth" ? 2
+        : nb.variantKey === "sakura_komainu" ? 3 : 0;
+
+      // Draw Persistent Painted Heavy Elemental Floor Hazards + Footstep Cracks (v8.33.0)
       if (bossVisible && nb.cracks && nb.cracks.length > 0) {
         for (let ci = 0; ci < nb.cracks.length; ci++) {
           const cr = nb.cracks[ci];
           const fade = Math.max(0, Math.min(1, cr.life / Math.max(0.01, cr.maxLife)));
           const age = cr.maxLife - cr.life;
-          ctx.save();
-          // Impact crater shadow ellipse
-          ctx.globalAlpha = fade * (cr.heavy ? 0.52 : 0.30);
-          ctx.fillStyle = "#0b0f18";
-          ctx.beginPath();
-          ctx.ellipse(cr.x, cr.y, cr.r * 0.72, cr.r * 0.36, 0, 0, Math.PI * 2);
-          ctx.fill();
-          // Radial jagged fractured stone crevices + glowing magma/biome core
-          const rays = cr.heavy ? 8 : 5;
-          for (let ri = 0; ri < rays; ri++) {
-            const ang = (ri / rays) * Math.PI * 2 + (cr.seed % 3.14);
-            const len = cr.r * (0.68 + ((ri * 37 + Math.floor(cr.seed * 10)) % 35) / 100);
-            const midX = cr.x + Math.cos(ang + 0.14) * len * 0.52;
-            const midY = cr.y + Math.sin(ang + 0.14) * len * 0.28;
-            const endX = cr.x + Math.cos(ang) * len;
-            const endY = cr.y + Math.sin(ang) * len * 0.52;
-            // Outer dark stone crack
-            ctx.globalAlpha = fade * (cr.heavy ? 0.88 : 0.62);
-            ctx.strokeStyle = "#111827";
-            ctx.lineWidth = cr.heavy ? 4.4 : 2.6;
-            ctx.lineCap = "round";
-            ctx.beginPath();
-            ctx.moveTo(cr.x, cr.y);
-            ctx.lineTo(midX, midY);
-            ctx.lineTo(endX, endY);
-            ctx.stroke();
-            // Inner glowing biome energy fissure
-            ctx.globalAlpha = fade * (cr.heavy ? 0.82 : 0.45);
-            ctx.strokeStyle = cr.color;
-            ctx.lineWidth = cr.heavy ? 1.9 : 1.1;
-            ctx.beginPath();
-            ctx.moveTo(cr.x, cr.y);
-            ctx.lineTo(midX, midY);
-            ctx.lineTo(endX, endY);
-            ctx.stroke();
-          }
-          // Flying rock debris flecks during initial 0.36s of heavy fist slam
-          if (cr.heavy && age < 0.36) {
-            const pT = age / 0.36;
-            const lift = Math.sin(pT * Math.PI) * 28;
-            ctx.globalAlpha = (1 - pT) * 0.92;
-            ctx.fillStyle = "#334155";
-            for (let pi = 0; pi < 6; pi++) {
-              const pAng = (pi / 6) * Math.PI * 2 + cr.seed;
-              const px = cr.x + Math.cos(pAng) * (16 + pT * cr.r * 0.85);
-              const py = cr.y + Math.sin(pAng) * (10 + pT * cr.r * 0.42) - lift * (0.7 + (pi % 3) * 0.18);
-              ctx.fillRect(px - 2.5, py - 2.5, 5, 4);
+          const fadeOut = cr.life < 0.45 ? Math.max(0, cr.life / 0.45) : 1;
+
+          if (cr.heavy && floorAtlas && floorAtlas.complete && floorAtlas.naturalWidth > 0) {
+            // Stage 3: High-Res Painted 512x512 Isometric Biome Floor Medallion (CUSTOM_20)
+            const pop = Math.min(1, age / 0.16);
+            const scalePop = 0.35 + 0.68 * (1 - Math.pow(1 - pop, 3));
+            const pulse = 1 + Math.sin(age * 5.2) * 0.025;
+            const rot = gFloorQuad === 2 ? age * 0.42 : (gFloorQuad === 3 ? -age * 0.16 : 0);
+            const decSz = cr.r * 2.45 * scalePop * pulse;
+            drawAtlasQuad(floorAtlas, gFloorQuad, cr.x, cr.y, decSz, decSz, rot, 0.94 * fadeOut, "source-over", 0.56);
+            drawAtlasQuad(floorAtlas, gFloorQuad, cr.x, cr.y, decSz * 1.04, decSz * 1.04, rot, (0.24 + 0.16 * Math.sin(age * 6.5)) * fadeOut, "lighter", 0.56);
+
+            // Guardian-specific Stage 2/3 Elemental Animations on top of Painted Medallion
+            if (gFloorQuad === 1) {
+              // Sylvan Treant: 8 snaking glowing emerald vine whips
+              ctx.save();
+              ctx.translate(cr.x, cr.y);
+              ctx.scale(1, 0.56);
+              ctx.globalCompositeOperation = "lighter";
+              ctx.strokeStyle = "#4ade80";
+              ctx.lineWidth = 2.8;
+              ctx.globalAlpha = 0.62 * fadeOut;
+              const reach = Math.min(cr.r * 1.12, age * 320);
+              for (let vi = 0; vi < 8; vi++) {
+                const a = vi * (Math.PI / 4) + Math.sin(age * 2 + vi) * 0.14;
+                ctx.beginPath();
+                ctx.moveTo(Math.cos(a) * 24, Math.sin(a) * 24);
+                ctx.quadraticCurveTo(Math.cos(a + 0.24) * reach * 0.6, Math.sin(a + 0.24) * reach * 0.6, Math.cos(a) * reach, Math.sin(a) * reach);
+                ctx.stroke();
+              }
+              ctx.restore();
+            } else if (gFloorQuad === 2) {
+              // Mire Behemoth: 4 pressurized vertical cyan-violet spore geysers
+              const gOff: [number, number][] = [[-54, -10], [56, -8], [-32, 24], [36, 20]];
+              for (let gi = 0; gi < gOff.length; gi++) {
+                const [ox, oy] = gOff[gi];
+                const gPulse = Math.max(0, Math.sin(age * 4.6 - gi * 0.6));
+                const eruptBoost = age < 0.65 ? (1 - age / 0.65) : 0.25;
+                const jetH = (28 + 68 * eruptBoost) * (0.45 + 0.55 * gPulse) * fadeOut;
+                ctx.save();
+                ctx.globalCompositeOperation = "lighter";
+                const jg = ctx.createLinearGradient(cr.x + ox, cr.y + oy, cr.x + ox, cr.y + oy - jetH);
+                jg.addColorStop(0, "rgba(34, 211, 238, 0.85)");
+                jg.addColorStop(0.55, "rgba(192, 132, 252, 0.62)");
+                jg.addColorStop(1, "rgba(34, 211, 238, 0)");
+                ctx.fillStyle = jg;
+                ctx.beginPath();
+                ctx.ellipse(cr.x + ox, cr.y + oy - jetH * 0.5, 10 + eruptBoost * 6, jetH * 0.5, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+              }
             }
+
+            // Stage 2 Eruption Foreground (0..0.62s): Painted Smoke Ring + Boss Burst (Fire Explosion / 3x Crimson Lightning)
+            if (age < 0.62 && impactAtlas) {
+              const sp = age / 0.58;
+              if (sp <= 1) {
+                const smW = cr.r * (1.2 + sp * 1.85);
+                drawAtlasQuad(impactAtlas, 1, cr.x, cr.y + 4, smW, smW, sp * 0.25, (1 - sp) * 0.92, "source-over", 0.58);
+              }
+              if (gFloorQuad === 0) {
+                const fp = age / 0.62;
+                const fSz = cr.r * (1.1 + Math.sin(fp * Math.PI * 0.85) * 1.4);
+                drawAtlasQuad(impactAtlas, 0, cr.x, cr.y - 24, fSz, fSz, 0, 1 - fp * 0.85, "lighter", 1);
+              } else if (gFloorQuad === 3) {
+                const strikes = [{ t0: 0, ox: -62, oy: -6 }, { t0: 0.14, ox: 64, oy: -4 }, { t0: 0.28, ox: 0, oy: 14 }];
+                for (let si = 0; si < strikes.length; si++) {
+                  const lt = age - strikes[si].t0;
+                  if (lt >= 0 && lt <= 0.36) {
+                    const lp = lt / 0.36;
+                    const lA = lp < 0.22 ? (lp / 0.22) : (1 - (lp - 0.22) / 0.78);
+                    drawAtlasQuad(impactAtlas, 3, cr.x + strikes[si].ox, cr.y + strikes[si].oy - 52, 126, 162, 0, lA, "lighter", 1);
+                    drawAtlasQuad(impactAtlas, 1, cr.x + strikes[si].ox, cr.y + strikes[si].oy + 4, 60 + lp * 76, 60 + lp * 76, lp * 0.3, (1 - lp) * 0.8, "source-over", 0.56);
+                  }
+                }
+              }
+            }
+          } else {
+            ctx.save();
+            ctx.globalAlpha = fade * (cr.heavy ? 0.52 : 0.30);
+            ctx.fillStyle = "#0b0f18";
+            ctx.beginPath();
+            ctx.ellipse(cr.x, cr.y, cr.r * 0.72, cr.r * 0.36, 0, 0, Math.PI * 2);
+            ctx.fill();
+            const rays = cr.heavy ? 8 : 5;
+            for (let ri = 0; ri < rays; ri++) {
+              const ang = (ri / rays) * Math.PI * 2 + (cr.seed % 3.14);
+              const len = cr.r * (0.68 + ((ri * 37 + Math.floor(cr.seed * 10)) % 35) / 100);
+              const midX = cr.x + Math.cos(ang + 0.14) * len * 0.52;
+              const midY = cr.y + Math.sin(ang + 0.14) * len * 0.28;
+              const endX = cr.x + Math.cos(ang) * len;
+              const endY = cr.y + Math.sin(ang) * len * 0.52;
+              ctx.globalAlpha = fade * (cr.heavy ? 0.88 : 0.62);
+              ctx.strokeStyle = "#111827";
+              ctx.lineWidth = cr.heavy ? 4.4 : 2.6;
+              ctx.lineCap = "round";
+              ctx.beginPath(); ctx.moveTo(cr.x, cr.y); ctx.lineTo(midX, midY); ctx.lineTo(endX, endY); ctx.stroke();
+              ctx.globalAlpha = fade * (cr.heavy ? 0.82 : 0.45);
+              ctx.strokeStyle = cr.color;
+              ctx.lineWidth = cr.heavy ? 1.9 : 1.1;
+              ctx.beginPath(); ctx.moveTo(cr.x, cr.y); ctx.lineTo(midX, midY); ctx.lineTo(endX, endY); ctx.stroke();
+            }
+            ctx.restore();
           }
-          ctx.restore();
         }
       }
 
-      // Draw Ground-Slam Windup Telegraph Ring while fists are raised overhead
+      // Stage 1 Telegraph: Rotating Double Arcane Danger Ring + Shrinking Lock-On Circle
       if (bossVisible && (nb.slamWindupT || 0) > 0) {
-        const wProg = 1 - Math.max(0, Math.min(1, (nb.slamWindupT || 0) / 0.34));
+        const wProg = 1 - Math.max(0, Math.min(1, (nb.slamWindupT || 0) / 0.38));
         const tx = nb.slamTargetX ?? nb.x;
         const ty = nb.slamTargetY ?? (nb.y + 28);
         ctx.save();
-        ctx.globalAlpha = 0.22 + wProg * 0.35;
+        ctx.translate(tx, ty);
+        ctx.scale(1, 0.56);
+        ctx.globalAlpha = 0.25 + wProg * 0.55;
+        ctx.strokeStyle = nb.accentColor || "#f59e0b";
+        ctx.lineWidth = 3.5;
+        ctx.setLineDash([16, 10]);
+        ctx.save();
+        ctx.rotate(time * 2.4);
+        ctx.beginPath(); ctx.arc(0, 0, 108, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+        ctx.setLineDash([]);
         ctx.strokeStyle = nb.crackGlow || "#fbbf24";
-        ctx.lineWidth = 2.5 + wProg * 2;
-        ctx.beginPath();
-        ctx.ellipse(tx, ty, 38 + wProg * 36, 18 + wProg * 18, 0, 0, Math.PI * 2);
-        ctx.stroke();
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(0, 0, 106 * (1 - wProg * 0.72), 0, Math.PI * 2); ctx.stroke();
         ctx.restore();
       }
 

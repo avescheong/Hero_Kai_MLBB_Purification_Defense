@@ -1,10 +1,11 @@
+import { evaluateChoreographyPose, startChoreography } from "../src/modules/heroChoreography";
 import test from "node:test";
 import assert from "node:assert/strict";
 
 import { loadKeybinds, DEFAULT_KEYBINDS, KEYBIND_STORAGE_KEY, type KeybindAction } from "../src/modules/keybinds";
 const ALL_ACTIONS = Object.keys(DEFAULT_KEYBINDS) as KeybindAction[];
 import { createCombatActions } from "../src/modules/combatActions";
-import { createNeutralBossState, updateNeutralBoss } from "../src/modules/neutralBoss";
+import { createNeutralBossState, getBiomeGuardianProfile, updateNeutralBoss } from "../src/modules/neutralBoss";
 import { drawBakedTilemap2D, getOrBakeTilemapCanvas, evictTilemapCache } from "../src/modules/tilemapEngine";
 import { createStatusSystem } from "../src/modules/statusSystem";
 import { isPointInPropBush, resolvePropAndTowerColliders, steerAroundProps, pushMapPropsToDrawList } from "../src/modules/mapProps";
@@ -555,7 +556,7 @@ test("neutralBoss: 2-phase ground slam spawns persistent ground-crack fissure an
   updateNeutralBoss(0.05, S, deps);
   assert.ok((nb.slamWindupT || 0) > 0, "Expected overhead slam windup to begin");
   // Tick 2: completes windup and lands double-fist ground slam with crack fissure
-  updateNeutralBoss(0.40, S, deps);
+  updateNeutralBoss(0.60, S, deps);
   assert.equal(hits, 1, "Expected ground slam impact to hit Kai");
   assert.ok((nb.cracks || []).some((c) => c.heavy), "Expected heavy ground-crack fissure to spawn");
   assert.ok((S.camera.shake || 0) >= 7, "Expected camera micro-shake on heavy slam");
@@ -566,4 +567,93 @@ test("neutralBoss: 1.5x base HP (6900) and 300% aiHpMult scaling", () => {
   const w3 = createNeutralBossState({ x: 1560, y: 1540 }, 3.0, "royal_causeway_modular");
   assert.equal(w1.maxHp, 6900, "Obsidian Warden base HP should be 6900 (1.5x of 4600)");
   assert.equal(w3.maxHp, 20700, "Obsidian Warden at 300% AI HP should be 20700");
+});
+
+// ============================================================================
+// v8.33.0 16-Frame Kai Combat & 4 Biome Guardian Floor Medallion Tests
+// ============================================================================
+test("heroChoreography: v8.33.0 uses dedicated 16-frame attack rows 0-3 for combos/S1 and keeps Ult off Row 3 Col 2", () => {
+  const kai: any = { x: 100, y: 100, facing: 1, level: 9, items: [1, 2, 3, 4] };
+  startChoreography(kai, "combo1", { dur: 0.4, ang: 0 });
+  kai.choreo.t = 0.2;
+  const p1 = evaluateChoreographyPose(kai, 1.0);
+  assert.equal(p1?.useAttack16, true);
+  assert.equal(p1?.row, 0);
+
+  startChoreography(kai, "combo2", { dur: 0.4, ang: 0 });
+  kai.choreo.t = 0.2;
+  const p2 = evaluateChoreographyPose(kai, 1.0);
+  assert.equal(p2?.useAttack16, true);
+  assert.equal(p2?.row, 1);
+
+  startChoreography(kai, "combo3", { dur: 0.4, ang: 0 });
+  kai.choreo.t = 0.2;
+  const p3 = evaluateChoreographyPose(kai, 1.0);
+  assert.equal(p3?.useAttack16, true);
+  assert.equal(p3?.row, 2);
+
+  startChoreography(kai, "magic", { dur: 0.4, ang: 0, skillSlot: "s1" });
+  kai.choreo.t = 0.2;
+  const ps1 = evaluateChoreographyPose(kai, 1.0);
+  assert.equal(ps1?.useAttack16, true);
+  assert.equal(ps1?.row, 3);
+
+  // Ult must remain on canonical sheet (not attack16) and never touch Row 3 Col 2
+  startChoreography(kai, "magic", { dur: 0.68, ang: 0, skillSlot: "ult" });
+  for (let s = 0; s <= 10; s++) {
+    kai.choreo.t = (s / 10) * 0.67;
+    const pu = evaluateChoreographyPose(kai, 1.0);
+    assert.ok(!pu?.useAttack16, "Ult must use canonical sheet");
+    assert.ok(!(pu?.row === 3 && pu?.col === 2), "Ult must never use banned Row 3 Col 2");
+  }
+});
+
+test("neutralBoss: v8.33.0 maps all 4 modular maps to distinct painted floorQuad (0..3)", () => {
+  const quads = [
+    getBiomeGuardianProfile("royal_causeway_modular").floorQuad,
+    getBiomeGuardianProfile("sanctuary_valley_modular").floorQuad,
+    getBiomeGuardianProfile("luminous_mire_modular").floorQuad,
+    getBiomeGuardianProfile("sakura_shrine_modular").floorQuad,
+  ];
+  assert.deepEqual(quads, [0, 1, 2, 3]);
+});
+
+// ============================================================================
+// v8.34.0 Allied Companions 16-Frame T1/T2/T3 & Painted VFX/Projectile Tests
+// ============================================================================
+test("assets: v8.34.0 registers all 11 Companion 16F sheets, VFX atlas, and painted projectile atlas", async () => {
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  const dataSrc = fs.readFileSync(path.resolve("src/legacy/data.ts"), "utf8");
+  const expectedFiles = [
+    "CUSTOM_22_Companion_VFX_2x2.webp",
+    "CUSTOM_23_Kai_Painted_Slashes_2x2.webp",
+    "CUSTOM_23_BugKing_Signature_VFX_2x2.webp",
+    "CUSTOM_22B_Companion_Projectiles_2x2.webp",
+    "CUSTOM_28_Sage_Attack16_T1_4x4.webp",
+    "CUSTOM_28B_Sage_Attack16_T2_4x4.webp",
+    "CUSTOM_28C_Sage_Attack16_T3_4x4.webp",
+    "CUSTOM_29_Ironwood_Attack16_T1_4x4.webp",
+    "CUSTOM_29B_Ironwood_Attack16_T2_4x4.webp",
+    "CUSTOM_29C_Ironwood_Attack16_T3_4x4.webp",
+    "CUSTOM_30_Sunpetal_Attack16_T1_4x4.webp",
+    "CUSTOM_30B_Sunpetal_Attack16_T2_4x4.webp",
+    "CUSTOM_30C_Sunpetal_Attack16_T3_4x4.webp",
+  ];
+  for (const fn of expectedFiles) {
+    assert.ok(dataSrc.includes(fn), `data.ts must register ${fn}`);
+    assert.ok(fs.existsSync(path.resolve("public/assets/webp", fn)), `public/assets/webp/${fn} must exist`);
+  }
+});
+
+test("rivals: v8.34.2 covers all 7 Bug Kings (Original 6-Limb Void + 6 Parallel Kings) with painted Signature VFX", async () => {
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  const dataSrc = fs.readFileSync(path.resolve("src/legacy/data.ts"), "utf8");
+  const ovSrc = fs.readFileSync(path.resolve("src/modules/overlayRenderer.ts"), "utf8");
+  for (const key of ["bugKing:", "frost:", "clockwork:", "solar:", "phantom:", "venom:", "storm:"]) {
+    assert.ok(dataSrc.includes(key), `Expected Bug King definition ${key} in data.ts`);
+  }
+  assert.ok(ovSrc.includes('drawBugKingSignatureVfx("original"'), "Original 6-Limb Void Bug King must call drawBugKingSignatureVfx");
+  assert.ok(ovSrc.includes("drawBugKingSignatureVfx(rv2.variantKey"), "All 6 Parallel Bug Kings must call drawBugKingSignatureVfx");
 });
