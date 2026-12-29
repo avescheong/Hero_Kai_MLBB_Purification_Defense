@@ -845,7 +845,7 @@ export function createCombatActions(deps: CombatActionsDeps) {
       const rk = k.skillRanks.ult;
       k.cds.ult = 18.5 * k.cdMult * odCd;
       k.castAnimT = 0.44;
-      startChoreography(k, "magic", { dur: 0.48, ang: Math.atan2(ay, ax), skillSlot: "ult" });
+      startChoreography(k, "magic", { dur: 0.68, ang: Math.atan2(ay, ax), skillSlot: "ult" });
       k.ultTimer = 3.8 + (rk - 1) * 0.9;
       k.ultTickCd = 0; // immediate first pulse, then deterministic 0.50s pulses!
       k.shield = Math.max(k.shield, (hKey === "ironwood" ? 440 : 340) + (rk - 1) * 90);
@@ -874,9 +874,13 @@ export function createCombatActions(deps: CombatActionsDeps) {
         if (readyAlly) deps.getState()!.pendingPartnerUlt = { partner: readyAlly, timer: 0.34 };
       }
       const ultFxCol = hKey === "sage" ? "#2dd4bf" : hKey === "ironwood" ? "#f59e0b" : hKey === "sunpetal" ? "#fb7185" : "#fde047";
-      addShockwave(k.x, k.y, 175, ultFxCol);
-      deps.getState()!.vfxBursts.push({ x: k.x, y: k.y, row: 2, rot: 0, size: 340, life: 0.45, maxLife: 0.45 });
-      spawnParticles(k.x, k.y, ultFxCol, 22);
+      addShockwave(k.x, k.y + 8, 178, ultFxCol);
+      addShockwave(k.x, k.y + 8, 112, "#fef9c3");
+      // Spawn activation petals on a hollow ring outside Kai's silhouette so the hero pose is never blocked
+      for (let pi = 0; pi < 8; pi++) {
+        const pa = (pi * Math.PI) / 4;
+        spawnParticles(k.x + Math.cos(pa) * 56, k.y + Math.sin(pa) * 44, ultFxCol, 3);
+      }
     } else if (slot === "spell" && k.cds.spell <= 0) {
       const sp = BATTLE_SPELLS.find((s: any) => s.id === deps.getSelectedSpellId()) || BATTLE_SPELLS[0];
       k.cds.spell = sp.cd * k.cdMult;

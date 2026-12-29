@@ -73,7 +73,7 @@ window.KaiMLBB.ENGINE = (function () {
     const rawHp = localStorage.getItem("kai_mlbb_ai_hp_pct");
     if (rawHp !== null) {
       const parsed = Math.round(Number(rawHp));
-      if (Number.isFinite(parsed)) aiHpPct = clamp(parsed, 70, 200);
+      if (Number.isFinite(parsed)) aiHpPct = clamp(parsed, 70, 300);
     }
   } catch (_) {}
   const getAiHpPct = () => aiHpPct;
@@ -148,19 +148,55 @@ window.KaiMLBB.ENGINE = (function () {
     if (mb && WORLD.minimapLabel) mb.textContent = WORLD.minimapLabel[lang] || WORLD.minimapLabel.en;
   }
 
+  const ZOOM_LEVELS = [1.0, 0.85, 0.65, 0.5];
+  function getZoomLabel(z: number): string {
+    if (z <= 0.55) return "0.5×";
+    if (z <= 0.72) return "0.65×";
+    if (z < 0.95) return "0.85×";
+    return "1.0×";
+  }
+  function getZoomShortLabel(z: number): string {
+    if (z <= 0.55) return "0.5×";
+    if (z <= 0.72) return "0.65×";
+    if (z < 0.95) return "0.85×";
+    return "1×";
+  }
   function updateZoomButtons() {
-    const isWide = baseZoom < 0.95;
+    const isZoomedOut = baseZoom < 0.95;
     const bq = document.getElementById("btn-zoom-quick");
-    if (bq) { bq.textContent = isWide ? "0.85×" : "1×"; bq.setAttribute("aria-pressed", String(isWide)); }
+    if (bq) { bq.textContent = getZoomShortLabel(baseZoom); bq.setAttribute("aria-pressed", String(isZoomedOut)); }
     const bp = document.getElementById("btn-zoom-pause");
-    if (bp) { bp.textContent = isWide ? t("zoomWide") : t("zoomNormal"); bp.setAttribute("aria-pressed", String(isWide)); }
+    if (bp) {
+      const prefix = lang === "zh" ? "鏡頭：" : "Camera: ";
+      bp.textContent = `${prefix}${getZoomLabel(baseZoom)}`;
+      bp.setAttribute("aria-pressed", String(isZoomedOut));
+    }
+  }
+
+  function setCameraZoom(z: number) {
+    if (!Number.isFinite(z)) return;
+    userSetZoom = true;
+    baseZoom = clamp(Number(z.toFixed(2)), 0.5, 1.0);
+    updateZoomButtons();
+    if (S && S.kai) addPopup(S.kai.x, S.kai.y - 68, getZoomLabel(baseZoom), "#7dd3fc");
   }
 
   function toggleCameraZoom() {
     userSetZoom = true;
-    baseZoom = baseZoom < 0.95 ? 1.0 : 0.82;
+    let nextIdx = 0;
+    for (let i = 0; i < ZOOM_LEVELS.length; i++) {
+      if (baseZoom > ZOOM_LEVELS[i] + 0.04) {
+        nextIdx = i;
+        break;
+      }
+      if (Math.abs(baseZoom - ZOOM_LEVELS[i]) <= 0.04) {
+        nextIdx = (i + 1) % ZOOM_LEVELS.length;
+        break;
+      }
+    }
+    baseZoom = ZOOM_LEVELS[nextIdx];
     updateZoomButtons();
-    if (S && S.kai) addPopup(S.kai.x, S.kai.y - 68, baseZoom < 0.95 ? "0.85×" : "1.0×", "#7dd3fc");
+    if (S && S.kai) addPopup(S.kai.x, S.kai.y - 68, getZoomLabel(baseZoom), "#7dd3fc");
   }
 
   let S: GameState = null!;
@@ -497,15 +533,65 @@ window.KaiMLBB.ENGINE = (function () {
       parallelRotIdx: 0,
       allies: [],
       enemies: [],
-      neutrals: (WORLD.NEUTRAL_CAMPS || []).map((c: any) => ({
-        ...c, homeX: c.x, homeY: c.y, r: 28, hp: c.maxHp, aggro: null,
-        respawnTimer: 0, atkCd: 0, slowTimer: 0, flashTimer: 0, animT: Math.random() * 4, statuses: {}
-      })),
+      neutrals: (WORLD.NEUTRAL_CAMPS || []).flatMap((c: any, campIdx: number) => {
+        const biomeRow = selectedMapId === "sanctuary_valley_modular" ? 1
+          : selectedMapId === "luminous_mire_modular" ? 2
+          : selectedMapId === "sakura_shrine_modular" ? 3 : 0;
+        const biomeNames = [
+          { en: "Sun-Scarab", zh: "聖陽石甲蟲" },
+          { en: "Crystal Elk", zh: "翠晶靈鹿" },
+          { en: "Wisp Frog", zh: "幽光沼蛙" },
+          { en: "Origami Tanuki", zh: "櫻紙狸貓" }
+        ][biomeRow];
+        if (c.buff === "jackpot") {
+          return [{
+            ...c, homeX: c.x, homeY: c.y, r: 26, hp: c.maxHp, aggro: null,
+            packLevel: 4, packRole: "Treasure", isAlpha: true, packScale: 1.0, habitatId: `hab_${campIdx}`,
+            useBiomeHabitatSheet: false, biomeRow,
+            respawnTimer: 0, atkCd: 0, slowTimer: 0, flashTimer: 0, animT: Math.random() * 4, statuses: {}
+          }];
+        }
+        // Multi-Level Habitat Packs: Starter habitats [Lv.1, Lv.3, Lv.5] vs Deep habitats [Lv.4, Lv.7, Lv.9]
+        const isDeep = campIdx % 2 === 1;
+        const members = isDeep
+          ? [
+              { lv: 4, role: "Guard", scale: 0.84, hpMult: 0.72, atkMult: 0.78, xpMult: 0.72, goldMult: 0.72, dx: -38, dy: 22, alpha: false },
+              { lv: 7, role: "Elite", scale: 1.02, hpMult: 1.05, atkMult: 1.04, xpMult: 1.05, goldMult: 1.05, dx: 38, dy: 20, alpha: false },
+              { lv: 9, role: "Alpha", scale: 1.24, hpMult: 1.48, atkMult: 1.28, xpMult: 1.45, goldMult: 1.45, dx: 0, dy: -16, alpha: true },
+            ]
+          : [
+              { lv: 1, role: "Scout", scale: 0.76, hpMult: 0.56, atkMult: 0.65, xpMult: 0.60, goldMult: 0.60, dx: -36, dy: 22, alpha: false },
+              { lv: 3, role: "Veteran", scale: 0.94, hpMult: 0.86, atkMult: 0.88, xpMult: 0.88, goldMult: 0.88, dx: 36, dy: 20, alpha: false },
+              { lv: 5, role: "Alpha", scale: 1.16, hpMult: 1.24, atkMult: 1.12, xpMult: 1.25, goldMult: 1.25, dx: 0, dy: -14, alpha: true },
+            ];
+        const useBiomeSheet = campIdx % 2 === 0;
+        return members.map((m, mi) => {
+          const mx = c.x + m.dx;
+          const my = c.y + m.dy;
+          const mMaxHp = Math.round((c.maxHp || 480) * m.hpMult);
+          const mAtk = Math.round((c.atk || 26) * m.atkMult);
+          const mXp = Math.round((c.xp || 65) * m.xpMult);
+          const mGold = Math.round((c.gold || 45) * m.goldMult);
+          return {
+            ...c,
+            id: `${c.id || "camp" + campIdx}_m${mi}`,
+            name: useBiomeSheet ? biomeNames : c.name,
+            x: mx, y: my, homeX: mx, homeY: my,
+            r: Math.round(24 * m.scale),
+            maxHp: mMaxHp, hp: mMaxHp, atk: mAtk, xp: mXp, gold: mGold,
+            packLevel: m.lv, packRole: m.role, isAlpha: m.alpha, packScale: m.scale,
+            habitatId: `hab_${campIdx}`,
+            useBiomeHabitatSheet: useBiomeSheet, biomeRow,
+            aggro: null, respawnTimer: 0, atkCd: 0, slowTimer: 0, flashTimer: 0,
+            animT: Math.random() * 4, statuses: {}
+          };
+        });
+      }),
       secrets: (WORLD.SECRET_SHRINES || []).map((sc: any) => ({
         ...sc, r: 34, hp: sc.maxHp, discovered: false, claimed: false,
         flashTimer: 0, animT: 0
       })),
-      neutralBoss: createNeutralBossState(WORLD.RELIC_BOSS_PIT || { x: WORLD.W * 0.5, y: WORLD.H * 0.78 }, getAiHpMult()),
+      neutralBoss: createNeutralBossState(WORLD.RELIC_BOSS_PIT || { x: WORLD.W * 0.5, y: WORLD.H * 0.78 }, getAiHpMult(), selectedMapId),
       pickups: [],
       projectiles: [],
       telegraphs: [],
@@ -1379,7 +1465,7 @@ window.KaiMLBB.ENGINE = (function () {
 
   function setAiHpPct(pct: number) {
     if (!Number.isFinite(pct)) return;
-    const next = clamp(Math.round(pct), 70, 200);
+    const next = clamp(Math.round(pct), 70, 300);
     aiHpPct = next;
     try { localStorage.setItem("kai_mlbb_ai_hp_pct", String(aiHpPct)); } catch (_) {}
     if (S) {
@@ -1401,7 +1487,7 @@ window.KaiMLBB.ENGINE = (function () {
       });
       if (S.neutralBoss) {
         const nb = S.neutralBoss;
-        const rawBase = Math.round((nb.baseMaxHp || 4600) / Math.max(0.1, nb.aiHpMult || prevMult));
+        const rawBase = Math.round((nb.baseMaxHp || 6900) / Math.max(0.1, nb.aiHpMult || prevMult));
         nb.aiHpMult = mult;
         nb.baseMaxHp = Math.max(1200, Math.round(rawBase * mult));
         const scale = 1 + (nb.cycle || 0) * 0.12;
@@ -2429,7 +2515,7 @@ window.KaiMLBB.ENGINE = (function () {
     return true;
   }
 
-  return { init, startNewMatch, openShopDialog, closeShopDialog, openPauseDialog, openBattleSetupFromPause, resumeFromPause, toggleTerrainDebug, getState, castUltDebug, triggerClashDebug, triggerPartnerDuoCombo, tryDetonateLotusMark, setPartnerStance, upgradeAllyPartners, toggleAphorismMute, isAphorismMuted: () => aphorismMuted, selectMap, toggleCameraZoom, getKeybinds: () => ({ ...keybinds }), getAiHpPct, setAiHpPct, getLazyLoaderStats: () => getLazyLoaderStats(selectedMapId, IMGS), getActiveMapProps: () => getActiveMapProps(selectedMapId), getMapAiAdvantage: () => getMapAiAdv(), getTilemapTelemetry: () => getTilemapTelemetry(selectedMapId) };
+  return { init, startNewMatch, openShopDialog, closeShopDialog, openPauseDialog, openBattleSetupFromPause, resumeFromPause, toggleTerrainDebug, getState, castUltDebug, triggerClashDebug, triggerPartnerDuoCombo, tryDetonateLotusMark, setPartnerStance, upgradeAllyPartners, toggleAphorismMute, isAphorismMuted: () => aphorismMuted, selectMap, toggleCameraZoom, setCameraZoom, getKeybinds: () => ({ ...keybinds }), getAiHpPct, setAiHpPct, getLazyLoaderStats: () => getLazyLoaderStats(selectedMapId, IMGS), getActiveMapProps: () => getActiveMapProps(selectedMapId), getMapAiAdvantage: () => getMapAiAdv(), getTilemapTelemetry: () => getTilemapTelemetry(selectedMapId) };
 })();
 
 export {};

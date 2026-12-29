@@ -26,7 +26,7 @@ const webpDir = path.join(distDir, "assets", "webp");
 const audioDir = path.join(distDir, "assets", "audio");
 const webps = fs.readdirSync(webpDir).filter(f => f.endsWith(".webp"));
 const mp3s = fs.readdirSync(audioDir).filter(f => f.endsWith(".mp3"));
-if (webps.length < 300 || mp3s.length < 2) {
+if (webps.length < 310 || mp3s.length < 2) {
   throw new Error(`Unexpected asset count: ${webps.length} WebP, ${mp3s.length} MP3`);
 }
 for (const reqMp3 of ["bgm_sanctuary.mp3", "bgm_battle.mp3"]) {
@@ -70,4 +70,23 @@ for (const fn of ["CUSTOM_19_Kai_Canonical_Walk_Action_4x4.webp", "CUSTOM_19B_Ka
   const { w, h } = readWebpDims(path.join(webpDir, fn));
   if (w !== 768 || h !== 768) throw new Error(`Expected 768x768 4x4 sheet for ${fn}, got ${w}x${h}`);
 }
+const guardianSheets = [
+  "CUSTOM_08a_Obsidian_Warden_4x4.webp",
+  "CUSTOM_08c_Sylvan_Treant_4x4.webp",
+  "CUSTOM_08d_Mire_Behemoth_4x4.webp",
+  "CUSTOM_08e_Sakura_Komainu_4x4.webp",
+  "CUSTOM_08f_Colossus_Jade_Sentinel_4x4.webp",
+  "CUSTOM_08g_Colossus_Crystal_Hydra_4x4.webp",
+  "CUSTOM_08h_Colossus_Angler_Leviathan_4x4.webp",
+  "CUSTOM_08i_Colossus_Kitsune_Spirit_4x4.webp",
+  "CUSTOM_08j_Biome_Lackeys_4x4.webp",
+  "CUSTOM_17b_Biome_Habitat_Mobs_4x4.webp",
+];
+for (const gFn of guardianSheets) {
+  const gPath = path.join(webpDir, gFn);
+  if (!fs.existsSync(gPath)) throw new Error(`Missing Biome Guardian sheet: ${gFn}`);
+  const { w, h } = readWebpDims(gPath);
+  if (w !== 1024 || h !== 1024) throw new Error(`${gFn} must be 1024x1024, got ${w}x${h}`);
+}
+
 console.log(`DIST VERIFY PASS: ${webps.length} WebP + ${mp3s.length} MP3, relative ./ paths confirmed, 0 CDN links across HTML/JS/CSS.`);

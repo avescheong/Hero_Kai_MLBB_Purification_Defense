@@ -212,7 +212,9 @@ test("neutralBoss: boss hit interrupts retreating companion recallTimer", () => 
   };
 
   updateNeutralBoss(0.1, state, deps);
-  assert.ok(partner.hp < 800, "Boss should damage adjacent partner");
+  assert.ok(nb.slamWindupT > 0, "First tick should enter double-fist slam windup");
+  updateNeutralBoss(0.4, state, deps);
+  assert.ok(partner.hp < 800, "Boss should damage adjacent partner on slam impact");
   assert.equal(partner.recallTimer, 0, "Boss hit must interrupt partner recallTimer");
   assert.ok(partner.hitAnimT > 0, "Boss hit must set hitAnimT");
 });
@@ -513,4 +515,55 @@ test("combatActions: damageTarget blocks neutral boss aggro across walls or beyo
   state.kai.y = boss.pitY + 120;
   actions.damageTarget({ type: "neutral_boss" as any, ref: boss, dist: 120 }, 50, true, "skill");
   assert.equal(boss.aggroTarget, state.kai, "Unblocked in-leash hit must set aggroTarget");
+});
+
+
+// ============================================================================
+// v8.28.0 Biome Guardian Animation & Ground-Crack Fissure Tests
+// ============================================================================
+test("neutralBoss: selects distinct Biome Guardian per modular map", () => {
+  const m1 = createNeutralBossState({ x: 1560, y: 1540 }, 1.0, "royal_causeway_modular");
+  const m2 = createNeutralBossState({ x: 2560, y: 2320 }, 1.0, "sanctuary_valley_modular");
+  const m3 = createNeutralBossState({ x: 2100, y: 335 }, 1.0, "luminous_mire_modular");
+  const m4 = createNeutralBossState({ x: 1920, y: 695 }, 1.0, "sakura_shrine_modular");
+  assert.equal(m1.sheetKey, "obsidianWardenSheet");
+  assert.equal(m2.sheetKey, "sylvanTreantSheet");
+  assert.equal(m3.sheetKey, "mireBehemothSheet");
+  assert.equal(m4.sheetKey, "sakuraKomainuSheet");
+  assert.equal(new Set([m1.variantKey, m2.variantKey, m3.variantKey, m4.variantKey]).size, 4);
+});
+
+test("neutralBoss: 2-phase ground slam spawns persistent ground-crack fissure and deals impact damage", () => {
+  const nb = createNeutralBossState({ x: 1560, y: 1540 }, 1.0, "royal_causeway_modular");
+  nb.cracks = [];
+  let hits = 0;
+  const kai: any = { x: 1610, y: 1540, r: 24, hp: 1000, maxHp: 1000, respawnTimer: 0 };
+  const S: any = { kai, rival: { respawnTimer: 10 }, parallelRivals: [], allyPartners: [], neutralBoss: nb, camera: { shake: 0 }, towers: [] };
+  const deps: any = {
+    lang: "en",
+    AUDIO: { sfx: () => {} },
+    TERRAIN: { isBlockedByWall: () => false, resolveObstacles: () => {} },
+    WORLD: { W: 3840, H: 2160 },
+    applyDamageToKai: () => { hits++; },
+    addPopup: () => {},
+    addShockwave: () => {},
+    spawnParticles: () => {},
+    showAnnouncer: () => {},
+    grantSpecialRelic: () => true,
+  };
+  // Tick 1: acquires aggro and begins overhead windup
+  updateNeutralBoss(0.05, S, deps);
+  assert.ok((nb.slamWindupT || 0) > 0, "Expected overhead slam windup to begin");
+  // Tick 2: completes windup and lands double-fist ground slam with crack fissure
+  updateNeutralBoss(0.40, S, deps);
+  assert.equal(hits, 1, "Expected ground slam impact to hit Kai");
+  assert.ok((nb.cracks || []).some((c) => c.heavy), "Expected heavy ground-crack fissure to spawn");
+  assert.ok((S.camera.shake || 0) >= 7, "Expected camera micro-shake on heavy slam");
+});
+
+test("neutralBoss: 1.5x base HP (6900) and 300% aiHpMult scaling", () => {
+  const w1 = createNeutralBossState({ x: 1560, y: 1540 }, 1.0, "royal_causeway_modular");
+  const w3 = createNeutralBossState({ x: 1560, y: 1540 }, 3.0, "royal_causeway_modular");
+  assert.equal(w1.maxHp, 6900, "Obsidian Warden base HP should be 6900 (1.5x of 4600)");
+  assert.equal(w3.maxHp, 20700, "Obsidian Warden at 300% AI HP should be 20700");
 });

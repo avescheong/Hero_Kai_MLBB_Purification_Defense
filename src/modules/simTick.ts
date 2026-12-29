@@ -1094,6 +1094,17 @@ export function createSimTick(deps: SimTickDeps) {
           TERRAIN.isBlockedByWall(n.x, n.y, n.aggro.x, n.aggro.y))
       );
       if (n.aggro && !aggroWallBlocked && n.aggro.hp > 0 && n.aggro.respawnTimer <= 0 && dHome < 280) {
+        // v8.30.0: Rally living packmates in the same habitatId to defend together
+        const habId = (n as any).habitatId;
+        if (habId) {
+          const allNeutrals = deps.getState()!.neutrals;
+          for (let pi = 0; pi < allNeutrals.length; pi++) {
+            const mate = allNeutrals[pi] as any;
+            if (mate !== n && mate.habitatId === habId && mate.hp > 0 && mate.respawnTimer <= 0 && !mate.aggro) {
+              mate.aggro = n.aggro;
+            }
+          }
+        }
         const dtgt = Math.hypot(n.aggro.x - n.x, n.aggro.y - n.y);
         if (n.buff === "jackpot") {
           const a = Math.atan2(n.y - n.aggro.y, n.x - n.aggro.x) + Math.sin(deps.getState()!.time * 3) * 0.6;

@@ -6,7 +6,8 @@ const SPRITE_SHEET_KEYS = [
   "kai", "bugKing", "bugKingCaped", "swarm", "vfx", "statusVfx",
   "neutrals", "secrets", "voidVfx", "frostKing", "clockworkKing",
   "solarKing", "lotusSage", "ironwoodTank", "sunpetalArcher",
-  "elemVfx", "mapProps", "venomKing", "stormKing", "extraSummons"
+  "elemVfx", "mapProps", "venomKing", "stormKing", "extraSummons",
+  "obsidianWardenSheet", "sylvanTreantSheet", "mireBehemothSheet", "sakuraKomainuSheet", "colossusJadeSentinel", "colossusCrystalHydra", "colossusAnglerLeviathan", "colossusKitsuneSpirit", "biomeLackeys", "biomeHabitatMobs"
 ] as const;
 
 let currentMapKey = "";

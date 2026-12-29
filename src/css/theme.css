@@ -2878,7 +2878,7 @@ button:focus-visible,
   }
 }
 
-/* === AI Enemy HP Slider (70%–200%) & Keyboard Shortcut Settings === */
+/* === AI Enemy HP Slider (70%–300%) & Keyboard Shortcut Settings === */
 .key-badge {
   min-width: 18px;
   width: auto;
@@ -2980,9 +2980,14 @@ button:focus-visible,
 }
 .ai-hp-presets {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 5px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
   margin-top: 6px;
+}
+@media (max-width: 440px) {
+  .ai-hp-presets {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 .ai-hp-preset-btn {
   min-height: 28px;

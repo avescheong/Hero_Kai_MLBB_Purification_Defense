@@ -91,7 +91,7 @@
           <button id="btn-bgm-quick" type="button" class="hud-chip bgm-chip hud-chip--secondary" aria-label="Toggle Ambient Sanctuary Music" aria-pressed="true" title="Sanctuary Music On/Off">♪</button>
           <button id="btn-track-quick" type="button" class="hud-chip track-chip hud-chip--secondary" aria-label="Switch Music Track (Sanctuary / Arena Battle)" title="Switch Track 1 / Track 2">♫2</button>
           <button id="btn-lore" type="button" class="hud-chip hud-chip--secondary">Jing Si</button>
-          <button id="btn-zoom-quick" type="button" class="hud-chip zoom-chip hud-chip--secondary" aria-label="Toggle Camera Zoom (1x / 0.85x)" title="Toggle Camera Zoom (X)">1×</button>
+          <button id="btn-zoom-quick" type="button" class="hud-chip zoom-chip hud-chip--secondary" aria-label="Toggle Camera Zoom (1x / 0.85x / 0.65x / 0.5x)" title="Toggle Camera Zoom (X)">1×</button>
           <button id="btn-orient-quick" type="button" class="hud-chip orient-chip hud-chip--secondary" aria-label="Switch Portrait or Landscape" title="Switch Portrait / Landscape">⟲</button>
           <button id="btn-fullscreen-quick" type="button" class="hud-chip fs-chip hud-chip--secondary" aria-label="Toggle Fullscreen" aria-pressed="false" title="Toggle Fullscreen"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg></button>
           <button id="btn-pause" type="button" class="hud-chip">Menu</button>
@@ -280,14 +280,16 @@
           </div>
           <div class="ai-hp-slider-row">
             <span class="ai-hp-bound">70%</span>
-            <input id="start-ai-hp-slider" class="ai-hp-slider" type="range" min="70" max="200" step="5" value="100" aria-label="AI Enemy HP Percentage">
-            <span class="ai-hp-bound">200%</span>
+            <input id="start-ai-hp-slider" class="ai-hp-slider" type="range" min="70" max="300" step="5" value="100" aria-label="AI Enemy HP Percentage">
+            <span class="ai-hp-bound">300%</span>
           </div>
           <div class="ai-hp-presets" role="group" aria-label="AI HP Presets">
             <button type="button" class="ai-hp-preset-btn" data-ai-hp="70" aria-pressed="false">70%</button>
             <button type="button" class="ai-hp-preset-btn" data-ai-hp="100" aria-pressed="true">100%</button>
             <button type="button" class="ai-hp-preset-btn" data-ai-hp="150" aria-pressed="false">150%</button>
             <button type="button" class="ai-hp-preset-btn" data-ai-hp="200" aria-pressed="false">200%</button>
+            <button type="button" class="ai-hp-preset-btn" data-ai-hp="250" aria-pressed="false">250%</button>
+            <button type="button" class="ai-hp-preset-btn" data-ai-hp="300" aria-pressed="false">300%</button>
           </div>
         </div>
       </div>
@@ -372,16 +374,18 @@
         </div>
         <div class="ai-hp-slider-row">
           <span class="ai-hp-bound">70%</span>
-          <input id="pause-ai-hp-slider" class="ai-hp-slider" type="range" min="70" max="200" step="5" value="100" aria-label="AI Enemy HP Percentage">
-          <span class="ai-hp-bound">200%</span>
+          <input id="pause-ai-hp-slider" class="ai-hp-slider" type="range" min="70" max="300" step="5" value="100" aria-label="AI Enemy HP Percentage">
+          <span class="ai-hp-bound">300%</span>
         </div>
         <div class="ai-hp-presets" role="group" aria-label="AI HP Presets">
           <button type="button" class="ai-hp-preset-btn" data-ai-hp="70" aria-pressed="false">70%</button>
           <button type="button" class="ai-hp-preset-btn" data-ai-hp="100" aria-pressed="true">100%</button>
           <button type="button" class="ai-hp-preset-btn" data-ai-hp="150" aria-pressed="false">150%</button>
           <button type="button" class="ai-hp-preset-btn" data-ai-hp="200" aria-pressed="false">200%</button>
+          <button type="button" class="ai-hp-preset-btn" data-ai-hp="250" aria-pressed="false">250%</button>
+          <button type="button" class="ai-hp-preset-btn" data-ai-hp="300" aria-pressed="false">300%</button>
         </div>
-        <p id="pause-ai-hp-note" class="ai-hp-note">Scales enemy Bug Kings, minions &amp; Colossus live (70%–200%).</p>
+        <p id="pause-ai-hp-note" class="ai-hp-note">Scales enemy Bug Kings, minions, Warden &amp; Colossus live (70%–300%).</p>
       </div>
       <div class="menu-section">
         <div id="sec-controls-label" class="menu-section-label">Controls &amp; Display</div>

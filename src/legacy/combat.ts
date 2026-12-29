@@ -247,39 +247,82 @@ window.KaiMLBB.COMBAT = (function () {
   }
 
   /* === 3-ACT ULT SANCTUARY AURA (orbiting golden lotus lanterns!) === */
-  function renderUltSanctuaryAct2(ctx: CanvasRenderingContext2D, k: any, time: number, IMGS: Record<string, HTMLImageElement>, drawSpriteCell: (...args: any[]) => void) {
+  function renderUltSanctuaryAct2(ctx: CanvasRenderingContext2D, k: any, time: number, _IMGS: Record<string, HTMLImageElement>, _drawSpriteCell: (...args: any[]) => void) {
+    // v8.29.0: Hollow-center Sacred Lotus Floor Mandala rendered UNDER the hero (zero sprite occlusion!)
     ctx.save();
-    ctx.translate(k.x, k.y);
-    ctx.rotate(time * 0.9);
-    const uFrame = Math.floor(time * 8) % 4;
-    const uScale = 340 * (0.96 + Math.sin(time * 6) * 0.04);
-    if (IMGS.vfx && IMGS.vfx.complete && IMGS.vfx.naturalWidth > 0) {
-      drawSpriteCell(IMGS.vfx, uFrame, 3, 0, 0, uScale, uScale, false, 0.66);
-    }
+    ctx.translate(k.x, k.y + 10);
+    const pulse = 0.96 + Math.sin(time * 5.2) * 0.04;
+    const outerR = 172 * pulse;
+
+    // Hollow radial glow: 0% opacity inside r=54px so Kai's feet & silhouette stay crystal clear
+    const ringGlow = ctx.createRadialGradient(0, 0, 52, 0, 0, outerR);
+    ringGlow.addColorStop(0, "rgba(253, 224, 71, 0)");
+    ringGlow.addColorStop(0.58, "rgba(52, 211, 153, 0.09)");
+    ringGlow.addColorStop(0.88, "rgba(253, 224, 71, 0.22)");
+    ringGlow.addColorStop(1, "rgba(253, 224, 71, 0)");
+    ctx.fillStyle = ringGlow;
     ctx.beginPath();
-    ctx.arc(0, 0, 170, 0, Math.PI * 2);
-    ctx.strokeStyle = "rgba(253, 224, 71, 0.78)";
-    ctx.lineWidth = 3.5;
+    ctx.arc(0, 0, outerR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Outer Sanctuary Perimeter Ring
+    ctx.strokeStyle = "rgba(253, 224, 71, 0.86)";
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.arc(0, 0, outerR, 0, Math.PI * 2);
     ctx.stroke();
+
+    // Rotating 8-Petal Botanical Filigree around the outer band (r=118..164, never overlapping hero center)
+    ctx.save();
+    ctx.rotate(time * 0.72);
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      ctx.save();
+      ctx.rotate(a);
+      ctx.fillStyle = i % 2 === 0 ? "rgba(253, 224, 71, 0.34)" : "rgba(110, 231, 183, 0.30)";
+      ctx.strokeStyle = i % 2 === 0 ? "rgba(254, 240, 138, 0.85)" : "rgba(167, 243, 208, 0.80)";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(118, 0);
+      ctx.quadraticCurveTo(142, -16, 165, 0);
+      ctx.quadraticCurveTo(142, 16, 118, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
     ctx.restore();
 
-    // 6 rising golden lotus lanterns orbiting the sanctuary rim
+    // Crisp inner clear-zone sacred ring at r=64px framing the hero's stance
+    ctx.save();
+    ctx.rotate(-time * 0.95);
+    ctx.strokeStyle = "rgba(254, 249, 195, 0.58)";
+    ctx.lineWidth = 1.8;
+    ctx.setLineDash([10, 8]);
+    ctx.beginPath();
+    ctx.arc(0, 0, 64, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+    ctx.restore();
+
+    // 6 rising golden lotus lanterns orbiting strictly along the outer sanctuary rim (r=154px)
     ctx.save();
     for (let i = 0; i < 6; i++) {
-      const ang = time * 1.45 + (i * Math.PI * 2) / 6;
-      const lx = k.x + Math.cos(ang) * 145;
-      const ly = k.y + Math.sin(ang) * 145 - 12 - Math.sin(time * 3.5 + i) * 10;
-      const g = ctx.createRadialGradient(lx, ly, 2, lx, ly, 16);
+      const ang = time * 1.35 + (i * Math.PI * 2) / 6;
+      const lx = k.x + Math.cos(ang) * 154;
+      const ly = k.y + Math.sin(ang) * 154 - 10 - Math.sin(time * 3.5 + i) * 9;
+      const g = ctx.createRadialGradient(lx, ly, 2, lx, ly, 15);
       g.addColorStop(0, "rgba(254, 249, 195, 0.95)");
-      g.addColorStop(0.55, "rgba(253, 224, 71, 0.45)");
+      g.addColorStop(0.55, "rgba(253, 224, 71, 0.42)");
       g.addColorStop(1, "rgba(253, 224, 71, 0)");
       ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.arc(lx, ly, 16, 0, Math.PI * 2);
+      ctx.arc(lx, ly, 15, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = "#fef9c3";
       ctx.beginPath();
-      ctx.ellipse(lx, ly, 5, 7, 0, 0, Math.PI * 2);
+      ctx.ellipse(lx, ly, 4.8, 6.8, 0, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();

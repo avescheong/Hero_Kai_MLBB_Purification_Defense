@@ -273,7 +273,7 @@ export function createInputControls(deps: InputControlsDeps) {
       if (!deps.getState() || !deps.getState()!.running || deps.getState()!.paused || deps.getState()!.ended) return;
       AUDIO.arm();
       const loc = clientToLocal(deps.getCanvas()!, ev.clientX, ev.clientY);
-      const effZ = Math.max(0.5, (deps.getState()!.camera.zoom || 1) * (typeof deps.getBaseZoom() === "number" ? deps.getBaseZoom() : 1));
+      const effZ = Math.max(0.45, (deps.getState()!.camera.zoom || 1) * (typeof deps.getBaseZoom() === "number" ? deps.getBaseZoom() : 1));
       const wx = loc.x / effZ + deps.getState()!.camera.x;
       const wy = loc.y / effZ + deps.getState()!.camera.y;
       if (Math.hypot(wx - deps.getWorld().SHOP_ZONE.x, wy - (deps.getWorld().SHOP_ZONE.y - 20)) <= 135) {
@@ -356,7 +356,7 @@ export function createInputControls(deps: InputControlsDeps) {
     }
     document.getElementById("btn-pause")!.addEventListener("click", openPauseDialog);
 
-    // AI Enemy HP sliders (70%–200%) & preset buttons on Start and Pause menus
+    // AI Enemy HP sliders (70%–300%) & preset buttons on Start and Pause menus
     (["start-ai-hp-slider", "pause-ai-hp-slider"]).forEach((id) => {
       const slider = document.getElementById(id) as HTMLInputElement | null;
       if (!slider) return;

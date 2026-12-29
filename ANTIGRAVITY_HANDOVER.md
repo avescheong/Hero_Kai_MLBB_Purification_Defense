@@ -205,3 +205,44 @@ Scanned all 7 JS modules before migrating:
   - **Rendering, Pixi & Tilemap/Terrain (`overlayRenderer.ts`, `rendererPixi.ts`, `pixiRenderAdapter.ts`, `tilemapEngine.ts`, `terrain.ts`, `mapProps.ts`):** Moved `refreshAlliedVisionCircles()` out of Kai's `drawList` callback to top of `render()` (fixes stale vision & frozen vision when Kai is dead), capped `_softBloomCache` at 32, updated `activeCamBounds` in-place, converted `imgTexCache` to `Map` with full `destroy()` cleanup, memoized `cssColorToHex()`, exported `evictTilemapCache()` + zeroed transient bake canvases, added O(1) AABB broadphase to `pointInPoly()` (100% identical Map 1 geometry under `b95f0bb` lock), and lazily pre-filtered solid props per map.
   - **Shop, Touch Input, HUD & Audio (`atelierShop.ts`, `inputControls.ts`, `hudSync.ts`, `audio.ts`, `scripts/verify_dist.mjs`, `tests/regression.test.ts`):** Fixed dead `#btn-recall` quick-buy click, guarded `(meta.cost || 0)` refund against `NaN`, separated passive `boss_relic` clicks from usable mythics, scoped mobile `touchend` anti-zoom to same-target non-interactive double-taps, added `e.repeat` guards on toggle keys, cached minimap CSS dimensions & keyed squad-strip rebuilds, fixed audio `safetyTimer` & `visibilitychange` resume + `ctx.close()` in `dispose()`, tightened `readWebpDims()` & MP3 assertions, and added 2 new regression tests (`12/12` PASS).
   - **Locked Map 1 Advisory (No Geometry Changed):** Slice 5 noted `royal_causeway` `bridge_rail_s2`/`s3` meet at `(1920, 1080)` on `LANE_Y=1080`; left intentionally untouched per standing `b95f0bb` Map 1 terrain/collider lock.
+
+---
+
+## 15. v8.28.0 Animated Biome Guardians (4×4 Golem Walk, Double-Fist Ground Slam & Ground-Crack Fissures)
+
+- **Baseline:** Drop-in patch atop GitHub `origin/main` (`ef19da9`, user's mob-relocation & cross-rail aggro tweak atop `9d42941` `v8.27.0`).
+- **4 Bespoke `1024×1024` `4×4` Animated Biome Guardian Sprite Sheets (`public/assets/webp/`):**
+  - **Map 1 (`royal_causeway_modular`) — Obsidian Warden (`obsidian_warden`):** `CUSTOM_08a_Obsidian_Warden_4x4.webp` (legacy `CUSTOM_08a_Obsidian_Warden.webp` preserved for backward compatibility).
+  - **Map 2 (`sanctuary_valley_modular`) — Sylvan Elder Treant (`sylvan_treant`):** `CUSTOM_08c_Sylvan_Treant_4x4.webp`.
+  - **Map 3 (`luminous_mire_modular`) — Mire Spore Behemoth (`mire_behemoth`):** `CUSTOM_08d_Mire_Behemoth_4x4.webp`.
+  - **Map 4 (`sakura_shrine_modular`) — Crimson Komainu Guardian (`sakura_komainu`):** `CUSTOM_08e_Sakura_Komainu_4x4.webp`.
+  - All 4 sheets processed via ACVE border-seeded BFS magenta stripping + enclosed hole clearing + 2px edge despill + `(0.5, 1.0)` bottom-center cell normalization, with standardized 4-row animation layout: Row 0 Idle, Row 1 Heavy Golem Walk, Row 2 Double-Fist Ground Slam (`C0` windup → `C1` overhead raise → `C2` floor impact → `C3` crater crouch), Row 3 Seismic Roar.
+- **Engine & Boss Choreography Wiring (`src/modules/neutralBoss.ts`, `src/legacy/data.ts`, `src/modules/pixiRenderAdapter.ts`, `src/legacy/engine.ts`):**
+  - Added `BIOME_GUARDIAN_PROFILES` and `getBiomeGuardianProfile(mapId)` with map-specific EN/ZH names, sheet keys, accent/crack-glow/ring/dust palettes, and base stats.
+  - Added heavy golem walk cycle (`walkPhase`) emitting footstep dust + subtle footfall mini-cracks on heavy step frames (`Col 1` & `Col 3`), 2-phase Double-Fist Ground Slam (`slamWindupT = 0.34s` overhead warning ring → `slamImpactT = 0.42s` slam impact with primary + `45%` AoE splash, persistent radial jagged glowing ground-crack fissures `nb.cracks[]`, flying rock flecks, shockwaves, camera micro-shake `7`, and SFX), and `1.1s` respawn roar (`roarAnimT`).
+  - Registered all 4 sheets in `SPRITE_SHEET_KEYS` (`pixiRenderAdapter.ts`), updated `scripts/verify_dist.mjs` (`304 WebP + 2 MP3` + `1024×1024` dimension assertions for `CUSTOM_08*_4x4.webp`), and expanded `tests/regression.test.ts` to `16` automated tests.
+
+---
+
+## 16. v8.28.1 – v8.30.0 Unified Release — Distinct Biome Guardians, Unobstructed Hero Ultimate & Complete Neutral Ecosystem (ACTIVE HANDOFF)
+
+- **Baseline:** Unified drop-in patch atop GitHub `origin/main` (`ef19da9`, user's mob-relocation & cross-rail aggro tweak), combining `v8.28.0` + `v8.28.1` + `v8.29.0` + `v8.30.0` in a single atomic package. **Map 1 (`royal_causeway_modular`) terrain & collider geometry (`b95f0bb`) is 100% UNTOUCHED.**
+- **`v8.28.1` Distinct Animated Biome Guardians (All 4 Approved):**
+  - Guard 01 (`Obsidian Warden`) retained; Guards 02–04 redesigned from scratch with distinct silhouettes: **Sylvan Elder Treant** (Map 2 living tree-spirit), **Mire Spore Behemoth** (Map 3 quadrupedal mushroom toad-beast), and **Crimson Komainu Guardian** (Map 4 4-legged shrine lion-dog).
+- **`v8.29.0` Unobstructed Hero Ultimate & Skyward Ascension Pose:**
+  - Moved Ultimate ground mandala/rings + backlit golden shoulder halo **under** the hero sprite (`src/modules/overlayRenderer.ts`), replaced the `340×340` center blotch with a Hollow-Center Sacred Lotus Floor Mandala (`src/legacy/combat.ts`) & hollow-ring activation particles (`src/modules/combatActions.ts`).
+  - Replaced `720°` card-flip with a 3-phase `0.68s` Heroic Skyward Ascension Pose (`Row 3 Col 0 → Row 3 Col 1 → Row 2 Col 3`, strictly honoring the `Row 3 Col 2` ban, wide `r = 60px` orbiting runes in `src/modules/heroChoreography.ts`) with full movement/combo fluidity during active Ult.
+- **`v8.30.0` Complete Neutral Mob Ecosystem & Multi-Level Habitat Packs (All 6 Sheets Approved):**
+  - **4 Animated `1024×1024` `4×4` Map Colossi (`public/assets/webp/`):** `CUSTOM_08f_Colossus_Jade_Sentinel_4x4.webp` (Map 1), `CUSTOM_08g_Colossus_Crystal_Hydra_4x4.webp` (Map 2), `CUSTOM_08h_Colossus_Angler_Leviathan_4x4.webp` (Map 3), `CUSTOM_08i_Colossus_Kitsune_Spirit_4x4.webp` (Map 4) — replacing the `IMGS.bugKing` placeholder in `overlayRenderer.ts` (`136×136`, Row 0 Idle / Row 1 Move / Row 2 Attack / Row 3 Skill Surge, biome aura rings & HP bars).
+  - **4 Animated Biome Guardian Lackeys (`CUSTOM_08j_Biome_Lackeys_4x4.webp`):** R0 Obsidian Ember Imp, R1 Sylvan Sapling Sprite, R2 Mire Spore Tadpole, R3 Shrine Paper-Lantern Spirit — wired in `src/modules/neutralBoss.ts` keyed off `nb.sheetKey` (`Col 0–1` hover/move, `Col 2–3` attack lunge).
+  - **Multi-Level Habitat Packs (`CUSTOM_17b_Biome_Habitat_Mobs_4x4.webp`):** R0 Marble Sun-Scarab, R1 Verdant Crystal Elk, R2 Will-o'-Wisp Mire Frog, R3 Sakura Origami Tanuki. Non-jackpot `WORLD.NEUTRAL_CAMPS` in `src/legacy/engine.ts` spawn 3-unit packs alternating **Starter Habitats (`[Lv.1 Scout, Lv.3 Veteran, ★ Lv.5 Alpha]`)** and **Deep Habitats (`[Lv.4 Guard, Lv.7 Elite, ★ Lv.9 Alpha]`)** with scaled `maxHp`/`atk`/`xp`/`gold`/`packScale` (`0.76×–1.24×`), tier-colored HP bars, Alpha rings, `Lv.X`/`★ Lv.X` labels, and coordinated habitat pack aggro in `src/modules/simTick.ts`.
+- **Verification (`v8.30.0`):** `npx tsc --noEmit` (`0` errors) · `npm test` (`16/16` PASS) · `npm run build` · `npm run verify` (`310 WebP + 2 MP3`, relative `./`, `0` CDN) · `sha256sum -c SHA256SUMS` · Playwright Chromium live QA (`0` console/page errors, Map 1 `[1, 3, 5]` & `[4, 7, 9]` habitats + Map 4 Komainu + 4 Paper-Lantern Lackeys visually confirmed).
+
+---
+
+## 17. v8.31.0 Balance & Tactical Camera Upgrade (1.5× Warden HP, 0.5× Camera Zoom, 300% AI HP Cap)
+
+- **1.5× Special Warden (Biome Guardian) HP (`src/modules/neutralBoss.ts`, `src/legacy/engine.ts`):** Raised Relic-dropping Biome Guardian base HP by `1.5×` (`4600 → 6900`, floor `1200 → 1800`) across all 4 maps, with live AI HP slider fallback aligned to `6900`.
+- **4-Step Tactical Camera Zoom down to `0.5×` (`src/legacy/engine.ts`, `src/modules/inputControls.ts`, `index.html`):** Upgraded `#btn-zoom-quick` / `#btn-zoom-pause` / `X` keybind from 2-step (`1.0× / 0.85×`) to a 4-step cycle (**`1.0× → 0.85× → 0.65× → 0.5×`**) plus `window.KaiMLBB.setCameraZoom(z)` (`0.5..1.0`), with pointer-aim `effZ` floor lowered to `0.45`.
+- **Bug King / AI Enemy HP Slider Extended to `300%` (`index.html`, `src/legacy/engine.ts`, `src/legacy/data.ts`, `src/css/theme.css`):** Raised both Start and Pause sliders & `localStorage` clamps from `70%–200%` to **`70%–300%`** (`step="5"`), added **`250%`** and **`300%`** quick-preset buttons in a responsive 6-column grid (3-column on narrow portrait), and updated EN/ZH helper notes.
+- **Verification:** `npx tsc --noEmit` (`0`), `npm test` (`17/17` PASS), `npm run build`, `npm run verify` (`310 WebP + 2 MP3`, `0` CDN), `sha256sum -c SHA256SUMS`, and Playwright Chromium live visual QA at `0.5×` zoom & `300%` AI HP (`0` errors).

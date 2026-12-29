@@ -32,8 +32,103 @@ export interface RelicAltarState {
   fullWarnCd: number;
 }
 
+export interface BossGroundCrack {
+  x: number;
+  y: number;
+  r: number;
+  life: number;
+  maxLife: number;
+  seed: number;
+  color: string;
+  heavy: boolean;
+}
+
+export interface BiomeGuardianProfile {
+  variantKey: string;
+  sheetKey: string;
+  name: { en: string; zh: string };
+  accentColor: string;
+  crackGlow: string;
+  ringColor: string;
+  dustColor: string;
+  hpMult: number;
+  atkMult: number;
+  spd: number;
+}
+
+export const BIOME_GUARDIAN_PROFILES: Record<string, BiomeGuardianProfile> = {
+  royal_causeway_modular: {
+    variantKey: "obsidian_warden",
+    sheetKey: "obsidianWardenSheet",
+    name: { en: "OBSIDIAN WARDEN", zh: "黑曜聖殿巨獸" },
+    accentColor: "#f59e0b",
+    crackGlow: "#fbbf24",
+    ringColor: "rgba(251, 191, 36, 0.72)",
+    dustColor: "#d97706",
+    hpMult: 1.0,
+    atkMult: 1.0,
+    spd: 92,
+  },
+  sanctuary_valley_modular: {
+    variantKey: "sylvan_treant",
+    sheetKey: "sylvanTreantSheet",
+    name: { en: "SYLVAN ELDER TREANT", zh: "翠林古木樹王" },
+    accentColor: "#34d399",
+    crackGlow: "#6ee7b7",
+    ringColor: "rgba(52, 211, 153, 0.74)",
+    dustColor: "#10b981",
+    hpMult: 1.04,
+    atkMult: 1.0,
+    spd: 88,
+  },
+  luminous_mire_modular: {
+    variantKey: "mire_behemoth",
+    sheetKey: "mireBehemothSheet",
+    name: { en: "MIRE SPORE BEHEMOTH", zh: "螢沼孢子巨獸" },
+    accentColor: "#22d3ee",
+    crackGlow: "#67e8f9",
+    ringColor: "rgba(34, 211, 238, 0.74)",
+    dustColor: "#06b6d4",
+    hpMult: 1.02,
+    atkMult: 1.02,
+    spd: 90,
+  },
+  sakura_shrine_modular: {
+    variantKey: "sakura_komainu",
+    sheetKey: "sakuraKomainuSheet",
+    name: { en: "CRIMSON KOMAINU GUARDIAN", zh: "緋櫻狛犬神將" },
+    accentColor: "#fb7185",
+    crackGlow: "#fda4af",
+    ringColor: "rgba(251, 113, 133, 0.76)",
+    dustColor: "#f43f5e",
+    hpMult: 1.06,
+    atkMult: 1.05,
+    spd: 96,
+  },
+};
+
+export function getBiomeGuardianProfile(mapId?: string): BiomeGuardianProfile {
+  return (mapId && BIOME_GUARDIAN_PROFILES[mapId]) || BIOME_GUARDIAN_PROFILES.royal_causeway_modular;
+}
+
 export interface NeutralBossState {
   id: string;
+  mapId?: string;
+  variantKey?: string;
+  sheetKey?: string;
+  name?: { en: string; zh: string };
+  accentColor?: string;
+  crackGlow?: string;
+  ringColor?: string;
+  dustColor?: string;
+  walkPhase?: number;
+  lastStepIdx?: number;
+  slamWindupT?: number;
+  slamImpactT?: number;
+  slamTargetX?: number;
+  slamTargetY?: number;
+  roarAnimT?: number;
+  cracks?: BossGroundCrack[];
   pitX: number;
   pitY: number;
   x: number;
@@ -122,10 +217,27 @@ export function spawnBossLackies(pitX: number, pitY: number, cycle: number, aiHp
   });
 }
 
-export function createNeutralBossState(pit: { x: number; y: number }, aiHpMult = 1.0): NeutralBossState {
-  const baseMaxHp = Math.max(1200, Math.round(4600 * aiHpMult));
+export function createNeutralBossState(pit: { x: number; y: number }, aiHpMult = 1.0, mapId = "royal_causeway_modular"): NeutralBossState {
+  const prof = getBiomeGuardianProfile(mapId);
+  const baseMaxHp = Math.max(1800, Math.round(6900 * aiHpMult * prof.hpMult));
   return {
-    id: "obsidian_warden_boss",
+    id: `${prof.variantKey}_boss`,
+    mapId,
+    variantKey: prof.variantKey,
+    sheetKey: prof.sheetKey,
+    name: prof.name,
+    accentColor: prof.accentColor,
+    crackGlow: prof.crackGlow,
+    ringColor: prof.ringColor,
+    dustColor: prof.dustColor,
+    walkPhase: 0,
+    lastStepIdx: -1,
+    slamWindupT: 0,
+    slamImpactT: 0,
+    slamTargetX: pit.x,
+    slamTargetY: pit.y,
+    roarAnimT: 0.9,
+    cracks: [],
     pitX: pit.x,
     pitY: pit.y,
     x: pit.x,
@@ -135,8 +247,8 @@ export function createNeutralBossState(pit: { x: number; y: number }, aiHpMult =
     maxHp: baseMaxHp,
     baseMaxHp,
     aiHpMult,
-    atk: 46,
-    spd: 92,
+    atk: Math.round(46 * prof.atkMult),
+    spd: prof.spd,
     leashR: 245,
     respawnTimer: 0,
     atkCd: 0,
@@ -368,19 +480,24 @@ export function updateNeutralBoss(
         nb.hp = nb.maxHp;
         nb.x = nb.pitX;
         nb.y = nb.pitY;
-        nb.atk = Math.round(46 * scale);
+        const rProf = getBiomeGuardianProfile(nb.mapId);
+        nb.atk = Math.round(46 * rProf.atkMult * scale);
         nb.aggroTarget = null;
         nb.statuses = {};
         nb.slowTimer = 0;
         nb.stunTimer = 0;
         nb.flashTimer = 0;
         nb.atkCd = 0;
+        nb.slamWindupT = 0;
+        nb.slamImpactT = 0;
+        nb.roarAnimT = 1.1;
+        nb.cracks = [{ x: nb.pitX, y: nb.pitY + 26, r: 82, life: 2.6, maxLife: 2.6, seed: nb.cycle * 7.3 + 1.1, color: nb.crackGlow || rProf.crackGlow, heavy: true }];
         nb.lackies = spawnBossLackies(nb.pitX, nb.pitY, nb.cycle, nb.aiHpMult || 1.0);
-        deps.addShockwave(nb.pitX, nb.pitY, 150, "#c084fc");
+        deps.addShockwave(nb.pitX, nb.pitY, 150, nb.accentColor || "#c084fc");
         deps.showAnnouncer(
           deps.lang === "zh"
-            ? "聖殿巨獸與 4 名護衛重新降臨！"
-            : "OBSIDIAN WARDEN & 4 GUARDS HAVE RESPAWNED!"
+            ? `${(nb.name && nb.name.zh) || rProf.name.zh} 與 4 名護衛重新降臨！`
+            : `${(nb.name && nb.name.en) || rProf.name.en} & 4 GUARDS HAVE RESPAWNED!`
         );
       }
     }
@@ -434,24 +551,76 @@ export function updateNeutralBoss(
     }
   };
 
-  // Move & attack for Boss (v7.1.0 balanced animation state)
+  // Decay persistent ground-crack fissures (capped at 10)
+  if (!nb.cracks) nb.cracks = [];
+  for (let ci = nb.cracks.length - 1; ci >= 0; ci--) {
+    nb.cracks[ci].life -= dt;
+    if (nb.cracks[ci].life <= 0) nb.cracks.splice(ci, 1);
+  }
+  const pushGroundCrack = (cx: number, cy: number, r: number, maxLife: number, heavy: boolean) => {
+    if (!nb.cracks) nb.cracks = [];
+    if (nb.cracks.length >= 10) nb.cracks.shift();
+    nb.cracks.push({
+      x: cx,
+      y: cy,
+      r,
+      life: maxLife,
+      maxLife,
+      seed: (cx * 0.13 + cy * 0.29 + nb.animT * 7.1) % 997,
+      color: nb.crackGlow || "#fbbf24",
+      heavy,
+    });
+  };
+
+  // Move & 2-phase Heavy Ground-Slam attack for Biome Guardian (v8.28.0)
   (nb as any).atkAnimT = Math.max(0, ((nb as any).atkAnimT || 0) - dt);
+  nb.slamImpactT = Math.max(0, (nb.slamImpactT || 0) - dt);
+  nb.roarAnimT = Math.max(0, (nb.roarAnimT || 0) - dt);
   (nb as any).isMoving = false;
-  if (nb.stunTimer <= 0) {
-    if (nb.aggroTarget) {
+  if (nb.stunTimer > 0) {
+    nb.slamWindupT = 0;
+  } else {
+    // Phase 2: Resolve pending Double-Fist Ground Slam impact when overhead windup finishes
+    if ((nb.slamWindupT || 0) > 0) {
+      nb.slamWindupT = Math.max(0, (nb.slamWindupT || 0) - dt);
+      if (nb.slamWindupT <= 0) {
+        const sx = nb.slamTargetX ?? nb.x;
+        const sy = nb.slamTargetY ?? (nb.y + 28);
+        nb.slamImpactT = 0.42;
+        (nb as any).atkAnimT = 0.42;
+        pushGroundCrack(sx, sy, 68, 2.8, true);
+        deps.addShockwave(sx, sy, 92, nb.accentColor || "#f59e0b");
+        deps.spawnParticles(sx, sy, nb.dustColor || "#d97706", 14);
+        if (S.camera) S.camera.shake = Math.max(S.camera.shake || 0, 7);
+        if (deps.AUDIO && typeof deps.AUDIO.sfx === "function") deps.AUDIO.sfx("hit");
+        // Direct hit on primary target + 45% seismic splash on nearby unblocked heroes
+        let hitPrimary = false;
+        if (nb.aggroTarget && nb.aggroTarget.hp > 0 && Math.hypot(nb.aggroTarget.x - sx, nb.aggroTarget.y - sy) <= 135 && !isWallBlocked(nb.x, nb.y, nb.aggroTarget.x, nb.aggroTarget.y)) {
+          dealBossHit(nb.aggroTarget, nb.atk);
+          hitPrimary = true;
+        }
+        for (let hi = 0; hi < allHeroes.length; hi++) {
+          const h = allHeroes[hi];
+          if (hitPrimary && h === nb.aggroTarget) continue;
+          if (Math.hypot(h.x - sx, h.y - sy) <= 108 && !isWallBlocked(nb.x, nb.y, h.x, h.y)) {
+            dealBossHit(h, Math.round(nb.atk * 0.45));
+          }
+        }
+      }
+    } else if (nb.aggroTarget) {
       const t = nb.aggroTarget;
       const dx = t.x - nb.x, dy = t.y - nb.y, d = Math.hypot(dx, dy) || 1;
       if (Math.abs(dx) > 4) (nb as any).facing = dx >= 0 ? 1 : -1;
-      if (d > nb.r + (t.r || 24) + 18) {
+      if ((nb.slamImpactT || 0) <= 0.14 && d > nb.r + (t.r || 24) + 22) {
         const sp = nb.spd * (nb.slowTimer > 0 ? 0.65 : 1);
         nb.x += (dx / d) * sp * dt;
         nb.y += (dy / d) * sp * dt;
         (nb as any).isMoving = true;
-      } else if (nb.atkCd <= 0) {
-        nb.atkCd = 1.35;
-        (nb as any).atkAnimT = 0.28;
-        dealBossHit(t, nb.atk);
-        deps.addShockwave(t.x, t.y, 48, "#c084fc");
+      } else if (nb.atkCd <= 0 && (nb.slamImpactT || 0) <= 0) {
+        nb.atkCd = 1.65;
+        nb.slamWindupT = 0.34;
+        nb.slamTargetX = nb.x + (dx / d) * Math.min(46, d * 0.65);
+        nb.slamTargetY = nb.y + 24 + (dy / d) * Math.min(34, d * 0.55);
       }
     } else {
       const dx = nb.pitX - nb.x, dy = nb.pitY - nb.y, d = Math.hypot(dx, dy);
@@ -465,6 +634,15 @@ export function updateNeutralBoss(
         }
       } else if (nb.hp < nb.maxHp) {
         nb.hp = Math.min(nb.maxHp, nb.hp + nb.maxHp * 0.04 * dt);
+      }
+    }
+    if ((nb as any).isMoving) {
+      nb.walkPhase = (nb.walkPhase || 0) + dt * 5.2;
+      const stepIdx = Math.floor(nb.walkPhase) % 4;
+      if (stepIdx !== nb.lastStepIdx && (stepIdx === 1 || stepIdx === 3)) {
+        nb.lastStepIdx = stepIdx;
+        pushGroundCrack(nb.x + (stepIdx === 1 ? -14 : 14), nb.y + 34, 26, 1.15, false);
+        deps.spawnParticles(nb.x, nb.y + 34, nb.dustColor || "#d97706", 4);
       }
     }
     resolveEntity(nb);
@@ -577,8 +755,19 @@ export function renderNeutralBoss(
         ctx.fillStyle = "rgba(0,0,0,0.28)";
         ctx.beginPath(); ctx.ellipse(lk.x, lk.y + 18, 18, 8, 0, 0, Math.PI * 2); ctx.fill();
         if (lk.flashTimer > 0) ctx.globalAlpha = 0.65;
+        const lkSheet = IMGS.biomeLackeys;
         const lkImg = IMGS.obsidianLackey;
-        if (lkImg && lkImg.complete && lkImg.naturalWidth > 0) {
+        if (lkSheet && lkSheet.complete && lkSheet.naturalWidth > 0) {
+          const lkRow = nb.sheetKey === "sylvanTreantSheet" ? 1
+            : nb.sheetKey === "mireBehemothSheet" ? 2
+            : nb.sheetKey === "sakuraKomainuSheet" ? 3 : 0;
+          const lkCol = lkAtk > 0
+            ? (lkAtk > 0.12 ? 2 : 3)
+            : (Math.floor(lk.animT * (lkMoving ? 6.2 : 3.2) + i) % 2);
+          ctx.translate(lk.x + lungeX, lk.y - 3 + bob);
+          ctx.rotate(tilt);
+          drawSpriteCell(lkSheet, lkCol, lkRow, 0, 0, 68, 68, lkFace < 0, lk.flashTimer > 0 ? 0.65 : 1);
+        } else if (lkImg && lkImg.complete && lkImg.naturalWidth > 0) {
           ctx.translate(lk.x + lungeX, lk.y - 3 + bob);
           ctx.rotate(tilt);
           ctx.scale(lkFace < 0 ? -1 : 1, 1 + (lkAtk > 0 ? 0.05 : 0));
@@ -590,33 +779,132 @@ export function renderNeutralBoss(
         drawHpBar(lk.x, lk.y - 38, 44, 5, lk.hp / lk.maxHp, "#fbbf24");
       }
 
-      // Draw Boss (polished Ancient Obsidian Warden Guardian sprite)
+      // Draw Persistent Ground-Crack Fissures beneath Boss (v8.28.0)
+      if (bossVisible && nb.cracks && nb.cracks.length > 0) {
+        for (let ci = 0; ci < nb.cracks.length; ci++) {
+          const cr = nb.cracks[ci];
+          const fade = Math.max(0, Math.min(1, cr.life / Math.max(0.01, cr.maxLife)));
+          const age = cr.maxLife - cr.life;
+          ctx.save();
+          // Impact crater shadow ellipse
+          ctx.globalAlpha = fade * (cr.heavy ? 0.52 : 0.30);
+          ctx.fillStyle = "#0b0f18";
+          ctx.beginPath();
+          ctx.ellipse(cr.x, cr.y, cr.r * 0.72, cr.r * 0.36, 0, 0, Math.PI * 2);
+          ctx.fill();
+          // Radial jagged fractured stone crevices + glowing magma/biome core
+          const rays = cr.heavy ? 8 : 5;
+          for (let ri = 0; ri < rays; ri++) {
+            const ang = (ri / rays) * Math.PI * 2 + (cr.seed % 3.14);
+            const len = cr.r * (0.68 + ((ri * 37 + Math.floor(cr.seed * 10)) % 35) / 100);
+            const midX = cr.x + Math.cos(ang + 0.14) * len * 0.52;
+            const midY = cr.y + Math.sin(ang + 0.14) * len * 0.28;
+            const endX = cr.x + Math.cos(ang) * len;
+            const endY = cr.y + Math.sin(ang) * len * 0.52;
+            // Outer dark stone crack
+            ctx.globalAlpha = fade * (cr.heavy ? 0.88 : 0.62);
+            ctx.strokeStyle = "#111827";
+            ctx.lineWidth = cr.heavy ? 4.4 : 2.6;
+            ctx.lineCap = "round";
+            ctx.beginPath();
+            ctx.moveTo(cr.x, cr.y);
+            ctx.lineTo(midX, midY);
+            ctx.lineTo(endX, endY);
+            ctx.stroke();
+            // Inner glowing biome energy fissure
+            ctx.globalAlpha = fade * (cr.heavy ? 0.82 : 0.45);
+            ctx.strokeStyle = cr.color;
+            ctx.lineWidth = cr.heavy ? 1.9 : 1.1;
+            ctx.beginPath();
+            ctx.moveTo(cr.x, cr.y);
+            ctx.lineTo(midX, midY);
+            ctx.lineTo(endX, endY);
+            ctx.stroke();
+          }
+          // Flying rock debris flecks during initial 0.36s of heavy fist slam
+          if (cr.heavy && age < 0.36) {
+            const pT = age / 0.36;
+            const lift = Math.sin(pT * Math.PI) * 28;
+            ctx.globalAlpha = (1 - pT) * 0.92;
+            ctx.fillStyle = "#334155";
+            for (let pi = 0; pi < 6; pi++) {
+              const pAng = (pi / 6) * Math.PI * 2 + cr.seed;
+              const px = cr.x + Math.cos(pAng) * (16 + pT * cr.r * 0.85);
+              const py = cr.y + Math.sin(pAng) * (10 + pT * cr.r * 0.42) - lift * (0.7 + (pi % 3) * 0.18);
+              ctx.fillRect(px - 2.5, py - 2.5, 5, 4);
+            }
+          }
+          ctx.restore();
+        }
+      }
+
+      // Draw Ground-Slam Windup Telegraph Ring while fists are raised overhead
+      if (bossVisible && (nb.slamWindupT || 0) > 0) {
+        const wProg = 1 - Math.max(0, Math.min(1, (nb.slamWindupT || 0) / 0.34));
+        const tx = nb.slamTargetX ?? nb.x;
+        const ty = nb.slamTargetY ?? (nb.y + 28);
+        ctx.save();
+        ctx.globalAlpha = 0.22 + wProg * 0.35;
+        ctx.strokeStyle = nb.crackGlow || "#fbbf24";
+        ctx.lineWidth = 2.5 + wProg * 2;
+        ctx.beginPath();
+        ctx.ellipse(tx, ty, 38 + wProg * 36, 18 + wProg * 18, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Draw Animated 4x4 Biome Guardian Boss (Obsidian Warden / Sylvan Treant / Mire Behemoth / Crimson Komainu)
       if (bossVisible) {
         const nbMoving = Boolean((nb as any).isMoving);
         const nbFace = (nb as any).facing || -1;
-        const nbAtk = (nb as any).atkAnimT || 0;
-        const bBob = nbMoving ? Math.abs(Math.sin(nb.animT * 5.6)) * -6.0 : Math.sin(nb.animT * 2.5) * 3.0;
-        const bTilt = nbMoving ? Math.sin(nb.animT * 5.6) * 0.055 : 0;
-        const bLungeX = nbAtk > 0 ? nbFace * Math.sin((nbAtk / 0.28) * Math.PI) * 14 : 0;
-        const bBreath = 1 + (nbAtk > 0 ? 0.06 : Math.sin(nb.animT * 2.5) * 0.018);
+        const windupT = nb.slamWindupT || 0;
+        const impactT = nb.slamImpactT || 0;
+        const roarT = nb.roarAnimT || 0;
+        const wPhase = nb.walkPhase || 0;
+        const stepBounce = nbMoving ? -Math.abs(Math.sin(wPhase * Math.PI * 0.5)) * 5.5 : 0;
+        const impactDrop = impactT > 0.22 ? 6 : 0;
+        const squashX = impactT > 0.22 ? 1.07 : (windupT > 0 ? 0.96 : 1.0);
+        const squashY = impactT > 0.22 ? 0.93 : (windupT > 0 ? 1.05 : 1.0);
+
+        // Select 4x4 row & col: Row 0=Idle, Row 1=Heavy Walk, Row 2=Double-Fist Ground Slam, Row 3=Seismic Roar
+        let bRow = 0;
+        let bCol = Math.floor(nb.animT * 3.2) % 4;
+        if (impactT > 0) {
+          bRow = 2;
+          bCol = impactT > 0.22 ? 2 : 3;
+        } else if (windupT > 0) {
+          bRow = 2;
+          bCol = windupT > 0.17 ? 0 : 1;
+        } else if (roarT > 0) {
+          bRow = 3;
+          bCol = Math.min(3, Math.floor((1 - roarT / 1.1) * 4));
+        } else if (nbMoving) {
+          bRow = 1;
+          bCol = Math.floor(wPhase) % 4;
+        }
+
         ctx.save();
-        ctx.fillStyle = "rgba(0,0,0,0.34)";
-        ctx.beginPath(); ctx.ellipse(nb.x, nb.y + 42, 46, 18, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = aliveGuards > 0 ? "rgba(251, 191, 36, 0.72)" : "rgba(192, 132, 252, 0.55)";
+        ctx.fillStyle = "rgba(0,0,0,0.36)";
+        ctx.beginPath(); ctx.ellipse(nb.x, nb.y + 42, 48 * squashX, 18, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = aliveGuards > 0 ? (nb.ringColor || "rgba(251, 191, 36, 0.72)") : "rgba(192, 132, 252, 0.55)";
         ctx.lineWidth = aliveGuards > 0 ? 3.5 : 2.2;
         ctx.beginPath(); ctx.arc(nb.x, nb.y + 12, 56 + Math.sin(time * 3) * 2, 0, Math.PI * 2); ctx.stroke();
-        if (nb.flashTimer > 0) ctx.globalAlpha = 0.65;
-        const wImg = IMGS.obsidianWarden;
-        if (wImg && wImg.complete && wImg.naturalWidth > 0) {
-          ctx.translate(nb.x + bLungeX, nb.y - 10 + bBob);
-          ctx.rotate(bTilt);
-          ctx.scale((nbFace < 0 ? -1 : 1) * bBreath, bBreath);
-          ctx.drawImage(wImg, -74, -74, 148, 148);
+
+        const sheetKey = nb.sheetKey || "obsidianWardenSheet";
+        const sheetImg = IMGS[sheetKey] || IMGS.obsidianWardenSheet;
+        if (sheetImg && sheetImg.complete && sheetImg.naturalWidth > 0) {
+          ctx.translate(nb.x, nb.y - 12 + stepBounce + impactDrop);
+          ctx.scale(squashX, squashY);
+          drawSpriteCell(sheetImg, bCol, bRow, 0, 0, 164, 164, nbFace < 0, nb.flashTimer > 0 ? 0.65 : 1);
+        } else if (IMGS.obsidianWarden && IMGS.obsidianWarden.complete && IMGS.obsidianWarden.naturalWidth > 0) {
+          ctx.translate(nb.x, nb.y - 10 + stepBounce);
+          ctx.scale(nbFace < 0 ? -1 : 1, 1);
+          ctx.drawImage(IMGS.obsidianWarden, -74, -74, 148, 148);
         } else {
-          drawSpriteCell(IMGS.neutrals, Math.floor(nb.animT * 5) % 4, 1, nb.x, nb.y + bBob, 128, 128, false, nb.flashTimer > 0 ? 0.65 : 1);
+          drawSpriteCell(IMGS.neutrals, Math.floor(nb.animT * 5) % 4, 1, nb.x, nb.y + stepBounce, 128, 128, false, nb.flashTimer > 0 ? 0.65 : 1);
         }
         ctx.restore();
-        drawHpBar(nb.x, nb.y - 84, 102, 8, nb.hp / nb.maxHp, "#f59e0b");
+        drawHpBar(nb.x, nb.y - 88, 108, 8, nb.hp / nb.maxHp, nb.accentColor || "#f59e0b");
       }
       if (bossVisible) {
         ctx.save();
@@ -624,7 +912,8 @@ export function renderNeutralBoss(
         ctx.textAlign = "center";
         ctx.fillStyle = "#fef3c7";
         const shieldTag = aliveGuards > 0 ? ` 🛡-${aliveGuards * 10}%` : "";
-        ctx.fillText((lang === "zh" ? "黑曜聖殿巨獸" : "OBSIDIAN WARDEN") + shieldTag, nb.x, nb.y - 92);
+        const bName = nb.name ? (lang === "zh" ? nb.name.zh : nb.name.en) : (lang === "zh" ? "黑曜聖殿巨獸" : "OBSIDIAN WARDEN");
+        ctx.fillText(bName + shieldTag, nb.x, nb.y - 96);
         ctx.restore();
       }
     }

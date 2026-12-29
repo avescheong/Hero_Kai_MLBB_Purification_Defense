@@ -1054,18 +1054,33 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         const waddle = Math.sin(wp) * mB;
         const frame = Math.floor(tE * (mB > 0.15 ? 7.8 : 4.2)) % 4;
         if (e.isColossus) {
-          drawShadow(e.x, e.y + 16, 42 - hopLift * 3.5, 18 - hopLift * 1.5);
+          const curColMap = deps.getSelectedMapId();
+          const colSpec = curColMap === "sanctuary_valley_modular"
+            ? { img: IMGS.colossusCrystalHydra, ring: "rgba(74, 222, 128, 0.72)", bar: "#4ade80" }
+            : curColMap === "luminous_mire_modular"
+            ? { img: IMGS.colossusAnglerLeviathan, ring: "rgba(34, 211, 238, 0.72)", bar: "#22d3ee" }
+            : curColMap === "sakura_shrine_modular"
+            ? { img: IMGS.colossusKitsuneSpirit, ring: "rgba(251, 113, 133, 0.75)", bar: "#fb7185" }
+            : { img: IMGS.colossusJadeSentinel, ring: "rgba(253, 224, 71, 0.75)", bar: "#facc15" };
+          const colImg = (colSpec.img && colSpec.img.complete && colSpec.img.naturalWidth > 0) ? colSpec.img : IMGS.bugKing;
+          const isBespoke = colImg !== IMGS.bugKing;
+          const colRow = !isBespoke ? 2
+            : ((e as any).skillCd !== undefined && (e as any).skillCd < 0.55) ? 3
+            : (e.atkCd > 0.65) ? 2
+            : (mB > 0.15 ? 1 : 0);
+          const colFaceLeft = eAny._prevX !== undefined && (e.x - eAny._prevX) < -0.15;
+          drawShadow(e.x, e.y + 18, 48 - hopLift * 3.5, 20 - hopLift * 1.5);
           ctx.save();
-          ctx.beginPath(); ctx.arc(e.x, e.y + 6, e.r + 10, 0, Math.PI * 2);
-          ctx.strokeStyle = "rgba(168, 85, 247, 0.65)"; ctx.lineWidth = 3.5; ctx.stroke();
+          ctx.beginPath(); ctx.ellipse(e.x, e.y + 12, e.r + 16, (e.r + 16) * 0.48, 0, 0, Math.PI * 2);
+          ctx.strokeStyle = colSpec.ring; ctx.lineWidth = 3.2; ctx.stroke();
           ctx.restore();
           ctx.save();
-          ctx.translate(e.x, e.y - 8 - hopLift * 5.5);
-          ctx.rotate(waddle * 0.065);
-          ctx.scale(1 - hopLift * 0.04, 1 + hopLift * 0.045);
-          drawSpriteCell(IMGS.bugKing, frame, 2, 0, 0, 102, 102, false, e.flashTimer > 0 ? 0.65 : 1);
+          ctx.translate(e.x, e.y - 12 - hopLift * 4.5);
+          ctx.rotate(waddle * 0.045);
+          ctx.scale(1 - hopLift * 0.03, 1 + hopLift * 0.035);
+          drawSpriteCell(colImg, frame, colRow, 0, 0, isBespoke ? 136 : 102, isBespoke ? 136 : 102, colFaceLeft, e.flashTimer > 0 ? 0.65 : 1);
           ctx.restore();
-          drawHpBar(e.x, e.y - 64, 82, 8, e.hp / e.maxHp, "#a855f7");
+          drawHpBar(e.x, e.y - 78, 92, 8, e.hp / e.maxHp, colSpec.bar);
         } else {
           drawShadow(e.x, e.y + 6, 17.5 - hopLift * 2.5, 8 - hopLift * 1.1);
           ctx.save();
@@ -1353,9 +1368,9 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         const strideLift = moving ? -Math.cos((walkPhase - 0.5) * Math.PI) : 0;
         let staticCol = null;
         if (k.recallTimer > 0) { row = 3; staticCol = 3; }
-        else if (k.ultTimer > 0) { row = 3; staticCol = 1; }
         else if (k.castAnimT > 0) { row = 3; staticCol = k.castAnimT > 0.16 ? 0 : 1; }
         else if (k.attackAnimT > 0) { row = 2; staticCol = Math.min(3, Math.floor((1 - k.attackAnimT / 0.28) * 4)); }
+        else if (k.ultTimer > 0 && !moving) { row = 3; staticCol = 1; }
         const shadowRx = moving ? (25.5 - strideLift * 2.2 * moveRatio) : 26;
         const shadowRy = moving ? (10.5 - strideLift * 0.9 * moveRatio) : 11;
         drawShadow(k.x, k.y + 12, shadowRx, shadowRy);
@@ -1385,59 +1400,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
           if (COMBAT) COMBAT.renderOverdriveHalo(ctx, k, deps.getState()!.time);
         }
         const tNow = deps.getState()!.time;
-        renderChoreographyUnderlay(ctx, k, tNow);
-        const choreoPose = evaluateChoreographyPose(k, tNow);
-        const kItems = (k.items && k.items.length) || 0;
-        const kLvl = k.level || 1;
-        const kTier = (kItems >= 4 || kLvl >= 8) ? "T3" : ((kItems >= 2 || kLvl >= 4) ? "T2" : "");
-        const hBaseKey = k.imgKey || "kai";
-        const hEvoKey = kTier ? `${hBaseKey}${kTier}` : hBaseKey;
-        const heroImg = (IMGS[hEvoKey] && IMGS[hEvoKey].complete && IMGS[hEvoKey].naturalWidth > 0 ? IMGS[hEvoKey] : null)
-          || IMGS[hBaseKey] || IMGS.kai;
-        const kHidden = k.inBush && k.stealthRevealT <= 0;
-        const baseAlpha = kHidden ? 0.55 : (k.hitAnimT > 0 ? 0.72 : 1);
-
-        if (choreoPose && choreoPose.active) {
-          // Turning-pose afterimage echoes for cinematic momentum
-          if (choreoPose.ghostCount > 0 && !deps.getCalmMode()) {
-            for (let gi = choreoPose.ghostCount; gi >= 1; gi--) {
-              const gFade = (0.24 / gi) * baseAlpha * choreoPose.alpha;
-              const gScaleX = choreoPose.scaleX * (1 - gi * 0.06);
-              ctx.save();
-              ctx.translate(
-                k.x + choreoPose.offsetX * (1 - gi * 0.28),
-                k.y - 6 + choreoPose.offsetY * (1 - gi * 0.22)
-              );
-              ctx.rotate(choreoPose.rot * (1 - gi * 0.25));
-              ctx.scale(Math.abs(gScaleX), choreoPose.scaleY);
-              drawSpriteCell(heroImg, choreoPose.col, choreoPose.row, 0, 0, 88, 88, gScaleX < 0, gFade);
-              ctx.restore();
-            }
-          }
-          ctx.save();
-          ctx.translate(k.x + choreoPose.offsetX, k.y - 6 + choreoPose.offsetY);
-          ctx.rotate(choreoPose.rot);
-          ctx.scale(Math.abs(choreoPose.scaleX), choreoPose.scaleY);
-          drawSpriteCell(heroImg, choreoPose.col, choreoPose.row, 0, 0, 88, 88, choreoPose.scaleX < 0, baseAlpha * choreoPose.alpha);
-          ctx.restore();
-          renderChoreographyOverlay(ctx, k, tNow);
-        } else {
-          ctx.save();
-          const kBob = moving ? (-0.6 - strideLift * 2.0 * moveRatio) : Math.sin(k.animT * 3.4) * 1.8;
-          const kLev = (k.ultTimer > 0) ? -9 + Math.sin(k.animT * 5) * 2.5 : 0;
-          const targetKRot = moving ? (k.facing * 0.052 * moveRatio) : 0;
-          k.smoothRot = (k.smoothRot || 0) * 0.78 + targetKRot * 0.22;
-          const kSquashX = k.hitAnimT > 0 ? 1.12 : (1 + (moving ? -strideLift * 0.022 * moveRatio : Math.sin(k.animT * 3.4) * 0.018));
-          const kSquashY = k.hitAnimT > 0 ? 0.89 : (1 + (moving ? strideLift * 0.024 * moveRatio : -Math.sin(k.animT * 3.4) * 0.018));
-          ctx.translate(k.x, k.y - 6 + kBob + kLev);
-          ctx.rotate(k.smoothRot);
-          ctx.scale(kSquashX, kSquashY);
-          if (staticCol !== null) drawSpriteCell(heroImg, staticCol, row, 0, 0, 88, 88, k.facing < 0, baseAlpha);
-          else if (row === 1) drawSpriteCell(heroImg, ((Math.floor(phase) % 4) + 4) % 4, 1, 0, 0, 88, 88, k.facing < 0, baseAlpha);
-          else drawSmoothSpriteCell(heroImg, phase, row, 0, 0, 88, 88, k.facing < 0, baseAlpha, 4, 0);
-          ctx.restore();
-        }
-        renderUnitStatuses(k, k.x, k.y - 4, 74);
+        // v8.29.0: Render Ultimate ground mandala, rings & backlit halo UNDER the hero so the character is never blocked!
         if (k.ultTimer > 0) {
           const hKey = (k as any).heroKey || "kai";
           const tU = deps.getState()!.time;
@@ -1521,7 +1484,70 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
             ctx.lineWidth = 3.5; ctx.stroke();
             ctx.restore();
           }
-        } else if (k.shield > 0) {
+          // Subtle backlit golden halo behind hero's shoulders so silhouette pops crisply
+          ctx.save();
+          const hg = ctx.createRadialGradient(k.x, k.y - 12, 10, k.x, k.y - 12, 54);
+          hg.addColorStop(0, "rgba(254, 249, 195, 0.42)");
+          hg.addColorStop(0.55, "rgba(253, 224, 71, 0.16)");
+          hg.addColorStop(1, "rgba(253, 224, 71, 0)");
+          ctx.fillStyle = hg;
+          ctx.beginPath(); ctx.arc(k.x, k.y - 12, 54, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
+        renderChoreographyUnderlay(ctx, k, tNow);
+        const choreoPose = evaluateChoreographyPose(k, tNow);
+        const kItems = (k.items && k.items.length) || 0;
+        const kLvl = k.level || 1;
+        const kTier = (kItems >= 4 || kLvl >= 8) ? "T3" : ((kItems >= 2 || kLvl >= 4) ? "T2" : "");
+        const hBaseKey = k.imgKey || "kai";
+        const hEvoKey = kTier ? `${hBaseKey}${kTier}` : hBaseKey;
+        const heroImg = (IMGS[hEvoKey] && IMGS[hEvoKey].complete && IMGS[hEvoKey].naturalWidth > 0 ? IMGS[hEvoKey] : null)
+          || IMGS[hBaseKey] || IMGS.kai;
+        const kHidden = k.inBush && k.stealthRevealT <= 0;
+        const baseAlpha = kHidden ? 0.55 : (k.hitAnimT > 0 ? 0.72 : 1);
+
+        if (choreoPose && choreoPose.active) {
+          // Turning-pose afterimage echoes for cinematic momentum
+          if (choreoPose.ghostCount > 0 && !deps.getCalmMode()) {
+            for (let gi = choreoPose.ghostCount; gi >= 1; gi--) {
+              const gFade = (0.24 / gi) * baseAlpha * choreoPose.alpha;
+              const gScaleX = choreoPose.scaleX * (1 - gi * 0.06);
+              ctx.save();
+              ctx.translate(
+                k.x + choreoPose.offsetX * (1 - gi * 0.28),
+                k.y - 6 + choreoPose.offsetY * (1 - gi * 0.22)
+              );
+              ctx.rotate(choreoPose.rot * (1 - gi * 0.25));
+              ctx.scale(Math.abs(gScaleX), choreoPose.scaleY);
+              drawSpriteCell(heroImg, choreoPose.col, choreoPose.row, 0, 0, 88, 88, gScaleX < 0, gFade);
+              ctx.restore();
+            }
+          }
+          ctx.save();
+          ctx.translate(k.x + choreoPose.offsetX, k.y - 6 + choreoPose.offsetY);
+          ctx.rotate(choreoPose.rot);
+          ctx.scale(Math.abs(choreoPose.scaleX), choreoPose.scaleY);
+          drawSpriteCell(heroImg, choreoPose.col, choreoPose.row, 0, 0, 88, 88, choreoPose.scaleX < 0, baseAlpha * choreoPose.alpha);
+          ctx.restore();
+          renderChoreographyOverlay(ctx, k, tNow);
+        } else {
+          ctx.save();
+          const kBob = moving ? (-0.6 - strideLift * 2.0 * moveRatio) : Math.sin(k.animT * 3.4) * 1.8;
+          const kLev = (k.ultTimer > 0) ? -9 + Math.sin(k.animT * 5) * 2.5 : 0;
+          const targetKRot = moving ? (k.facing * 0.052 * moveRatio) : 0;
+          k.smoothRot = (k.smoothRot || 0) * 0.78 + targetKRot * 0.22;
+          const kSquashX = k.hitAnimT > 0 ? 1.12 : (1 + (moving ? -strideLift * 0.022 * moveRatio : Math.sin(k.animT * 3.4) * 0.018));
+          const kSquashY = k.hitAnimT > 0 ? 0.89 : (1 + (moving ? strideLift * 0.024 * moveRatio : -Math.sin(k.animT * 3.4) * 0.018));
+          ctx.translate(k.x, k.y - 6 + kBob + kLev);
+          ctx.rotate(k.smoothRot);
+          ctx.scale(kSquashX, kSquashY);
+          if (staticCol !== null) drawSpriteCell(heroImg, staticCol, row, 0, 0, 88, 88, k.facing < 0, baseAlpha);
+          else if (row === 1) drawSpriteCell(heroImg, ((Math.floor(phase) % 4) + 4) % 4, 1, 0, 0, 88, 88, k.facing < 0, baseAlpha);
+          else drawSmoothSpriteCell(heroImg, phase, row, 0, 0, 88, 88, k.facing < 0, baseAlpha, 4, 0);
+          ctx.restore();
+        }
+        renderUnitStatuses(k, k.x, k.y - 4, 74);
+        if (k.ultTimer <= 0 && k.shield > 0) {
           ctx.save();
           ctx.beginPath(); ctx.arc(k.x, k.y, 46, 0, Math.PI * 2);
           ctx.strokeStyle = "rgba(52, 211, 153, 0.84)";
@@ -1588,23 +1614,38 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         const sx = 1 - hopLift * (isStag ? 0.06 : 0.045) + (1 - mB) * Math.sin(n.animT * 3.0) * 0.025 + nSwing * 0.09;
         const sy = 1 + hopLift * (isStag ? 0.07 : 0.05) - (1 - mB) * Math.sin(n.animT * 3.0) * 0.025 - nSwing * 0.06;
         const lungeX = nFacing * nSwing * 12;
-        drawShadow(n.x, n.y + 14, 28 - hopLift * 3.5, 12 - hopLift * 1.5);
+        const pScale = typeof nAny.packScale === "number" ? nAny.packScale : 1.0;
+        const pLv = typeof nAny.packLevel === "number" ? nAny.packLevel : 1;
+        const isAlpha = Boolean(nAny.isAlpha);
+        const lvCol = pLv >= 9 ? "#fb7185" : pLv >= 7 ? "#c084fc" : pLv >= 5 ? "#f59e0b" : pLv >= 3 ? "#38bdf8" : "#34d399";
+        const drawSz = Math.round(82 * pScale);
+        drawShadow(n.x, n.y + 14, (28 - hopLift * 3.5) * pScale, (12 - hopLift * 1.5) * pScale);
         ctx.save();
-        ctx.beginPath(); ctx.arc(n.x, n.y + 10, 34, 0, Math.PI * 2);
-        ctx.strokeStyle = "rgba(251, 191, 36, 0.45)"; ctx.lineWidth = 2; ctx.setLineDash([5, 5]); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(n.x, n.y + 12, 30 * pScale, 13 * pScale, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = isAlpha ? lvCol : "rgba(251, 191, 36, 0.36)";
+        ctx.lineWidth = isAlpha ? 2.4 : 1.5;
+        if (!isAlpha) ctx.setLineDash([4, 4]);
+        ctx.stroke();
         ctx.restore();
-        if (IMGS.neutrals && IMGS.neutrals.complete) {
+        const useBiomeMob = Boolean(nAny.useBiomeHabitatSheet) && IMGS.biomeHabitatMobs && IMGS.biomeHabitatMobs.complete && IMGS.biomeHabitatMobs.naturalWidth > 0;
+        const nSheet = useBiomeMob ? IMGS.biomeHabitatMobs : IMGS.neutrals;
+        const nRow = useBiomeMob ? (nAny.biomeRow || 0) : n.row;
+        if (nSheet && nSheet.complete) {
           ctx.save();
           ctx.translate(n.x + lungeX, n.y - 6 + bob);
           ctx.rotate(tilt);
           ctx.scale(sx, sy);
-          drawSpriteCell(IMGS.neutrals, nf, n.row, 0, 0, 82, 82, nFacing < 0, n.flashTimer > 0 ? 0.65 : 1);
+          drawSpriteCell(nSheet, nf, nRow, 0, 0, drawSz, drawSz, nFacing < 0, n.flashTimer > 0 ? 0.65 : 1);
           ctx.restore();
         }
-        renderUnitStatuses(n, n.x, n.y - 4, 64);
-        drawHpBar(n.x, n.y - 52, 58, 6, n.hp / n.maxHp, "#fbbf24");
-        ctx.font = "800 10px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.fillStyle = "#fef08a";
-        ctx.fillText(n.name[deps.getLang()] || n.name.en, n.x, n.y - 57);
+        renderUnitStatuses(n, n.x, n.y - 4, Math.round(64 * pScale));
+        const barY = n.y - Math.round(44 * pScale) - 8;
+        drawHpBar(n.x, barY, isAlpha ? 64 : 48, isAlpha ? 6 : 5, n.hp / n.maxHp, lvCol);
+        ctx.font = isAlpha ? "800 10.5px system-ui, sans-serif" : "700 9.5px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = isAlpha ? "#fef08a" : "#e2e8f0";
+        const baseName = n.name[deps.getLang()] || n.name.en;
+        ctx.fillText(isAlpha ? `★ Lv.${pLv} ${baseName}` : `Lv.${pLv} ${baseName}`, n.x, barY - 5);
       }});
     });
 

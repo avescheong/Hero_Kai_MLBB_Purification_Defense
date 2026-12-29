@@ -264,12 +264,56 @@ export function evaluateChoreographyPose(k: any, time: number): ChoreoPoseTransf
     };
   }
 
-  // 5. Magic Focus Turn (S1, S2 Launch, Ult Cast, Status Hex)
+  // 5. Magic Focus Turn (S1, S2 Launch, Status Hex) + v8.29.0 Heroic Skyward Ultimate Ascension Pose
   if (ch.kind === "magic") {
     const isUlt = ch.skillSlot === "ult";
-    const turns = isUlt ? 2 : 1; // 360° focus turn for S1/S2/Hex, 720° dramatic turn for Ult
-    const theta = Math.pow(p, 0.82) * Math.PI * 2 * turns;
-    const lift = -Math.sin(p * Math.PI) * (isUlt ? 22 : 11);
+    if (isUlt) {
+      // v8.29.0: Unobstructed 3-phase Heroic Skyward Ascension Pose (replaces dizzying 720° 2D card-flip!)
+      // Phase 1 (0..0.24): Planted windup crouch (Row 3 Col 0)
+      // Phase 2 (0.24..0.78): Majestic levitation apex at 1.14x heroic scale in upright power stance (Row 3 Col 1)
+      // Phase 3 (0.78..1.0): Crisp martial landing follow-through (Row 2 Col 3 — strictly never Row 3 Col 2!)
+      let row = 3, col = 1, sx = d, sy = 1, lift = 0, rot = 0;
+      if (p < 0.24) {
+        const t1 = p / 0.24;
+        row = 3; col = 0;
+        sx = d * (1 + t1 * 0.07);
+        sy = 1 - t1 * 0.07;
+        lift = t1 * 3.5;
+        rot = -d * 0.05 * t1;
+      } else if (p < 0.78) {
+        const t2 = (p - 0.24) / 0.54;
+        const apex = Math.sin(t2 * Math.PI);
+        row = 3; col = 1;
+        sx = d * (1.04 + apex * 0.12);
+        sy = 1.02 + apex * 0.10;
+        lift = -10 - apex * 22;
+        rot = -d * 0.07 * apex;
+      } else {
+        const t3 = (p - 0.78) / 0.22;
+        const landSquash = Math.sin(t3 * Math.PI);
+        row = 2; col = 3;
+        sx = d * (1 + landSquash * 0.10);
+        sy = 1 - landSquash * 0.08;
+        lift = -(1 - t3) * 10 + landSquash * 2;
+        rot = d * 0.04 * (1 - t3);
+      }
+      return {
+        active: true,
+        row,
+        col,
+        scaleX: sx,
+        scaleY: sy,
+        offsetX: 0,
+        offsetY: lift,
+        rot,
+        alpha: 1,
+        ghostCount: p >= 0.24 && p < 0.78 ? 2 : 0,
+        ghostSpread: 0.32,
+        auraIntensity: 0.95 + ch.tier * 0.12,
+      };
+    }
+    const theta = Math.pow(p, 0.82) * Math.PI * 2;
+    const lift = -Math.sin(p * Math.PI) * 11;
     const row = p < 0.76 ? 3 : 2;
     const col = p < 0.42 ? 0 : (p < 0.76 ? 1 : 2);
     return {
@@ -278,13 +322,13 @@ export function evaluateChoreographyPose(k: any, time: number): ChoreoPoseTransf
       col,
       scaleX: turnScaleX(theta, d) * (1 + Math.sin(p * Math.PI) * 0.08),
       scaleY: 1 + Math.sin(p * Math.PI) * 0.06,
-      offsetX: Math.cos(ch.ang) * Math.sin(p * Math.PI) * (isUlt ? 6 : 10),
-      offsetY: Math.sin(ch.ang) * Math.sin(p * Math.PI) * (isUlt ? 6 : 10) + lift,
+      offsetX: Math.cos(ch.ang) * Math.sin(p * Math.PI) * 10,
+      offsetY: Math.sin(ch.ang) * Math.sin(p * Math.PI) * 10 + lift,
       rot: d * Math.sin(theta) * 0.10,
       alpha: 1,
-      ghostCount: isUlt ? 3 : 2,
-      ghostSpread: isUlt ? 0.45 : 0.30,
-      auraIntensity: (isUlt ? 1.0 : 0.65) + ch.tier * 0.12,
+      ghostCount: 2,
+      ghostSpread: 0.30,
+      auraIntensity: 0.65 + ch.tier * 0.12,
     };
   }
 
@@ -540,15 +584,18 @@ export function renderChoreographyOverlay(
     }
     ctx.restore();
   } else if (ch.kind === "magic") {
-    // Orbiting focus runes around Kai's raised staff
+    // Orbiting focus runes — for Ultimate, orbit wide at r=60px outside Kai's silhouette so hero stays 100% unobstructed
+    const isUlt = ch.skillSlot === "ult";
     ctx.save();
-    ctx.translate(k.x, k.y - 14);
-    ctx.globalAlpha = fade * 0.92;
+    ctx.translate(k.x, k.y - (isUlt ? 8 : 14));
+    ctx.globalAlpha = fade * 0.90;
     const orbCount = 3 + tier;
+    const rx = isUlt ? 60 : 34;
+    const ry = isUlt ? 24 : 15;
     for (let i = 0; i < orbCount; i++) {
-      const a = p * Math.PI * 4 + (i * Math.PI * 2) / orbCount;
-      const ox = Math.cos(a) * 34;
-      const oy = Math.sin(a) * 15 - p * 10;
+      const a = p * Math.PI * (isUlt ? 3 : 4) + (i * Math.PI * 2) / orbCount;
+      const ox = Math.cos(a) * rx;
+      const oy = Math.sin(a) * ry - (isUlt ? 4 : p * 10);
       ctx.fillStyle = i % 2 === 0 ? pal.primary : pal.secondary;
       ctx.beginPath();
       ctx.arc(ox, oy, 3.8 + tier * 0.6, 0, Math.PI * 2);
