@@ -2664,7 +2664,40 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         const uy = dy / d;
         const ang = Math.atan2(uy, ux);
         ctx.save();
-        if (mcVis.armedSkill === "s2") {
+        if (mcVis.armedSkill === "flicker") {
+          const blinkDist = Math.min(235, Math.hypot(dx, dy));
+          const lx = kk.x + ux * blinkDist;
+          const ly = kk.y + uy * blinkDist;
+          ctx.strokeStyle = "rgba(110, 231, 183, 0.92)";
+          ctx.lineWidth = 3;
+          ctx.setLineDash([7, 5]);
+          ctx.beginPath();
+          ctx.moveTo(kk.x, kk.y);
+          ctx.lineTo(lx, ly);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(lx, ly, 42, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(110, 231, 183, 0.18)";
+          ctx.fill();
+          ctx.stroke();
+        } else if (mcVis.armedSkill === "spy_ward") {
+          const placeDist = Math.min(360, Math.hypot(dx, dy));
+          const lx = kk.x + ux * placeDist;
+          const ly = kk.y + uy * placeDist;
+          ctx.strokeStyle = "rgba(52, 211, 153, 0.55)";
+          ctx.lineWidth = 2;
+          ctx.setLineDash([8, 6]);
+          ctx.beginPath();
+          ctx.arc(kk.x, kk.y, 360, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(lx, ly, 165, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(52, 211, 153, 0.12)";
+          ctx.fill();
+          ctx.strokeStyle = "rgba(253, 224, 71, 0.9)";
+          ctx.lineWidth = 2.4;
+          ctx.stroke();
+        } else if (mcVis.armedSkill === "s2") {
           const lx = kk.x + ux * 166;
           const ly = kk.y + uy * 166;
           ctx.strokeStyle = "rgba(251, 113, 133, 0.9)";

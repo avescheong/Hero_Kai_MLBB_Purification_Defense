@@ -1,8 +1,11 @@
 import type { GameState, LangCode, WorldDef } from "./engineTypes";
 import { isPreBattleActive } from "./preBattle";
+import { cycleControlMode, isTouchJoystickEnabled, isWc3MouseEnabled, shouldArmSkillOnMouseClick, type ControlMode } from "./controlMode";
 import { escapeHtml, iconBgPos } from "./hudHelpers";
 import {
   ensureMouseControlState,
+  getLockedStructureAtWorldPoint,
+  isPointInAtelierClickZone,
   pickEnemyAtWorldPoint,
   resolveCanvasCursor,
   screenLocalToWorld,
@@ -32,6 +35,8 @@ export interface InputControlsDeps {
   setCalmMode: (v: boolean) => void;
   getShowAiTelemetry?: () => boolean;
   setShowAiTelemetry?: (v: boolean) => void;
+  getControlMode?: () => ControlMode;
+  setControlMode?: (mode: ControlMode, announce?: boolean) => void;
   exportMatchTelemetry?: (triggerDownload?: boolean) => unknown;
   getOrientationMode: () => string;
   getTargetLock: () => string;
@@ -48,6 +53,8 @@ export interface InputControlsDeps {
   setAiProfile?: (profile: string) => void;
   syncAiHpUi: () => void;
   getSelectedStatusSkillId: () => string;
+  getSelectedSpellId?: () => string;
+  getSelectedMapId?: () => string;
   STATUS_SKILLS: any[];
   toggleFullscreen: () => void;
   isListeningInvKey: () => boolean;
@@ -74,7 +81,7 @@ export interface InputControlsDeps {
   castSkill: (slot: string, dx?: number, dy?: number) => void;
   triggerOverdrive: () => void;
   triggerPartnerDuoCombo?: () => void;
-  useInventorySlot: (idx: number) => void;
+  useInventorySlot: (idx: number, targetX?: number, targetY?: number) => void;
   openShopDialog: () => void;
   closeShopDialog: () => void;
   renderShopDialog: () => void;
@@ -139,9 +146,12 @@ export function createInputControls(deps: InputControlsDeps) {
     }
   };
 
+  let lastLockedToastMs = 0;
+
   const syncArmedSkillUi = () => {
     const stNow = deps.getState();
     const armed = stNow?.mouseCtrl?.armedSkill || null;
+    const armedSlot = stNow?.mouseCtrl?.armedInvSlot ?? null;
     (["s1", "s2"] as const).forEach(s => {
       const b = document.getElementById(`btn-${s}`);
       if (b) {
@@ -150,7 +160,21 @@ export function createInputControls(deps: InputControlsDeps) {
         b.setAttribute("aria-pressed", String(isArmed));
       }
     });
-    if (stNow?.mouseCtrl) {
+    const spellBtn = document.getElementById("btn-spell");
+    if (spellBtn) {
+      const spArmed = armed === "flicker";
+      spellBtn.classList.toggle("is-armed", spArmed);
+      spellBtn.setAttribute("aria-pressed", String(spArmed));
+    }
+    document.querySelectorAll<HTMLElement>(".hud-inv-slot").forEach((el) => {
+      const idx = Number(el.dataset.slotIdx ?? el.dataset.invSlot ?? -1);
+      const isArmed = armed === "spy_ward" && idx === armedSlot;
+      el.classList.toggle("is-armed", isArmed);
+    });
+    const curMode: ControlMode = deps.getControlMode ? deps.getControlMode() : "hybrid";
+    if (!isWc3MouseEnabled(curMode)) {
+      applyCanvasCursor("");
+    } else if (stNow?.mouseCtrl) {
       applyCanvasCursor(resolveCanvasCursor(stNow.mouseCtrl));
     } else {
       applyCanvasCursor(WC3_CURSORS.default);
@@ -175,6 +199,8 @@ export function createInputControls(deps: InputControlsDeps) {
     const base = document.getElementById("joy-base")!;
     const knob = document.getElementById("joy-knob")!;
     jz.addEventListener("pointerdown", e => {
+      const curMode: ControlMode = deps.getControlMode ? deps.getControlMode() : "hybrid";
+      if (!isTouchJoystickEnabled(curMode)) return;
       e.preventDefault();
       if (joy.active && joy.pointerId !== e.pointerId) return;
       AUDIO.arm(); try { jz.setPointerCapture(e.pointerId); } catch (_) {}
@@ -259,7 +285,8 @@ export function createInputControls(deps: InputControlsDeps) {
         // WC3 Desktop Mouse Left-Click Skill Arming for directional skills (S1, S2):
         // Click once to arm targeting reticle -> Left-click map to cast toward cursor (Right-click cancels).
         // Clicking the same button a second time quick-casts immediately.
-        if (e.pointerType === "mouse" && !mouseDragged && (activeSlot === "s1" || activeSlot === "s2")) {
+        const curMode: ControlMode = deps.getControlMode ? deps.getControlMode() : "hybrid";
+        if (e.pointerType === "mouse" && !mouseDragged && shouldArmSkillOnMouseClick(curMode) && (activeSlot === "s1" || activeSlot === "s2")) {
           const stNow = deps.getState();
           if (stNow && stNow.running && !stNow.paused && !stNow.ended) {
             const mc = ensureMouseControlState(stNow);
@@ -369,6 +396,8 @@ export function createInputControls(deps: InputControlsDeps) {
 
     canvasEl.addEventListener("pointermove", (ev) => {
       if (ev.pointerType !== "mouse") return;
+      const curMode: ControlMode = deps.getControlMode ? deps.getControlMode() : "hybrid";
+      if (!isWc3MouseEnabled(curMode)) { applyCanvasCursor(""); return; }
       const stNow = deps.getState();
       if (!stNow || !stNow.running || stNow.paused || stNow.ended) return;
       const mc = ensureMouseControlState(stNow);
@@ -378,6 +407,10 @@ export function createInputControls(deps: InputControlsDeps) {
       mc.hasCursor = true;
       mc.hovered = pickEnemyAtWorldPoint(stNow, wx, wy, deps.getWorld());
       applyCanvasCursor(resolveCanvasCursor(mc));
+      // Self-heal stuck rightHeld if mouse button 2 is no longer physically depressed
+      if (mc.rightHeld && (ev.buttons & 2) === 0) {
+        mc.rightHeld = false;
+      }
       // Hold right-click on ground to steer smoothly like WC3 / classic MOBA
       if (mc.rightHeld && !mc.armedSkill && (!mc.order || mc.order.type === "move")) {
         mc.order = { type: "move", x: wx, y: wy };
@@ -394,12 +427,14 @@ export function createInputControls(deps: InputControlsDeps) {
       applyCanvasCursor(WC3_CURSORS.default);
     });
 
-    window.addEventListener("pointerup", (ev) => {
-      if (ev.button === 2) {
+    const releaseRightHeld = (ev: PointerEvent) => {
+      if (ev.button === 2 || (ev.pointerType === "mouse" && (ev.buttons & 2) === 0)) {
         const stNow = deps.getState();
         if (stNow?.mouseCtrl) ensureMouseControlState(stNow).rightHeld = false;
       }
-    });
+    };
+    window.addEventListener("pointerup", releaseRightHeld);
+    window.addEventListener("pointercancel", releaseRightHeld);
 
     // Escape cancel for armedSkill is handled at the top of the main keydown Escape branch below (v8.38.1 H3).
 
@@ -416,10 +451,13 @@ export function createInputControls(deps: InputControlsDeps) {
       }
 
       // RIGHT CLICK (button === 2): WC3 Move / Auto-Chase & Lock Target with 3-Hit Basic Attack / Cancel Armed Skill
+      const curMode: ControlMode = deps.getControlMode ? deps.getControlMode() : "hybrid";
       if (ev.pointerType === "mouse" && ev.button === 2) {
+        if (!isWc3MouseEnabled(curMode)) return;
         ev.preventDefault();
         if (mc.armedSkill) {
           mc.armedSkill = null;
+          mc.armedInvSlot = null;
           syncArmedSkillUi();
           return;
         }
@@ -431,6 +469,16 @@ export function createInputControls(deps: InputControlsDeps) {
           mc.rightHeld = false;
           mc.ping = { x: picked.ref.x, y: picked.ref.y, kind: "attack", life: 0.44, maxLife: 0.44 };
         } else {
+          const lockedStruct = getLockedStructureAtWorldPoint(stNow, wx, wy);
+          if (lockedStruct) {
+            const nowMs = performance.now();
+            if (nowMs - lastLockedToastMs >= 900) {
+              lastLockedToastMs = nowMs;
+              const msg = lockedStruct.type === "rift" ? t("lockedRiftToast") : t("lockedTowerToast");
+              addPopup(lockedStruct.ref.x, lockedStruct.ref.y - 68, msg, "#fbbf24");
+              AUDIO.sfx("warn");
+            }
+          }
           mc.order = { type: "move", x: wx, y: wy };
           mc.rightHeld = true;
           mc.ping = { x: wx, y: wy, kind: "move", life: 0.46, maxLife: 0.46 };
@@ -441,17 +489,27 @@ export function createInputControls(deps: InputControlsDeps) {
 
       // LEFT CLICK (button === 0) or Touch Tap: Cast armed skill toward cursor OR open Atelier Pavilion shop
       if (ev.button === 0 || ev.pointerType !== "mouse") {
-        if (ev.pointerType === "mouse" && mc.armedSkill) {
+        if (ev.pointerType === "mouse" && isWc3MouseEnabled(curMode) && mc.armedSkill) {
           const slot = mc.armedSkill;
+          const invIdx = mc.armedInvSlot ?? null;
           mc.armedSkill = null;
+          mc.armedInvSlot = null;
           syncArmedSkillUi();
-          if (!isPreBattleActive(stNow)) castSkill(slot, wx - stNow.kai.x, wy - stNow.kai.y);
+          if (!isPreBattleActive(stNow)) {
+            if (slot === "flicker") {
+              castSkill("spell", wx - stNow.kai.x, wy - stNow.kai.y);
+            } else if (slot === "spy_ward" && invIdx !== null && invIdx >= 0) {
+              useInventorySlot(invIdx, wx, wy);
+            } else if (slot === "s1" || slot === "s2") {
+              castSkill(slot, wx - stNow.kai.x, wy - stNow.kai.y);
+            }
+          }
           return;
         }
         const atBase = !deps.isKaiAtBaseShop || deps.isKaiAtBaseShop();
         if (
           atBase &&
-          Math.hypot(wx - deps.getWorld().SHOP_ZONE.x, wy - (deps.getWorld().SHOP_ZONE.y - 20)) <= 135 &&
+          isPointInAtelierClickZone(wx, wy, deps.getWorld(), deps.getSelectedMapId?.()) &&
           !pickEnemyAtWorldPoint(stNow, wx, wy, deps.getWorld())
         ) {
           openShopDialog();
@@ -554,6 +612,17 @@ export function createInputControls(deps: InputControlsDeps) {
         const val = Number(btn.dataset.aiHp);
         if (Number.isFinite(val)) deps.setAiHpPct(val);
       });
+    });
+    document.querySelectorAll<HTMLButtonElement>("[data-control-mode].control-mode-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const m = btn.dataset.controlMode as ControlMode | undefined;
+        if (m && typeof deps.setControlMode === "function") deps.setControlMode(m, true);
+      });
+    });
+    document.getElementById("btn-control-mode-badge")?.addEventListener("click", () => {
+      if (deps.getControlMode && deps.setControlMode) {
+        deps.setControlMode(cycleControlMode(deps.getControlMode()), true);
+      }
     });
     document.querySelectorAll<HTMLButtonElement>("[data-ai-profile]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -864,7 +933,9 @@ export function createInputControls(deps: InputControlsDeps) {
 
       if (e.code === "Escape" && !anyModalOpen && deps.getState()?.mouseCtrl?.armedSkill) {
         e.preventDefault();
-        ensureMouseControlState(deps.getState()!).armedSkill = null;
+        const mcEsc = ensureMouseControlState(deps.getState()!);
+        mcEsc.armedSkill = null;
+        mcEsc.armedInvSlot = null;
         syncArmedSkillUi();
         return;
       }
@@ -902,27 +973,74 @@ export function createInputControls(deps: InputControlsDeps) {
       if (e.code === "Space" || e.code === "Tab" || /^F([1-9]|1[0-2])$/.test(e.code) || e.code.startsWith("Arrow")) {
         e.preventDefault();
       }
+      const curModeHk: ControlMode = deps.getControlMode ? deps.getControlMode() : "hybrid";
+      const armOnHotkey = shouldArmSkillOnMouseClick(curModeHk);
       const clearArmedOnHotkey = () => {
         const stHk = deps.getState();
         if (stHk?.mouseCtrl?.armedSkill) {
-          ensureMouseControlState(stHk).armedSkill = null;
+          const mcHk = ensureMouseControlState(stHk);
+          mcHk.armedSkill = null;
+          mcHk.armedInvSlot = null;
           syncArmedSkillUi();
         }
       };
-      if (action === "attack") { clearArmedOnHotkey(); castBasicAttack(); }
-      else if (action === "recall") { clearArmedOnHotkey(); castSkill("status_hex", 0, 0); }
-      else if (action === "regen") { clearArmedOnHotkey(); castSkill("regen", 0, 0); }
-      else if (action === "spell") { clearArmedOnHotkey(); castSkill("spell", 0, 0); }
-      else if (action === "s1") { clearArmedOnHotkey(); castSkill("s1", 0, 0); }
-      else if (action === "s2") { clearArmedOnHotkey(); castSkill("s2", 0, 0); }
-      else if (action === "ult") { clearArmedOnHotkey(); castSkill("ult", 0, 0); }
+      const toggleArmOrQuickCast = (slot: "s1" | "s2" | "flicker", quickCast: () => void) => {
+        const stHk = deps.getState();
+        if (!armOnHotkey || !stHk) { clearArmedOnHotkey(); quickCast(); return; }
+        const mcHk = ensureMouseControlState(stHk);
+        if (mcHk.armedSkill === slot) {
+          mcHk.armedSkill = null;
+          mcHk.armedInvSlot = null;
+          syncArmedSkillUi();
+          quickCast();
+        } else {
+          mcHk.armedSkill = slot;
+          mcHk.armedInvSlot = null;
+          syncArmedSkillUi();
+        }
+      };
+      if (action === "attack") { if (!e.repeat) { clearArmedOnHotkey(); castBasicAttack(); } }
+      else if (action === "recall") { if (!e.repeat) { clearArmedOnHotkey(); castSkill("status_hex", 0, 0); } }
+      else if (action === "regen") { if (!e.repeat) { clearArmedOnHotkey(); castSkill("regen", 0, 0); } }
+      else if (action === "spell") {
+        if (!e.repeat) {
+          const isFlicker = (deps.getSelectedSpellId?.() || "flicker") === "flicker";
+          if (isFlicker) toggleArmOrQuickCast("flicker", () => castSkill("spell", 0, 0));
+          else { clearArmedOnHotkey(); castSkill("spell", 0, 0); }
+        }
+      }
+      else if (action === "s1") { if (!e.repeat) toggleArmOrQuickCast("s1", () => castSkill("s1", 0, 0)); }
+      else if (action === "s2") { if (!e.repeat) toggleArmOrQuickCast("s2", () => castSkill("s2", 0, 0)); }
+      else if (action === "ult") { if (!e.repeat) { clearArmedOnHotkey(); castSkill("ult", 0, 0); } }
       else if (action === "overdrive") { if (!e.repeat) { clearArmedOnHotkey(); triggerOverdrive(); } }
       else if (action === "duoCombo") { if (!e.repeat) { clearArmedOnHotkey(); deps.triggerPartnerDuoCombo?.(); } }
       else if (action === "zoom") { if (!e.repeat) toggleCameraZoom(); }
       else if (action === "stanceGuard") { if (!e.repeat) setPartnerStance("guard"); }
       else if (action === "stancePush") { if (!e.repeat) setPartnerStance("push"); }
       else if (action === "stanceHunt") { if (!e.repeat) setPartnerStance("hunt"); }
-      else if (action && /^inv[1-6]$/.test(action)) { if (!e.repeat) { clearArmedOnHotkey(); useInventorySlot(parseInt(action.slice(3), 10) - 1); } }
+      else if (action && /^inv[1-6]$/.test(action)) {
+        if (!e.repeat) {
+          const idx = parseInt(action.slice(3), 10) - 1;
+          const stHk = deps.getState();
+          const sl = stHk?.kai?.inventory?.[idx];
+          if (armOnHotkey && stHk && sl && sl.kind === "consumable" && sl.id === "spy_ward") {
+            const mcHk = ensureMouseControlState(stHk);
+            if (mcHk.armedSkill === "spy_ward" && mcHk.armedInvSlot === idx) {
+              mcHk.armedSkill = null;
+              mcHk.armedInvSlot = null;
+              syncArmedSkillUi();
+              useInventorySlot(idx);
+            } else {
+              mcHk.armedSkill = "spy_ward";
+              mcHk.armedInvSlot = idx;
+              syncArmedSkillUi();
+            }
+          } else {
+            clearArmedOnHotkey();
+            useInventorySlot(idx);
+          }
+        }
+      }
       else if (action === null && e.code === "F9") {
         if (e.repeat) return;
         if (deps.getState()! && deps.getState()!.terrain) {
@@ -932,8 +1050,13 @@ export function createInputControls(deps: InputControlsDeps) {
         }
       }
     });
-    window.addEventListener("keyup", e => KEYS.delete(e.code));
+    window.addEventListener("keyup", e => {
+      KEYS.delete(e.code);
+      // macOS Cmd+Tab swallows letter keyup events; clear movement keys when Meta is released
+      if (e.code === "MetaLeft" || e.code === "MetaRight") KEYS.clear();
+    });
     window.addEventListener("blur", clearInputs);
+    window.addEventListener("focus", clearInputs);
 
     document.addEventListener("visibilitychange", () => {
       if (document.hidden && deps.getState()! && deps.getState()!.running && !deps.getState()!.paused && !deps.getState()!.ended) openPauseDialog();

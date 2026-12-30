@@ -1,8 +1,21 @@
+import {
+  normalizeControlMode,
+  cycleControlMode,
+  isWc3MouseEnabled,
+  isTouchJoystickEnabled,
+  shouldArmSkillOnMouseClick,
+  getControlModeShortLabel,
+  getControlModeBadgeLabel,
+} from "../src/modules/controlMode";
 import { evaluateChoreographyPose, startChoreography } from "../src/modules/heroChoreography";
 import { evaluateZJumpArc } from "../src/modules/leapPhysics";
 import {
   ensureMouseControlState,
   evaluateMouseOrder,
+  getHeroBasicEngageRange,
+  getLockedStructureAtWorldPoint,
+  isPointInAtelierClickZone,
+  resetMouseControlState,
   pickEnemyAtWorldPoint,
   resolveCanvasCursor,
   screenLocalToWorld,
@@ -1362,7 +1375,7 @@ test("v8.39.1 (H1/H2/H4/H5/H6/H7/H8/H10/H11/H12): Static behavioral invariants f
   assert.ok(ovSrc.includes("_prevPixiHero"), "H12: hero Ult/Overdrive Canvas 2D compositing guard required");
 
   const cssSrc = read("src/css/theme.css");
-  assert.ok(cssSrc.includes("bottom: calc(254px + env(safe-area-inset-bottom, 0px)) !important;"), "H10: portrait Atelier FAB must clear utility-row");
+  assert.ok(/bottom:\s*calc\((?:25[4-9]|2[6-9]\d|[3-9]\d\d)px \+ env\(safe-area-inset-bottom, 0px\)\) !important;/.test(cssSrc), "H10: portrait Atelier FAB must clear utility-row (>=254px)");
   assert.ok(cssSrc.includes(".icon-btn-row:not(.hud-tools-open) #btn-lore"), "M2: force-landscape must allow hud-tools-open expansion");
   assert.ok(cssSrc.includes("boss-bar-ai-pill"), "M7: color-coded AI telemetry pills on 1v1-1v3 boss bars required");
 });
@@ -1580,4 +1593,96 @@ test("v8.41.1: Pre-Battle Recommended Opener maps per hero and hides once owned 
 
   const postCountdown = { preBattleTimer: 0, heroKey: "kai" };
   assert.equal(shouldShowRecommendedOpener(postCountdown, "lotus_dew", false), false, "Badge must hide once pre-battle countdown ends");
+});
+
+test("v8.42.0: Control Mode toggle normalizes, cycles, gates mouse/touch, and localizes badges", () => {
+  assert.equal(normalizeControlMode(undefined), "hybrid");
+  assert.equal(normalizeControlMode("invalid"), "hybrid");
+  assert.equal(normalizeControlMode("wc3_mouse"), "wc3_mouse");
+  assert.equal(normalizeControlMode("WC3"), "wc3_mouse");
+  assert.equal(normalizeControlMode("touch"), "touch");
+  assert.equal(normalizeControlMode("mobile"), "touch");
+
+  assert.equal(cycleControlMode("hybrid"), "wc3_mouse");
+  assert.equal(cycleControlMode("wc3_mouse"), "touch");
+  assert.equal(cycleControlMode("touch"), "hybrid");
+
+  assert.equal(isWc3MouseEnabled("hybrid"), true);
+  assert.equal(isTouchJoystickEnabled("hybrid"), true);
+  assert.equal(shouldArmSkillOnMouseClick("hybrid"), true);
+
+  assert.equal(isWc3MouseEnabled("wc3_mouse"), true);
+  assert.equal(isTouchJoystickEnabled("wc3_mouse"), false);
+  assert.equal(shouldArmSkillOnMouseClick("wc3_mouse"), true);
+
+  assert.equal(isWc3MouseEnabled("touch"), false);
+  assert.equal(isTouchJoystickEnabled("touch"), true);
+  assert.equal(shouldArmSkillOnMouseClick("touch"), false);
+
+  assert.equal(getControlModeShortLabel("hybrid", "en"), "HYBRID");
+  assert.equal(getControlModeShortLabel("wc3_mouse", "en"), "WC3 MOUSE");
+  assert.equal(getControlModeShortLabel("touch", "en"), "TOUCH");
+  assert.equal(getControlModeShortLabel("wc3_mouse", "zh"), "WC3 滑鼠");
+  assert.equal(getControlModeBadgeLabel("touch", "zh"), "👆 觸控");
+});
+
+test("v8.42.0: 7-slice WC3 audit — velocity stall check, sage/sunpetal engage range, stealth break, locked structure & Atelier hitbox", () => {
+  // 1. Hero engage ranges fix sage typo & ranged spacing
+  assert.ok(getHeroBasicEngageRange("kai", 18, 20) <= 116);
+  assert.ok(getHeroBasicEngageRange("sage", 18, 20) >= 240, "sage must use ranged engage range");
+  assert.ok(getHeroBasicEngageRange("sunpetal", 18, 20) >= 340, "sunpetal must use marksman engage range");
+
+  // 2. Velocity-based stall check: slow per-frame step at 120 FPS (1.0px in 0.008s = 125 px/s) must NOT stall
+  const stMove: any = {
+    kai: { x: 100, y: 100, r: 20, respawnTimer: 0, stunTimer: 0, statuses: {}, heroKey: "kai" },
+    mouseCtrl: { order: { type: "move", x: 600, y: 100 }, hovered: null, worldX: 0, worldY: 0, hasCursor: false, rightHeld: false, armedSkill: null, armedInvSlot: null, ping: null, stallT: 0, lastKx: 99, lastKy: 100 },
+  };
+  for (let i = 0; i < 80; i++) {
+    stMove.kai.x += 1.0; // 125 px/s at dt=0.008s
+    const res = evaluateMouseOrder(stMove, false, null, 0.008);
+    assert.ok(res.mx > 0, "120 FPS normal movement must never falsely trigger stall timeout");
+  }
+
+  // Stationary hero stalls & clears order after 0.45s
+  for (let i = 0; i < 40; i++) {
+    evaluateMouseOrder(stMove, false, null, 0.016);
+  }
+  assert.equal(stMove.mouseCtrl.order, null, "Unreachable stationary move order must clear after 0.45s");
+
+  // 3. Stealth chase break when target enters unrevealed bush
+  const target: any = { x: 400, y: 100, r: 22, hp: 500, respawnTimer: 0, inBush: true, stealthRevealT: 0 };
+  const stStealth: any = {
+    kai: { x: 100, y: 100, r: 20, respawnTimer: 0, stunTimer: 0, wardTimer: 0, statuses: {}, heroKey: "kai" },
+    mouseCtrl: { order: { type: "chase", target: { type: "rival", ref: target, dist: 300, hitR: 40 } }, hovered: null, worldX: 0, worldY: 0, hasCursor: false, rightHeld: false, armedSkill: null, armedInvSlot: null, ping: null, stallT: 0, lastKx: 100, lastKy: 100 },
+  };
+  const stealthRes = evaluateMouseOrder(stStealth, false, null, 0.016);
+  assert.equal(stealthRes.mx, 0);
+  assert.equal(stStealth.mouseCtrl.order, null, "Chase order must break when enemy hides in unrevealed bush");
+
+  // 4. Locked structure detection for right-click toast
+  const stStruct: any = {
+    towers: [
+      { id: "e_outer", team: "enemy", x: 1200, y: 500, r: 34, hp: 2000 },
+      { id: "e_inner", team: "enemy", x: 1600, y: 500, r: 34, hp: 2500, requires: "e_outer" },
+    ],
+    rift: { x: 2000, y: 500, r: 48, hp: 5000 },
+  };
+  assert.equal(getLockedStructureAtWorldPoint(stStruct, 1200, 500), null, "Unlocked outer tower must return null");
+  assert.equal(getLockedStructureAtWorldPoint(stStruct, 1600, 500)?.type, "tower", "Locked inner tower must be detected");
+  assert.equal(getLockedStructureAtWorldPoint(stStruct, 2000, 500)?.type, "rift", "Locked Rift must be detected");
+
+  // 5. Atelier click zone matches both SHOP_ZONE and rendered courtyard halo
+  const worldRc: any = { W: 3840, H: 2160, SHOP_ZONE: { x: 785, y: 790, r: 175 } };
+  assert.equal(isPointInAtelierClickZone(785, 790, worldRc, "royal_causeway_modular"), true);
+  assert.equal(isPointInAtelierClickZone(430, 1033, worldRc, "royal_causeway_modular"), true, "Courtyard halo click must open Atelier");
+  assert.equal(isPointInAtelierClickZone(2200, 1200, worldRc, "royal_causeway_modular"), false);
+
+  // 6. resetMouseControlState clears armedSkill & armedInvSlot
+  const stArm: any = {
+    mouseCtrl: { order: null, hovered: null, worldX: 0, worldY: 0, hasCursor: false, rightHeld: true, armedSkill: "spy_ward", armedInvSlot: 2, ping: null, stallT: 0.2 },
+  };
+  resetMouseControlState(stArm);
+  assert.equal(stArm.mouseCtrl.armedSkill, null);
+  assert.equal(stArm.mouseCtrl.armedInvSlot, null);
+  assert.equal(stArm.mouseCtrl.rightHeld, false);
 });

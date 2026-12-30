@@ -15,6 +15,7 @@ import { resetFogCache } from "../modules/fogAndWards";
 import { createSimTick, triggerHitStop } from "../modules/simTick";
 import { createInputControls } from "../modules/inputControls";
 import { resetMouseControlState, WC3_CURSORS } from "../modules/mouseControls";
+import { cycleControlMode as nextControlMode, getControlModeBadgeLabel, getControlModeShortLabel, isTouchJoystickEnabled, isWc3MouseEnabled, loadControlMode, normalizeControlMode, saveControlMode, type ControlMode } from "../modules/controlMode";
 import { buildControlsHint, formatKeyCode, loadKeybinds, type KeybindMap } from "../modules/keybinds";
 import type { AllyPartner, DifficultyDef, GameState, MinionUnit, RivalHero, WorldDef } from "../modules/engineTypes";
 import {
@@ -100,7 +101,7 @@ window.KaiMLBB.ENGINE = (function () {
       victory: Boolean(S?.lastVictory),
       mapId: selectedMapId,
       modeKey: String((S as any)?.modeKey || selectedMatchMode || "2v4_squad"),
-      version: "8.40.0",
+      version: "8.42.0",
     });
     if (triggerDownload) downloadMatchTelemetryJson(report);
     return report;
@@ -119,6 +120,75 @@ window.KaiMLBB.ENGINE = (function () {
   let aphorismMuted = false;
   try { aphorismMuted = localStorage.getItem("kai_aphorism_muted") === "1"; } catch { /* ignore */ }
   let joyFloating = false;
+  let controlMode: ControlMode = loadControlMode();
+  const getControlMode = (): ControlMode => controlMode;
+  function syncControlModeUi() {
+    const htmlEl = document.documentElement;
+    if (htmlEl) htmlEl.dataset.controlMode = controlMode;
+    const shellEl = document.getElementById("game-shell");
+    if (shellEl) shellEl.dataset.controlMode = controlMode;
+    const modeLabelMap: Record<ControlMode, string> = {
+      hybrid: t("controlModeHybrid"),
+      wc3_mouse: t("controlModeWc3"),
+      touch: t("controlModeTouch"),
+    };
+    const hintMap: Record<ControlMode, string> = {
+      hybrid: t("controlModeHintHybrid"),
+      wc3_mouse: t("controlModeHintWc3"),
+      touch: t("controlModeHintTouch"),
+    };
+    const titleEl = document.getElementById("pause-control-mode-label");
+    if (titleEl) titleEl.textContent = t("controlModeLabel");
+    const hintEl = document.getElementById("pause-control-mode-hint");
+    if (hintEl) hintEl.textContent = hintMap[controlMode];
+    document.querySelectorAll<HTMLButtonElement>("[data-control-mode].control-mode-btn").forEach((btn) => {
+      const btnMode = normalizeControlMode(btn.dataset.controlMode);
+      btn.textContent = modeLabelMap[btnMode];
+      btn.setAttribute("aria-pressed", String(btnMode === controlMode));
+    });
+    const badge = document.getElementById("btn-control-mode-badge");
+    if (badge) {
+      badge.dataset.controlMode = controlMode;
+      badge.textContent = getControlModeBadgeLabel(controlMode, lang === "zh" ? "zh" : "en");
+      const shortLbl = getControlModeShortLabel(controlMode, lang === "zh" ? "zh" : "en");
+      const aria = `${t("controlModeLabel")}: ${shortLbl}`;
+      badge.setAttribute("aria-label", aria);
+      badge.setAttribute("title", aria);
+    }
+    const joyBtn = document.getElementById("btn-joy-mode") as HTMLButtonElement | null;
+    if (joyBtn) {
+      const joyOn = isTouchJoystickEnabled(controlMode);
+      joyBtn.disabled = !joyOn;
+      joyBtn.setAttribute("aria-disabled", String(!joyOn));
+      joyBtn.classList.toggle("is-mode-disabled", !joyOn);
+    }
+    if (canvas) {
+      if (!isWc3MouseEnabled(controlMode)) {
+        canvas.style.cursor = "";
+      } else if (!canvas.style.cursor) {
+        canvas.style.cursor = WC3_CURSORS.default;
+      }
+    }
+  }
+  function setControlMode(nextMode: string, announce = false) {
+    const prev = controlMode;
+    controlMode = normalizeControlMode(nextMode);
+    saveControlMode(controlMode);
+    if (!isTouchJoystickEnabled(controlMode)) {
+      releaseJoystick();
+    }
+    if (!isWc3MouseEnabled(controlMode)) {
+      resetMouseControlState(S);
+      (["s1", "s2"] as const).forEach((s) => {
+        const b = document.getElementById(`btn-${s}`);
+        if (b) { b.classList.remove("is-armed"); b.setAttribute("aria-pressed", "false"); }
+      });
+    }
+    syncControlModeUi();
+    if (announce && prev !== controlMode) {
+      showAnnouncer(`${t("controlModeSwitched")} ${getControlModeShortLabel(controlMode, lang === "zh" ? "zh" : "en")}`);
+    }
+  }
   let orientationMode = "auto"; // auto | portrait | landscape
   let selectedStatusSkillId = "frost_slow";
   try {
@@ -686,7 +756,7 @@ window.KaiMLBB.ENGINE = (function () {
     if (typeof inputControls !== "undefined" && inputControls && typeof inputControls.syncArmedSkillUi === "function") {
       inputControls.syncArmedSkillUi();
     } else {
-      (["s1", "s2"] as const).forEach(s => {
+      (["s1", "s2", "spell"] as const).forEach(s => {
         const b = document.getElementById(`btn-${s}`);
         if (b) { b.classList.remove("is-armed"); b.setAttribute("aria-pressed", "false"); }
       });
@@ -1765,6 +1835,7 @@ window.KaiMLBB.ENGINE = (function () {
       if (profMap[kProf]) btn.textContent = profMap[kProf];
     });
     syncAiProfileUi();
+    syncControlModeUi();
     setTxt("btn-keybinds-pause", t("keybindsBtn"));
     setTxt("btn-keybinds-start", t("keybindsBtn"));
     setTxt("keybinds-title", t("keybindsTitle"));
@@ -2271,6 +2342,8 @@ window.KaiMLBB.ENGINE = (function () {
     setCalmMode: (v) => { calmMode = v; if (typeof AUDIO.setCalmMode === "function") AUDIO.setCalmMode(v); },
     getShowAiTelemetry,
     setShowAiTelemetry,
+    getControlMode,
+    setControlMode,
     exportMatchTelemetry,
     getOrientationMode: () => orientationMode,
     getTargetLock: () => targetLock,
@@ -2287,6 +2360,8 @@ window.KaiMLBB.ENGINE = (function () {
     setAiProfile,
     syncAiHpUi,
     getSelectedStatusSkillId: () => selectedStatusSkillId,
+    getSelectedSpellId: () => selectedSpellId,
+    getSelectedMapId: () => selectedMapId,
     STATUS_SKILLS,
     toggleFullscreen,
     isListeningInvKey,
@@ -2642,7 +2717,7 @@ window.KaiMLBB.ENGINE = (function () {
     return true;
   }
 
-  return { init, startNewMatch, openShopDialog, closeShopDialog, openPauseDialog, openBattleSetupFromPause, resumeFromPause, toggleTerrainDebug, getState, castUltDebug, triggerClashDebug, triggerPartnerDuoCombo, tryDetonateLotusMark, setPartnerStance, upgradeAllyPartners, toggleAphorismMute, isAphorismMuted: () => aphorismMuted, selectMap, toggleCameraZoom, setCameraZoom, getKeybinds: () => ({ ...keybinds }), getAiHpPct, setAiHpPct, getAiProfile, setAiProfile, getShowAiTelemetry, setShowAiTelemetry, exportMatchTelemetry, getLazyLoaderStats: () => getLazyLoaderStats(selectedMapId, IMGS), getMapAssetLoadProgress: () => getMapAssetLoadProgress(selectedMapId, IMGS, ASSETS as Record<string, string>), getPreBattleState: () => ({ active: isPreBattleActive(S), secondsLeft: getPreBattleSecondsLeft(S), timer: S ? (S.preBattleTimer || 0) : 0 }), skipPreBattleDebug: () => { if (S && isPreBattleActive(S)) { S.preBattleTimer = 0.01; update(0.05, 0.05); } }, getActiveMapProps: () => getActiveMapProps(selectedMapId), getMapAiAdvantage: () => getMapAiAdv(), getTilemapTelemetry: () => getTilemapTelemetry(selectedMapId) };
+  return { init, startNewMatch, openShopDialog, closeShopDialog, openPauseDialog, openBattleSetupFromPause, resumeFromPause, toggleTerrainDebug, getState, castUltDebug, triggerClashDebug, triggerPartnerDuoCombo, tryDetonateLotusMark, setPartnerStance, upgradeAllyPartners, toggleAphorismMute, isAphorismMuted: () => aphorismMuted, selectMap, toggleCameraZoom, setCameraZoom, getKeybinds: () => ({ ...keybinds }), getAiHpPct, setAiHpPct, getAiProfile, setAiProfile, getShowAiTelemetry, setShowAiTelemetry, getControlMode, setControlMode, cycleControlMode: () => setControlMode(nextControlMode(controlMode), true), exportMatchTelemetry, getLazyLoaderStats: () => getLazyLoaderStats(selectedMapId, IMGS), getMapAssetLoadProgress: () => getMapAssetLoadProgress(selectedMapId, IMGS, ASSETS as Record<string, string>), getPreBattleState: () => ({ active: isPreBattleActive(S), secondsLeft: getPreBattleSecondsLeft(S), timer: S ? (S.preBattleTimer || 0) : 0 }), skipPreBattleDebug: () => { if (S && isPreBattleActive(S)) { S.preBattleTimer = 0.01; update(0.05, 0.05); } }, getActiveMapProps: () => getActiveMapProps(selectedMapId), getMapAiAdvantage: () => getMapAiAdv(), getTilemapTelemetry: () => getTilemapTelemetry(selectedMapId) };
 })();
 
 export {};

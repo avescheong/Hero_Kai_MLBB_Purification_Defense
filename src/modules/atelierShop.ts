@@ -424,7 +424,7 @@ export function createAtelierShop(deps: AtelierShopDeps) {
     renderShopDialog();
   }
 
-  function useInventorySlot(slotIdx: number) {
+  function useInventorySlot(slotIdx: number, targetX?: number, targetY?: number) {
     const st = deps.getState();
     if (!st || !st.running || st.paused || st.ended) return;
     if (isPreBattleActive(st)) {
@@ -535,7 +535,22 @@ export function createAtelierShop(deps: AtelierShopDeps) {
       addPopup(hitTarget.ref.x, hitTarget.ref.y - 54, `${t("stunnedTag")} -185`, "#fde047");
     } else if (c.id === "spy_ward") {
       const worldRef = deps.getWorld ? deps.getWorld() : { W: 3200, H: 1400 };
-      const ward = deploySpyWard(deps.getState()!, "ally", k.x + (k.facing || 1) * 34, k.y, worldRef);
+      let wx = k.x + (k.facing || 1) * 34;
+      let wy = k.y;
+      if (typeof targetX === "number" && typeof targetY === "number" && Number.isFinite(targetX) && Number.isFinite(targetY)) {
+        const dx = targetX - k.x;
+        const dy = targetY - k.y;
+        const d = Math.hypot(dx, dy);
+        const maxPlace = 360;
+        if (d > maxPlace && d > 0) {
+          wx = k.x + (dx / d) * maxPlace;
+          wy = k.y + (dy / d) * maxPlace;
+        } else {
+          wx = targetX;
+          wy = targetY;
+        }
+      }
+      const ward = deploySpyWard(deps.getState()!, "ally", wx, wy, worldRef);
       addShockwave(ward.x, ward.y, 165, "#34d399");
       spawnParticles(ward.x, ward.y, "#fde047", 20);
       AUDIO.sfx("potion");

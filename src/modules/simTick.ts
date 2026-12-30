@@ -1,7 +1,7 @@
 import { updateSpyWards } from "./fogAndWards";
 import type { AllyPartner, DifficultyDef, GameState, LangCode, MinionUnit, RivalHero, TowerUnit, WorldDef } from "./engineTypes";
 import { isMovementPressed, type KeybindMap } from "./keybinds";
-import { ensureMouseControlState, evaluateMouseOrder, isMouseTargetAlive } from "./mouseControls";
+import { ensureMouseControlState, evaluateMouseOrder, isMouseTargetAlive, resetMouseControlState } from "./mouseControls";
 import { updateNeutralBoss } from "./neutralBoss";
 import { getHeroTier, getTierPalette, startChoreography, tickChoreography } from "./heroChoreography";
 import { isPreBattleActive, tickPreBattleCountdown } from "./preBattle";
@@ -304,7 +304,8 @@ export function createSimTick(deps: SimTickDeps) {
     if (k.respawnTimer > 0) {
       k.respawnTimer -= dt;
       if (k.respawnTimer <= 0) {
-        k.hp = k.maxHp; k.mp = k.maxMp; k.shield = 0; k.statuses = {}; k.hasteTimer = 0; k.wardTimer = 0; k.slowTimer = 0; k.dashTimer = 0; k.s2PendingBloom = null; k.ultTimer = 0; k.recallTimer = 0; k.revitalizeTimer = 0; k.bufferedAction = null; k.bufferTimer = 0; k.parryWindow = 0; k._parriedThisDash = false; k.ambushReady = 0; k.breezeTimer = 0; k.combatTimer = 0; k.x = deps.getWorld().HEART.x + 180; k.y = deps.getWorld().LANE_Y;
+        k.hp = k.maxHp; k.mp = k.maxMp; k.shield = 0; k.statuses = {}; k.stunTimer = 0; k.hasteTimer = 0; k.wardTimer = 0; k.slowTimer = 0; k.dashTimer = 0; k.s2PendingBloom = null; k.ultTimer = 0; k.recallTimer = 0; k.revitalizeTimer = 0; k.bufferedAction = null; k.bufferTimer = 0; k.parryWindow = 0; k._parriedThisDash = false; k.ambushReady = 0; k.breezeTimer = 0; k.combatTimer = 0; k.x = deps.getWorld().HEART.x + 180; k.y = deps.getWorld().LANE_Y;
+        resetMouseControlState(deps.getState());
         spawnParticles(k.x, k.y, "#6ee7b7", 18);
       }
     } else {
@@ -318,6 +319,7 @@ export function createSimTick(deps: SimTickDeps) {
         mx += deps.getJoy().vx; my += deps.getJoy().vy;
         if (!deps.getJoy().active) deps.getJoy().coyote = Math.max(0, deps.getJoy().coyote - dt);
       }
+      k.stunTimer = Math.max(0, (k.stunTimer || 0) - dt);
       const kFrozen = Boolean(k.statuses && k.statuses.freeze);
       const kStunned = (k.stunTimer || 0) > 0;
       const kImmobilized = kFrozen || kStunned;
@@ -329,7 +331,7 @@ export function createSimTick(deps: SimTickDeps) {
       }
       if (mc.hovered && !isMouseTargetAlive(mc.hovered, stTick)) mc.hovered = null;
       const manualMoveActive = Math.hypot(mx, my) > 0.05;
-      const mouseSteer = evaluateMouseOrder(stTick, manualMoveActive, TERRAIN, dt);
+      const mouseSteer = evaluateMouseOrder(stTick, manualMoveActive, TERRAIN, dt, deps.getWorld());
       if (!manualMoveActive) {
         mx = mouseSteer.mx;
         my = mouseSteer.my;

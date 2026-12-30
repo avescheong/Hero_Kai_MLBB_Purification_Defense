@@ -30,6 +30,8 @@ export interface MousePingFx {
   maxLife: number;
 }
 
+export type ArmedSkillSlot = "s1" | "s2" | "flicker" | "spy_ward";
+
 export interface MouseControlState {
   order: MouseOrder | null;
   hovered: PickedEnemy | null;
@@ -37,7 +39,8 @@ export interface MouseControlState {
   worldY: number;
   hasCursor: boolean;
   rightHeld: boolean;
-  armedSkill: "s1" | "s2" | null;
+  armedSkill: ArmedSkillSlot | null;
+  armedInvSlot?: number | null;
   ping: MousePingFx | null;
   stallT?: number;
   lastKx?: number;
@@ -107,6 +110,7 @@ export function ensureMouseControlState(state: GameState): MouseControlState {
       hasCursor: false,
       rightHeld: false,
       armedSkill: null,
+      armedInvSlot: null,
       ping: null,
       stallT: 0,
       lastKx: 0,
@@ -134,6 +138,7 @@ export function resetMouseControlState(state: GameState | null): void {
   mc.hovered = null;
   mc.rightHeld = false;
   mc.armedSkill = null;
+  mc.armedInvSlot = null;
   mc.stallT = 0;
 }
 
@@ -199,6 +204,79 @@ export function isUnitVisibleForMousePick(
   if (hasWardVision) return true;
   if (unit.inBush && (unit.stealthRevealT || 0) <= 0) return false;
   return isPointInAllyVision(unit.x, unit.y, state, world);
+}
+
+export function getLockedStructureAtWorldPoint(
+  state: GameState,
+  wx: number,
+  wy: number
+): { type: "tower" | "rift"; ref: any } | null {
+  if (!state || !Number.isFinite(wx) || !Number.isFinite(wy)) return null;
+  const towers = state.towers || [];
+  for (let i = 0; i < towers.length; i++) {
+    const tw = towers[i];
+    if (tw && tw.team === "enemy" && tw.hp > 0 && isStructureLocked("tower", tw, state)) {
+      const hitR = Math.max(46, (tw.r || 34) + 14);
+      if (Math.hypot(tw.x - wx, tw.y - wy) <= hitR) {
+        return { type: "tower", ref: tw };
+      }
+    }
+  }
+  if (state.rift && state.rift.hp > 0 && isStructureLocked("rift", state.rift, state)) {
+    const hitR = Math.max(60, (state.rift.r || 48) + 16);
+    if (Math.hypot(state.rift.x - wx, state.rift.y - wy) <= hitR) {
+      return { type: "rift", ref: state.rift };
+    }
+  }
+  return null;
+}
+
+export function getHeroBasicEngageRange(heroKey: string | undefined, targetR = 18, heroR = 20): number {
+  const baseEngage = Math.min(116, Math.max(88, targetR + heroR + 34));
+  if (heroKey === "sunpetal") return Math.max(baseEngage, 340);
+  if (heroKey === "sage" || heroKey === "sage_lin") return Math.max(baseEngage, 240);
+  return baseEngage;
+}
+
+export function getAtelierClickZone(
+  world: WorldDef,
+  mapId?: string
+): { x: number; y: number; r: number; ringX: number; ringY: number; ringR: number } {
+  const sz = world.SHOP_ZONE;
+  const citadel =
+    mapId === "royal_causeway_modular"
+      ? { courtyardX: 430, waterY: 1015 }
+      : mapId === "sanctuary_valley_modular"
+        ? { courtyardX: 555, waterY: 1440 }
+        : mapId === "luminous_mire_modular"
+          ? { courtyardX: 588, waterY: 1245 }
+          : mapId === "sakura_shrine_modular"
+            ? { courtyardX: 475, waterY: 1040 }
+            : null;
+  if (citadel) {
+    return {
+      x: sz.x,
+      y: sz.y,
+      r: sz.r,
+      ringX: citadel.courtyardX,
+      ringY: citadel.waterY + 18,
+      ringR: Math.min(76, sz.r * 0.45),
+    };
+  }
+  return {
+    x: sz.x,
+    y: sz.y,
+    r: sz.r,
+    ringX: sz.x,
+    ringY: sz.y + 42,
+    ringR: Math.max(60, sz.r - 28),
+  };
+}
+
+export function isPointInAtelierClickZone(wx: number, wy: number, world: WorldDef, mapId?: string): boolean {
+  if (!Number.isFinite(wx) || !Number.isFinite(wy)) return false;
+  const z = getAtelierClickZone(world, mapId);
+  return Math.hypot(wx - z.x, wy - z.y) <= z.r || Math.hypot(wx - z.ringX, wy - z.ringY) <= z.ringR + 18;
 }
 
 export function isMouseTargetAlive(
@@ -331,7 +409,8 @@ export function evaluateMouseOrder(
   state: GameState,
   manualInputActive: boolean,
   terrain?: WallQueryTerrain | null,
-  dt = 0
+  dt = 0,
+  world?: WorldDef
 ): MouseSteerResult {
   const mc = ensureMouseControlState(state);
   if (manualInputActive) {
@@ -346,6 +425,7 @@ export function evaluateMouseOrder(
   if (!k || k.respawnTimer > 0) {
     mc.order = null;
     mc.armedSkill = null;
+    mc.armedInvSlot = null;
     mc.stallT = 0;
     return { mx: 0, my: 0, shouldAttack: false, faceDir: null };
   }
@@ -359,20 +439,26 @@ export function evaluateMouseOrder(
       mc.stallT = 0;
       return { mx: 0, my: 0, shouldAttack: false, faceDir: null };
     }
-    if (dt > 0 && (k.stunTimer || 0) <= 0 && !(k.statuses && k.statuses.freeze)) {
+    const checkStall = () => {
+      if (dt <= 0 || (k.stunTimer || 0) > 0 || (k.statuses && k.statuses.freeze)) return false;
       const moved = Math.hypot(k.x - (mc.lastKx ?? k.x), k.y - (mc.lastKy ?? k.y));
+      const speed = moved / dt;
       mc.lastKx = k.x;
       mc.lastKy = k.y;
-      if (moved < 1.5) {
+      if (speed < 24) {
         mc.stallT = (mc.stallT || 0) + dt;
         if (mc.stallT >= 0.45) {
           mc.order = null;
           mc.stallT = 0;
-          return { mx: 0, my: 0, shouldAttack: false, faceDir: null };
+          return true;
         }
       } else {
         mc.stallT = 0;
       }
+      return false;
+    };
+    if (checkStall()) {
+      return { mx: 0, my: 0, shouldAttack: false, faceDir: null };
     }
     return { mx: dx / d, my: dy / d, shouldAttack: false, faceDir: dx >= 0 ? 1 : -1 };
   }
@@ -385,17 +471,49 @@ export function evaluateMouseOrder(
   }
 
   const tRef = order.target.ref;
+  // Break chase order if target enters unrevealed bush stealth or leaves allied vision
+  if (order.target.type !== "tower" && order.target.type !== "rift") {
+    const hasWardVision = Boolean(k.respawnTimer <= 0 && (k.wardTimer || 0) > 0);
+    const stealthHidden = Boolean(tRef.inBush && (tRef.stealthRevealT || 0) <= 0 && !hasWardVision);
+    const lostVision = Boolean(world && !isUnitVisibleForMousePick(tRef, state, world));
+    if (stealthHidden || lostVision) {
+      mc.order = null;
+      mc.stallT = 0;
+      return { mx: 0, my: 0, shouldAttack: false, faceDir: null };
+    }
+  }
+
   const dx = tRef.x - k.x;
   const dy = tRef.y - k.y;
   const d = Math.hypot(dx, dy) || 1;
-  const isRangedHero = k.heroKey === "sage_lin" || k.heroKey === "sunpetal";
-  const baseEngage = Math.min(116, Math.max(88, (tRef.r || 18) + (k.r || 20) + 34));
-  const engageRange = isRangedHero ? Math.max(baseEngage, 128) : baseEngage;
+  const engageRange = getHeroBasicEngageRange(k.heroKey, tRef.r || 18, k.r || 20);
   const wallBlocked = Boolean(
     terrain && typeof terrain.isBlockedByWall === "function" && terrain.isBlockedByWall(k.x, k.y, tRef.x, tRef.y)
   );
 
+  const checkChaseStall = () => {
+    if (dt <= 0 || (k.stunTimer || 0) > 0 || (k.statuses && k.statuses.freeze)) return false;
+    const moved = Math.hypot(k.x - (mc.lastKx ?? k.x), k.y - (mc.lastKy ?? k.y));
+    const speed = moved / dt;
+    mc.lastKx = k.x;
+    mc.lastKy = k.y;
+    if (speed < 24) {
+      mc.stallT = (mc.stallT || 0) + dt;
+      if (mc.stallT >= 0.45) {
+        mc.order = null;
+        mc.stallT = 0;
+        return true;
+      }
+    } else {
+      mc.stallT = 0;
+    }
+    return false;
+  };
+
   if (wallBlocked) {
+    if (checkChaseStall()) {
+      return { mx: 0, my: 0, shouldAttack: false, faceDir: null };
+    }
     // Tangent slide around obstacle instead of stopping to swing blindly into a wall
     const ux = dx / d;
     const uy = dy / d;
@@ -413,8 +531,12 @@ export function evaluateMouseOrder(
   }
 
   if (d > engageRange) {
+    if (checkChaseStall()) {
+      return { mx: 0, my: 0, shouldAttack: false, faceDir: null };
+    }
     return { mx: dx / d, my: dy / d, shouldAttack: false, faceDir: dx >= 0 ? 1 : -1 };
   }
+  mc.stallT = 0;
 
   return {
     mx: 0,

@@ -5,7 +5,7 @@ import type { DifficultyDef, GameState, LangCode, MinionUnit, RivalHero, TowerUn
 import type { EnemyTargetHit } from "./atelierShop";
 import { getBossDamageMultiplier, onNeutralBossDefeated } from "./neutralBoss";
 import { getHeroTier, getTierPalette, startChoreography } from "./heroChoreography";
-import { isMouseTargetAlive } from "./mouseControls";
+import { getHeroBasicEngageRange, isMouseTargetAlive, resetMouseControlState } from "./mouseControls";
 
 export interface CombatActionsDeps {
   getState: () => GameState | null;
@@ -625,6 +625,8 @@ export function createCombatActions(deps: CombatActionsDeps) {
     if (k.hp <= 0) {
       k.deaths = (k.deaths || 0) + 1;
       k.respawnTimer = 7.5 + (k.deaths - 1) * 3;
+      k.stunTimer = 0;
+      resetMouseControlState(deps.getState());
       deps.getState()!.rivalKills++;
       const killer = atkHero || deps.getState()!.rival;
       if (killer) killer.shards = (killer.shards || 0) + 110;
@@ -689,7 +691,8 @@ export function createCombatActions(deps: CombatActionsDeps) {
       const lockRef = mcOrder.target.ref;
       const lockDist = Math.hypot(lockRef.x - k.x, lockRef.y - k.y);
       const wallBlocked = Boolean(TERRAIN && typeof TERRAIN.isBlockedByWall === "function" && TERRAIN.isBlockedByWall(k.x, k.y, lockRef.x, lockRef.y));
-      if (lockDist <= 185 && !wallBlocked) {
+      const lockMaxDist = Math.max(185, getHeroBasicEngageRange(k.heroKey, lockRef.r || 18, k.r || 20) + 35);
+      if (lockDist <= lockMaxDist && !wallBlocked) {
         tgt = { type: mcOrder.target.type, ref: lockRef, dist: lockDist };
       }
     }

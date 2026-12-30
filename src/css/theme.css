@@ -384,8 +384,11 @@ html, body {
   flex-direction: column;
   align-items: center;
   gap: 5px;
-  pointer-events: auto;
+  pointer-events: none;
   margin-bottom: 4px;
+}
+.hero-center-bar > * {
+  pointer-events: auto;
 }
 
 .utility-row {
@@ -538,8 +541,11 @@ html, body {
   position: relative;
   width: 226px;
   height: 210px;
-  pointer-events: auto;
+  pointer-events: none;
   touch-action: none;
+}
+.skill-cluster > * {
+  pointer-events: auto;
 }
 
 .skill-btn {
@@ -4580,11 +4586,73 @@ body:has(#start-dialog[open]) .bottom-hud {
   box-shadow: 0 0 0 2px rgba(4, 18, 12, 0.78), 0 8px 22px rgba(4, 16, 11, 0.52) !important;
 }
 
-/* 8. Desktop Fine-Pointer: Hide Mobile Virtual Joystick */
+/* 8. Control Mode-Aware Virtual Joystick Visibility (v8.42.0) */
+html[data-control-mode="wc3_mouse"] #joystick-zone,
+#game-shell[data-control-mode="wc3_mouse"] #joystick-zone {
+  display: none !important;
+}
+html[data-control-mode="touch"] #joystick-zone,
+#game-shell[data-control-mode="touch"] #joystick-zone {
+  display: block !important;
+}
 @media (hover: hover) and (pointer: fine) {
-  #joystick-zone {
+  html:not([data-control-mode]) #joystick-zone,
+  html[data-control-mode="hybrid"] #joystick-zone {
     display: none !important;
   }
+}
+.control-mode-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.control-mode-hint {
+  margin-top: 6px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: #334155;
+  font-weight: 500;
+}
+.hud-control-mode-row {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 4px;
+  pointer-events: none;
+}
+.hud-control-mode-row > * {
+  pointer-events: auto;
+}
+.control-mode-badge {
+  appearance: none;
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  background: rgba(8, 22, 34, 0.82);
+  color: #bae6fd;
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  line-height: 1.35;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.42);
+  transition: transform 0.14s ease, background-color 0.14s ease, border-color 0.14s ease;
+}
+.control-mode-badge:hover { transform: translateY(-1px); }
+.control-mode-badge:focus-visible { outline: 2px solid #fde047; outline-offset: 2px; }
+.control-mode-badge[data-control-mode="wc3_mouse"] {
+  border-color: rgba(251, 191, 36, 0.72);
+  background: rgba(34, 24, 6, 0.86);
+  color: #fde68a;
+}
+.control-mode-badge[data-control-mode="touch"] {
+  border-color: rgba(52, 211, 153, 0.68);
+  background: rgba(6, 30, 22, 0.86);
+  color: #a7f3d0;
+}
+#btn-joy-mode.is-mode-disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
 }
 
 /* 9. Touch Devices: Hide Desktop Hotkey Slot Numbers */
@@ -4725,7 +4793,7 @@ body:has(#start-dialog[open]) .bottom-hud {
     padding-inline: 5px !important;
   }
   .enter-atelier-fab {
-    bottom: calc(254px + env(safe-area-inset-bottom, 0px)) !important;
+    bottom: calc(274px + env(safe-area-inset-bottom, 0px)) !important;
   }
   .squad-chip {
     overflow: hidden !important;

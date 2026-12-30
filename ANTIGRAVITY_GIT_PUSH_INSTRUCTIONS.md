@@ -1,20 +1,29 @@
-# Antigravity Drop-In Git Push Pack (v8.32.0 -> v8.41.1)
+# Antigravity Drop-In Git Push Pack (v8.32.0 -> v8.42.0)
 
 - **Base GitHub Commit:** `e7fe1cf` (v8.31.0)
-- **Target Local VM Commit:** `d9f7ac3` (v8.41.1)
-- **Included Repo Files:** 55 files (cumulative, duplicate-free)
+- **Target Local VM Commit:** `d55aa2d` (v8.42.0)
+- **Included Repo Files:** 56 files (cumulative, duplicate-free)
 
-## Highlights (v8.41.0 -> v8.41.1)
-- **v8.41.1:** Hero-aware **Recommended Opener** badge (`★ Recommended Opener` / `★ 開局推薦`) inside the Atelier Shop during the 10-second pre-battle countdown (Hero Kai / Sage Lin -> Lotus Dew Vial, Ironwood -> Sunlit Botanical Cloak, Sunpetal -> Jade Bamboo Staff); hides immediately once purchased or when gates open.
-- **v8.41.0:** True Per-Map Lazy Loading (52.8–73.15 MB VRAM saved per arena) + 10-Second Pre-Battle Countdown (Atelier Shop open, movement/combat locked) + 4 Biome Guardians 3-stage Heavy Elemental Floor Finishers.
-- **v8.32.0 -> v8.40.1:** 16-frame Hero Kai & Companion sheets, painted VFX & Bug King projectiles, Role-Based FSM AI, Z-jump physics + stereo audio + haptics, WC3 mouse controls, AI Tactics Mix scorecard, Exportable Match Telemetry JSON, GitHub Actions CI, and 4v7 pre-playtest visual polish.
+## Highlights (v8.42.0)
+- **Control Mode Toggle (`f9289bc`):** Hybrid / WC3 Mouse / Touch toggle, live HUD badge, and desktop joystick hide.
+- **7-Slice WC3 Mouse & Keyboard Audit Fixes (`d55aa2d`):**
+  - Hero Kai `stunTimer` decrement every tick in `simTick.ts` + reset on death (`combatActions.ts`) & respawn (`simTick.ts`).
+  - Velocity-based stall check (`speed < 24 px/s` over `0.45s`) for both `move` and `chase` orders (120 FPS safe).
+  - Fixed `sage` heroKey typo & true ranged engage ranges (`sage` 240px, `sunpetal` 340px) + matching `combatActions.ts` lock range.
+  - Stealth chase break when a target enters unrevealed bush stealth or leaves allied vision.
+  - Fixed HUD `pointer-events` dead zones on `.hero-center-bar`, `.skill-cluster`, and `.hud-control-mode-row`.
+  - Stuck `KEYS` / `rightHeld` self-heal (`ev.buttons & 2`, `pointercancel`, `window.focus`, `MetaLeft`/`MetaRight` keyup).
+  - `!e.repeat` + hotkey arm-then-left-click for `s1`, `s2`, `flicker`, and `spy_ward` (with `armedInvSlot` + target placement clamped to `360px`).
+  - Atelier click hitbox synced to both `SHOP_ZONE` and the rendered citadel courtyard halo across all 4 modular maps.
+  - Rate-limited bilingual locked-structure toast on right-clicking locked inner towers or Rift.
+  - Regression suite upgraded to **45/45 PASS**.
 
 ## Apply & Push
 ```bash
-unzip -o Hero_Kai_MLBB_Purification_Defense_v8.32_to_v8.41.1_Antigravity_Git_Push_Pack.zip -d .
+unzip -o Hero_Kai_MLBB_Purification_Defense_v8.32_to_v8.42.0_Antigravity_Git_Push_Pack.zip -d .
 npm ci
 npx tsc --noEmit && npm test && npm run build && npm run verify && sha256sum -c SHA256SUMS
 git add -A
-git commit -m "Release v8.41.1 (cumulative v8.32.0 -> v8.41.1)"
+git commit -m "Release v8.42.0 (cumulative v8.32.0 -> v8.42.0)"
 git push origin main
 ```

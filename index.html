@@ -179,6 +179,9 @@
 
       <div class="hero-center-bar">
         <div id="kai-status-tray" class="kai-status-tray" aria-label="Active Status Effects" hidden></div>
+        <div class="hud-control-mode-row">
+          <button id="btn-control-mode-badge" type="button" class="control-mode-badge" data-control-mode="hybrid" aria-label="Control Mode: Hybrid (Click to switch)" title="Control Mode: Hybrid (Click to cycle)">⇄ HYBRID</button>
+        </div>
         <div id="hud-keybind-prompt" class="hud-keybind-prompt" role="status" aria-live="polite" hidden></div>
         <div id="skill-tooltip" class="skill-tooltip" role="status" aria-live="polite" hidden></div>
         <div class="utility-row">
@@ -419,6 +422,15 @@
       </div>
       <div class="menu-section">
         <div id="sec-controls-label" class="menu-section-label">Controls &amp; Display</div>
+        <div class="ai-profile-block control-mode-block">
+          <div id="pause-control-mode-label" class="ai-profile-title">Control Mode</div>
+          <div id="pause-control-mode-row" class="control-mode-grid" role="group" aria-label="Control Mode">
+            <button type="button" class="ai-hp-preset-btn control-mode-btn" data-control-mode="hybrid" aria-pressed="true">Hybrid</button>
+            <button type="button" class="ai-hp-preset-btn control-mode-btn" data-control-mode="wc3_mouse" aria-pressed="false">WC3 Mouse</button>
+            <button type="button" class="ai-hp-preset-btn control-mode-btn" data-control-mode="touch" aria-pressed="false">Touch</button>
+          </div>
+          <div id="pause-control-mode-hint" class="control-mode-hint">Auto-adapts: WC3 mouse + keyboard + touch joystick on touch screens.</div>
+        </div>
         <div class="settings-grid">
           <button id="btn-lang" type="button" class="btn-secondary">繁體中文</button>
           <button id="btn-joy-mode" type="button" class="btn-secondary" aria-pressed="false">Joystick: Fixed</button>
