@@ -1,9 +1,11 @@
 import { triggerHitStop } from "./simTick";
 import { isPointInPropBush } from "./mapProps";
+import { getPreBattleSecondsLeft, isPreBattleActive } from "./preBattle";
 import type { DifficultyDef, GameState, LangCode, MinionUnit, RivalHero, TowerUnit, WorldDef } from "./engineTypes";
 import type { EnemyTargetHit } from "./atelierShop";
 import { getBossDamageMultiplier, onNeutralBossDefeated } from "./neutralBoss";
 import { getHeroTier, getTierPalette, startChoreography } from "./heroChoreography";
+import { isMouseTargetAlive } from "./mouseControls";
 
 export interface CombatActionsDeps {
   getState: () => GameState | null;
@@ -202,22 +204,43 @@ export function createCombatActions(deps: CombatActionsDeps) {
     if (ref.hp <= 0) return;
     if (tObj.type === "rival" && (ref.respawnTimer || 0) > 0) return;
     if (!Number.isFinite(rawAmount) || rawAmount <= 0) return;
+    // v8.38.1 (H1): Compute shared damage multipliers, combat timers & stealth reveal BEFORE neutral_boss/boss_lackey branches
+    let mult = fromKai ? ((k.blessingTimer > 0 ? 1.35 : 1.0) * (k.overdriveTimer > 0 ? 1.25 : 1.0)) : 1.0;
+    if (fromKai && k.statuses && k.statuses.blind) mult *= 0.65;
+    if (ref.statuses && ref.statuses.shred) mult *= 1.18;
+    if (ref.statuses && ref.statuses.freeze) {
+      mult *= 1.35;
+      delete ref.statuses.freeze;
+      ref.freezeImmuneTimer = 4.5;
+      deps.getState()!.elemBursts.push({ x: ref.x, y: ref.y, row: 0, colOverride: 3, rot: 0, size: 140, life: 0.42, maxLife: 0.42 });
+      addComicCallout(ref.x, ref.y - 66, t("comicShatter"), "#7dd3fc", "#0c4a6e", 1.15);
+      AUDIO.sfx("shatter");
+    }
+    if (fromKai) {
+      k.combatTimer = 3.5;
+      k.stealthRevealT = Math.max(k.stealthRevealT || 0, 1.25);
+    }
+    const assignBossAggro = (bossObj: any) => {
+      const aggroCandidate = fromKai
+        ? k
+        : (attackerRef && attackerRef.hp > 0 && (attackerRef.respawnTimer || 0) <= 0 ? attackerRef : null);
+      if (!bossObj || !aggroCandidate) return;
+      const distPit = Math.hypot(aggroCandidate.x - bossObj.pitX, aggroCandidate.y - bossObj.pitY);
+      const wallBlocked = Boolean(
+        TERRAIN &&
+        typeof TERRAIN.isBlockedByWall === "function" &&
+        (TERRAIN.isBlockedByWall(bossObj.pitX, bossObj.pitY, aggroCandidate.x, aggroCandidate.y) ||
+          TERRAIN.isBlockedByWall(bossObj.x, bossObj.y, aggroCandidate.x, aggroCandidate.y))
+      );
+      if (distPit <= bossObj.leashR && !wallBlocked) bossObj.aggroTarget = aggroCandidate;
+    };
     if ((tObj.type as string) === "neutral_boss") {
       const nbRef = ref;
       const bMult = getBossDamageMultiplier(nbRef);
-      const finalDmg = Math.max(1, Math.round(rawAmount * bMult));
+      const finalDmg = Math.max(1, Math.round(rawAmount * Math.min(mult, 1.85) * bMult));
       nbRef.hp -= finalDmg;
       nbRef.flashTimer = 0.14;
-      if (fromKai) {
-        const distPit = Math.hypot(k.x - nbRef.pitX, k.y - nbRef.pitY);
-        const wallBlocked = Boolean(
-          TERRAIN &&
-          typeof TERRAIN.isBlockedByWall === "function" &&
-          (TERRAIN.isBlockedByWall(nbRef.pitX, nbRef.pitY, k.x, k.y) ||
-            TERRAIN.isBlockedByWall(nbRef.x, nbRef.y, k.x, k.y))
-        );
-        if (distPit <= nbRef.leashR && !wallBlocked) nbRef.aggroTarget = k;
-      }
+      assignBossAggro(nbRef);
       addPopup(nbRef.x + (Math.random() - 0.5) * 28, nbRef.y - 46, `-${finalDmg}`, "#d8b4fe");
       if (nbRef.hp <= 0) {
         if (!fromEnemyTeam) {
@@ -233,20 +256,11 @@ export function createCombatActions(deps: CombatActionsDeps) {
       return;
     }
     if ((tObj.type as string) === "boss_lackey") {
-      const finalDmg = Math.max(1, Math.round(rawAmount));
+      const finalDmg = Math.max(1, Math.round(rawAmount * Math.min(mult, 1.85)));
       ref.hp -= finalDmg;
       ref.flashTimer = 0.14;
       const nbParent = (deps.getState() as any).neutralBoss;
-      if (nbParent && fromKai) {
-        const distPit = Math.hypot(k.x - nbParent.pitX, k.y - nbParent.pitY);
-        const wallBlocked = Boolean(
-          TERRAIN &&
-          typeof TERRAIN.isBlockedByWall === "function" &&
-          (TERRAIN.isBlockedByWall(nbParent.pitX, nbParent.pitY, k.x, k.y) ||
-            TERRAIN.isBlockedByWall(nbParent.x, nbParent.y, k.x, k.y))
-        );
-        if (distPit <= nbParent.leashR && !wallBlocked) nbParent.aggroTarget = k;
-      }
+      assignBossAggro(nbParent);
       addPopup(ref.x, ref.y - 26, `-${finalDmg}`, "#e9d5ff");
       if (ref.hp <= 0) {
         ref.hp = 0;
@@ -261,19 +275,7 @@ export function createCombatActions(deps: CombatActionsDeps) {
       }
       return;
     }
-    let mult = fromKai ? ((k.blessingTimer > 0 ? 1.35 : 1.0) * (k.overdriveTimer > 0 ? 1.25 : 1.0)) : 1.0;
-    if (fromKai && k.statuses && k.statuses.blind) mult *= 0.65;
-    if (ref.statuses && ref.statuses.shred) mult *= 1.18;
-    if (ref.statuses && ref.statuses.freeze) {
-      mult *= 1.35;
-      delete ref.statuses.freeze;
-      ref.freezeImmuneTimer = 4.5;
-      deps.getState()!.elemBursts.push({ x: ref.x, y: ref.y, row: 0, colOverride: 3, rot: 0, size: 140, life: 0.42, maxLife: 0.42 });
-      addComicCallout(ref.x, ref.y - 66, t("comicShatter"), "#7dd3fc", "#0c4a6e", 1.15);
-      AUDIO.sfx("shatter");
-    }
     if (fromKai) {
-      k.combatTimer = 3.5;
       if ((sourceType === "melee" || sourceType === "s1" || sourceType === "s2") && (k.ambushReady || 0) > 0 && (tObj.type === "rival" || tObj.type === "enemy")) {
         k.ambushReady = 0;
         mult *= 1.20;
@@ -362,7 +364,14 @@ export function createCombatActions(deps: CombatActionsDeps) {
     }
     const dmg = Math.max(1, Math.round(rawAmount * mult));
 
-    ref.hp -= dmg;
+    // v8.38.1 (H4): Absorb damage via shield before subtracting from HP
+    let hpDmg = dmg;
+    if (typeof ref.shield === "number" && ref.shield > 0) {
+      const absorbed = Math.min(ref.shield, hpDmg);
+      ref.shield -= absorbed;
+      hpDmg -= absorbed;
+    }
+    ref.hp -= hpDmg;
     if (fromKai && (tObj.type === "tower" || tObj.type === "rift")) deps.getState()!.towerDamageDealt += dmg;
     if (tObj.type === "neutral") {
       if (fromKai) ref.aggro = deps.getState()!.kai;
@@ -655,14 +664,35 @@ export function createCombatActions(deps: CombatActionsDeps) {
   }
 
   /* === MELEE-FIRST PURIFICATION ARC + 3-HIT CRESCENT COMBO (0 MP, Restores MP on Hit!) === */
+  let lastPreBattlePopAt = 0;
+  function notifyPreBattleLock(k: any) {
+    const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+    if (now - lastPreBattlePopAt < 650) return;
+    lastPreBattlePopAt = now;
+    const secs = getPreBattleSecondsLeft(deps.getState());
+    addPopup(k.x, k.y - 54, t("preBattleLocked").replace("{s}", String(secs)), "#fde047");
+  }
+
   function castBasicAttack() {
-    const k = deps.getState()!.kai;
+    const stNow = deps.getState();
+    const k = stNow!.kai;
+    if (isPreBattleActive(stNow)) { notifyPreBattleLock(k); return; }
     if (k.respawnTimer > 0 || (k.stunTimer || 0) > 0 || (k.statuses && k.statuses.freeze)) return;
     if (k.atkCd > 0) {
       if (k.atkCd <= 0.12) { k.bufferedAction = { type: "attack" }; k.bufferTimer = 0.12; }
       return;
     }
-    const tgt = findKaiTarget(165);
+    k.recallTimer = 0;
+    const mcOrder = deps.getState()?.mouseCtrl?.order;
+    let tgt = findKaiTarget(165);
+    if (mcOrder && mcOrder.type === "chase" && isMouseTargetAlive(mcOrder.target)) {
+      const lockRef = mcOrder.target.ref;
+      const lockDist = Math.hypot(lockRef.x - k.x, lockRef.y - k.y);
+      const wallBlocked = Boolean(TERRAIN && typeof TERRAIN.isBlockedByWall === "function" && TERRAIN.isBlockedByWall(k.x, k.y, lockRef.x, lockRef.y));
+      if (lockDist <= 185 && !wallBlocked) {
+        tgt = { type: mcOrder.target.type, ref: lockRef, dist: lockDist };
+      }
+    }
     let ang = k.facing > 0 ? 0 : Math.PI;
     if (tgt) ang = Math.atan2(tgt.ref.y - k.y, tgt.ref.x - k.x);
     k.facing = Math.cos(ang) >= 0 ? 1 : -1;
@@ -751,9 +781,11 @@ export function createCombatActions(deps: CombatActionsDeps) {
   }
 
   function castSkill(slot: string, dirX?: number, dirY?: number) {
-    const k = deps.getState()!.kai;
+    const stNow = deps.getState();
+    const k = stNow!.kai;
+    if (isPreBattleActive(stNow)) { notifyPreBattleLock(k); return; }
     if (k.respawnTimer > 0 || (k.stunTimer || 0) > 0 || (k.statuses && k.statuses.freeze)) return;
-    if (k.statuses && k.statuses.silence && (slot === "s1" || slot === "s2" || slot === "ult" || slot === "spell")) {
+    if (k.statuses && k.statuses.silence && (slot === "s1" || slot === "s2" || slot === "ult" || slot === "spell" || slot === "status_hex")) {
       addPopup(k.x, k.y - 50, t("popSilenced"), "#e9d5ff");
       AUDIO.sfx("warn");
       return;
@@ -764,13 +796,20 @@ export function createCombatActions(deps: CombatActionsDeps) {
       k.bufferTimer = 0.12;
       return;
     }
+    if (slot !== "recall") k.recallTimer = 0;
     const dxIn = dirX ?? 0;
     const dyIn = dirY ?? 0;
     const len = Math.hypot(dxIn, dyIn);
     let ax = len > 0.1 ? dxIn / len : (k.facing > 0 ? 1 : -1);
     let ay = len > 0.1 ? dyIn / len : 0;
     if (len <= 0.1) {
-      const tgt = findKaiTarget(490);
+      const mcOrder = deps.getState()?.mouseCtrl?.order;
+      let tgt = findKaiTarget(490);
+      if (mcOrder && mcOrder.type === "chase" && isMouseTargetAlive(mcOrder.target)) {
+        const lockRef = mcOrder.target.ref;
+        const lockDist = Math.hypot(lockRef.x - k.x, lockRef.y - k.y);
+        if (lockDist <= 520) tgt = { type: mcOrder.target.type, ref: lockRef, dist: lockDist };
+      }
       if (tgt) {
         const d = Math.hypot(tgt.ref.x - k.x, tgt.ref.y - k.y) || 1;
         ax = (tgt.ref.x - k.x) / d; ay = (tgt.ref.y - k.y) / d;

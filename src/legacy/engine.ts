@@ -1,7 +1,9 @@
 import { getTilemapTelemetry, evictTilemapCache } from "../modules/tilemapEngine";
-import { isMapExclusiveKey, loadMapExclusiveAssets, getLazyLoaderStats } from "../modules/mapLoader";
+import { isMapExclusiveKey, loadMapExclusiveAssets, getLazyLoaderStats, getMapAssetLoadProgress } from "../modules/mapLoader";
+import { PRE_BATTLE_DURATION, getPreBattleSecondsLeft, isPreBattleActive } from "../modules/preBattle";
 import { getActiveMapProps } from "../modules/mapProps";
 import { clamp, escapeHtml, iconBgPos } from "../modules/hudHelpers";
+import { buildMatchTelemetryReport, downloadMatchTelemetryJson, loadAiTelemetryEnabled, saveAiTelemetryEnabled } from "../modules/aiTelemetry";
 import { createStatusSystem } from "../modules/statusSystem";
 import { createAtelierShop } from "../modules/atelierShop";
 import { createHudSync } from "../modules/hudSync";
@@ -12,12 +14,14 @@ import { createNeutralBossState } from "../modules/neutralBoss";
 import { resetFogCache } from "../modules/fogAndWards";
 import { createSimTick, triggerHitStop } from "../modules/simTick";
 import { createInputControls } from "../modules/inputControls";
+import { resetMouseControlState, WC3_CURSORS } from "../modules/mouseControls";
 import { buildControlsHint, formatKeyCode, loadKeybinds, type KeybindMap } from "../modules/keybinds";
 import type { AllyPartner, DifficultyDef, GameState, MinionUnit, RivalHero, WorldDef } from "../modules/engineTypes";
 import {
   registerImageKeys,
   getBridge,
   initAndMountPixi,
+  preloadPixiBiomeSheets,
 } from "../modules/pixiRenderAdapter";
 
 window.KaiMLBB = window.KaiMLBB || {};
@@ -90,6 +94,28 @@ window.KaiMLBB.ENGINE = (function () {
     ? (WORLD as any).aiAdvantage
     : { enabled: false, hpMult: 1, atkMult: 1, spdMult: 1, xpMult: 1, waveCadenceMult: 1, enemyWardCdMult: 1, maxEnemyWards: 2, playerVisionMult: 1 };
   let calmMode = false;
+  let showAiTelemetry = loadAiTelemetryEnabled();
+  function exportMatchTelemetry(triggerDownload = true) {
+    const report = buildMatchTelemetryReport(S as any, {
+      victory: Boolean(S?.lastVictory),
+      mapId: selectedMapId,
+      modeKey: String((S as any)?.modeKey || selectedMatchMode || "2v4_squad"),
+      version: "8.40.0",
+    });
+    if (triggerDownload) downloadMatchTelemetryJson(report);
+    return report;
+  }
+  const getShowAiTelemetry = (): boolean => showAiTelemetry;
+  const setShowAiTelemetry = (v: boolean) => {
+    showAiTelemetry = Boolean(v);
+    saveAiTelemetryEnabled(showAiTelemetry);
+    const btn = document.getElementById("btn-ai-telemetry");
+    if (btn) {
+      btn.setAttribute("aria-pressed", String(showAiTelemetry));
+      btn.textContent = showAiTelemetry ? t("aiTelemetryOn") : t("aiTelemetryOff");
+    }
+    if (S) syncHud();
+  };
   let aphorismMuted = false;
   try { aphorismMuted = localStorage.getItem("kai_aphorism_muted") === "1"; } catch { /* ignore */ }
   let joyFloating = false;
@@ -147,6 +173,8 @@ window.KaiMLBB.ENGINE = (function () {
     if (typeof invalidateMinimapCache === "function") invalidateMinimapCache();
     if (TERRAIN && typeof TERRAIN.setActiveMap === "function") TERRAIN.setActiveMap(mapId);
     loadMapExclusiveAssets(mapId, IMGS, ASSETS as Record<string, string>);
+    registerImageKeys(IMGS);
+    preloadPixiBiomeSheets(mapId, ASSETS as Record<string, string>);
     ambientMotes.forEach((m, i) => {
       m.x = (i * 131) % WORLD.W;
       m.y = (i * 89) % WORLD.H;
@@ -154,6 +182,7 @@ window.KaiMLBB.ENGINE = (function () {
     updateZoomButtons();
     const mb = document.getElementById("minimap-badge");
     if (mb && WORLD.minimapLabel) mb.textContent = WORLD.minimapLabel[lang] || WORLD.minimapLabel.en;
+    syncStartButtonLabel();
   }
 
   const ZOOM_LEVELS = [1.0, 0.85, 0.65, 0.5];
@@ -415,6 +444,7 @@ window.KaiMLBB.ENGINE = (function () {
       ended: false,
       _appliedAiHpPct: aiHpPct,
       aiProfile,
+      preBattleTimer: PRE_BATTLE_DURATION,
       time: 0,
       hitStop: 0,
       waveTimer: 16.5,
@@ -429,6 +459,7 @@ window.KaiMLBB.ENGINE = (function () {
       neutralsCleared: 0,
       secretsClaimed: 0,
       bossPurifications: { void: 0, frost: 0, clockwork: 0, solar: 0, phantom: 0, venom: 0, storm: 0 },
+      aiStateTime: { HUNT: 0, PUSH: 0, OBJECTIVE: 0, DEFEND: 0, RETREAT: 0 },
       partnerAssists: 0,
       partnerUpgradeTier: 0,
       duoSynergy: 60,
@@ -651,6 +682,16 @@ window.KaiMLBB.ENGINE = (function () {
     aim.active = false; aim.pointerId = null; aim.skill = null;
     const cz = document.getElementById("cancel-cast-zone");
     if (cz) cz.classList.remove("visible", "armed");
+    resetMouseControlState(S);
+    if (typeof inputControls !== "undefined" && inputControls && typeof inputControls.syncArmedSkillUi === "function") {
+      inputControls.syncArmedSkillUi();
+    } else {
+      (["s1", "s2"] as const).forEach(s => {
+        const b = document.getElementById(`btn-${s}`);
+        if (b) { b.classList.remove("is-armed"); b.setAttribute("aria-pressed", "false"); }
+      });
+      if (canvas) canvas.style.cursor = WC3_CURSORS.default;
+    }
   }
 
   function showAnnouncer(text: string) {
@@ -1033,6 +1074,7 @@ window.KaiMLBB.ENGINE = (function () {
   }
 
   function triggerOverdrive() {
+    if (isPreBattleActive(S)) return;
     const k = S.kai;
     if (!S || !S.running || k.respawnTimer > 0 || k.overdriveTimer > 0 || k.resonance < 100) return;
     k.resonance = 0;
@@ -1398,6 +1440,13 @@ window.KaiMLBB.ENGINE = (function () {
     triggerSteamReaction,
     registerClashHit,
     finishMatch: (v: boolean) => finishMatch(v),
+    onPreBattleFinish: () => {
+      spawnMinionWave(false);
+      if (S && S.parallelRivals && S.parallelRivals.length) {
+        AUDIO.sfx(`${S.parallelRivals[0].variantKey}_arrive`);
+        S.parallelRivals.forEach((rv: RivalHero) => showBossIntroBanner(rv.variantKey));
+      }
+    },
   });
   const { update } = simTick;
   /* === HUD SYNC, MINIMAP & MVP SCORECARD (extracted to src/modules/hudSync.ts) === */
@@ -1407,6 +1456,7 @@ window.KaiMLBB.ENGINE = (function () {
     getWorld: () => WORLD,
     getSelectedMapId: () => selectedMapId,
     getKeybinds: () => keybinds,
+    getShowAiTelemetry,
     t,
     IMGS,
     ASSETS,
@@ -1448,6 +1498,7 @@ window.KaiMLBB.ENGINE = (function () {
     getLang: () => lang as "en" | "zh",
     getSelectedMapId: () => selectedMapId,
     getCalmMode: () => calmMode,
+    getShowAiTelemetry,
     getBaseZoom: () => baseZoom,
     getAmbientMotes: () => ambientMotes,
     getAim: () => aim,
@@ -1614,7 +1665,7 @@ window.KaiMLBB.ENGINE = (function () {
     document.getElementById("start-sub")!.textContent = t("sub");
     document.getElementById("start-pick-label")!.textContent = t("pickSpell");
     document.getElementById("start-controls")!.textContent = t("controls");
-    document.getElementById("btn-start-game")!.textContent = t("enterBtn");
+    syncStartButtonLabel();
     document.getElementById("minimap-badge")!.textContent = (WORLD.minimapLabel && WORLD.minimapLabel[lang]) || t("minimapLabel");
     document.getElementById("shop-btn-label")!.textContent = t("shopBtn");
     document.getElementById("shop-title")!.textContent = t("shopTitle");
@@ -1627,6 +1678,11 @@ window.KaiMLBB.ENGINE = (function () {
     document.getElementById("cancel-cast-zone")!.textContent = t("cancelCast");
     document.getElementById("btn-joy-mode")!.textContent = joyFloating ? t("joyFloat") : t("joyFixed");
     document.getElementById("btn-calm")!.textContent = calmMode ? t("calmOn") : t("calmOff");
+    const aiTelBtn = document.getElementById("btn-ai-telemetry");
+    if (aiTelBtn) {
+      aiTelBtn.textContent = showAiTelemetry ? t("aiTelemetryOn") : t("aiTelemetryOff");
+      aiTelBtn.setAttribute("aria-pressed", String(showAiTelemetry));
+    }
     syncAphorismMuteUi();
     document.getElementById("btn-sfx")!.textContent = AUDIO.isMuted() ? t("soundOff") : t("soundOn");
     const bgmBtn = document.getElementById("btn-bgm");
@@ -1719,6 +1775,8 @@ window.KaiMLBB.ENGINE = (function () {
     document.getElementById("lore-sub")!.textContent = t("loreSub");
     document.getElementById("btn-close-lore")!.textContent = t("closeBtn");
     document.getElementById("btn-play-again")!.textContent = t("playAgain");
+    const expTelBtn = document.getElementById("btn-export-telemetry");
+    if (expTelBtn) expTelBtn.textContent = t("exportMatchJson");
     syncAiHpUi();
     syncKeybindUi();
     const kbDlgOpen = document.getElementById("keybinds-dialog") as HTMLDialogElement | null;
@@ -1813,6 +1871,18 @@ window.KaiMLBB.ENGINE = (function () {
     });
   }
 
+
+  function syncStartButtonLabel() {
+    const startBtn = document.getElementById("btn-start-game");
+    if (!startBtn) return;
+    if (selectedMapId === "royal_causeway_modular" || !WORLD || !WORLD.label) {
+      startBtn.textContent = t("enterBtn");
+      return;
+    }
+    const rawLabel = String(WORLD.label[lang] || WORLD.label.en || "");
+    const shortName = rawLabel.split("·")[0].trim() || rawLabel;
+    startBtn.textContent = lang === "zh" ? `進入${shortName}` : `Enter ${shortName}`;
+  }
 
   function renderMapPicker() {
     const row = document.getElementById("map-row");
@@ -2135,11 +2205,8 @@ window.KaiMLBB.ENGINE = (function () {
     const tip = document.getElementById("skill-tooltip");
     if (tip) tip.hidden = true;
     if (BANNERS) BANNERS.resetBanners();
-    spawnMinionWave(false);
-    if (S.parallelRivals && S.parallelRivals.length) {
-      AUDIO.sfx(`${S.parallelRivals[0].variantKey}_arrive`);
-      S.parallelRivals.forEach((rv: RivalHero) => showBossIntroBanner(rv.variantKey));
-    }
+    // v8.41.0: First minion wave & parallel rival banners fire when the 10s pre-battle countdown finishes
+    S.preBattleTimer = PRE_BATTLE_DURATION;
     ["start-dialog", "pause-dialog", "shop-dialog", "end-dialog", "lore-dialog", "skills-dialog", "keybinds-dialog"].forEach(id => {
       const d = document.getElementById(id) as HTMLDialogElement | null;
       if (d && d.open) d.close();
@@ -2201,7 +2268,10 @@ window.KaiMLBB.ENGINE = (function () {
     setLang: (l) => { lang = l; },
     getBaseZoom: () => baseZoom,
     getCalmMode: () => calmMode,
-    setCalmMode: (v) => { calmMode = v; },
+    setCalmMode: (v) => { calmMode = v; if (typeof AUDIO.setCalmMode === "function") AUDIO.setCalmMode(v); },
+    getShowAiTelemetry,
+    setShowAiTelemetry,
+    exportMatchTelemetry,
     getOrientationMode: () => orientationMode,
     getTargetLock: () => targetLock,
     setTargetLock: (v) => { targetLock = v; },
@@ -2242,6 +2312,7 @@ window.KaiMLBB.ENGINE = (function () {
     castBasicAttack,
     castSkill,
     triggerOverdrive,
+    triggerPartnerDuoCombo,
     useInventorySlot,
     openShopDialog,
     closeShopDialog,
@@ -2257,6 +2328,7 @@ window.KaiMLBB.ENGINE = (function () {
     toggleCameraZoom,
     setPartnerStance,
     isForcedLandscape,
+    isKaiAtBaseShop,
     addPopup,
     syncHud,
   });
@@ -2297,7 +2369,7 @@ window.KaiMLBB.ENGINE = (function () {
       const dt = Math.min(0.05, rawDt);
       lastTs = safeTs;
       update(dt, rawDt);
-      if (S && S.running && !S.paused && !S.ended) {
+      if (S && S.running && !S.paused && !S.ended && !isPreBattleActive(S)) {
         if (S.duoCd > 0) S.duoCd = Math.max(0, S.duoCd - dt);
         const hasPartner = Boolean((S.allyPartners && S.allyPartners.length) || S.allyPartner);
         if (hasPartner && S.duoCd <= 0 && (S.duoSynergy || 0) < 100) {
@@ -2340,7 +2412,7 @@ window.KaiMLBB.ENGINE = (function () {
     loadImages();
     S = createInitialState();
     resize();
-    void initAndMountPixi(canvas, canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight, ASSETS, Math.min(window.devicePixelRatio || 1, Math.min(window.innerWidth, window.innerHeight) < 620 ? 1.75 : 2));
+    void initAndMountPixi(canvas, canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight, ASSETS, Math.min(window.devicePixelRatio || 1, Math.min(window.innerWidth, window.innerHeight) < 620 ? 1.75 : 2)).then((ok) => { if (ok) preloadPixiBiomeSheets(selectedMapId, ASSETS as Record<string, string>); });
     window.addEventListener("resize", scheduleRotationResize);
     window.addEventListener("orientationchange", scheduleRotationResize);
     if (screen.orientation && typeof screen.orientation.addEventListener === "function") {
@@ -2360,13 +2432,7 @@ window.KaiMLBB.ENGINE = (function () {
     if (upgPartnerBtn) upgPartnerBtn.addEventListener("click", () => upgradeAllyPartners());
     const duoBtn = document.getElementById("btn-duo-combo");
     if (duoBtn) duoBtn.addEventListener("click", () => triggerPartnerDuoCombo());
-    window.addEventListener("keydown", (ev: KeyboardEvent) => {
-      if (ev.code === "KeyF" && !ev.repeat && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
-        const tag = (ev.target as HTMLElement | null)?.tagName;
-        if (tag === "INPUT" || tag === "TEXTAREA" || document.querySelector("dialog[open]")) return;
-        triggerPartnerDuoCombo();
-      }
-    });
+    // v8.38.1 (H9): Duo Combo hotkey is now routed cleanly through keybinds.ts ("duoCombo") in inputControls.ts
     ["btn-aphorism-mute", "btn-aphorism-mute-start"].forEach((id) => {
       const btn = document.getElementById(id);
       if (btn) btn.addEventListener("click", () => toggleAphorismMute());
@@ -2453,7 +2519,7 @@ window.KaiMLBB.ENGINE = (function () {
   }
 
   function triggerPartnerDuoCombo(forceDebug = false) {
-    if (!S || (!forceDebug && (!S.running || S.paused || S.ended))) return false;
+    if (!S || (!forceDebug && (!S.running || S.paused || S.ended || isPreBattleActive(S)))) return false;
     const list = (S.allyPartners || (S.allyPartner ? [S.allyPartner] : [])).filter((p: any) => p && p.respawnTimer <= 0);
     if (!list.length) return false;
     const k = S.kai;
@@ -2576,7 +2642,7 @@ window.KaiMLBB.ENGINE = (function () {
     return true;
   }
 
-  return { init, startNewMatch, openShopDialog, closeShopDialog, openPauseDialog, openBattleSetupFromPause, resumeFromPause, toggleTerrainDebug, getState, castUltDebug, triggerClashDebug, triggerPartnerDuoCombo, tryDetonateLotusMark, setPartnerStance, upgradeAllyPartners, toggleAphorismMute, isAphorismMuted: () => aphorismMuted, selectMap, toggleCameraZoom, setCameraZoom, getKeybinds: () => ({ ...keybinds }), getAiHpPct, setAiHpPct, getAiProfile, setAiProfile, getLazyLoaderStats: () => getLazyLoaderStats(selectedMapId, IMGS), getActiveMapProps: () => getActiveMapProps(selectedMapId), getMapAiAdvantage: () => getMapAiAdv(), getTilemapTelemetry: () => getTilemapTelemetry(selectedMapId) };
+  return { init, startNewMatch, openShopDialog, closeShopDialog, openPauseDialog, openBattleSetupFromPause, resumeFromPause, toggleTerrainDebug, getState, castUltDebug, triggerClashDebug, triggerPartnerDuoCombo, tryDetonateLotusMark, setPartnerStance, upgradeAllyPartners, toggleAphorismMute, isAphorismMuted: () => aphorismMuted, selectMap, toggleCameraZoom, setCameraZoom, getKeybinds: () => ({ ...keybinds }), getAiHpPct, setAiHpPct, getAiProfile, setAiProfile, getShowAiTelemetry, setShowAiTelemetry, exportMatchTelemetry, getLazyLoaderStats: () => getLazyLoaderStats(selectedMapId, IMGS), getMapAssetLoadProgress: () => getMapAssetLoadProgress(selectedMapId, IMGS, ASSETS as Record<string, string>), getPreBattleState: () => ({ active: isPreBattleActive(S), secondsLeft: getPreBattleSecondsLeft(S), timer: S ? (S.preBattleTimer || 0) : 0 }), skipPreBattleDebug: () => { if (S && isPreBattleActive(S)) { S.preBattleTimer = 0.01; update(0.05, 0.05); } }, getActiveMapProps: () => getActiveMapProps(selectedMapId), getMapAiAdvantage: () => getMapAiAdv(), getTilemapTelemetry: () => getTilemapTelemetry(selectedMapId) };
 })();
 
 export {};

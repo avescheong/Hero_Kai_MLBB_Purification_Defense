@@ -293,7 +293,7 @@ export function evictTilemapCache(keepMapId?: string): void {
   }
 }
 
-const BASE_REQUIRED_TILE_KEYS = [
+export const BASE_REQUIRED_TILE_KEYS = [
   "tileGrassMeadow",
   "tileStoneRoad",
   "tileVoidGround",
@@ -309,7 +309,7 @@ const BASE_REQUIRED_TILE_KEYS = [
   "legoMedallionGoldLotus",
 ] as const;
 
-const EXTRA_MAP_REQUIRED_KEYS: Record<string, readonly string[]> = {
+export const EXTRA_MAP_REQUIRED_KEYS: Record<string, readonly string[]> = {
   sakura_shrine_modular: [
     "sakuraCitadelWhole", "sakuraVoidCitadelWhole", "legoSakuraVermilionBridgeWhole",
     "legoSakuraGrandCenterBridge", "legoRoadCurveSandstone90", "legoRoadCurveTwilight90",

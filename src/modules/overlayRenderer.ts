@@ -6,6 +6,10 @@ import type { CameraBounds } from "../types/game";
 import { clamp } from "./hudHelpers";
 import { renderNeutralBoss } from "./neutralBoss";
 import { evaluateChoreographyPose, renderChoreographyOverlay, renderChoreographyUnderlay, renderTieredS1Overlay, renderTieredUltOverlay } from "./heroChoreography";
+import { computeStereoPan, evaluateZJumpArc, renderAirborneFloorTelegraph, renderLandingImpactFlash, syncLeapAudioTriggers } from "./leapPhysics";
+import { drawAiTelemetryCanvasBadge } from "./aiTelemetry";
+import { getPreBattleSecondsLeft, isPreBattleActive } from "./preBattle";
+import { isMouseTargetAlive } from "./mouseControls";
 import {
   emitGpuGlow,
   getBridge,
@@ -23,6 +27,7 @@ export interface OverlayRendererDeps {
   getLang: () => LangCode;
   getSelectedMapId: () => string;
   getCalmMode: () => boolean;
+  getShowAiTelemetry?: () => boolean;
   getBaseZoom: () => number;
   getAmbientMotes: () => { x: number; y: number; spd: number; phase: number; size: number }[];
   getAim: () => { active: boolean; skill: string | null; dx: number; dy: number; canceled: boolean };
@@ -171,18 +176,22 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
     );
   }
 
-  function drawShadow(x: number, y: number, rx: number, ry: number) {
+  function drawShadow(x: number, y: number, rx: number, ry: number, alpha = 1) {
     if (!inView(x, y, Math.max(80, rx + 20))) return;
     const ctx = deps.getCtx(); if (!ctx) return;
+    const clampedA = Math.max(0.15, Math.min(1, alpha));
     const stamp = getUnitSoftShadowStamp();
     if (stamp) {
       const drx = rx * 1.18;
       const dry = ry * 1.18;
+      ctx.save();
+      ctx.globalAlpha = clampedA;
       ctx.drawImage(stamp, x - drx, y + 14 - dry, drx * 2, dry * 2);
+      ctx.restore();
       return;
     }
     ctx.save();
-    ctx.fillStyle = "rgba(10, 14, 22, 0.34)";
+    ctx.fillStyle = `rgba(10, 14, 22, ${(0.34 * clampedA).toFixed(3)})`;
     ctx.beginPath();
     ctx.ellipse(x, y + 14, rx, ry, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -725,6 +734,32 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
     ctx.stroke();
     ctx.restore();
 
+    // Z=2.6: v8.41.0 Sanctuary & Rift Pre-Battle Gate Barriers (10s Prep Phase)
+    if (isPreBattleActive(deps.getState())) {
+      const stPb = deps.getState()!;
+      const pbSecs = getPreBattleSecondsLeft(stPb);
+      const rot = deps.getCalmMode() ? 0 : (performance.now() * 0.00055);
+      ctx.save();
+      const hx = stPb.heart.x + 120;
+      const hy = stPb.heart.y;
+      ctx.beginPath();
+      ctx.arc(hx, hy, 250, 0, Math.PI * 2);
+      ctx.strokeStyle = pbSecs <= 3 ? "rgba(253, 224, 71, 0.85)" : "rgba(52, 211, 153, 0.68)";
+      ctx.lineWidth = 3.2;
+      ctx.setLineDash([14, 10]);
+      ctx.lineDashOffset = -rot * 48;
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.arc(stPb.rift.x - 120, stPb.rift.y, 250, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(244, 63, 94, 0.52)";
+      ctx.lineWidth = 2.6;
+      ctx.setLineDash([12, 10]);
+      ctx.lineDashOffset = rot * 44;
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // Z=3 & Z=4: Contact Shadows + Y-Sorted Architectural Props & Entities
     const drawList = [];
     drawList.push({ y: sz.y + 52, fn: () => {
@@ -1205,12 +1240,35 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
     const isAtk = attackAnimT > 0;
     if (!ctx || (!isUlt && !isCast && !isAtk)) return;
 
-    const p = isUlt
-      ? Math.max(0, Math.min(1, 1 - ultAnimT / 0.58))
+    const rawUltP = isUlt ? Math.max(0, Math.min(1, 1 - ultAnimT / 0.58)) : 0;
+    const bkUltJump = isUlt ? evaluateZJumpArc(rawUltP, 104, { touchdownAt: 0.72, gravityExp: 0.74, squashStrength: 0.22 }) : null;
+    // v8.36.0: Strictly gate Bug King Dive-Ult floor explosion on touchdown (rawUltP >= 0.72)!
+    if (isUlt && bkUltJump && bkUltJump.touchdownBurstAlpha <= 0) return;
+    const p = isUlt && bkUltJump
+      ? bkUltJump.landProgress
       : isCast
         ? Math.max(0, Math.min(1, 1 - castAnimT / 0.36))
         : Math.max(0, Math.min(1, 1 - attackAnimT / 0.26));
-    const fade = Math.sin(p * Math.PI);
+    const fade = isUlt && bkUltJump ? bkUltJump.touchdownBurstAlpha : Math.sin(p * Math.PI);
+    if (isUlt && bkUltJump && bkUltJump.landProgress > 0) {
+      const pCol = variantKey === "frost" ? "#38bdf8"
+        : variantKey === "clockwork" ? "#fbbf24"
+        : variantKey === "venom" ? "#4ade80"
+        : variantKey === "storm" ? "#a78bfa"
+        : variantKey === "solar" ? "#fb923c"
+        : "#ec4899";
+      renderLandingImpactFlash(ctx, x, y + 10, 128 * (tier === 3 ? 1.18 : 1.0), bkUltJump.landProgress, pCol, "#ffffff");
+      const smImg = IMGS.kaiTier3ImpactVfx;
+      if (smImg && smImg.complete && smImg.naturalWidth > 0) {
+        const smSz = (128 + bkUltJump.landProgress * 130) * (tier === 3 ? 1.18 : 1.0);
+        ctx.save();
+        ctx.translate(x, y + 12);
+        ctx.scale(1, 0.56);
+        ctx.globalAlpha = (1 - bkUltJump.landProgress) * 0.88;
+        ctx.drawImage(smImg, smImg.naturalWidth / 2, 0, smImg.naturalWidth / 2, smImg.naturalHeight / 2, -smSz / 2, -smSz / 2, smSz, smSz);
+        ctx.restore();
+      }
+    }
     const tierScale = tier === 3 ? 1.36 : (tier === 2 ? 1.18 : 1.0);
     const baseSz = (isUlt ? 196 : (isCast ? 150 : 112)) * tierScale;
     const sz = baseSz * (0.72 + p * 0.42);
@@ -1304,7 +1362,21 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
           else if (rv.castAnimT > 0) { rvRow = 2; rvStaticCol = 0; }
           else if (rv.attackAnimT > 0) { rvRow = 1; rvStaticCol = Math.min(3, Math.floor((1 - rv.attackAnimT / 0.26) * 4)); }
         }
-        drawShadow(rv.x, rv.y + 14, rvTier === 3 ? 38 : (rvTier === 2 ? 36 : 34), rvTier === 3 ? 16 : 14);
+        const rvUltP = rv.ultAnimT > 0 ? Math.max(0, Math.min(1, 1 - rv.ultAnimT / 0.58)) : 0;
+        const rvJump = rv.ultAnimT > 0 ? evaluateZJumpArc(rvUltP, 104, { touchdownAt: 0.72, gravityExp: 0.74, squashStrength: 0.22 }) : null;
+        if (rvJump && rvJump.airborne) {
+          renderAirborneFloorTelegraph(ctx, rv.x, rv.y + 12, 114, rvUltP / 0.72, "#ec4899", "#f472b6", deps.getState()!.time || 0);
+        }
+        syncLeapAudioTriggers(rv as any, rvJump, { heavy: true, pan: computeStereoPan(rv.x, deps.getState()!.kai.x), calmMode: deps.getCalmMode() });
+        if (rvJump && rvJump.landProgress > 0 && !(rv as any)._leapShakeFired) {
+          (rv as any)._leapShakeFired = true;
+          if (deps.getState()!.camera && !deps.getCalmMode()) deps.getState()!.camera.shake = Math.max(deps.getState()!.camera.shake || 0, 9.0);
+        } else if (!rvJump || rvJump.landProgress === 0) {
+          (rv as any)._leapShakeFired = false;
+        }
+        const rvShRx = (rvTier === 3 ? 38 : (rvTier === 2 ? 36 : 34)) * (rvJump ? rvJump.shadowScale : 1);
+        const rvShRy = (rvTier === 3 ? 16 : 14) * (rvJump ? rvJump.shadowScale : 1);
+        drawShadow(rv.x, rv.y + 14, rvShRx, rvShRy, rvJump ? rvJump.shadowAlpha : 1);
         ctx.save();
         ctx.beginPath(); ctx.arc(rv.x, rv.y + 10, rvTier === 3 ? 40 : (rvTier === 2 ? 37 : 34), 0, Math.PI * 2);
         ctx.strokeStyle = rvTier === 3 ? "rgba(250, 204, 21, 0.92)" : (rvTier === 2 ? "rgba(244, 63, 94, 0.88)" : "rgba(236, 72, 153, 0.8)");
@@ -1324,12 +1396,12 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
           ctx.restore();
         }
         ctx.save();
-        const rHover = Math.sin(rv.animT * 4.2) * 3.8 - (rv.ultAnimT > 0 ? Math.sin((rv.ultAnimT / 0.55) * Math.PI) * 34 : 0) - (rv.recallTimer > 0 ? 10 : 0);
+        const rHover = Math.sin(rv.animT * 4.2) * 3.8 - (rvJump ? rvJump.z : 0) - (rv.recallTimer > 0 ? 10 : 0);
         const rLunge = rv.attackAnimT > 0 ? Math.sin((rv.attackAnimT / 0.26) * Math.PI) * 18 * rv.facing : 0;
         const targetRTilt = rv.attackAnimT > 0 ? rv.facing * 0.20 : (rv.castAnimT > 0 ? -rv.facing * 0.13 : (rvMoving ? rv.facing * 0.06 : Math.sin(rv.animT * 2.8) * 0.03));
         rv.smoothTilt = (rv.smoothTilt || 0) * 0.8 + targetRTilt * 0.2;
-        const rSx = 1 + (rv.castAnimT > 0 ? 0.09 : Math.sin(rv.animT * 4.2) * 0.024);
-        const rSy = 1 - (rv.castAnimT > 0 ? 0.05 : Math.sin(rv.animT * 4.2) * 0.024);
+        const rSx = (rvJump ? rvJump.scaleX : 1) * (1 + (rv.castAnimT > 0 ? 0.09 : Math.sin(rv.animT * 4.2) * 0.024));
+        const rSy = (rvJump ? rvJump.scaleY : 1) * (1 - (rv.castAnimT > 0 ? 0.05 : Math.sin(rv.animT * 4.2) * 0.024));
         ctx.translate(rv.x + rLunge, rv.y - 8 + rHover);
         ctx.rotate(rv.smoothTilt);
         ctx.scale(rSx, rSy);
@@ -1349,9 +1421,18 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         ctx.textAlign = "center";
         ctx.fillStyle = "#fbcfe8";
         const rRelicTag = rv.relics.length ? ` · ◆${rv.relics.length}` : "";
-        const labelY = Math.max(deps.getState()!.camera.y + 114, rv.y - 71);
+        const showAiTel = deps.getShowAiTelemetry ? deps.getShowAiTelemetry() : true;
+        const labelY = Math.max(deps.getState()!.camera.y + (showAiTel ? 132 : 114), rv.y - 71);
         const aiTag = deps.getLang() === "zh" ? "敵方" : "AI";
-        ctx.fillText(rv.recallTimer > 0 ? t("rivalRecalling") : `Lv.${rv.level} ${aiTag}${rRelicTag}`, rv.x, labelY);
+        const rvLabelTxt = rv.recallTimer > 0 ? t("rivalRecalling") : `Lv.${rv.level} ${aiTag}${rRelicTag}`;
+        ctx.lineJoin = "round";
+        ctx.lineWidth = 2.8;
+        ctx.strokeStyle = "rgba(8, 14, 24, 0.92)";
+        ctx.strokeText(rvLabelTxt, rv.x, labelY);
+        ctx.fillText(rvLabelTxt, rv.x, labelY);
+        if (showAiTel) {
+          drawAiTelemetryCanvasBadge(ctx, rv.x, labelY - 12, rv.aiState, deps.getLang());
+        }
       }});
     }
 
@@ -1388,7 +1469,21 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
           else if (rv2.hitAnimT > 0) { rv2Row = 3; rv2StaticCol = 2; }
           else if (!rv2Moving) { rv2Row = 0; rv2StaticCol = 0; }
         }
-        drawShadow(rv2.x, rv2.y + 18, rv2Tier === 3 ? 38 : (rv2Tier === 2 ? 36 : 34), rv2Tier === 3 ? 16 : 15);
+        const rv2UltP = rv2.ultAnimT > 0 ? Math.max(0, Math.min(1, 1 - rv2.ultAnimT / 0.58)) : 0;
+        const rv2Jump = rv2.ultAnimT > 0 ? evaluateZJumpArc(rv2UltP, 104, { touchdownAt: 0.72, gravityExp: 0.74, squashStrength: 0.22 }) : null;
+        if (rv2Jump && rv2Jump.airborne) {
+          renderAirborneFloorTelegraph(ctx, rv2.x, rv2.y + 12, 114, rv2UltP / 0.72, rv2.color || "#38bdf8", "#ffffff", deps.getState()!.time || 0);
+        }
+        syncLeapAudioTriggers(rv2 as any, rv2Jump, { heavy: true, pan: computeStereoPan(rv2.x, deps.getState()!.kai.x), calmMode: deps.getCalmMode() });
+        if (rv2Jump && rv2Jump.landProgress > 0 && !(rv2 as any)._leapShakeFired) {
+          (rv2 as any)._leapShakeFired = true;
+          if (deps.getState()!.camera && !deps.getCalmMode()) deps.getState()!.camera.shake = Math.max(deps.getState()!.camera.shake || 0, 9.0);
+        } else if (!rv2Jump || rv2Jump.landProgress === 0) {
+          (rv2 as any)._leapShakeFired = false;
+        }
+        const rv2ShRx = (rv2Tier === 3 ? 38 : (rv2Tier === 2 ? 36 : 34)) * (rv2Jump ? rv2Jump.shadowScale : 1);
+        const rv2ShRy = (rv2Tier === 3 ? 16 : 15) * (rv2Jump ? rv2Jump.shadowScale : 1);
+        drawShadow(rv2.x, rv2.y + 18, rv2ShRx, rv2ShRy, rv2Jump ? rv2Jump.shadowAlpha : 1);
         ctx.save();
         ctx.strokeStyle = rv2Tier === 3 ? "rgba(250, 204, 21, 0.9)" : rv2.aura;
         ctx.lineWidth = rv2Tier === 3 ? 4.2 : (rv2Tier === 2 ? 3.7 : 3.2);
@@ -1400,12 +1495,13 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         }
         ctx.restore();
         ctx.save();
-        const hover = Math.sin(rv2.animT * 4.5 + 1.2) * 3.5 - (rv2.ultAnimT > 0 ? Math.sin((rv2.ultAnimT / 0.58) * Math.PI) * 30 : 0);
+        const hover = Math.sin(rv2.animT * 4.5 + 1.2) * 3.5 - (rv2Jump ? rv2Jump.z : 0);
         const lunge = rv2.attackAnimT > 0 ? Math.sin((rv2.attackAnimT / 0.26) * Math.PI) * 16 * rv2.facing : 0;
         const tTilt = rv2.attackAnimT > 0 ? rv2.facing * 0.18 : (rv2Moving ? rv2.facing * 0.06 : 0);
         rv2.smoothTilt = (rv2.smoothTilt || 0) * 0.8 + tTilt * 0.2;
         ctx.translate(rv2.x + lunge, rv2.y - 8 + hover);
         ctx.rotate(rv2.smoothTilt);
+        if (rv2Jump) ctx.scale(rv2Jump.scaleX, rv2Jump.scaleY);
         const a2 = rv2.flashTimer > 0 ? 0.65 : 1;
         const flipRv2 = (!rv2Upgraded && rv2.nativeFacing === -1) ? (rv2.facing > 0) : (rv2.facing < 0);
         const rv2Sz = rv2Tier === 3 ? 106 : (rv2Tier === 2 ? 101 : 96);
@@ -1425,8 +1521,17 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         ctx.textAlign = "center";
         ctx.fillStyle = rv2.color;
         const pk = PARALLEL_KINGS[rv2.variantKey];
-        const labelY2 = Math.max(deps.getState()!.camera.y + 114, rv2.y - 70);
-        ctx.fillText(`Lv.${rv2.level} ${pk.short[deps.getLang()]}`, rv2.x, labelY2);
+        const showAiTel2 = deps.getShowAiTelemetry ? deps.getShowAiTelemetry() : true;
+        const labelY2 = Math.max(deps.getState()!.camera.y + (showAiTel2 ? 132 : 114), rv2.y - 70);
+        const rv2LabelTxt = `Lv.${rv2.level} ${pk.short[deps.getLang()]}`;
+        ctx.lineJoin = "round";
+        ctx.lineWidth = 2.8;
+        ctx.strokeStyle = "rgba(8, 14, 24, 0.92)";
+        ctx.strokeText(rv2LabelTxt, rv2.x, labelY2);
+        ctx.fillText(rv2LabelTxt, rv2.x, labelY2);
+        if (showAiTel2) {
+          drawAiTelemetryCanvasBadge(ctx, rv2.x, labelY2 - 12, rv2.aiState, deps.getLang());
+        }
       }});
     });
     if (SQUAD && deps.getState()!.allyPartners && deps.getState()!.allyPartners.length) {
@@ -1453,9 +1558,29 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         else if (k.castAnimT > 0) { row = 3; staticCol = k.castAnimT > 0.16 ? 0 : 1; }
         else if (k.attackAnimT > 0) { row = 2; staticCol = Math.min(3, Math.floor((1 - k.attackAnimT / 0.28) * 4)); }
         else if (k.ultTimer > 0 && !moving) { row = 3; staticCol = 1; }
-        const shadowRx = moving ? (25.5 - strideLift * 2.2 * moveRatio) : 26;
-        const shadowRy = moving ? (10.5 - strideLift * 0.9 * moveRatio) : 11;
-        drawShadow(k.x, k.y + 12, shadowRx, shadowRy);
+        const tNow = deps.getState()!.time;
+        const choreoPose = evaluateChoreographyPose(k, tNow);
+        const kaiZHeight = choreoPose?.zHeight || 0;
+        const kaiLandP = choreoPose?.touchdownLandP || 0;
+        const kaiIsUltChoreo = (k as any).choreo?.kind === "magic" && (k as any).choreo?.skillSlot === "ult";
+        const kaiJumpView = (kaiZHeight > 1.5 || kaiLandP > 0)
+          ? { z: kaiZHeight, airborne: kaiZHeight > 1.5, apexRatio: 0, shadowScale: 1, shadowAlpha: 1, landProgress: kaiLandP, touchdownBurstAlpha: 0, scaleX: 1, scaleY: 1 }
+          : null;
+        syncLeapAudioTriggers(k as any, kaiJumpView, { heavy: kaiIsUltChoreo, pan: 0, calmMode: deps.getCalmMode() });
+        if (choreoPose && (choreoPose.touchdownLandP || 0) > 0 && !(k as any)._leapShakeFired) {
+          (k as any)._leapShakeFired = true;
+          if (deps.getState()!.camera && !deps.getCalmMode()) {
+            const isUltChoreo = (k as any).choreo?.kind === "magic" && (k as any).choreo?.skillSlot === "ult";
+            deps.getState()!.camera.shake = Math.max(deps.getState()!.camera.shake || 0, isUltChoreo ? 9.5 : 5.5);
+          }
+        } else if (!choreoPose || !(choreoPose.touchdownLandP || 0)) {
+          (k as any)._leapShakeFired = false;
+        }
+        const kShScale = choreoPose?.shadowScale ?? 1;
+        const kShAlpha = choreoPose?.shadowAlpha ?? 1;
+        const shadowRx = (moving ? (25.5 - strideLift * 2.2 * moveRatio) : 26) * kShScale;
+        const shadowRy = (moving ? (10.5 - strideLift * 0.9 * moveRatio) : 11) * kShScale;
+        drawShadow(k.x, k.y + 12, shadowRx, shadowRy, kShAlpha);
         if (k.riverTideTimer > 0) {
           ctx.save();
           ctx.strokeStyle = "rgba(56, 189, 248, 0.85)";
@@ -1481,7 +1606,6 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
           ctx.restore();
           if (COMBAT) COMBAT.renderOverdriveHalo(ctx, k, deps.getState()!.time);
         }
-        const tNow = deps.getState()!.time;
         // v8.29.0: Render Ultimate ground mandala, rings & backlit halo UNDER the hero so the character is never blocked!
         if (k.ultTimer > 0) {
           const hKey = (k as any).heroKey || "kai";
@@ -1577,7 +1701,6 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
           ctx.restore();
         }
         renderChoreographyUnderlay(ctx, k, tNow, IMGS);
-        const choreoPose = evaluateChoreographyPose(k, tNow);
         const kItems = (k.items && k.items.length) || 0;
         const kLvl = k.level || 1;
         const kTier = (kItems >= 4 || kLvl >= 8) ? "T3" : ((kItems >= 2 || kLvl >= 4) ? "T2" : "");
@@ -1592,6 +1715,9 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         const heroDrawSz = useHeroAtk16 ? 96 : 88;
         const kHidden = k.inBush && k.stealthRevealT <= 0;
         const baseAlpha = kHidden ? 0.55 : (k.hitAnimT > 0 ? 0.72 : 1);
+        // v8.38.1 (H12): Keep Hero sprite on Canvas 2D during Ult/Overdrive so Canvas ground mandalas & halos stay strictly UNDER the hero
+        const _prevPixiHero = pixiGpuFrameActive;
+        if (k.ultTimer > 0 || k.overdriveTimer > 0) pixiGpuFrameActive = false;
 
         if (choreoPose && choreoPose.active) {
           // Turning-pose afterimage echoes for cinematic momentum
@@ -1633,6 +1759,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
           else drawSmoothSpriteCell(heroImg, phase, row, 0, 0, 88, 88, k.facing < 0, baseAlpha, 4, 0);
           ctx.restore();
         }
+        pixiGpuFrameActive = _prevPixiHero;
         renderUnitStatuses(k, k.x, k.y - 4, 74);
         if (k.ultTimer <= 0 && k.shield > 0) {
           ctx.save();
@@ -1774,6 +1901,23 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
       }});
     });
 
+    // v8.38.1 (H11): Z-sort Spy Wards & Neutral Biome Guardian inside drawList by foot Y so north entities never draw over south heroes
+    const stZ = deps.getState()!;
+    if (stZ.wards && stZ.wards.length > 0) {
+      const wardSortY = stZ.wards.reduce((minY: number, w: any) => Math.min(minY, w?.y ?? minY), stZ.wards[0]?.y ?? 0);
+      drawList.push({
+        y: wardSortY,
+        fn: () => renderSpyWardsWorld(ctx, stZ, stZ.time, IMGS, drawHpBar, inView, deps.getCalmMode()),
+      });
+    }
+    if ((stZ as any).neutralBoss) {
+      const nbZ = (stZ as any).neutralBoss;
+      const nbSortY = typeof nbZ.y === "number" ? nbZ.y : (nbZ.pitY || 0);
+      drawList.push({
+        y: nbSortY,
+        fn: () => renderNeutralBoss(ctx, stZ, stZ.time, IMGS, drawSpriteCell, drawHpBar, inView, deps.getLang()),
+      });
+    }
     pushMapPropsToDrawList(drawList, ctx, deps.getSelectedMapId(), IMGS, deps.getState()!.time, inView, deps.getCalmMode());
     drawList.sort((a, b) => a.y - b.y);
     drawList.forEach(item => item.fn());
@@ -2159,8 +2303,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
       ctx.restore();
     });
 
-    renderSpyWardsWorld(ctx, deps.getState()!, deps.getState()!.time, IMGS, drawHpBar, inView, deps.getCalmMode());
-    renderNeutralBoss(ctx, deps.getState()!, deps.getState()!.time, IMGS, drawSpriteCell, drawHpBar, inView, deps.getLang());
+    // Spy Wards & Neutral Boss rendered Z-sorted inside drawList above (v8.38.1 H11)
 
     if (!deps.getCalmMode()) {
       const motes = deps.getAmbientMotes();
@@ -2423,6 +2566,143 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
     if (COMBAT) {
       if (COMBAT.renderClashBeam) COMBAT.renderClashBeam(ctx, deps.getState()!, deps.getCalmMode());
       if (COMBAT.renderComicCallouts) COMBAT.renderComicCallouts(ctx, deps.getState()!.comicCallouts);
+    }
+
+    // v8.37.0 Warcraft III Mouse Controls World Indicators (Move Ping, Red Hover Ring, Target-Lock Reticle, Armed Skill Trajectory)
+    const mcVis = deps.getState()!.mouseCtrl;
+    if (mcVis) {
+      const tNowM = deps.getState()!.time;
+      // 1. Ground Move / Attack Ping Chevrons
+      if (mcVis.ping && mcVis.ping.life > 0 && inView(mcVis.ping.x, mcVis.ping.y, 80)) {
+        const pg = mcVis.ping;
+        const prog = 1 - Math.max(0, pg.life) / Math.max(0.01, pg.maxLife);
+        const alpha = Math.max(0, (1 - prog) * 0.92);
+        const col = pg.kind === "attack" ? "#ef4444" : "#34d399";
+        const rimCol = pg.kind === "attack" ? "#fca5a5" : "#fef08a";
+        ctx.save();
+        ctx.translate(pg.x, pg.y);
+        ctx.globalAlpha = alpha;
+        const ringR = pg.kind === "attack" ? (14 + prog * 28) : (26 * (1 - prog * 0.55));
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, ringR, ringR * 0.58, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        const chevDist = 28 * (1 - prog * 0.65);
+        ctx.strokeStyle = rimCol;
+        ctx.lineWidth = 2.2;
+        ctx.lineCap = "round";
+        for (let ci = 0; ci < 4; ci++) {
+          const ang = ci * (Math.PI / 2) + Math.PI / 4;
+          const cx0 = Math.cos(ang) * (chevDist + 9);
+          const cy0 = Math.sin(ang) * (chevDist + 9) * 0.62;
+          const cx1 = Math.cos(ang) * chevDist;
+          const cy1 = Math.sin(ang) * chevDist * 0.62;
+          ctx.beginPath();
+          ctx.moveTo(cx0, cy0);
+          ctx.lineTo(cx1, cy1);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // 2. Subtle Red Hover Ring under hovered enemy
+      if (mcVis.hovered && isMouseTargetAlive(mcVis.hovered)) {
+        const hv = mcVis.hovered.ref;
+        if (inView(hv.x, hv.y, 90)) {
+          const hr = Math.max(24, (hv.r || 18) + 8);
+          ctx.save();
+          ctx.translate(hv.x, hv.y + 10);
+          ctx.strokeStyle = "rgba(239, 68, 68, 0.85)";
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, hr, hr * 0.52, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.fillStyle = "rgba(239, 68, 68, 0.14)";
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      // 3. Pulsing WC3 Red Target-Lock Reticle around active chase-locked enemy
+      if (mcVis.order && mcVis.order.type === "chase" && isMouseTargetAlive(mcVis.order.target)) {
+        const lk = mcVis.order.target.ref;
+        if (inView(lk.x, lk.y, 110)) {
+          const pulse = 1 + 0.08 * Math.sin(tNowM * 9.5);
+          const lr = Math.max(28, (lk.r || 20) + 12) * pulse;
+          ctx.save();
+          ctx.translate(lk.x, lk.y + 10);
+          ctx.strokeStyle = "#ef4444";
+          ctx.lineWidth = 3.0;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, lr, lr * 0.54, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.strokeStyle = "#fef08a";
+          ctx.lineWidth = 2.4;
+          for (let ti = 0; ti < 4; ti++) {
+            const ang = tNowM * 2.2 + ti * (Math.PI / 2);
+            const x0 = Math.cos(ang) * (lr - 4);
+            const y0 = Math.sin(ang) * (lr - 4) * 0.54;
+            const x1 = Math.cos(ang) * (lr + 8);
+            const y1 = Math.sin(ang) * (lr + 8) * 0.54;
+            ctx.beginPath();
+            ctx.moveTo(x0, y0);
+            ctx.lineTo(x1, y1);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+      }
+
+      // 4. Armed Skill True-Hitbox Preview (Left-click S1/S2 -> Aim with mouse -> Left-click map to cast; parity with drag-to-aim)
+      if (mcVis.armedSkill && mcVis.hasCursor && deps.getState()!.kai.respawnTimer <= 0) {
+        const kk = deps.getState()!.kai;
+        const dx = mcVis.worldX - kk.x;
+        const dy = mcVis.worldY - kk.y;
+        const d = Math.hypot(dx, dy) || 1;
+        const ux = dx / d;
+        const uy = dy / d;
+        const ang = Math.atan2(uy, ux);
+        ctx.save();
+        if (mcVis.armedSkill === "s2") {
+          const lx = kk.x + ux * 166;
+          const ly = kk.y + uy * 166;
+          ctx.strokeStyle = "rgba(251, 113, 133, 0.9)";
+          ctx.lineWidth = 3.5;
+          ctx.setLineDash([8, 6]);
+          ctx.beginPath();
+          ctx.moveTo(kk.x, kk.y);
+          ctx.lineTo(lx, ly);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(lx, ly, 115, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(251, 113, 133, 0.16)";
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          const w = 19 + ((kk.skillRanks?.s1 || 1) - 1) * 3.5;
+          ctx.translate(kk.x, kk.y);
+          ctx.rotate(ang);
+          const aimGrad = ctx.createLinearGradient(0, 0, 540, 0);
+          aimGrad.addColorStop(0, "rgba(253, 224, 71, 0.28)");
+          aimGrad.addColorStop(0.75, "rgba(251, 146, 60, 0.16)");
+          aimGrad.addColorStop(1, "rgba(251, 146, 60, 0.03)");
+          ctx.beginPath();
+          ctx.moveTo(0, -w);
+          ctx.lineTo(522, -w);
+          ctx.lineTo(544, 0);
+          ctx.lineTo(522, w);
+          ctx.lineTo(0, w);
+          ctx.closePath();
+          ctx.fillStyle = aimGrad;
+          ctx.fill();
+          ctx.strokeStyle = "rgba(253, 224, 71, 0.85)";
+          ctx.lineWidth = 2;
+          ctx.setLineDash([8, 6]);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
     }
 
     ctx.restore();

@@ -1,8 +1,10 @@
 import { updateSpyWards } from "./fogAndWards";
 import type { AllyPartner, DifficultyDef, GameState, LangCode, MinionUnit, RivalHero, TowerUnit, WorldDef } from "./engineTypes";
 import { isMovementPressed, type KeybindMap } from "./keybinds";
+import { ensureMouseControlState, evaluateMouseOrder, isMouseTargetAlive } from "./mouseControls";
 import { updateNeutralBoss } from "./neutralBoss";
 import { getHeroTier, getTierPalette, startChoreography, tickChoreography } from "./heroChoreography";
+import { isPreBattleActive, tickPreBattleCountdown } from "./preBattle";
 
 export interface SimTickDeps {
   getState: () => GameState | null;
@@ -64,6 +66,7 @@ export interface SimTickDeps {
   triggerSteamReaction: (unit: any) => void;
   registerClashHit: (isHeavy?: boolean) => void;
   finishMatch: (victory: boolean) => void;
+  onPreBattleFinish?: () => void;
 }
 
 /**
@@ -125,7 +128,81 @@ export function createSimTick(deps: SimTickDeps) {
 
   function update(dt: number, rawDt?: number) {
     const st0 = deps.getState();
-    if (!st0 || !st0.running || st0.paused || st0.ended) return;
+    if (!st0 || !st0.running || st0.ended) return;
+    if (isPreBattleActive(st0)) {
+      const shopOpenOnly = Boolean(
+        st0.paused &&
+        typeof document !== "undefined" &&
+        (document.getElementById("shop-dialog") as HTMLDialogElement | null)?.open &&
+        !["pause-dialog", "start-dialog", "end-dialog", "skills-dialog", "lore-dialog", "keybinds-dialog"]
+          .some((id) => (document.getElementById(id) as HTMLDialogElement | null)?.open)
+      );
+      if (st0.paused && !shopOpenOnly) return;
+      const pb = tickPreBattleCountdown(st0, dt);
+      const k = st0.kai;
+      if (k) {
+        k.vx = 0;
+        k.vy = 0;
+        k.walkPhase = 0;
+        k.animT += dt;
+      }
+      if (st0.allyPartners) st0.allyPartners.forEach((p: any) => { if (p) { p.vx = 0; p.vy = 0; p.animT = (p.animT || 0) + dt; } });
+      if (st0.rival) { st0.rival.vx = 0; st0.rival.vy = 0; st0.rival.animT = (st0.rival.animT || 0) + dt; }
+      if (st0.parallelRivals) st0.parallelRivals.forEach((rv: any) => { if (rv) { rv.vx = 0; rv.vy = 0; rv.animT = (rv.animT || 0) + dt; } });
+      const motes = deps.getAmbientMotes();
+      const wW = deps.getWorld().W;
+      for (let i = 0; i < motes.length; i++) {
+        motes[i].x = (motes[i].x + motes[i].spd * dt) % wW;
+      }
+      for (let i = st0.shockwaves.length - 1; i >= 0; i--) {
+        const sw = st0.shockwaves[i];
+        sw.life -= dt;
+        sw.r = Math.max(0.5, sw.maxR * (1 - Math.max(0, sw.life) / Math.max(0.01, sw.maxLife || 0.01)));
+        if (sw.life <= 0) st0.shockwaves.splice(i, 1);
+      }
+      for (let i = st0.particles.length - 1; i >= 0; i--) {
+        const p = st0.particles[i];
+        p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
+        if (p.life <= 0) st0.particles.splice(i, 1);
+      }
+      for (let i = st0.popups.length - 1; i >= 0; i--) {
+        const pop = st0.popups[i];
+        pop.y -= 32 * dt; pop.life -= dt;
+        if (pop.life <= 0) st0.popups.splice(i, 1);
+      }
+      if (k && deps.getCanvas()) {
+        const curZ = deps.getBaseZoom() * (deps.getCalmMode() ? 1.0 : (st0.camera.zoom || 1.0));
+        const effW = Math.min(deps.getWorld().W, deps.getCanvas()!.clientWidth / Math.max(0.15, curZ));
+        const effH = Math.min(deps.getWorld().H, deps.getCanvas()!.clientHeight / Math.max(0.15, curZ));
+        const targetCamX = Math.max(0, Math.min(deps.getWorld().W - effW, k.x - effW / 2));
+        const targetCamY = Math.max(0, Math.min(deps.getWorld().H - effH, k.y - effH / 2));
+        const camSmooth = 1 - Math.exp(-10.5 * dt);
+        st0.camera.x += (targetCamX - st0.camera.x) * camSmooth;
+        st0.camera.y += (targetCamY - st0.camera.y) * camSmooth;
+      }
+      if (pb.tickedSecond && pb.secondsLeft <= 3 && pb.secondsLeft >= 1) {
+        AUDIO.sfx("prebattle_tick");
+      }
+      if (pb.justFinished) {
+        AUDIO.sfx("prebattle_go");
+        showAnnouncer(t("preBattleGo"));
+        if (k) {
+          addShockwave(k.x, k.y, 185, "#fde047");
+          spawnParticles(k.x, k.y, "#6ee7b7", 20);
+        }
+        if (typeof deps.onPreBattleFinish === "function") deps.onPreBattleFinish();
+        else spawnMinionWave(false);
+        syncHud();
+        return;
+      }
+      hudAcc += dt;
+      if (hudAcc >= 0.08 || pb.tickedSecond) {
+        hudAcc = 0;
+        syncHud();
+      }
+      return;
+    }
+    if (st0.paused) return;
     const ah = window.KaiMLBB.ANTI_HANG;
     if (ah) { ah.eventQueue.beginTick(); ah.perf.tickCount++; }
     const realStep = Math.max(dt, Math.min(0.25, typeof rawDt === "number" ? rawDt : dt));
@@ -242,9 +319,30 @@ export function createSimTick(deps: SimTickDeps) {
         if (!deps.getJoy().active) deps.getJoy().coyote = Math.max(0, deps.getJoy().coyote - dt);
       }
       const kFrozen = Boolean(k.statuses && k.statuses.freeze);
+      const kStunned = (k.stunTimer || 0) > 0;
+      const kImmobilized = kFrozen || kStunned;
+      const stTick = deps.getState()!;
+      const mc = ensureMouseControlState(stTick);
+      if (mc.ping) {
+        mc.ping.life -= dt;
+        if (mc.ping.life <= 0) mc.ping = null;
+      }
+      if (mc.hovered && !isMouseTargetAlive(mc.hovered, stTick)) mc.hovered = null;
+      const manualMoveActive = Math.hypot(mx, my) > 0.05;
+      const mouseSteer = evaluateMouseOrder(stTick, manualMoveActive, TERRAIN, dt);
+      if (!manualMoveActive) {
+        mx = mouseSteer.mx;
+        my = mouseSteer.my;
+        if (!kImmobilized && mouseSteer.faceDir !== null && Math.hypot(mx, my) <= 0.05) {
+          k.facing = mouseSteer.faceDir;
+        }
+        if (mouseSteer.shouldAttack && !kImmobilized && k.atkCd <= 0 && k.dashTimer <= 0) {
+          castBasicAttack();
+        }
+      }
       const kChillMult = (k.statuses && k.statuses.chill) ? Math.max(0.4, 1 - 0.20 * (k.statuses.chill.stacks || 1)) : 1.0;
       const kChronoMult = (k.statuses && k.statuses.chrono) ? 0.75 : 1.0;
-      const mlen = kFrozen ? 0 : Math.hypot(mx, my);
+      const mlen = kImmobilized ? 0 : Math.hypot(mx, my);
       let targetVx = 0, targetVy = 0;
       if (mlen > 0.05) {
         k.recallTimer = 0;
@@ -483,7 +581,8 @@ export function createSimTick(deps: SimTickDeps) {
       tw.ramp = isHeroTgt ? Math.min(4, tw.ramp + 1) : 0;
       const customAtk = typeof (tw as any).baseAtk === "number" && (tw as any).baseAtk > 0 ? (tw as any).baseAtk : null;
       const customCd = typeof (tw as any).baseCd === "number" && (tw as any).baseCd > 0 ? (tw as any).baseCd : null;
-      const heroScaleDmg = (customAtk ? Math.round(customAtk * 1.45) : (tw.team === "ally" ? 185 : 180)) + Math.min(70, Math.max(0, (k.level || 1) - 1) * 14);
+      const tgtLevel = (tgt && typeof (tgt as any).level === "number") ? (tgt as any).level : (k.level || 1);
+      const heroScaleDmg = (customAtk ? Math.round(customAtk * 1.45) : (tw.team === "ally" ? 185 : 180)) + Math.min(70, Math.max(0, tgtLevel - 1) * 14);
       const baseDmg = isHeroTgt ? heroScaleDmg : (customAtk || 115);
       const dmg = Math.round(baseDmg * (1 + tw.ramp * 0.40));
       const stT = deps.getState()!;
@@ -991,7 +1090,7 @@ export function createSimTick(deps: SimTickDeps) {
             if (!p.pierce) { consumed = true; break; }
           }
         }
-      } else {
+      } else if (!p.cosmetic) {
         if (k.respawnTimer <= 0 && Math.hypot(k.x - p.x, k.y - p.y) <= p.r + k.r) {
           if (k.parryWindow > 0 && p.fromRival) {
             if (!k._parriedThisDash) {
@@ -1080,6 +1179,7 @@ export function createSimTick(deps: SimTickDeps) {
       n.animT += dt;
       n.atkCd = Math.max(0, n.atkCd - dt);
       n.slowTimer = Math.max(0, n.slowTimer - dt);
+      n.stunTimer = Math.max(0, (n.stunTimer || 0) - dt);
       n.flashTimer = Math.max(0, n.flashTimer - dt);
       if (n.respawnTimer > 0) {
         n.respawnTimer -= dt;
@@ -1111,12 +1211,15 @@ export function createSimTick(deps: SimTickDeps) {
           }
         }
         const dtgt = Math.hypot(n.aggro.x - n.x, n.aggro.y - n.y);
-        if (n.buff === "jackpot") {
+        const campSpd = n.spd * (n.slowTimer > 0 ? 0.58 : 1.0);
+        if ((n.stunTimer || 0) > 0) {
+          // Stunned camp cannot move or attack
+        } else if (n.buff === "jackpot") {
           const a = Math.atan2(n.y - n.aggro.y, n.x - n.aggro.x) + Math.sin(deps.getState()!.time * 3) * 0.6;
-          n.x += Math.cos(a) * n.spd * dt; n.y += Math.sin(a) * n.spd * dt;
+          n.x += Math.cos(a) * campSpd * dt; n.y += Math.sin(a) * campSpd * dt;
         } else if (dtgt > 58) {
-          n.x += ((n.aggro.x - n.x) / dtgt) * n.spd * dt;
-          n.y += ((n.aggro.y - n.y) / dtgt) * n.spd * dt;
+          n.x += ((n.aggro.x - n.x) / dtgt) * campSpd * dt;
+          n.y += ((n.aggro.y - n.y) / dtgt) * campSpd * dt;
         } else if (n.atkCd <= 0) {
           n.atkCd = 1.25;
           if (n.aggro === k) {
@@ -1127,7 +1230,13 @@ export function createSimTick(deps: SimTickDeps) {
             if (isPartner) {
               applyDamageToAllyPartner(n.aggro, n.atk);
             } else {
-              n.aggro.hp = Math.max(0, n.aggro.hp - n.atk);
+              let campHpDmg = n.atk;
+              if (typeof n.aggro.shield === "number" && n.aggro.shield > 0) {
+                const absorbed = Math.min(n.aggro.shield, campHpDmg);
+                n.aggro.shield -= absorbed;
+                campHpDmg -= absorbed;
+              }
+              n.aggro.hp = Math.max(0, n.aggro.hp - campHpDmg);
               n.aggro.flashTimer = 0.12;
               n.aggro.hitAnimT = 0.12;
               if (n.aggro.recallTimer > 0) n.aggro.recallTimer = 0;

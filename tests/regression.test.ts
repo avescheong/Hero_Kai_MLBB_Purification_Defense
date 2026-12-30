@@ -1,4 +1,13 @@
 import { evaluateChoreographyPose, startChoreography } from "../src/modules/heroChoreography";
+import { evaluateZJumpArc } from "../src/modules/leapPhysics";
+import {
+  ensureMouseControlState,
+  evaluateMouseOrder,
+  pickEnemyAtWorldPoint,
+  resolveCanvasCursor,
+  screenLocalToWorld,
+  WC3_CURSORS,
+} from "../src/modules/mouseControls";
 import test from "node:test";
 import assert from "node:assert/strict";
 
@@ -13,6 +22,21 @@ import { isPointInPropBush, resolvePropAndTowerColliders, steerAroundProps, push
 import { refreshAlliedVisionCircles, isPointInAllyVision, resetFogCache } from "../src/modules/fogAndWards";
 import { SpatialHashGrid as SpatialGrid } from "../src/engine/spatialGrid";
 import { DeferredCombatQueue as EventQueue } from "../src/engine/eventQueue";
+import {
+  getLazyLoaderStats,
+  getMapScopedKeys,
+  isMapExclusiveAssetKey,
+  loadMapExclusiveAssets,
+} from "../src/modules/mapLoader";
+import {
+  PRE_BATTLE_DURATION,
+  isPreBattleActive,
+  canUnitMoveOrAct,
+  getPreBattleSecondsLeft,
+  tickPreBattleCountdown,
+  getRecommendedOpenerRelicId,
+  shouldShowRecommendedOpener,
+} from "../src/modules/preBattle";
 
 // Minimal DOM/Storage shims for headless Node unit testing
 function installLocalStorageShim(initial: Record<string, string> = {}) {
@@ -315,7 +339,7 @@ test("fogAndWards: resetFogCache clears stale circles and dead Kai wardTimer doe
 // 6. mapProps.ts, spatialGrid.ts & eventQueue.ts invariants (HIGH #11 + MED)
 // ============================================================================
 test("mapProps: all 4 modular maps run collision/steering/draw checks cleanly", () => {
-  const maps = ["royal_causeway_modular", "sylvan_sanctuary_modular", "luminous_mire_modular", "sakura_shrine_modular"];
+  const maps = ["royal_causeway_modular", "sanctuary_valley_modular", "luminous_mire_modular", "sakura_shrine_modular"];
   for (const m of maps) {
     const unit = { x: 1600, y: 700, r: 22 };
     assert.doesNotThrow(() => isPointInPropBush(1600, 700, m));
@@ -938,4 +962,622 @@ test("bundleB: Biome Guardian deals lethal damage to AI rival (no 1-HP non-letha
   assert.equal(rival.deaths, 1, "Lethal Biome Guardian hit must increment rival deaths");
   assert.ok(rival.respawnTimer >= 10, "Lethal Biome Guardian hit must start rival respawnTimer");
   assert.equal(nb.aggroTarget, null, "Boss aggroTarget must clear when rival dies");
+});
+
+test("v8.36.0 leapPhysics: high-arc Z-jump peaks, shrinking shadows & strict touchdown burst gating", () => {
+  const rolePeaks = [
+    { name: "Kai combo3", peak: 76, td: 0.70 },
+    { name: "Kai ult", peak: 112, td: 0.76 },
+    { name: "Ironwood tank", peak: 105, td: 0.72 },
+    { name: "Sunpetal marksman", peak: 78, td: 0.74 },
+    { name: "Sage Lin support", peak: 72, td: 0.74 },
+    { name: "Biome Guardian", peak: 94, td: 0.72 },
+    { name: "Bug King Dive-Ult", peak: 104, td: 0.72 },
+  ];
+  for (const rp of rolePeaks) {
+    let maxZ = 0;
+    let minShadow = 1;
+    for (let i = 1; i < 70; i++) {
+      const p = (i / 70) * (rp.td - 0.01);
+      const ev = evaluateZJumpArc(p, rp.peak, { touchdownAt: rp.td });
+      assert.equal(ev.touchdownBurstAlpha, 0, `${rp.name} must have 0 touchdownBurstAlpha while airborne at p=${p.toFixed(3)}`);
+      assert.equal(ev.landProgress, 0, `${rp.name} must have 0 landProgress while airborne`);
+      if (ev.z > maxZ) maxZ = ev.z;
+      if (ev.shadowScale < minShadow) minShadow = ev.shadowScale;
+    }
+    assert.ok(maxZ >= rp.peak * 0.96, `${rp.name} maxZ (${maxZ.toFixed(1)}) must reach >=96% of ${rp.peak}px`);
+    assert.ok(minShadow <= 0.42, `${rp.name} shadowScale at apex (${minShadow.toFixed(2)}) must shrink to <=0.42`);
+
+    const postLand = evaluateZJumpArc(rp.td + 0.06, rp.peak, { touchdownAt: rp.td });
+    assert.equal(postLand.airborne, false, `${rp.name} must be grounded after touchdown`);
+    assert.equal(postLand.z, 0, `${rp.name} z must be 0 after touchdown`);
+    assert.ok(postLand.touchdownBurstAlpha > 0.5, `${rp.name} touchdownBurstAlpha must peak right after landing`);
+    assert.ok(postLand.scaleX > 1.0 && postLand.scaleY < 1.0, `${rp.name} must show landing squash-and-stretch`);
+  }
+});
+
+test("v8.36.0 heroChoreography: Kai combo3 (76px) & ult (112px) Z-jump + strict Row 3 Col 2 ban", () => {
+  const kaiC3: any = { x: 1000, y: 1000, facing: 1, level: 8, items: [1, 2, 3, 4] };
+  startChoreography(kaiC3, "combo3", { dur: 0.52, ang: 0 });
+  kaiC3.choreo.t = 0.52 * 0.30; // near apex
+  const c3Apex = evaluateChoreographyPose(kaiC3, 1.0);
+  assert.ok(c3Apex && (c3Apex.zHeight || 0) >= 68, `Kai combo3 apex zHeight (${c3Apex?.zHeight}) must be >= 68px`);
+  assert.ok((c3Apex?.shadowScale || 1) <= 0.48, "Kai combo3 shadow must shrink at apex");
+  assert.equal(c3Apex?.touchdownLandP, 0, "Kai combo3 must not trigger touchdown while airborne");
+
+  kaiC3.choreo.t = 0.52 * 0.80; // post touchdown
+  const c3Land = evaluateChoreographyPose(kaiC3, 1.5);
+  assert.equal(c3Land?.zHeight, 0, "Kai combo3 zHeight must be 0 after touchdown");
+  assert.ok((c3Land?.touchdownLandP || 0) > 0, "Kai combo3 touchdownLandP must be > 0 after landing");
+
+  const kaiUlt: any = { x: 1000, y: 1000, facing: 1, level: 8, items: [1, 2, 3, 4] };
+  startChoreography(kaiUlt, "magic", { dur: 0.80, ang: 0, skillSlot: "ult" });
+  let ultMaxZ = 0;
+  for (let i = 0; i <= 40; i++) {
+    kaiUlt.choreo.t = 0.80 * (i / 40);
+    const pose = evaluateChoreographyPose(kaiUlt, i * 0.02);
+    assert.ok(pose && !(pose.row === 3 && pose.col === 2), `Kai Ult must NEVER use Row 3 Col 2 (step ${i})`);
+    if (pose && (pose.zHeight || 0) > ultMaxZ) ultMaxZ = pose.zHeight || 0;
+  }
+  assert.ok(ultMaxZ >= 106, `Kai Ult maxZ (${ultMaxZ.toFixed(1)}) must reach >= 106px`);
+});
+
+test("v8.37.0 mouseControls: WC3 right-click move, enemy pick red cursor, auto-chase lock & WASD override", () => {
+  const rival: any = { id: 901, x: 1400, y: 1000, r: 26, hp: 900, respawnTimer: 0 };
+  const minion: any = { id: 101, x: 1180, y: 1010, r: 16, hp: 200 };
+  const tower: any = { id: "et1", team: "enemy", x: 2200, y: 1000, r: 34, hp: 1500 };
+  const state: any = {
+    kai: { x: 1000, y: 1000, r: 20, hp: 1000, respawnTimer: 0 },
+    enemyHeroes: [rival],
+    enemies: [minion],
+    towers: [tower],
+    neutrals: [],
+    secrets: [],
+    rift: { x: 3400, y: 1000, r: 48, hp: 5000 },
+    camera: { x: 600, y: 600, zoom: 0.85 },
+  };
+  const world: any = { W: 3840, H: 2160 };
+
+  // 1. Screen -> World conversion respects zoom
+  const wPt = screenLocalToWorld(170, 85, 1280, 720, state, world, 1.0, false);
+  assert.ok(Math.abs(wPt.x - (600 + 200)) < 1e-6 && Math.abs(wPt.y - (600 + 100)) < 1e-6, "screenLocalToWorld must divide by effective zoom");
+
+  // 2. Picking Bug King & Minion switches cursor to Red Attack Target SVG
+  const mc = ensureMouseControlState(state);
+  const pickedKing = pickEnemyAtWorldPoint(state, 1405, 1004);
+  assert.ok(pickedKing && pickedKing.type === "rival" && pickedKing.ref === rival, "Must pick Bug King on hover/click");
+  mc.hovered = pickedKing;
+  assert.equal(resolveCanvasCursor(mc), WC3_CURSORS.attack, "Hovering Bug King must return WC3 red attack cursor");
+  assert.ok(WC3_CURSORS.attack.startsWith('url("data:image/svg+xml,'), "Red cursor must be zero-CDN inline SVG data URI");
+
+  const pickedMinion = pickEnemyAtWorldPoint(state, 1184, 1012);
+  assert.ok(pickedMinion && pickedMinion.type === "enemy" && pickedMinion.ref === minion, "Must pick enemy minion");
+  assert.equal(pickEnemyAtWorldPoint(state, 1000, 1000), null, "Empty ground must return null");
+
+  // 3. Armed skill overrides cursor to WC3 cast crosshair
+  mc.armedSkill = "s1";
+  assert.equal(resolveCanvasCursor(mc), WC3_CURSORS.cast, "Armed S1 must return WC3 cast crosshair cursor");
+  mc.armedSkill = null;
+
+  // 4. Right-click ground move steers toward destination & stops on arrival
+  mc.order = { type: "move", x: 1200, y: 1000 };
+  const mv = evaluateMouseOrder(state, false);
+  assert.ok(mv.mx > 0.99 && Math.abs(mv.my) < 1e-6 && !mv.shouldAttack, "Ground move order must steer east without attacking");
+  state.kai.x = 1192;
+  const arrived = evaluateMouseOrder(state, false);
+  assert.equal(mc.order, null, "Move order must clear upon reaching destination within 14px");
+  assert.equal(arrived.mx, 0);
+
+  // 5. Right-click enemy auto-chases until in melee range, then engages basic attack (3-hit combo)
+  state.kai.x = 1000;
+  mc.order = { type: "chase", target: pickedKing! };
+  const chasing = evaluateMouseOrder(state, false);
+  assert.ok(chasing.mx > 0.99 && !chasing.shouldAttack, "Far locked target must trigger auto-chase movement");
+
+  state.kai.x = 1330; // 70px away -> within engageRange
+  const engaged = evaluateMouseOrder(state, false);
+  assert.equal(engaged.mx, 0, "In-range locked target must stop walking");
+  assert.equal(engaged.shouldAttack, true, "In-range locked target must trigger basic attack auto-fire");
+
+  // 6. Dead target clears chase lock cleanly
+  rival.hp = 0;
+  const afterKill = evaluateMouseOrder(state, false);
+  assert.equal(mc.order, null, "Killing locked target must clear chase order");
+  assert.equal(afterKill.shouldAttack, false);
+
+  // 7. Manual WASD/joystick input immediately cancels mouse order
+  mc.order = { type: "move", x: 2000, y: 1000 };
+  evaluateMouseOrder(state, true);
+  assert.equal(mc.order, null, "Manual WASD/joystick input must cancel active mouse order");
+});
+
+test("v8.38.0: Z-jump takeoff/touchdown SFX edge latches & AI State Telemetry badge mapping", async () => {
+  const { evaluateZJumpArc, syncLeapAudioTriggers } = await import("../src/modules/leapPhysics");
+  const { getAiTelemetryBadge, formatAiTelemetryLabel, AI_TELEMETRY_STORAGE_KEY } = await import("../src/modules/aiTelemetry");
+
+  // 1. Edge-triggered takeoff & touchdown SFX latches once per leap and resets on null
+  const fired: string[] = [];
+  const unit: Record<string, any> = {};
+  const air1 = evaluateZJumpArc(0.25, 104, { touchdownAt: 0.72 });
+  const air2 = evaluateZJumpArc(0.50, 104, { touchdownAt: 0.72 });
+  const land1 = evaluateZJumpArc(0.75, 104, { touchdownAt: 0.72 });
+  const land2 = evaluateZJumpArc(0.92, 104, { touchdownAt: 0.72 });
+
+  assert.equal(syncLeapAudioTriggers(unit, air1, { heavy: false, onSfx: (n) => fired.push(n) }), "takeoff");
+  assert.equal(syncLeapAudioTriggers(unit, air2, { heavy: false, onSfx: (n) => fired.push(n) }), null, "Mid-air must not re-fire takeoff");
+  assert.equal(syncLeapAudioTriggers(unit, land1, { heavy: false, onSfx: (n) => fired.push(n) }), "land");
+  assert.equal(syncLeapAudioTriggers(unit, land2, { heavy: false, onSfx: (n) => fired.push(n) }), null, "Post-landing must not re-fire land");
+  assert.deepEqual(fired, ["leap_takeoff", "leap_land"]);
+
+  // Reset and fire heavy boss jump
+  syncLeapAudioTriggers(unit, null);
+  const heavyFired: string[] = [];
+  syncLeapAudioTriggers(unit, air1, { heavy: true, onSfx: (n) => heavyFired.push(n) });
+  syncLeapAudioTriggers(unit, land1, { heavy: true, onSfx: (n) => heavyFired.push(n) });
+  assert.deepEqual(heavyFired, ["leap_takeoff_heavy", "leap_land_heavy"]);
+
+  // 2. All 5 AI states map to distinct compact color-coded badges (EN + ZH)
+  assert.equal(AI_TELEMETRY_STORAGE_KEY, "kai_mlbb_ai_telemetry_v1");
+  const expected: [string, string, string, string][] = [
+    ["HUNT", "HUNT", "獵殺", "ai-hunt"],
+    ["PUSH", "PUSH", "推線", "ai-push"],
+    ["OBJECTIVE", "OBJ", "目標", "ai-objective"],
+    ["DEFEND", "DEF", "守塔", "ai-defend"],
+    ["RETREAT", "RET", "撤退", "ai-retreat"],
+  ];
+  for (const [state, enCode, zhCode, cls] of expected) {
+    const spec = getAiTelemetryBadge(state);
+    assert.equal(spec.code, enCode);
+    assert.equal(spec.zh, zhCode);
+    assert.equal(spec.cssClass, cls);
+    assert.equal(formatAiTelemetryLabel(state, "en"), enCode);
+    assert.equal(formatAiTelemetryLabel(state, "zh"), zhCode);
+  }
+
+  // 3. Audio source contains rate-limited leap_takeoff & leap_land handlers
+  const nodeFs = await import("node:fs");
+  const nodePath = await import("node:path");
+  const audioSrc = nodeFs.readFileSync(nodePath.join(process.cwd(), "src/legacy/audio.ts"), "utf8");
+  assert.ok(audioSrc.includes('case "leap_takeoff":'), "audio.ts must implement leap_takeoff");
+  assert.ok(audioSrc.includes('case "leap_land":'), "audio.ts must implement leap_land");
+  assert.ok(audioSrc.includes("LEAP_SFX_COOLDOWN_MS = 90"), "audio.ts must rate-limit leap SFX");
+});
+
+test("v8.38.1 audit hardening: Fog/bush stealth pick gate, NaN resilience, locked structure exclusion, wall-slide & stall timeout", async () => {
+  const { resetMouseControlState, isMouseTargetAlive } = await import("../src/modules/mouseControls");
+  const nodeFs = await import("node:fs");
+  const nodePath = await import("node:path");
+
+  const fogRival: any = { id: 911, x: 2400, y: 1000, r: 26, hp: 900, respawnTimer: 0 };
+  const bushRival: any = { id: 912, x: 1180, y: 1000, r: 26, hp: 900, respawnTimer: 0, inBush: true, stealthRevealT: 0 };
+  const outerTw: any = { id: "et_outer", team: "enemy", x: 1500, y: 1000, r: 34, hp: 1500 };
+  const innerTw: any = { id: "et_inner", team: "enemy", x: 1900, y: 1000, r: 34, hp: 1500, requires: "et_outer" };
+  const rift: any = { id: "rift", x: 3400, y: 1000, r: 48, hp: 5000 };
+  const state: any = {
+    kai: { x: 1000, y: 1000, r: 20, hp: 1000, respawnTimer: 0, wardTimer: 0, stunTimer: 0 },
+    enemyHeroes: [fogRival, bushRival],
+    enemies: [],
+    towers: [outerTw, innerTw],
+    neutrals: [],
+    secrets: [],
+    rift,
+    camera: { x: 600, y: 600, zoom: 1.0 },
+  };
+  const world: any = { W: 3840, H: 2160 };
+
+  // H1: Fog of War & bush stealth must NOT be pickable without vision/ward
+  assert.equal(pickEnemyAtWorldPoint(state, 2400, 1000, world), null, "Unseen rival in Fog of War must not be pickable");
+  assert.equal(pickEnemyAtWorldPoint(state, 1180, 1000, world), null, "Stealthed rival in bush must not be pickable");
+  bushRival.stealthRevealT = 1.5;
+  assert.ok(pickEnemyAtWorldPoint(state, 1180, 1000, world)?.ref === bushRival, "Revealed bush rival must be pickable");
+  bushRival.stealthRevealT = 0;
+  state.kai.wardTimer = 4;
+  assert.ok(pickEnemyAtWorldPoint(state, 2400, 1000, world)?.ref === fogRival, "Active ward vision reveals fog rival");
+  state.kai.wardTimer = 0;
+
+  // M3: Locked inner tower & locked Rift must NOT be pickable while outer tower stands
+  assert.ok(pickEnemyAtWorldPoint(state, 1500, 1000, world)?.ref === outerTw, "Unlocked outer tower must be pickable");
+  assert.equal(pickEnemyAtWorldPoint(state, 1900, 1000, world), null, "Locked inner tower must not be pickable");
+  assert.equal(pickEnemyAtWorldPoint(state, 3400, 1000, world), null, "Locked Rift must not be pickable while enemy towers live");
+  assert.equal(isMouseTargetAlive({ type: "rift", ref: rift, dist: 0, hitR: 60 }, state), false);
+  outerTw.hp = 0;
+  innerTw.hp = 0;
+  assert.ok(pickEnemyAtWorldPoint(state, 3400, 1000, world)?.ref === rift, "Unlocked Rift must be pickable after all enemy towers fall");
+
+  // M5: NaN / Infinity resilience
+  const nanPt = screenLocalToWorld(Number.NaN, Number.POSITIVE_INFINITY, 0, Number.NaN, state, world, Number.NaN, false);
+  assert.ok(Number.isFinite(nanPt.x) && Number.isFinite(nanPt.y), "screenLocalToWorld must never return NaN");
+  assert.equal(pickEnemyAtWorldPoint(state, Number.NaN, 1000, world), null, "pickEnemyAtWorldPoint must reject NaN coords");
+
+  // M1: Wall-blocked chase slides around wall instead of attacking air, and unreachable move clears on stall timeout
+  const mc = ensureMouseControlState(state);
+  const nearTarget = { type: "rival" as const, ref: { x: 1060, y: 1000, r: 24, hp: 500, respawnTimer: 0 }, dist: 60, hitR: 42 };
+  mc.order = { type: "chase", target: nearTarget };
+  const wallTerrain = {
+    isBlockedByWall: (x1: number, y1: number, x2: number, y2: number) => Math.abs(y2 - y1) < 10 && x2 > x1,
+  };
+  const slideSteer = evaluateMouseOrder(state, false, wallTerrain, 0.016);
+  assert.equal(slideSteer.shouldAttack, false, "Wall-blocked target must not trigger blind air swing");
+  assert.ok(Math.abs(slideSteer.my) > 0.5, "Wall-blocked chase must steer tangentially around obstacle");
+
+  mc.order = { type: "move", x: 1600, y: 1000 };
+  mc.lastKx = state.kai.x;
+  mc.lastKy = state.kai.y;
+  mc.stallT = 0;
+  evaluateMouseOrder(state, false, null, 0.25);
+  assert.ok(mc.order !== null, "Move order stays active before stall threshold");
+  evaluateMouseOrder(state, false, null, 0.25);
+  assert.equal(mc.order, null, "Unreachable stalled move order must auto-clear after 0.45s");
+
+  // H2: resetMouseControlState clears all transient WC3 mouse fields
+  mc.order = { type: "move", x: 1500, y: 1000 };
+  mc.armedSkill = "s1";
+  mc.rightHeld = true;
+  mc.hovered = nearTarget;
+  resetMouseControlState(state);
+  assert.equal(mc.order, null);
+  assert.equal(mc.armedSkill, null);
+  assert.equal(mc.rightHeld, false);
+  assert.equal(mc.hovered, null);
+
+  // H3, H5, H6, M2, M4, M6, M7 static regression guards
+  const htmlSrc = nodeFs.readFileSync(nodePath.join(process.cwd(), "index.html"), "utf8");
+  const cssSrc = nodeFs.readFileSync(nodePath.join(process.cwd(), "src/css/theme.css"), "utf8");
+  const simSrc = nodeFs.readFileSync(nodePath.join(process.cwd(), "src/modules/simTick.ts"), "utf8");
+  const combatSrc = nodeFs.readFileSync(nodePath.join(process.cwd(), "src/modules/combatActions.ts"), "utf8");
+  const dataSrc = nodeFs.readFileSync(nodePath.join(process.cwd(), "src/legacy/data.ts"), "utf8");
+  assert.ok(htmlSrc.includes('id="btn-orient-pause" type="button" class="btn-secondary span-2"'), "Pause menu btn-orient-pause must span 2 columns");
+  assert.ok(cssSrc.includes(".skill-btn.is-armed"), "theme.css must define .skill-btn.is-armed");
+  assert.ok(simSrc.includes("const kImmobilized = kFrozen || kStunned;"), "simTick.ts must gate Kai movement on stunTimer");
+  assert.ok(combatSrc.includes("k.recallTimer = 0;"), "combatActions.ts must interrupt recall on basic attack");
+  assert.ok(dataSrc.includes("Right-Click Move/Attack-Chase/Cancel") && dataSrc.includes("右鍵移動／鎖定追擊／取消施法"), "EN & ZH controls must document WC3 mouse controls");
+});
+
+test("v8.39.0: Stereo pan clamping, rate-limited Calm-safe touchdown haptics & post-match AI Tactics summary", async () => {
+  const { computeStereoPan, triggerTouchdownHaptic, resetTouchdownHapticCooldown, syncLeapAudioTriggers, evaluateZJumpArc } = await import("../src/modules/leapPhysics");
+  const { summarizeAiStateTelemetry } = await import("../src/modules/aiTelemetry");
+
+  // 1. Stereo pan clamping [-0.85, +0.85] and NaN safety
+  assert.equal(computeStereoPan(1000, 1000), 0);
+  assert.equal(computeStereoPan(1280, 1000, 560), 0.5);
+  assert.equal(computeStereoPan(2500, 1000, 560), 0.85, "Right pan must clamp at +0.85");
+  assert.equal(computeStereoPan(-500, 1000, 560), -0.85, "Left pan must clamp at -0.85");
+  assert.equal(computeStereoPan(NaN, 1000), 0, "Non-finite coordinates must return 0");
+
+  // 2. syncLeapAudioTriggers forwards stereo pan to onSfx
+  const captured: { name: string; pan?: number }[] = [];
+  const u: Record<string, any> = {};
+  syncLeapAudioTriggers(u, evaluateZJumpArc(0.25, 104, { touchdownAt: 0.72 }), {
+    heavy: true,
+    pan: -0.62,
+    haptic: false,
+    onSfx: (name, o) => captured.push({ name, pan: o?.pan }),
+  });
+  syncLeapAudioTriggers(u, evaluateZJumpArc(0.80, 104, { touchdownAt: 0.72 }), {
+    heavy: true,
+    pan: -0.62,
+    haptic: false,
+    onSfx: (name, o) => captured.push({ name, pan: o?.pan }),
+  });
+  assert.deepEqual(captured, [
+    { name: "leap_takeoff_heavy", pan: -0.62 },
+    { name: "leap_land_heavy", pan: -0.62 },
+  ]);
+
+  // 3. Touchdown haptics: Calm Mode / muted blocked, rate-limited >= 120ms, heavy vs light patterns
+  resetTouchdownHapticCooldown();
+  const patterns: (number | number[])[] = [];
+  const fakeVib = (p: number | number[]) => { patterns.push(p); return true; };
+  assert.equal(triggerTouchdownHaptic(true, { calmMode: true, nowMs: 1000, vibrateFn: fakeVib }), false);
+  assert.equal(triggerTouchdownHaptic(true, { muted: true, nowMs: 1000, vibrateFn: fakeVib }), false);
+  assert.equal(triggerTouchdownHaptic(true, { nowMs: 1000, vibrateFn: fakeVib }), true);
+  assert.equal(triggerTouchdownHaptic(false, { nowMs: 1050, vibrateFn: fakeVib }), false, "Must rate-limit within 120ms");
+  assert.equal(triggerTouchdownHaptic(false, { nowMs: 1150, vibrateFn: fakeVib }), true);
+  assert.deepEqual(patterns, [[24, 18, 36], [16]]);
+
+  // 4. Post-match AI Tactics summary rounds cleanly to 100% and sorts descending
+  const summary = summarizeAiStateTelemetry({ HUNT: 41.2, PUSH: 33.7, OBJECTIVE: 15.1, DEFEND: 6.4, RETREAT: 3.6 });
+  assert.equal(summary.entries.length, 5);
+  assert.equal(summary.entries[0].state, "HUNT");
+  assert.equal(summary.entries.reduce((a, e) => a + e.pct, 0), 100, "Percentages must sum cleanly to 100%");
+  assert.equal(summarizeAiStateTelemetry({}).entries.length, 0);
+
+  // 5. audio.ts implements StereoPanner routing
+  const nodeFs = await import("node:fs");
+  const nodePath = await import("node:path");
+  const audioSrc = nodeFs.readFileSync(nodePath.join(process.cwd(), "src/legacy/audio.ts"), "utf8");
+  assert.ok(audioSrc.includes("createStereoPanner"), "audio.ts must support StereoPannerNode");
+});
+
+// ============================================================================
+// v8.39.1 Audit-Hardening Patch (14 HIGH + 8 MED fixes)
+// ============================================================================
+test("v8.39.1 (H3): SPECIAL_BOSS_RELIC apply/unapply restores exact lifesteal & speed without stat leak", async () => {
+  const { SPECIAL_BOSS_RELIC } = await import("../src/modules/neutralBoss");
+  // Hero with 0.35 lifesteal (above 0.30 cap boundary) and odd speed 237
+  const hero: any = { atk: 120, maxHp: 1800, hp: 1800, speed: 237, lifesteal: 0.35 };
+  SPECIAL_BOSS_RELIC.apply(hero);
+  assert.equal(hero.lifesteal, 0.45, "Lifesteal should cap at 0.45");
+  assert.equal(hero.hasSpecialRelic, true);
+  SPECIAL_BOSS_RELIC.unapply(hero);
+  assert.equal(hero.lifesteal, 0.35, "Unapply must restore exact pre-cap lifesteal 0.35 (no clipped leak)");
+  assert.equal(hero.speed, 237, "Unapply must restore exact pre-buff speed 237 (no rounding drift)");
+  assert.equal(hero.atk, 120);
+  assert.equal(hero.maxHp, 1800);
+  assert.equal(hero.hasSpecialRelic, false);
+});
+
+test("v8.39.1 (H9 + M6): duoCombo keybind registered & buildControlsHint includes WC3 mouse controls", async () => {
+  const { DEFAULT_KEYBINDS, KEYBIND_GROUPS, buildControlsHint } = await import("../src/modules/keybinds");
+  assert.equal(DEFAULT_KEYBINDS.duoCombo, "KeyF");
+  const allActionIds = KEYBIND_GROUPS.flatMap((g) => g.actions.map((a) => a.id));
+  assert.ok(allActionIds.includes("duoCombo"), "duoCombo must appear in KEYBIND_GROUPS");
+  const hintEn = buildControlsHint(DEFAULT_KEYBINDS, "en");
+  const hintZh = buildControlsHint(DEFAULT_KEYBINDS, "zh");
+  assert.ok(hintEn.includes("Right-Click") && hintEn.includes("Duo"), "EN hint must document mouse & Duo");
+  assert.ok(hintZh.includes("滑鼠") && hintZh.includes("合擊"), "ZH hint must document mouse & Duo");
+});
+
+test("v8.39.1 (H13): Map 3 & Map 4 objective pits sit on dryIslands clear of rapids", async () => {
+  const nodeFs = await import("node:fs");
+  const nodePath = await import("node:path");
+  const terrainSrc = nodeFs.readFileSync(nodePath.join(process.cwd(), "src/legacy/terrain.ts"), "utf8");
+  assert.ok(terrainSrc.includes("{ x: 2100, y: 335, r: 155 }"), "Map 3 RELIC_BOSS_PIT dryIsland missing");
+  assert.ok(terrainSrc.includes("{ x: 1920, y: 695, r: 155 }"), "Map 4 RELIC_BOSS_PIT dryIsland missing");
+  assert.ok(terrainSrc.includes("{ x: 1920, y: 1515, r: 175 }"), "Map 4 COLOSSUS_PIT / riverShrine dryIsland missing");
+});
+
+test("v8.39.1 (H1/H2/H4/H5/H6/H7/H8/H10/H11/H12): Static behavioral invariants for all audit fixes", async () => {
+  const nodeFs = await import("node:fs");
+  const nodePath = await import("node:path");
+  const read = (p: string) => nodeFs.readFileSync(nodePath.join(process.cwd(), p), "utf8");
+
+  const combatSrc = read("src/modules/combatActions.ts");
+  assert.ok(combatSrc.includes("assignBossAggro"), "H1: neutral boss/lackey rival aggro helper required");
+  assert.ok(combatSrc.includes("typeof ref.shield === \"number\" && ref.shield > 0"), "H4: damageTarget shield absorption required");
+  assert.ok(combatSrc.includes('slot === "status_hex"'), "MED: silence must gate status_hex");
+
+  const simSrc = read("src/modules/simTick.ts");
+  assert.ok(simSrc.includes("} else if (!p.cosmetic) {"), "H5: enemy cosmetic projectile guard required");
+  assert.ok(simSrc.includes("campHpDmg"), "H4: neutral camp shield absorption required");
+
+  const rivalSrc = read("src/modules/rivalAi.ts");
+  assert.ok(rivalSrc.includes("SPECIAL_BOSS_RELIC.apply(rv)"), "H2: Parallel rival respawn must restore Heart of Sanctuary");
+  assert.ok(!rivalSrc.includes('+${healSelf} Shield'), "H6: Clockwork S2 popup must not claim Shield when healing HP");
+
+  const squadSrc = read("src/legacy/squad.ts");
+  assert.ok(squadSrc.includes("_pendingUltPayload") && squadSrc.includes("p.ultAnimDur"), "H7: companion Ult must sync payload & divisor to touchdownAt");
+
+  const engSrc = read("src/legacy/engine.ts");
+  assert.ok(engSrc.includes("AUDIO.setCalmMode(v)"), "H8: setCalmMode must propagate mid-match to AUDIO");
+  assert.ok(!engSrc.includes('ev.code === "KeyF"'), "H9: hardcoded KeyF listener must be removed");
+  assert.ok(engSrc.includes("syncStartButtonLabel"), "M4: map picker must sync start button label");
+
+  const ovSrc = read("src/modules/overlayRenderer.ts");
+  const sortIdx = ovSrc.indexOf("drawList.sort((a, b) => a.y - b.y)");
+  const nbIdx = ovSrc.indexOf("renderNeutralBoss(ctx");
+  const wardIdx = ovSrc.indexOf("renderSpyWardsWorld(ctx");
+  assert.ok(nbIdx > 0 && nbIdx < sortIdx, "H11: renderNeutralBoss must be pushed into drawList before sort");
+  assert.ok(wardIdx > 0 && wardIdx < sortIdx, "H11: renderSpyWardsWorld must be pushed into drawList before sort");
+  assert.ok(ovSrc.includes("_prevPixiHero"), "H12: hero Ult/Overdrive Canvas 2D compositing guard required");
+
+  const cssSrc = read("src/css/theme.css");
+  assert.ok(cssSrc.includes("bottom: calc(254px + env(safe-area-inset-bottom, 0px)) !important;"), "H10: portrait Atelier FAB must clear utility-row");
+  assert.ok(cssSrc.includes(".icon-btn-row:not(.hud-tools-open) #btn-lore"), "M2: force-landscape must allow hud-tools-open expansion");
+  assert.ok(cssSrc.includes("boss-bar-ai-pill"), "M7: color-coded AI telemetry pills on 1v1-1v3 boss bars required");
+});
+
+test("v8.40.0: Exportable Match Telemetry JSON report schema, 100% AI Tactics Mix & CI workflow", async () => {
+  const { buildMatchTelemetryReport } = await import("../src/modules/aiTelemetry");
+  const nodeFs = await import("node:fs");
+  const nodePath = await import("node:path");
+
+  const report = buildMatchTelemetryReport(
+    {
+      time: 184.6,
+      kaiKills: 6,
+      rivalKills: 1,
+      purifiedTotal: 42,
+      minionsCleared: 40,
+      lastHits: 28,
+      towerDamageDealt: 7200,
+      neutralsCleared: 3,
+      secretsClaimed: 2,
+      partnerAssists: 5,
+      aiProfile: "auto_hunt",
+      bossPurifications: { void: 2, frost: 1, solar: 0 },
+      aiStateTime: { HUNT: 45, PUSH: 30, OBJECTIVE: 15, DEFEND: 7, RETREAT: 3 },
+    },
+    { victory: true, mapId: "royal_causeway_modular", modeKey: "4v7_grand", version: "8.40.0" }
+  );
+
+  assert.equal(report.schema, "kai-mlbb-telemetry/v1");
+  assert.equal(report.version, "8.40.0");
+  assert.equal(report.victory, true);
+  assert.equal(report.mvpGrade, "S+");
+  assert.equal(report.lastHitPct, 70);
+  assert.deepEqual(report.bossPurifications, { void: 2, frost: 1 });
+  assert.equal(report.aiProfile, "auto_hunt");
+  const pctSum = report.aiTacticsMix.shares.reduce((acc, s) => acc + s.pct, 0);
+  assert.equal(pctSum, 100, "AI Tactics Mix percentages must sum cleanly to 100%");
+  assert.equal(report.aiTacticsMix.shares[0].state, "HUNT");
+
+  const ciPath = nodePath.join(process.cwd(), ".github/workflows/ci.yml");
+  assert.ok(nodeFs.existsSync(ciPath), ".github/workflows/ci.yml must exist");
+  const ciTxt = nodeFs.readFileSync(ciPath, "utf8");
+  assert.ok(ciTxt.includes("npx tsc --noEmit") && ciTxt.includes("npm test") && ciTxt.includes("npm run verify") && ciTxt.includes("sha256sum -c SHA256SUMS"));
+});
+
+
+// ============================================================================
+// v8.41.0 4 Biome Guardians 3-Stage Heavy Elemental Floor Finisher Tests
+// ============================================================================
+test("v8.41.0 neutralBoss: all 4 Biome Guardians define distinct 3-stage floor finisher configs", () => {
+  const maps = [
+    { id: "royal_causeway_modular", effect: "lava", quad: 0 },
+    { id: "sanctuary_valley_modular", effect: "roots", quad: 1 },
+    { id: "luminous_mire_modular", effect: "spores", quad: 2 },
+    { id: "sakura_shrine_modular", effect: "thunder", quad: 3 },
+  ];
+  for (const m of maps) {
+    const prof = getBiomeGuardianProfile(m.id);
+    assert.equal(prof.floorQuad, m.quad, `${m.id} floorQuad mismatch`);
+    assert.equal(prof.finisher.effectType, m.effect, `${m.id} finisher effectType mismatch`);
+    assert.ok(prof.finisher.hazardRadius >= 125, `${m.id} hazardRadius should be >= 125`);
+    assert.ok(prof.finisher.dotAtkMult > 0, `${m.id} dotAtkMult should be > 0`);
+    assert.ok(prof.finisher.label.en.length > 0 && prof.finisher.label.zh.length > 0, `${m.id} bilingual label required`);
+    assert.ok(prof.finisher.hazardPopup.en.length > 0 && prof.finisher.hazardPopup.zh.length > 0, `${m.id} bilingual hazardPopup required`);
+  }
+});
+
+test("v8.41.0 neutralBoss: 3rd slam triggers Stage 1 Telegraph -> Stage 2 Eruption -> Stage 3 active 3.0s Floor Hazard DoT & Roots", () => {
+  const nb = createNeutralBossState({ x: 2560, y: 2320 }, 1.0, "sanctuary_valley_modular");
+  nb.cracks = [];
+  nb.lackies = [];
+  nb.slamCount = 2; // Next slam is the 3rd slam -> 3-Stage Heavy Elemental Floor Finisher
+  const dmgLog: number[] = [];
+  const kai: any = { x: 2600, y: 2320, r: 24, hp: 1200, maxHp: 1200, respawnTimer: 0, slowTimer: 0, stunTimer: 0 };
+  const safeAlly: any = { isPartner: true, x: 2950, y: 2320, r: 22, hp: 1000, maxHp: 1000, respawnTimer: 0, slowTimer: 0 };
+  const S: any = { kai, rival: { respawnTimer: 10 }, parallelRivals: [], allyPartners: [safeAlly], neutralBoss: nb, camera: { shake: 0 }, towers: [] };
+  const deps: any = {
+    lang: "en",
+    AUDIO: { sfx: () => {} },
+    TERRAIN: { isBlockedByWall: () => false, resolveObstacles: () => {} },
+    WORLD: { W: 5120, H: 2880 },
+    applyDamageToKai: (dmg: number) => { dmgLog.push(dmg); kai.hp = Math.max(0, kai.hp - dmg); },
+    applyDamageToAllyPartner: (p: any, dmg: number) => { p.hp = Math.max(0, p.hp - dmg); },
+    addPopup: () => {},
+    addShockwave: () => {},
+    spawnParticles: () => {},
+    showAnnouncer: () => {},
+    grantSpecialRelic: () => true,
+  };
+  // Stage 1: Telegraph starts with 0.78s windup and finisherActive=true
+  updateNeutralBoss(0.05, S, deps);
+  assert.equal(nb.finisherActive, true, "Expected 3rd slam to activate Heavy Floor Finisher");
+  assert.ok((nb.slamWindupT || 0) > 0.7, "Expected 0.78s Stage-1 Finisher telegraph windup");
+  assert.equal(dmgLog.length, 0, "No damage should apply during Stage-1 telegraph");
+
+  // Stage 2: Eruption lands after 0.80s -> 1.35x primary hit + 3.0s active finisher hazard
+  updateNeutralBoss(0.80, S, deps);
+  assert.equal(dmgLog.length, 1, "Expected Stage-2 Eruption impact hit");
+  assert.equal(dmgLog[0], Math.round(nb.atk * 1.35), "Expected 1.35x finisher eruption damage");
+  const finCrack = (nb.cracks || []).find((c) => c.isFinisher);
+  assert.ok(finCrack && finCrack.hazardActive, "Expected active Stage-3 finisher floor hazard");
+  assert.equal(finCrack!.maxLife, 3.0, "Expected 3.0s Stage-3 floor hazard duration");
+  assert.ok(kai.slowTimer > 0, "Expected Sylvan Treant Briar Roots to slow/bind Kai");
+
+  // Stage 3: 0.55s later -> first active floor hazard DoT tick hits Kai inside zone, spares safeAlly outside
+  kai.slowTimer = 0;
+  updateNeutralBoss(0.55, S, deps);
+  assert.equal(dmgLog.length, 2, "Expected Stage-3 active floor hazard 0.50s DoT tick");
+  assert.ok(kai.slowTimer >= 0.7, "Expected Stage-3 Briar Roots tick to re-apply root slow");
+  assert.equal(safeAlly.hp, 1000, "Ally outside hazard radius must take zero floor hazard damage");
+});
+
+test("v8.41.0 neutralBoss: Crimson Komainu Thunder Seal Stage-3 hazard triggers micro-stun on pulse #2", () => {
+  const nb = createNeutralBossState({ x: 1920, y: 695 }, 1.0, "sakura_shrine_modular");
+  nb.cracks = [{
+    x: 1920, y: 720, r: 130, life: 3.0, maxLife: 3.0, seed: 1, color: "#fda4af",
+    heavy: true, isFinisher: true, hazardActive: true, tickCd: 0.5, tickCount: 0, effectType: "thunder",
+  }];
+  nb.atkCd = 5.0; // isolate hazard ticks from regular melee
+  const rival: any = { id: 99999, x: 1920, y: 725, r: 28, hp: 1200, maxHp: 1200, deaths: 0, respawnTimer: 0, slowTimer: 0, stunTimer: 0, freezeImmuneTimer: 0, statuses: {} };
+  const S: any = {
+    kai: { x: 400, y: 1000, r: 22, hp: 1000, maxHp: 1000, respawnTimer: 0 },
+    rival, enemyHeroes: [rival], parallelRivals: [], allyPartners: [], neutralBoss: nb, camera: { shake: 0 }, towers: [],
+  };
+  const noop = () => {};
+  const deps: any = {
+    lang: "en", AUDIO: { sfx: noop }, TERRAIN: { isBlockedByWall: () => false, resolveObstacles: noop },
+    WORLD: { W: 3840, H: 2160 }, applyDamageToKai: noop, addPopup: noop, addShockwave: noop, spawnParticles: noop, showAnnouncer: noop,
+  };
+  updateNeutralBoss(0.55, S, deps); // pulse #1
+  assert.equal(rival.stunTimer, 0, "Pulse #1 should deal DoT without stun");
+  assert.ok(rival.hp < 1200, "Pulse #1 should deal Thunder Seal DoT");
+  updateNeutralBoss(0.55, S, deps); // pulse #2
+  assert.ok(rival.stunTimer >= 0.30, "Pulse #2 of Thunder Seal should apply 0.35s micro-stun");
+});
+
+
+// === v8.41.0: True Per-Map Lazy Loading & 10-Second Pre-Battle Countdown ===
+test("v8.41.0: True Per-Map Lazy Loading classifies map-scoped assets and unloads inactive maps on switch", () => {
+  assert.equal(isMapExclusiveAssetKey("tileGrassMeadow"), false, "Base global tile must stay globally loaded");
+  assert.equal(isMapExclusiveAssetKey("svCenterLotusIsland"), true, "Sanctuary Valley landmark must be lazy-loaded");
+  assert.equal(isMapExclusiveAssetKey("lmCenterMangroveTemple"), true, "Luminous Mire landmark must be lazy-loaded");
+  assert.equal(isMapExclusiveAssetKey("legoSakuraGrandCenterBridge"), true, "Sakura Shrine landmark must be lazy-loaded");
+  assert.equal(isMapExclusiveAssetKey("obsidianWardenSheet"), true, "Biome Guardian sheet must be lazy-loaded");
+
+  const fakeAssets: Record<string, string> = {};
+  for (const mid of ["royal_causeway_modular", "sanctuary_valley_modular", "sakura_shrine_modular", "luminous_mire_modular"]) {
+    for (const k of getMapScopedKeys(mid)) fakeAssets[k] = `./assets/webp/${k}.webp`;
+  }
+  const imgs: Record<string, any> = {};
+  const makeFakeImg = () => ({ src: "", decoding: "", complete: true, naturalWidth: 512 } as unknown as HTMLImageElement);
+
+  const loadSakura = loadMapExclusiveAssets("sakura_shrine_modular", imgs, fakeAssets, makeFakeImg);
+  assert.ok(loadSakura.loadedKeys.length >= 20, `Expected Sakura to load >=20 scoped keys, got ${loadSakura.loadedKeys.length}`);
+  assert.ok(loadSakura.skippedTotal >= 100, `Expected Sakura to skip >=100 inactive keys, got ${loadSakura.skippedTotal}`);
+  assert.ok(Boolean(imgs.legoSakuraGrandCenterBridge), "Active Sakura landmark must be loaded");
+  assert.equal(Boolean(imgs.lmCenterMangroveTemple), false, "Inactive Luminous Mire landmark must NOT be loaded");
+
+  const statsSakura = getLazyLoaderStats("sakura_shrine_modular", imgs);
+  assert.equal(statsSakura.activeMapId, "sakura_shrine_modular");
+  assert.ok(statsSakura.savedVramMb > 40, `Expected >40 MB saved VRAM on Sakura, got ${statsSakura.savedVramMb}`);
+
+  // Switch to Luminous Mire: Sakura-only keys must be unloaded and Mire keys loaded
+  const loadMire = loadMapExclusiveAssets("luminous_mire_modular", imgs, fakeAssets, makeFakeImg);
+  assert.ok(loadMire.unloadedKeys.includes("legoSakuraGrandCenterBridge"), "Switching maps must unload previous map-only assets");
+  assert.equal(Boolean(imgs.legoSakuraGrandCenterBridge), false, "Unloaded Sakura key must be deleted from IMGS");
+  assert.ok(Boolean(imgs.lmCenterMangroveTemple), "New active Luminous Mire landmark must be loaded");
+});
+
+test("v8.41.0: 10-Second Pre-Battle Countdown locks movement/actions until 0s then unlocks cleanly", () => {
+  assert.equal(PRE_BATTLE_DURATION, 10);
+  const st: { preBattleTimer?: number } = { preBattleTimer: PRE_BATTLE_DURATION };
+  assert.equal(isPreBattleActive(st), true);
+  assert.equal(canUnitMoveOrAct(st), false);
+  assert.equal(getPreBattleSecondsLeft(st), 10);
+
+  // Tick 3.2 seconds -> 6.8s remaining (ceil = 7s)
+  const t1 = tickPreBattleCountdown(st, 3.2);
+  assert.equal(t1.active, true);
+  assert.equal(t1.secondsLeft, 7);
+  assert.equal(t1.tickedSecond, true);
+  assert.equal(t1.justFinished, false);
+  assert.equal(canUnitMoveOrAct(st), false);
+
+  // Tick 6.0 seconds -> 0.8s remaining (ceil = 1s)
+  const t2 = tickPreBattleCountdown(st, 6.0);
+  assert.equal(t2.active, true);
+  assert.equal(t2.secondsLeft, 1);
+  assert.equal(t2.justFinished, false);
+
+  // Tick final 0.9 seconds -> 0s, justFinished = true, unlocked!
+  const t3 = tickPreBattleCountdown(st, 0.9);
+  assert.equal(t3.active, false);
+  assert.equal(t3.secondsLeft, 0);
+  assert.equal(t3.justFinished, true);
+  assert.equal(isPreBattleActive(st), false);
+  assert.equal(canUnitMoveOrAct(st), true);
+});
+
+test("v8.41.1: Pre-Battle Recommended Opener maps per hero and hides once owned or after gates open", () => {
+  assert.equal(getRecommendedOpenerRelicId("kai"), "lotus_dew");
+  assert.equal(getRecommendedOpenerRelicId("sage"), "lotus_dew");
+  assert.equal(getRecommendedOpenerRelicId("ironwood"), "sunlit_cloak");
+  assert.equal(getRecommendedOpenerRelicId("sunpetal"), "bamboo_staff");
+  assert.equal(getRecommendedOpenerRelicId(undefined), "lotus_dew");
+
+  const activeKai = { preBattleTimer: 8.5, heroKey: "kai" };
+  assert.equal(shouldShowRecommendedOpener(activeKai, "lotus_dew", false), true);
+  assert.equal(shouldShowRecommendedOpener(activeKai, "sunlit_cloak", false), false);
+  assert.equal(shouldShowRecommendedOpener(activeKai, "lotus_dew", true), false, "Badge must hide once relic is owned");
+
+  const activeIronwood = { preBattleTimer: 6.0, kai: { heroKey: "ironwood" } };
+  assert.equal(shouldShowRecommendedOpener(activeIronwood, "sunlit_cloak", false), true);
+  assert.equal(shouldShowRecommendedOpener(activeIronwood, "lotus_dew", false), false);
+
+  const postCountdown = { preBattleTimer: 0, heroKey: "kai" };
+  assert.equal(shouldShowRecommendedOpener(postCountdown, "lotus_dew", false), false, "Badge must hide once pre-battle countdown ends");
 });

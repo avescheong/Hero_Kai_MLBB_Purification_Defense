@@ -1,4 +1,5 @@
 import { getOrBakeTilemapCanvas, isModularTilemap } from "./tilemapEngine";
+import { BIOME_BOSS_SHEET_KEYS, resolveCanonicalMapId } from "./mapLoader";
 import type { CameraBounds } from "../types/game";
 import type { PixiSceneBridge } from "../render/rendererPixi";
 
@@ -7,7 +8,7 @@ const SPRITE_SHEET_KEYS = [
   "neutrals", "secrets", "voidVfx", "frostKing", "clockworkKing",
   "solarKing", "lotusSage", "ironwoodTank", "sunpetalArcher",
   "elemVfx", "mapProps", "venomKing", "stormKing", "extraSummons",
-  "obsidianWardenSheet", "sylvanTreantSheet", "mireBehemothSheet", "sakuraKomainuSheet", "colossusJadeSentinel", "colossusCrystalHydra", "colossusAnglerLeviathan", "colossusKitsuneSpirit", "biomeLackeys", "biomeHabitatMobs"
+  "biomeLackeys", "biomeHabitatMobs"
 ] as const;
 
 let currentMapKey = "";
@@ -74,7 +75,21 @@ export async function initAndMountPixi(
     const url = assets[key];
     if (url) bridge.preloadSheet(key, url, 4, 4, 2);
   }
+  if (currentMapKey) {
+    preloadPixiBiomeSheets(currentMapKey, assets);
+  }
   return true;
+}
+
+export function preloadPixiBiomeSheets(mapId: string, assets: Record<string, string>): void {
+  const bridge = getBridge();
+  if (!bridge || !bridge.isActive()) return;
+  const resolved = resolveCanonicalMapId(mapId);
+  const biomeKeys = BIOME_BOSS_SHEET_KEYS[resolved] || [];
+  for (const key of biomeKeys) {
+    const url = assets[key];
+    if (url) bridge.preloadSheet(key, url, 4, 4, 2);
+  }
 }
 
 export function syncPixiBackdropTiles(

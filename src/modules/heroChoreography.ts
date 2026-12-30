@@ -7,6 +7,8 @@
  * plus T1 (Jade) -> T2 (Golden Lotus) -> T3 (Celestial Sovereign) evolving skill VFX.
  */
 
+import { evaluateZJumpArc, renderLandingImpactFlash } from "./leapPhysics";
+
 export type HeroTier = 1 | 2 | 3;
 
 export type ChoreoKind =
@@ -83,6 +85,10 @@ export interface ChoreoPoseTransform {
   ghostSpread: number;
   auraIntensity: number;
   useAttack16?: boolean;
+  zHeight?: number;
+  shadowScale?: number;
+  shadowAlpha?: number;
+  touchdownLandP?: number;
 }
 
 export function getHeroTier(k: any): HeroTier {
@@ -269,25 +275,28 @@ export function evaluateChoreographyPose(k: any, time: number): ChoreoPoseTransf
     };
   }
 
-  // 4. Hit 3 (Empowered): Dedicated 16-Frame Row 2 — 360° Wind Typhoon Spin + Earth Crack
+  // 4. Hit 3 (Empowered): v8.36.0 76px High-Arc 360° Wind Typhoon Spin-Slam + Touchdown Earth Crack
   if (ch.kind === "combo3") {
-    const leapY = p < 0.72 ? -Math.sin((p / 0.72) * Math.PI) * 24 : 0;
-    const slamSquash = p >= 0.70 ? Math.sin(((p - 0.70) / 0.30) * Math.PI) : 0;
+    const jump = evaluateZJumpArc(p, 76, { touchdownAt: 0.70, gravityExp: 0.76, squashStrength: 0.20 });
     const col = Math.min(3, Math.floor(p * 4));
     return {
       active: true,
       row: 2,
       col,
-      scaleX: d * (1 + slamSquash * 0.16),
-      scaleY: (p < 0.70 ? 1 + Math.sin(p * Math.PI) * 0.08 : 1 - slamSquash * 0.14),
-      offsetX: Math.cos(ch.ang) * Math.sin(p * Math.PI) * 22,
-      offsetY: Math.sin(ch.ang) * Math.sin(p * Math.PI) * 22 + leapY,
-      rot: d * (p < 0.72 ? Math.sin(p * Math.PI * 2) * 0.14 : 0.16 * (1 - (p - 0.72) / 0.28)),
+      scaleX: d * jump.scaleX,
+      scaleY: jump.scaleY,
+      offsetX: Math.cos(ch.ang) * Math.sin(p * Math.PI) * 24,
+      offsetY: Math.sin(ch.ang) * Math.sin(p * Math.PI) * 22 - jump.z,
+      rot: d * (jump.airborne ? Math.sin(p * Math.PI * 2.4) * 0.18 : 0.16 * (1 - jump.landProgress)),
       alpha: 1,
       ghostCount: ch.tier >= 2 ? 3 : 2,
-      ghostSpread: 0.40,
-      auraIntensity: 0.85 + ch.tier * 0.18,
+      ghostSpread: 0.42,
+      auraIntensity: 0.88 + ch.tier * 0.18,
       useAttack16: true,
+      zHeight: jump.z,
+      shadowScale: jump.shadowScale,
+      shadowAlpha: jump.shadowAlpha,
+      touchdownLandP: jump.landProgress,
     };
   }
 
@@ -295,34 +304,28 @@ export function evaluateChoreographyPose(k: any, time: number): ChoreoPoseTransf
   if (ch.kind === "magic") {
     const isUlt = ch.skillSlot === "ult";
     if (isUlt) {
-      // v8.29.0: Unobstructed 3-phase Heroic Skyward Ascension Pose (replaces dizzying 720° 2D card-flip!)
-      // Phase 1 (0..0.24): Planted windup crouch (Row 3 Col 0)
-      // Phase 2 (0.24..0.78): Majestic levitation apex at 1.14x heroic scale in upright power stance (Row 3 Col 1)
-      // Phase 3 (0.78..1.0): Crisp martial landing follow-through (Row 2 Col 3 — strictly never Row 3 Col 2!)
-      let row = 3, col = 1, sx = d, sy = 1, lift = 0, rot = 0;
-      if (p < 0.24) {
-        const t1 = p / 0.24;
+      // v8.36.0: 112px High-Arc Heroic Sky-Drop Ultimate (strictly never Row 3 Col 2!)
+      // Phase 1 (0..0.18): Planted windup crouch (Row 3 Col 0)
+      // Phase 2 (0.18..0.76): 112px high-arc skyward apex in upright power stance (Row 3 Col 1)
+      // Phase 3 (0.76..1.0): Heavy touchdown slam follow-through (Row 2 Col 3 — strictly never Row 3 Col 2!)
+      const jump = evaluateZJumpArc(p, 112, { touchdownAt: 0.76, gravityExp: 0.72, squashStrength: 0.22 });
+      let row = 3, col = 1, sx = d * jump.scaleX, sy = jump.scaleY, rot = 0;
+      if (p < 0.18) {
+        const t1 = p / 0.18;
         row = 3; col = 0;
-        sx = d * (1 + t1 * 0.07);
-        sy = 1 - t1 * 0.07;
-        lift = t1 * 3.5;
+        sx = d * (1 + t1 * 0.06);
+        sy = 1 - t1 * 0.06;
         rot = -d * 0.05 * t1;
-      } else if (p < 0.78) {
-        const t2 = (p - 0.24) / 0.54;
-        const apex = Math.sin(t2 * Math.PI);
+      } else if (p < 0.76) {
         row = 3; col = 1;
-        sx = d * (1.04 + apex * 0.12);
-        sy = 1.02 + apex * 0.10;
-        lift = -10 - apex * 22;
-        rot = -d * 0.07 * apex;
+        sx = d * (1.04 + jump.apexRatio * 0.12) * jump.scaleX;
+        sy = (1.02 + jump.apexRatio * 0.08) * jump.scaleY;
+        rot = -d * 0.08 * jump.apexRatio;
       } else {
-        const t3 = (p - 0.78) / 0.22;
-        const landSquash = Math.sin(t3 * Math.PI);
         row = 2; col = 3;
-        sx = d * (1 + landSquash * 0.10);
-        sy = 1 - landSquash * 0.08;
-        lift = -(1 - t3) * 10 + landSquash * 2;
-        rot = d * 0.04 * (1 - t3);
+        sx = d * jump.scaleX;
+        sy = jump.scaleY;
+        rot = d * 0.06 * (1 - jump.landProgress);
       }
       return {
         active: true,
@@ -331,12 +334,16 @@ export function evaluateChoreographyPose(k: any, time: number): ChoreoPoseTransf
         scaleX: sx,
         scaleY: sy,
         offsetX: 0,
-        offsetY: lift,
+        offsetY: -jump.z,
         rot,
         alpha: 1,
-        ghostCount: p >= 0.24 && p < 0.78 ? 2 : 0,
-        ghostSpread: 0.32,
-        auraIntensity: 0.95 + ch.tier * 0.12,
+        ghostCount: p >= 0.18 && p < 0.76 ? 3 : 0,
+        ghostSpread: 0.36,
+        auraIntensity: 0.98 + ch.tier * 0.14,
+        zHeight: jump.z,
+        shadowScale: jump.shadowScale,
+        shadowAlpha: jump.shadowAlpha,
+        touchdownLandP: jump.landProgress,
       };
     }
     const isS1 = ch.skillSlot === "s1" || !ch.skillSlot;
@@ -547,30 +554,36 @@ export function renderChoreographyUnderlay(
     }
     ctx.restore();
 
-    // Hit 3 (360° Typhoon Spin): Earth Cracks + T2/T3 Painted Impact Smoke Ring
-    if (ch.kind === "combo3" && p >= 0.32) {
-      const hp = (p - 0.32) / 0.68;
-      const hFade = 1 - hp;
-      ctx.save();
-      ctx.translate(k.x + Math.cos(ch.ang) * 18, k.y + 10);
-      ctx.scale(1, 0.54);
-      ctx.strokeStyle = tier === 3 ? "#fde047" : (tier === 2 ? "#fb923c" : "#cbd5e1");
-      ctx.lineWidth = tier === 3 ? 3.5 : 2.2;
-      ctx.globalAlpha = hFade * 0.88;
-      const rays = tier === 1 ? 5 : (tier === 2 ? 7 : 10);
-      for (let ri = 0; ri < rays; ri++) {
-        const a = ri * ((Math.PI * 2) / rays) + 0.3;
-        const len = (42 + tier * 24) * Math.min(1, hp * 3.2);
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.lineTo(Math.cos(a + 0.12) * len * 0.5, Math.sin(a + 0.12) * len * 0.5);
-        ctx.lineTo(Math.cos(a) * len, Math.sin(a) * len);
-        ctx.stroke();
-      }
-      ctx.restore();
-      if (tier >= 2 && impactImg) {
-        const smSz = (tier === 3 ? 115 : 85) + hp * (tier === 3 ? 130 : 85);
-        drawVfxQuad2x2(ctx, impactImg, 1, k.x + Math.cos(ch.ang) * 18, k.y + 12, smSz, smSz, hp * 0.35, hFade * (tier === 3 ? 0.92 : 0.72), "source-over", 0.56);
+    // Hit 3 (v8.36.0): Touchdown-Gated Earth Cracks + Impact Flash + Painted Smoke Ring (strictly p >= 0.70!)
+    if (ch.kind === "combo3") {
+      const c3Jump = evaluateZJumpArc(p, 76, { touchdownAt: 0.70, gravityExp: 0.76, squashStrength: 0.20 });
+      if (c3Jump.landProgress > 0) {
+        const hp = c3Jump.landProgress;
+        const hFade = 1 - hp;
+        const ix = k.x + Math.cos(ch.ang) * 18;
+        const iy = k.y + 10;
+        renderLandingImpactFlash(ctx, ix, iy, 82 + tier * 16, hp, tier === 3 ? "#fde047" : (tier === 2 ? "#fb923c" : "#34d399"), "#ffffff");
+        ctx.save();
+        ctx.translate(ix, iy);
+        ctx.scale(1, 0.54);
+        ctx.strokeStyle = tier === 3 ? "#fde047" : (tier === 2 ? "#fb923c" : "#cbd5e1");
+        ctx.lineWidth = tier === 3 ? 3.5 : 2.2;
+        ctx.globalAlpha = hFade * 0.88;
+        const rays = tier === 1 ? 5 : (tier === 2 ? 7 : 10);
+        for (let ri = 0; ri < rays; ri++) {
+          const a = ri * ((Math.PI * 2) / rays) + 0.3;
+          const len = (48 + tier * 24) * Math.min(1, hp * 3.0);
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(Math.cos(a + 0.12) * len * 0.5, Math.sin(a + 0.12) * len * 0.5);
+          ctx.lineTo(Math.cos(a) * len, Math.sin(a) * len);
+          ctx.stroke();
+        }
+        ctx.restore();
+        if (impactImg) {
+          const smSz = (tier === 3 ? 124 : (tier === 2 ? 96 : 78)) + hp * (tier === 3 ? 136 : 92);
+          drawVfxQuad2x2(ctx, impactImg, 1, ix, iy + 2, smSz, smSz, hp * 0.38, hFade * (tier === 3 ? 0.94 : 0.78), "source-over", 0.56);
+        }
       }
     }
   } else if (ch.kind === "magic" || ch.kind === "teleport_arrive") {
@@ -596,6 +609,20 @@ export function renderChoreographyUnderlay(
       ctx.fill();
     }
     ctx.restore();
+    // v8.36.0: Touchdown-gated Sky-Drop Ultimate Impact Flash + Painted Smoke Burst (strictly p >= 0.76)
+    if (ch.kind === "magic" && ch.skillSlot === "ult") {
+      const uJump = evaluateZJumpArc(p, 112, { touchdownAt: 0.76, gravityExp: 0.72, squashStrength: 0.22 });
+      if (uJump.landProgress > 0) {
+        const lp = uJump.landProgress;
+        renderLandingImpactFlash(ctx, k.x, k.y + 10, 128 + tier * 18, lp, pal.primary, "#ffffff");
+        const impactImg = IMGS?.kaiTier3ImpactVfx;
+        if (impactImg) {
+          const smSz = 132 + lp * 145;
+          drawVfxQuad2x2(ctx, impactImg, 1, k.x, k.y + 12, smSz, smSz, lp * 0.4, (1 - lp) * 0.92, "source-over", 0.56);
+          drawVfxQuad2x2(ctx, impactImg, 0, k.x, k.y - 12, 110 + lp * 90, 110 + lp * 90, 0, (1 - lp) * 0.84, "lighter", 1);
+        }
+      }
+    }
   } else if (ch.kind === "ascension") {
     ctx.save();
     ctx.translate(k.x, k.y + 10);
@@ -710,11 +737,13 @@ export function renderChoreographyOverlay(
       drawVfxQuad2x2(ctx, impactImg, 0, strikeX, strikeY - 6, exSz, exSz, 0, (1 - bp * 0.82), "lighter", 1);
     }
   } else if (ch.kind === "combo3") {
-    // Hit 3: 360° Wind Typhoon Spin + Painted Emerald Wind-Typhoon Razor Crescents (CUSTOM_23 Q2)
+    // Hit 3: 76px High-Arc 360° Wind Typhoon Spin (follows Kai's Z-height in air, bursts on touchdown)
+    const c3Jump = evaluateZJumpArc(p, 76, { touchdownAt: 0.70, gravityExp: 0.76, squashStrength: 0.20 });
+    const c3Y = k.y - c3Jump.z;
     if (tier === 1 || !impactImg) {
       if (hasSlashImg) {
         const wSz = 126 + p * 36;
-        drawVfxQuad2x2(ctx, slashImg, 2, k.x, k.y - 6, wSz, wSz, p * 6.2 * ch.dir, fade * 0.92, "source-over", 0.62);
+        drawVfxQuad2x2(ctx, slashImg, 2, k.x, c3Y - 6, wSz, wSz, p * 6.2 * ch.dir, fade * 0.92, "source-over", 0.62);
       } else {
         ctx.save();
         ctx.translate(k.x, k.y - 6);
@@ -731,19 +760,23 @@ export function renderChoreographyOverlay(
       }
     } else if (tier === 2) {
       const vSz = 128 + p * 54;
-      drawVfxQuad2x2(ctx, impactImg, 2, k.x, k.y - 4, vSz, vSz, p * 6.5 * ch.dir, fade * 0.75, "lighter", 0.56);
+      drawVfxQuad2x2(ctx, impactImg, 2, k.x, c3Y - 4, vSz, vSz, p * 6.5 * ch.dir, fade * 0.75, "lighter", 0.56);
       if (hasSlashImg) {
-        drawVfxQuad2x2(ctx, slashImg, 2, k.x, k.y - 8, 144 + p * 44, 144 + p * 44, p * 7.2 * ch.dir, fade * 0.90, "source-over", 0.60);
+        drawVfxQuad2x2(ctx, slashImg, 2, k.x, c3Y - 8, 144 + p * 44, 144 + p * 44, p * 7.2 * ch.dir, fade * 0.90, "source-over", 0.60);
       }
     } else {
       const vSz = 165 + p * 78;
-      drawVfxQuad2x2(ctx, impactImg, 2, k.x, k.y, vSz, vSz, p * 8.2 * ch.dir, fade * 0.95, "lighter", 0.54);
-      drawVfxQuad2x2(ctx, impactImg, 2, k.x, k.y - 22, vSz * 0.78, vSz * 0.78, -p * 6.0 * ch.dir, fade * 0.76, "lighter", 0.48);
+      drawVfxQuad2x2(ctx, impactImg, 2, k.x, c3Y, vSz, vSz, p * 8.2 * ch.dir, fade * 0.95, "lighter", 0.54);
+      drawVfxQuad2x2(ctx, impactImg, 2, k.x, c3Y - 22, vSz * 0.78, vSz * 0.78, -p * 6.0 * ch.dir, fade * 0.76, "lighter", 0.48);
       if (hasSlashImg) {
         const wSz = 168 + p * 56;
-        drawVfxQuad2x2(ctx, slashImg, 2, k.x, k.y - 8, wSz, wSz, p * 8.4 * ch.dir, fade * 0.94, "source-over", 0.60);
-        drawVfxQuad2x2(ctx, slashImg, 2, k.x, k.y - 16, wSz * 0.92, wSz * 0.92, p * 8.4 * ch.dir + Math.PI, fade * 0.74, "lighter", 0.56);
+        drawVfxQuad2x2(ctx, slashImg, 2, k.x, c3Y - 8, wSz, wSz, p * 8.4 * ch.dir, fade * 0.94, "source-over", 0.60);
+        drawVfxQuad2x2(ctx, slashImg, 2, k.x, c3Y - 16, wSz * 0.92, wSz * 0.92, p * 8.4 * ch.dir + Math.PI, fade * 0.74, "lighter", 0.56);
       }
+    }
+    if (c3Jump.landProgress > 0 && impactImg) {
+      const bp = c3Jump.landProgress;
+      drawVfxQuad2x2(ctx, impactImg, 0, k.x + Math.cos(ch.ang) * 18, k.y - 6, 86 + bp * 74, 86 + bp * 74, 0, (1 - bp) * 0.85, "lighter", 1);
     }
   } else if (ch.kind === "magic") {
     // S1 Celestial Thunder Summoning: Painted Thunder-Plasma Crescent (CUSTOM_23 Q3) + Thunder Pillars!
@@ -788,8 +821,9 @@ export function renderChoreographyOverlay(
     }
     // Orbiting focus runes — for Ultimate, orbit wide at r=60px outside Kai's silhouette so hero stays 100% unobstructed
     const isUlt = ch.skillSlot === "ult";
+    const ultJumpZ = isUlt ? evaluateZJumpArc(p, 112, { touchdownAt: 0.76, gravityExp: 0.72, squashStrength: 0.22 }).z : 0;
     ctx.save();
-    ctx.translate(k.x, k.y - (isUlt ? 8 : 14));
+    ctx.translate(k.x, k.y - (isUlt ? 8 + ultJumpZ : 14));
     ctx.globalAlpha = fade * 0.90;
     const orbCount = 3 + tier;
     const rx = isUlt ? 60 : 34;

@@ -1,4 +1,5 @@
 import { deploySpyWard } from "./fogAndWards";
+import { SPECIAL_BOSS_RELIC } from "./neutralBoss";
 import type { AiProfileKey, DifficultyDef, GameState, LangCode, RivalAiState, RivalHero, WorldDef } from "./engineTypes";
 import { clamp } from "./hudHelpers";
 
@@ -187,11 +188,20 @@ export function createRivalAi(deps: RivalAiDeps) {
     const role = getRoleWeights(rv.variantKey || "void");
     rv.aiStateTimer = Math.max(0, (rv.aiStateTimer || 0) - dt);
 
+    const recordAiTime = (stKey: RivalAiState): RivalAiState => {
+      const gs = deps.getState();
+      if (gs && dt > 0 && Number.isFinite(dt)) {
+        if (!gs.aiStateTime) gs.aiStateTime = { HUNT: 0, PUSH: 0, OBJECTIVE: 0, DEFEND: 0, RETREAT: 0 };
+        gs.aiStateTime[stKey] = (gs.aiStateTime[stKey] || 0) + dt;
+      }
+      return stKey;
+    };
+
     if (opts.forceRetreat) {
       rv.aiState = "RETREAT";
       rv.aiStateTimer = Math.max(1.5, Math.min(2.0, prof.stickiness));
       rv.aiTargetKind = "rift";
-      return "RETREAT";
+      return recordAiTime("RETREAT");
     }
 
     const cur = rv.aiState as RivalAiState | undefined;
@@ -202,7 +212,7 @@ export function createRivalAi(deps: RivalAiDeps) {
       cur === "PUSH";
 
     if (cur && cur !== "RETREAT" && rv.aiStateTimer > 0 && isCurrentValid) {
-      return cur;
+      return recordAiTime(cur);
     }
 
     const scores: Record<"HUNT" | "PUSH" | "OBJECTIVE" | "DEFEND", number> = {
@@ -229,7 +239,7 @@ export function createRivalAi(deps: RivalAiDeps) {
 
     rv.aiState = best;
     rv.aiStateTimer = Math.max(1.5, Math.min(2.0, prof.stickiness));
-    return best;
+    return recordAiTime(best);
   }
 
   function applyRivalDamageToAllyStructure(rv: RivalHero, structRef: any, kind: "tower" | "heart", rawDmg: number) {
@@ -299,6 +309,25 @@ export function createRivalAi(deps: RivalAiDeps) {
         rv.baseMaxHp = Math.round((1220 * pk.hpMult + lvlScale * 115) * diff.multHp * hpScale * _hpAdv);
         rv.maxHp = Math.max(100, Math.round(rv.baseMaxHp * deps.getAiHpMult()));
         rv.atk = Math.round((44 * pk.atkMult + lvlScale * 8) * diff.multAtk * (hpScale < 1 ? 0.90 : 1.0) * _atkAdv);
+        // v8.38.1 (H2): Re-apply owned counter-relics and Heart of Sanctuary after base respawn recalculation
+        const counterRelicCatalog = (window as any).KaiMLBB?.RIVAL_COUNTER_RELICS || [];
+        if (Array.isArray(rv.relics) && rv.relics.length && counterRelicCatalog.length) {
+          for (let ri = 0; ri < rv.relics.length; ri++) {
+            const relicDef = counterRelicCatalog.find((r: any) => r && r.id === rv.relics[ri]);
+            if (relicDef && typeof relicDef.apply === "function") {
+              const preMax = rv.maxHp;
+              relicDef.apply(rv);
+              const hpDelta = rv.maxHp - preMax;
+              if (hpDelta > 0) {
+                rv.baseMaxHp = (rv.baseMaxHp || preMax) + hpDelta;
+                rv.maxHp = Math.max(100, Math.round(rv.baseMaxHp * deps.getAiHpMult()));
+              }
+            }
+          }
+        }
+        if (rv.hasSpecialRelic) {
+          SPECIAL_BOSS_RELIC.apply(rv);
+        }
         rv.hp = rv.maxHp;
         rv.mp = rv.maxMp;
         rv.x = deps.getWorld().RIFT.x - 280;
@@ -581,7 +610,7 @@ export function createRivalAi(deps: RivalAiDeps) {
         const healSelf = Math.round(rv.maxHp * 0.14);
         rv.hp = Math.min(rv.maxHp, rv.hp + healSelf);
         addShockwave(rv.x, rv.y, 120, "#10b981");
-        addPopup(rv.x, rv.y - 44, `+${healSelf} Shield`, "#34d399");
+        addPopup(rv.x, rv.y - 44, `+${healSelf} HP`, "#34d399");
         const nearAllies = (deps.getState()!.enemyHeroes || [deps.getState()!.rival, deps.getState()!.rival2, deps.getState()!.rival3])
           .filter((allyB) => allyB && allyB !== rv && allyB.respawnTimer <= 0 && Math.hypot(allyB.x - rv.x, allyB.y - rv.y) <= 420)
           .sort((a, b) => (a.hp / Math.max(1, a.maxHp)) - (b.hp / Math.max(1, b.maxHp)))
@@ -590,10 +619,10 @@ export function createRivalAi(deps: RivalAiDeps) {
           const healAlly = Math.round(allyB.maxHp * 0.10);
           allyB.hp = Math.min(allyB.maxHp, allyB.hp + healAlly);
           addShockwave(allyB.x, allyB.y, 120, "#10b981");
-          addPopup(allyB.x, allyB.y - 44, `+${healAlly} Shield`, "#34d399");
+          addPopup(allyB.x, allyB.y - 44, `+${healAlly} HP`, "#34d399");
         });
       } else if (rv.variantKey === "phantom") {
-        const lowAlly = (deps.getState()!.enemyHeroes || [rv]).filter((b) => b && b.respawnTimer <= 0).sort((a, b) => (a.hp / a.maxHp) - (b.hp / b.maxHp))[0] || rv;
+        const lowAlly = (deps.getState()!.enemyHeroes || [rv]).filter((b) => b && b.respawnTimer <= 0).sort((a, b) => (a.hp / Math.max(1, a.maxHp)) - (b.hp / Math.max(1, b.maxHp)))[0] || rv;
         const healP = Math.round(lowAlly.maxHp * 0.16);
         lowAlly.hp = Math.min(lowAlly.maxHp, lowAlly.hp + healP);
         addShockwave(lowAlly.x, lowAlly.y, 130, "#d946ef");

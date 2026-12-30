@@ -102,6 +102,17 @@
     </header>
 
     <div id="announcer-ribbon" role="status" aria-live="polite"></div>
+    <div id="prebattle-banner" class="prebattle-banner" role="status" aria-live="polite" hidden>
+      <div class="prebattle-top">
+        <div class="prebattle-copy">
+          <span id="prebattle-title" class="prebattle-title">PREPARE FOR BATTLE</span>
+          <span id="prebattle-sub" class="prebattle-sub">Browse Atelier Shop — Movement unlocks in</span>
+        </div>
+        <span id="prebattle-count" class="prebattle-count">10</span>
+        <button id="btn-prebattle-shop" type="button" class="prebattle-shop-btn">Atelier Shop (B)</button>
+      </div>
+      <div class="prebattle-bar-track"><div id="prebattle-bar-fill" class="prebattle-bar-fill"></div></div>
+    </div>
     <div id="boss-intro-banner" class="boss-intro-banner" aria-live="polite" hidden>
       <span id="boss-intro-portrait" class="boss-intro-portrait" aria-hidden="true"></span>
       <div class="boss-intro-copy">
@@ -332,6 +343,7 @@
         <span id="shop-location-text">At Base Atelier — Ready to Craft &amp; Upgrade!</span>
         <button id="btn-shop-recall" type="button" class="shop-recall-btn" hidden>Channel Lotus Recall (1)</button>
       </div>
+      <div id="shop-prebattle-pill" class="shop-prebattle-pill" role="status" aria-live="polite" hidden>⏳ Prep Countdown: 10s — Browse &amp; gear up!</div>
       <div class="seg-row" role="group" aria-label="Shop Categories">
         <button id="tab-relics" type="button" class="seg-btn" aria-pressed="true">Plant Relics</button>
         <button id="tab-skills" type="button" class="seg-btn" aria-pressed="false">Skill Ranks</button>
@@ -411,7 +423,8 @@
           <button id="btn-lang" type="button" class="btn-secondary">繁體中文</button>
           <button id="btn-joy-mode" type="button" class="btn-secondary" aria-pressed="false">Joystick: Fixed</button>
           <button id="btn-calm" type="button" class="btn-secondary" aria-pressed="false">Calm Mode: Off</button>
-          <button id="btn-orient-pause" type="button" class="btn-secondary">View: Auto</button>
+          <button id="btn-ai-telemetry" type="button" class="btn-secondary" aria-pressed="true">AI Badges: On</button>
+          <button id="btn-orient-pause" type="button" class="btn-secondary span-2">View: Auto</button>
           <button id="btn-keybinds-pause" type="button" class="btn-secondary span-2">Keyboard Shortcuts</button>
           <button id="btn-pause-lore" type="button" class="btn-secondary">Jing Si Aphorisms</button>
           <button id="btn-aphorism-mute" type="button" class="btn-secondary" aria-pressed="false">Jing Si Toasts: On</button>
@@ -438,7 +451,7 @@
 
     <dialog id="skills-dialog" class="kai-dialog" role="dialog" aria-modal="true" aria-labelledby="skills-title">
       <h2 id="skills-title" class="dialog-title">Hero Kai · Skill &amp; Tactical Codex</h2>
-      <p id="skills-sub" class="dialog-sub">Tap any skill button on mobile (or drag to aim). Hover on desktop for quick stats.</p>
+      <p id="skills-sub" class="dialog-sub">Mobile: tap or drag-to-aim skills. Desktop: Right-Click moves/chases/cancels, Left-Click arms &amp; casts S1/S2, hover buttons for stats.</p>
       <div id="skills-guide-list" class="skills-guide-list"></div>
       <div class="btn-row">
         <button id="btn-close-skills" type="button" class="btn-primary">Got It!</button>
@@ -461,6 +474,7 @@
         <p id="end-stats" style="font-weight:800;font-size:13px;color:#0f8c58;margin-bottom:10px;"></p>
         <div id="mvp-scorecard" class="mvp-scorecard"></div>
         <div class="btn-row">
+          <button id="btn-export-telemetry" type="button" class="btn-secondary">Export Match JSON</button>
           <button id="btn-end-change-setup" type="button" class="btn-gold">Change Mode / Map</button>
           <button id="btn-play-again" type="button" class="btn-primary">Play Again</button>
         </div>

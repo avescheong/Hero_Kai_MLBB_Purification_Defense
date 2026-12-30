@@ -324,6 +324,7 @@ export interface TargetRef {
 
 export interface GameState {
   aiProfile?: AiProfileKey;
+  preBattleTimer?: number;
   time: number;
   ended: boolean;
   paused: boolean;
@@ -363,6 +364,7 @@ export interface GameState {
   totalDamageDealt: number;
   totalHealingDone: number;
   bossPurifications: Record<string, number>;
+  aiStateTime?: Record<RivalAiState, number>;
   unlockedAphorisms: string[];
   kingdomBoosts: Record<string, number>;
   _appliedAiHpPct?: number;

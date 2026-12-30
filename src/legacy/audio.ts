@@ -23,6 +23,7 @@ window.KaiMLBB.AUDIO = (function () {
   const MAX_VOICES = 14;
   const sfxCooldownMap: Record<string, number> = Object.create(null);
   const SFX_COOLDOWN_MS = 50;
+  const LEAP_SFX_COOLDOWN_MS = 90;
 
   try {
     const savedBgm = localStorage.getItem("kai_mlbb_bgm");
@@ -186,7 +187,7 @@ window.KaiMLBB.AUDIO = (function () {
 
   function setCalmMode(v: boolean) {
     calmMode = Boolean(v);
-    applyAmbientMix();
+    applyStudioMix();
   }
 
   function applyStudioMix() {
@@ -194,7 +195,8 @@ window.KaiMLBB.AUDIO = (function () {
     const el = getActiveEl();
     if (!el) return;
     const baseVol = bgmIntensity === 2 ? 0.56 : (bgmIntensity === 1 ? 0.48 : 0.38);
-    const targetVol = modalDucked ? Math.min(baseVol, 0.16) : baseVol;
+    const calmMult = calmMode ? 0.65 : 1.0;
+    const targetVol = (modalDucked ? Math.min(baseVol, 0.16) : baseVol) * calmMult;
     const targetRate = bgmIntensity === 2 ? 1.07 : (bgmIntensity === 1 ? 1.03 : 1.0);
     try {
       el.volume = Math.max(0, Math.min(1, targetVol));
@@ -314,26 +316,35 @@ window.KaiMLBB.AUDIO = (function () {
     if (next !== modalDucked) { modalDucked = next; applyStudioMix(); }
   }
 
-  function playTone(f1: number, f2: number, dur: number, type: OscillatorType = "sine", vol = 0.08, delay = 0, attack = 0.015) {
+  function playTone(f1: number, f2: number, dur: number, type: OscillatorType = "sine", vol = 0.08, delay = 0, attack = 0.015, pan = 0) {
     if (muted || !ctx || ctx.state !== "running" || activeVoices >= MAX_VOICES) return;
     try {
       const now = ctx.currentTime + delay;
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
+      let panner: StereoPannerNode | null = null;
       osc.type = type;
       osc.frequency.setValueAtTime(f1, now);
       if (f2 !== f1) osc.frequency.exponentialRampToValueAtTime(Math.max(40, f2), now + dur);
       gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(vol, now + Math.min(attack, dur * 0.45));
+      const effVol = Math.max(0.0002, vol * (calmMode ? 0.65 : 1.0));
+      gain.gain.linearRampToValueAtTime(effVol, now + Math.min(attack, dur * 0.45));
       gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      if (Number.isFinite(pan) && Math.abs(pan) > 0.02 && typeof ctx.createStereoPanner === "function") {
+        panner = ctx.createStereoPanner();
+        panner.pan.setValueAtTime(Math.max(-0.85, Math.min(0.85, pan)), now);
+        gain.connect(panner);
+        panner.connect(ctx.destination);
+      } else {
+        gain.connect(ctx.destination);
+      }
       let cleaned = false;
       const releaseVoice = () => {
         if (cleaned) return;
         cleaned = true;
         activeVoices = Math.max(0, activeVoices - 1);
-        try { osc.disconnect(); gain.disconnect(); } catch (_) {}
+        try { osc.disconnect(); gain.disconnect(); if (panner) panner.disconnect(); } catch (_) {}
       };
       let safetyTimer: ReturnType<typeof setTimeout> | null = null;
       osc.onended = () => { if (safetyTimer) clearTimeout(safetyTimer); releaseVoice(); };
@@ -406,11 +417,18 @@ window.KaiMLBB.AUDIO = (function () {
     }
   }
 
-  function sfx(name: string) {
+  function sfx(name: string, opts?: { pan?: number }) {
     if (muted) return;
+    const sfxPan = (opts && typeof opts.pan === "number" && Number.isFinite(opts.pan)) ? Math.max(-0.85, Math.min(0.85, opts.pan)) : 0;
     const nowMs = (typeof performance !== "undefined" ? performance.now() : Date.now());
-    if (sfxCooldownMap[name] && (nowMs - sfxCooldownMap[name]) < SFX_COOLDOWN_MS) return;
-    sfxCooldownMap[name] = nowMs;
+    const isLeapTakeoff = name === "leap_takeoff" || name === "leap_takeoff_heavy";
+    const isLeapLand = name === "leap_land" || name === "leap_land_heavy";
+    const cdKey = isLeapTakeoff ? "_leap_takeoff" : (isLeapLand ? "_leap_land" : name);
+    const cdMs = (isLeapTakeoff || isLeapLand) ? LEAP_SFX_COOLDOWN_MS : SFX_COOLDOWN_MS;
+    if (sfxCooldownMap[cdKey] && (nowMs - sfxCooldownMap[cdKey]) < cdMs) return;
+    sfxCooldownMap[cdKey] = nowMs;
+    // playTone already applies 0.65x in calmMode, so scale leapGain to preserve exact 0.55x total attenuation
+    const leapGain = calmMode ? (0.55 / 0.65) : 1.0;
     switch (name) {
       case "attack": playTone(540, 780, 0.11, "triangle", 0.06); break;
       case "s1": playTone(440, 880, 0.22, "sine", 0.08); playTone(660, 1100, 0.2, "triangle", 0.05, 0.04); break;
@@ -447,6 +465,8 @@ window.KaiMLBB.AUDIO = (function () {
         playTone(440, 880, 0.42, "sine", 0.07, 0.18);
         break;
       case "colossus": playTone(196, 392, 0.4, "triangle", 0.09); playTone(523, 1046, 0.5, "sine", 0.08, 0.12); break;
+      case "prebattle_tick": playTone(660, 880, 0.11, "sine", 0.065); break;
+      case "prebattle_go": playTone(392, 523.25, 0.24, "triangle", 0.09); playTone(523.25, 783.99, 0.36, "sine", 0.085, 0.09); playTone(783.99, 1046.5, 0.42, "sine", 0.07, 0.18); break;
       case "warn": playTone(220, 160, 0.2, "sawtooth", 0.04); break;
       case "bush_stealth": playTone(587, 880, 0.16, "sine", 0.038); playTone(880, 1318, 0.19, "triangle", 0.025, 0.045); break;
       case "tower_aggro": playTone(720, 520, 0.10, "sawtooth", 0.055); playTone(740, 480, 0.13, "sawtooth", 0.055, 0.11); break;
@@ -583,6 +603,28 @@ window.KaiMLBB.AUDIO = (function () {
         playTone(1760, 440, 0.18, "sawtooth", 0.075);
         playTone(1318, 294, 0.24, "square", 0.06, 0.06);
         playTone(165, 55, 0.46, "sawtooth", 0.085, 0.12);
+        break;
+      case "leap_takeoff":
+        // v8.38.0 + v8.39.0: Stereo-panned upward pitch-swept air-whoosh for Hero Kai & Allied Companions
+        playTone(220, 580, 0.15, "sine", 0.052 * leapGain, 0, 0.015, sfxPan);
+        playTone(440, 940, 0.12, "triangle", 0.028 * leapGain, 0.018, 0.015, sfxPan);
+        break;
+      case "leap_takeoff_heavy":
+        // v8.38.0 + v8.39.0: Stereo-panned deeper upward air-whoosh for Heavy Ultimates, Biome Guardians & Bug Kings
+        playTone(155, 410, 0.18, "sine", 0.060 * leapGain, 0, 0.015, sfxPan);
+        playTone(310, 660, 0.14, "triangle", 0.032 * leapGain, 0.02, 0.015, sfxPan);
+        break;
+      case "leap_land":
+        // v8.38.0 + v8.39.0: Stereo-panned resonant sub-bass ground thud + stone-crack transient on touchdown
+        playTone(140, 46, 0.22, "sine", 0.088 * leapGain, 0, 0.012, sfxPan);
+        playTone(250, 78, 0.13, "triangle", 0.058 * leapGain, 0.01, 0.012, sfxPan);
+        playTone(620, 160, 0.075, "sawtooth", 0.030 * leapGain, 0.012, 0.010, sfxPan);
+        break;
+      case "leap_land_heavy":
+        // v8.38.0 + v8.39.0: Stereo-panned deep seismic sub-bass slam + stone-crack transient
+        playTone(112, 36, 0.28, "sine", 0.098 * leapGain, 0, 0.012, sfxPan);
+        playTone(196, 62, 0.17, "triangle", 0.066 * leapGain, 0.012, 0.012, sfxPan);
+        playTone(520, 125, 0.09, "sawtooth", 0.036 * leapGain, 0.016, 0.010, sfxPan);
         break;
     }
   }

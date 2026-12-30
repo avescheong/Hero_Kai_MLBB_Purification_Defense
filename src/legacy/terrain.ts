@@ -425,7 +425,8 @@ window.KaiMLBB.TERRAIN = (function () {
       voidBastion: { x1: 3360, y1: 650, x2: 4140, y2: 1710 },
       woodlandZone: { x1: 940, y1: 790, x2: 1900, y2: 1570 },
       dryIslands: [
-        { x: 2100, y: 1205, r: 265 }
+        { x: 2100, y: 1205, r: 265 },
+        { x: 2100, y: 335, r: 155 }
       ],
       waterPolys: [
         buildLagoonRiverPoly(2100, 0, 2360, 2360, 210, 355, 565, 24, 12)
@@ -475,7 +476,9 @@ window.KaiMLBB.TERRAIN = (function () {
       voidBastion: { x1: 2880, y1: 320, x2: 3780, y2: 1840 },
       woodlandZone: { x1: 860, y1: 480, x2: 1640, y2: 1680 },
       dryIslands: [
-        { x: 1920, y: 1225, r: 185 }
+        { x: 1920, y: 1225, r: 185 },
+        { x: 1920, y: 695, r: 155 },
+        { x: 1920, y: 1515, r: 175 }
       ],
       waterPolys: [
         buildLagoonRiverPoly(1920, 0, 2160, 2160, 205, 240, 445, 56, 12)

@@ -13,6 +13,7 @@ export type KeybindAction =
   | "regen"
   | "spell"
   | "overdrive"
+  | "duoCombo"
   | "shop"
   | "zoom"
   | "pause"
@@ -54,6 +55,7 @@ export const DEFAULT_KEYBINDS: KeybindMap = {
   regen: "Digit2",
   spell: "Digit3",
   overdrive: "KeyQ",
+  duoCombo: "KeyF",
   shop: "KeyB",
   zoom: "KeyX",
   pause: "KeyM",
@@ -91,6 +93,7 @@ export const KEYBIND_GROUPS: KeybindGroupMeta[] = [
       { id: "regen", label: { en: "Dew Regen", zh: "晨露回復" } },
       { id: "spell", label: { en: "Battle Spell", zh: "祝福技能" } },
       { id: "overdrive", label: { en: "Bloom Overdrive", zh: "綻放覺醒" } },
+      { id: "duoCombo", label: { en: "Partner Duo Combo", zh: "夥伴合擊" } },
     ],
   },
   {
@@ -290,7 +293,7 @@ export function buildControlsHint(kb: KeybindMap, lang: LangCode): string {
   const atk = kb.attack === "Digit7" ? `${f("attack")} / Space` : f("attack");
   const skills = `${f("s1")}/${f("s2")}/${f("ult")}`;
   if (lang === "zh") {
-    return `觸控：左側搖桿 · 拖曳瞄準技能 · 回基地法寶工坊購買。鍵盤：${move} · ${atk} 普攻 · ${skills} 技能 · ${f("recall")} 狀態 · ${f("regen")} 回血 · ${f("spell")} 祝福 · ${f("shop")} 商店 · ${f("overdrive")} 綻放 · ${f("zoom")} 鏡頭 · ${f("pause")}/Esc 選單。`;
+    return `觸控：左側搖桿 · 拖曳瞄準。滑鼠：右鍵移動/鎖敵普攻/取消瞄準 · 左鍵預瞄施放技能。鍵盤：${move} · ${atk} 普攻 · ${skills} 技能 · ${f("duoCombo")} 合擊 · ${f("recall")} 狀態 · ${f("regen")} 回血 · ${f("spell")} 祝福 · ${f("shop")} 商店 · ${f("overdrive")} 綻放 · ${f("zoom")} 鏡頭 · ${f("pause")}/Esc 選單（暫停可切換 AI 標籤）。`;
   }
-  return `Touch: Left Joystick · Drag-to-Aim Skills · Recall to Base Atelier to Buy. Desktop: ${move} · ${atk} Attack · ${skills} Skills · ${f("recall")} Status · ${f("regen")} Regen · ${f("spell")} Spell · ${f("shop")} Shop · ${f("overdrive")} Bloom · ${f("zoom")} Zoom · ${f("pause")}/Esc Menu.`;
+  return `Touch: Left Joystick · Drag-to-Aim. Mouse: Right-Click Move/Attack-Chase/Cancel · Left-Click Arm & Cast S1/S2. Keys: ${move} · ${atk} Attack · ${skills} Skills · ${f("duoCombo")} Duo · ${f("recall")} Status · ${f("regen")} Regen · ${f("spell")} Spell · ${f("shop")} Shop · ${f("overdrive")} Bloom · ${f("zoom")} Zoom · ${f("pause")}/Esc Menu (AI Badges toggle).`;
 }

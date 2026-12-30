@@ -3,6 +3,8 @@ import { getOrBakeTilemapCanvas, isModularTilemap } from "./tilemapEngine";
 import { escapeHtml } from "./hudHelpers";
 import type { GameState, LangCode, WorldDef } from "./engineTypes";
 import { formatKeyCode, type KeybindMap } from "./keybinds";
+import { getAiTelemetryBadge, summarizeAiStateTelemetry } from "./aiTelemetry";
+import { getPreBattleSecondsLeft, isPreBattleActive, PRE_BATTLE_DURATION } from "./preBattle";
 
 export interface HudSyncDeps {
   getState: () => GameState | null;
@@ -10,6 +12,7 @@ export interface HudSyncDeps {
   getWorld: () => WorldDef;
   getSelectedMapId: () => string;
   getKeybinds: () => KeybindMap;
+  getShowAiTelemetry?: () => boolean;
   t: (key: string) => string;
   IMGS: Record<string, HTMLImageElement>;
   ASSETS: Record<string, string>;
@@ -104,6 +107,15 @@ export function createHudSync(deps: HudSyncDeps) {
         <span class="mvp-stat-v">${breakdownHtml}</span>
       </div>
       ${deps.getState()!.allyPartner ? `<div class="mvp-stat-tile"><span class="mvp-stat-k">${t("mvpPartnerAssists")}</span><span class="mvp-stat-v">${deps.getState()!.partnerAssists || 0}</span></div>` : ""}
+      ${(() => {
+        const aiSum = summarizeAiStateTelemetry(deps.getState()!.aiStateTime);
+        if (!aiSum.entries.length) return "";
+        const pills = aiSum.entries
+          .filter((e) => e.pct > 0)
+          .map((e) => `<span class="mvp-ai-pill ${e.spec.cssClass}">${escapeHtml(deps.getLang() === "zh" ? e.spec.zh : e.spec.code)} ${e.pct}%</span>`)
+          .join("");
+        return `<div class="mvp-stat-tile mvp-stat-wide"><span class="mvp-stat-k">${t("mvpAiTelemetry")}</span><span class="mvp-stat-v mvp-ai-breakdown">${pills}</span></div>`;
+      })()}
     `;
   }
 
@@ -423,7 +435,20 @@ export function createHudSync(deps: HudSyncDeps) {
       setHudClass("boss-bar-wrap", "active", true);
       const rBadge = deps.getState()!.rival.relics.length ? ` · ◆${deps.getState()!.rival.relics.length}` : "";
       const rRec = deps.getState()!.rival.recallTimer > 0 ? " ↺" : "";
-      setHudText("boss-bar-name", `${t("bugKingName")} (Lv.${deps.getState()!.rival.level}${rBadge}${rRec})`);
+      const showAiTel = deps.getShowAiTelemetry ? deps.getShowAiTelemetry() : true;
+      const b1Base = `${t("bugKingName")} (Lv.${deps.getState()!.rival.level}${rBadge}${rRec})`;
+      const b1El = getEl("boss-bar-name");
+      if (b1El) {
+        const b1Spec = getAiTelemetryBadge(deps.getState()!.rival.aiState);
+        const b1Lbl = deps.getLang() === "zh" ? b1Spec.zh : b1Spec.code;
+        const b1Sig = showAiTel ? `${b1Base}|${b1Spec.cssClass}|${b1Lbl}` : b1Base;
+        if (_hudCache._boss1NameSig !== b1Sig) {
+          _hudCache._boss1NameSig = b1Sig;
+          b1El.innerHTML = showAiTel
+            ? `${b1Base} <span class="boss-bar-ai-pill ${b1Spec.cssClass}">${b1Lbl}</span>`
+            : b1Base;
+        }
+      }
       setHudText("boss-bar-hp", `${Math.ceil(deps.getState()!.rival.hp)}HP · ${Math.floor(deps.getState()!.rival.mp)}MP`);
       setHudWidth("boss-bar-fill", `${Math.max(0, (deps.getState()!.rival.hp / deps.getState()!.rival.maxHp) * 100)}%`);
       setHudWidth("boss-mp-fill", `${Math.max(0, (deps.getState()!.rival.mp / Math.max(1, deps.getState()!.rival.maxMp)) * 100)}%`);
@@ -439,7 +464,20 @@ export function createHudSync(deps: HudSyncDeps) {
         const pk = PARALLEL_KINGS[deps.getState()!.rival2.variantKey] || PARALLEL_KINGS.frost;
         wrap2.classList.add("active");
         wrap2.style.borderColor = deps.getState()!.rival2.color;
-        setHudText("boss2-bar-name", `${pk.name[deps.getLang()]} (Lv.${deps.getState()!.rival2.level})`);
+        const showAiTel2 = deps.getShowAiTelemetry ? deps.getShowAiTelemetry() : true;
+        const b2Base = `${pk.name[deps.getLang()]} (Lv.${deps.getState()!.rival2.level})`;
+        const b2El = getEl("boss2-bar-name");
+        if (b2El) {
+          const b2Spec = getAiTelemetryBadge(deps.getState()!.rival2.aiState);
+          const b2Lbl = deps.getLang() === "zh" ? b2Spec.zh : b2Spec.code;
+          const b2Sig = showAiTel2 ? `${b2Base}|${b2Spec.cssClass}|${b2Lbl}` : b2Base;
+          if (_hudCache._boss2NameSig !== b2Sig) {
+            _hudCache._boss2NameSig = b2Sig;
+            b2El.innerHTML = showAiTel2
+              ? `${b2Base} <span class="boss-bar-ai-pill ${b2Spec.cssClass}">${b2Lbl}</span>`
+              : b2Base;
+          }
+        }
         setHudText("boss2-bar-hp", `${Math.ceil(deps.getState()!.rival2.hp)}HP`);
         const f2 = document.getElementById("boss2-bar-fill");
         if (f2) {
@@ -457,7 +495,20 @@ export function createHudSync(deps: HudSyncDeps) {
         const pk3 = PARALLEL_KINGS[deps.getState()!.rival3.variantKey] || PARALLEL_KINGS.frost;
         wrap3.classList.add("active");
         wrap3.style.borderColor = deps.getState()!.rival3.color;
-        setHudText("boss3-bar-name", `${pk3.name[deps.getLang()]} (Lv.${deps.getState()!.rival3.level})`);
+        const showAiTel3 = deps.getShowAiTelemetry ? deps.getShowAiTelemetry() : true;
+        const b3Base = `${pk3.name[deps.getLang()]} (Lv.${deps.getState()!.rival3.level})`;
+        const b3El = getEl("boss3-bar-name");
+        if (b3El) {
+          const b3Spec = getAiTelemetryBadge(deps.getState()!.rival3.aiState);
+          const b3Lbl = deps.getLang() === "zh" ? b3Spec.zh : b3Spec.code;
+          const b3Sig = showAiTel3 ? `${b3Base}|${b3Spec.cssClass}|${b3Lbl}` : b3Base;
+          if (_hudCache._boss3NameSig !== b3Sig) {
+            _hudCache._boss3NameSig = b3Sig;
+            b3El.innerHTML = showAiTel3
+              ? `${b3Base} <span class="boss-bar-ai-pill ${b3Spec.cssClass}">${b3Lbl}</span>`
+              : b3Base;
+          }
+        }
         setHudText("boss3-bar-hp", `${Math.ceil(deps.getState()!.rival3.hp)}HP`);
         const f3 = document.getElementById("boss3-bar-fill");
         if (f3) {
@@ -481,7 +532,7 @@ export function createHudSync(deps: HudSyncDeps) {
             const pKey = (BANNERS && BANNERS.BOSS_PORTRAIT_MAP && BANNERS.BOSS_PORTRAIT_MAP[vk]) || "portraitVoid";
             const col = rv.color || "#ec4899";
             const imgUrl = ASSETS[pKey] || ASSETS.portraitVoid || "";
-            return `<div class="squad-chip" style="border-color:${col}"><div class="squad-chip-portrait" style="background-image:url('${imgUrl}')"></div><div class="squad-chip-meta"><span class="sq-lvl">L1</span><span class="sq-pct">100%</span></div><div class="squad-chip-bar"><div class="squad-chip-fill" style="width:100%;background:${col}"></div></div><span class="squad-ko-tag" hidden></span></div>`;
+            return `<div class="squad-chip" style="border-color:${col}"><div class="squad-chip-portrait" style="background-image:url('${imgUrl}')"></div><span class="squad-ai-tag" hidden></span><div class="squad-chip-meta"><span class="sq-lvl">L1</span><span class="sq-pct">100%</span></div><div class="squad-chip-bar"><div class="squad-chip-fill" style="width:100%;background:${col}"></div></div><span class="squad-ko-tag" hidden></span></div>`;
           }).join("");
         }
         for (let idx = 0; idx < eHeroesAll.length; idx++) {
@@ -496,6 +547,19 @@ export function createHudSync(deps: HudSyncDeps) {
           const pctEl = chip.querySelector(".sq-pct");
           const fillEl = chip.querySelector(".squad-chip-fill") as HTMLElement | null;
           const koEl = chip.querySelector(".squad-ko-tag") as HTMLElement | null;
+          const aiEl = chip.querySelector(".squad-ai-tag") as HTMLElement | null;
+          const showAiTelChip = deps.getShowAiTelemetry ? deps.getShowAiTelemetry() : true;
+          if (aiEl) {
+            const showThis = showAiTelChip && !isKo;
+            aiEl.hidden = !showThis;
+            if (showThis) {
+              const spec = getAiTelemetryBadge(rv.aiState);
+              const lbl = deps.getLang() === "zh" ? spec.zh : spec.code;
+              if (aiEl.textContent !== lbl) aiEl.textContent = lbl;
+              const clsName = `squad-ai-tag ${spec.cssClass}`;
+              if (aiEl.className !== clsName) aiEl.className = clsName;
+            }
+          }
           const lvlTxt = `L${rv.level}`;
           const pctTxt = `${pct}%`;
           if (lvlEl && lvlEl.textContent !== lvlTxt) lvlEl.textContent = lvlTxt;
@@ -664,6 +728,44 @@ export function createHudSync(deps: HudSyncDeps) {
       const stHtml = pills.join("");
       stTray.hidden = !stHtml;
       if (_hudCache._statusHtml !== stHtml) { _hudCache._statusHtml = stHtml; stTray.innerHTML = stHtml; }
+    }
+
+    // v8.41.0: Sync 10-Second Pre-Battle Countdown Banner & Atelier Shop Pill
+    const stPb = deps.getState();
+    const pbBanner = getEl("prebattle-banner");
+    const pbActive = Boolean(stPb && stPb.running && !stPb.ended && isPreBattleActive(stPb));
+    if (pbBanner) {
+      pbBanner.hidden = !pbActive;
+      if (pbActive && stPb) {
+        const secs = getPreBattleSecondsLeft(stPb);
+        const pct = Math.max(0, Math.min(100, ((stPb.preBattleTimer || 0) / PRE_BATTLE_DURATION) * 100));
+        setHudText("prebattle-title", t("preBattleTitle"));
+        setHudText("prebattle-sub", t("preBattleSub"));
+        setHudText("prebattle-count", String(secs));
+        setHudText("btn-prebattle-shop", t("preBattleShopBtn"));
+        setHudWidth("prebattle-bar-fill", `${pct.toFixed(1)}%`);
+        pbBanner.classList.toggle("is-final", secs <= 3);
+      }
+    }
+    const shopDlgEl = document.getElementById("shop-dialog") as HTMLDialogElement | null;
+    const pbPill = getEl("shop-prebattle-pill");
+    if (pbPill && shopDlgEl && shopDlgEl.open) {
+      if (pbActive && stPb) {
+        const secs = getPreBattleSecondsLeft(stPb);
+        pbPill.hidden = false;
+        pbPill.classList.remove("is-ready");
+        pbPill.textContent = `⏳ ${t("preBattleShopBanner").replace("{s}", String(secs))}`;
+      } else if (!pbPill.hidden) {
+        pbPill.classList.add("is-ready");
+        pbPill.textContent = `⚔️ ${t("preBattleShopReady")}`;
+      }
+      if (!pbActive) {
+        shopDlgEl.querySelectorAll(".shop-card.is-opener-rec").forEach((el) => {
+          el.classList.remove("is-opener-rec");
+          el.removeAttribute("data-recommended-opener");
+          el.querySelectorAll(".opener-rec-badge").forEach((b) => b.remove());
+        });
+      }
     }
   }
 

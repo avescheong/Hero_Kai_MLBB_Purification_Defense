@@ -1,5 +1,13 @@
 import type { GameState, LangCode, WorldDef } from "./engineTypes";
+import { isPreBattleActive } from "./preBattle";
 import { escapeHtml, iconBgPos } from "./hudHelpers";
+import {
+  ensureMouseControlState,
+  pickEnemyAtWorldPoint,
+  resolveCanvasCursor,
+  screenLocalToWorld,
+  WC3_CURSORS,
+} from "./mouseControls";
 import {
   KEYBIND_GROUPS,
   formatKeyCode,
@@ -22,6 +30,9 @@ export interface InputControlsDeps {
   getBaseZoom: () => number;
   getCalmMode: () => boolean;
   setCalmMode: (v: boolean) => void;
+  getShowAiTelemetry?: () => boolean;
+  setShowAiTelemetry?: (v: boolean) => void;
+  exportMatchTelemetry?: (triggerDownload?: boolean) => unknown;
   getOrientationMode: () => string;
   getTargetLock: () => string;
   setTargetLock: (v: string) => void;
@@ -62,6 +73,7 @@ export interface InputControlsDeps {
   castBasicAttack: () => void;
   castSkill: (slot: string, dx?: number, dy?: number) => void;
   triggerOverdrive: () => void;
+  triggerPartnerDuoCombo?: () => void;
   useInventorySlot: (idx: number) => void;
   openShopDialog: () => void;
   closeShopDialog: () => void;
@@ -77,6 +89,7 @@ export interface InputControlsDeps {
   toggleCameraZoom: () => void;
   setPartnerStance: (stance: string) => void;
   isForcedLandscape: () => boolean;
+  isKaiAtBaseShop?: () => boolean;
   addPopup: (x: number, y: number, text: string, color?: string) => void;
   syncHud: () => void;
 }
@@ -114,8 +127,39 @@ export function createInputControls(deps: InputControlsDeps) {
 
   const joy = deps.getJoy();
   const aim = deps.getAim();
+  let controlsBound = false;
+  let lastAppliedCursor = "";
+
+  const applyCanvasCursor = (nextCursor: string) => {
+    const cv = deps.getCanvas();
+    if (!cv) return;
+    if (nextCursor !== lastAppliedCursor) {
+      lastAppliedCursor = nextCursor;
+      cv.style.cursor = nextCursor;
+    }
+  };
+
+  const syncArmedSkillUi = () => {
+    const stNow = deps.getState();
+    const armed = stNow?.mouseCtrl?.armedSkill || null;
+    (["s1", "s2"] as const).forEach(s => {
+      const b = document.getElementById(`btn-${s}`);
+      if (b) {
+        const isArmed = armed === s;
+        b.classList.toggle("is-armed", isArmed);
+        b.setAttribute("aria-pressed", String(isArmed));
+      }
+    });
+    if (stNow?.mouseCtrl) {
+      applyCanvasCursor(resolveCanvasCursor(stNow.mouseCtrl));
+    } else {
+      applyCanvasCursor(WC3_CURSORS.default);
+    }
+  };
 
   function bindControls() {
+    if (controlsBound) return;
+    controlsBound = true;
     ([
       ["icon-attack", 0, 0], ["icon-s1", 1, 0], ["icon-s2", 2, 0], ["icon-ult", 3, 0],
       ["icon-recall", 0, 1], ["icon-regen", 1, 1]
@@ -171,20 +215,29 @@ export function createInputControls(deps: InputControlsDeps) {
       knob.style.top = `${joy.originY + Math.sin(ang) * clamped - 25}px`;
     }
 
+    syncArmedSkillUi();
+
     const cz = document.getElementById("cancel-cast-zone")!;
     ["s1", "s2", "ult"].forEach(slot => {
       const btn = document.getElementById(`btn-${slot}`)!;
+      let mouseDownX = 0, mouseDownY = 0, mouseDragged = false;
       btn.addEventListener("pointerdown", e => {
+        if (e.pointerType === "mouse" && e.button !== 0) return;
         e.preventDefault();
         if (aim.active && aim.pointerId !== e.pointerId) return;
         AUDIO.arm(); try { btn.setPointerCapture(e.pointerId); } catch (_) {}
         aim.active = true; aim.pointerId = e.pointerId; aim.skill = slot;
         aim.dx = 0; aim.dy = 0; aim.canceled = false;
-        cz.classList.add("visible");
+        mouseDownX = e.clientX; mouseDownY = e.clientY; mouseDragged = false;
+        if (e.pointerType !== "mouse") cz.classList.add("visible");
       });
       btn.addEventListener("pointermove", e => {
         if (!aim.active || e.pointerId !== aim.pointerId) return;
         e.preventDefault();
+        if (e.pointerType === "mouse" && Math.hypot(e.clientX - mouseDownX, e.clientY - mouseDownY) >= 14) {
+          mouseDragged = true;
+          cz.classList.add("visible");
+        }
         const loc = clientToLocal(btn, e.clientX, e.clientY);
         const dx = loc.x - loc.w / 2, dy = loc.y - loc.h / 2;
         const d = Math.hypot(dx, dy) || 1;
@@ -197,9 +250,31 @@ export function createInputControls(deps: InputControlsDeps) {
       const finishAim = (e: any) => {
         if (!aim.active || e.pointerId !== aim.pointerId) return;
         const isAbort = e.type === "pointercancel" || e.type === "lostpointercapture";
-        if (!isAbort && !aim.canceled && aim.skill) castSkill(aim.skill, aim.dx, aim.dy);
+        const activeSlot = aim.skill;
+        const wasCanceled = aim.canceled;
+        const adx = aim.dx, ady = aim.dy;
         aim.active = false; aim.pointerId = null; aim.skill = null;
         cz.classList.remove("visible", "armed");
+        if (isAbort || wasCanceled || !activeSlot) return;
+        // WC3 Desktop Mouse Left-Click Skill Arming for directional skills (S1, S2):
+        // Click once to arm targeting reticle -> Left-click map to cast toward cursor (Right-click cancels).
+        // Clicking the same button a second time quick-casts immediately.
+        if (e.pointerType === "mouse" && !mouseDragged && (activeSlot === "s1" || activeSlot === "s2")) {
+          const stNow = deps.getState();
+          if (stNow && stNow.running && !stNow.paused && !stNow.ended) {
+            const mc = ensureMouseControlState(stNow);
+            if (mc.armedSkill === activeSlot) {
+              mc.armedSkill = null;
+              syncArmedSkillUi();
+              castSkill(activeSlot, 0, 0);
+            } else {
+              mc.armedSkill = activeSlot;
+              syncArmedSkillUi();
+            }
+            return;
+          }
+        }
+        castSkill(activeSlot, adx, ady);
       };
       btn.addEventListener("pointerup", finishAim);
       btn.addEventListener("pointercancel", finishAim);
@@ -261,6 +336,8 @@ export function createInputControls(deps: InputControlsDeps) {
     document.getElementById("btn-close-shop")!.addEventListener("click", closeShopDialog);
     const fabBtn = document.getElementById("btn-enter-atelier");
     if (fabBtn) fabBtn.addEventListener("click", openShopDialog);
+    const pbShopBtn = document.getElementById("btn-prebattle-shop");
+    if (pbShopBtn) pbShopBtn.addEventListener("click", openShopDialog);
     const pauseLoreBtn = document.getElementById("btn-pause-lore");
     if (pauseLoreBtn) {
       pauseLoreBtn.addEventListener("click", () => {
@@ -269,19 +346,118 @@ export function createInputControls(deps: InputControlsDeps) {
         openLoreDialog();
       });
     }
-    // Unified deps.getCanvas()! pointerdown: force-landscape-safe Atelier Pavilion tap OR desktop mouse basic attack
-    deps.getCanvas()!.addEventListener("pointerdown", (ev) => {
-      if (!deps.getState() || !deps.getState()!.running || deps.getState()!.paused || deps.getState()!.ended) return;
+    // v8.37.0 Warcraft III: The Frozen Throne Mouse Controls + Force-Landscape-Safe Atelier Pavilion Tap
+    const canvasEl = deps.getCanvas()!;
+    const toWorldCoords = (clientX: number, clientY: number) => {
+      const stNow = deps.getState()!;
+      const loc = clientToLocal(canvasEl, clientX, clientY);
+      return screenLocalToWorld(
+        loc.x,
+        loc.y,
+        loc.w || canvasEl.clientWidth || 1,
+        loc.h || canvasEl.clientHeight || 1,
+        stNow,
+        deps.getWorld(),
+        deps.getBaseZoom(),
+        deps.getCalmMode()
+      );
+    };
+
+    canvasEl.addEventListener("contextmenu", (ev) => {
+      ev.preventDefault();
+    });
+
+    canvasEl.addEventListener("pointermove", (ev) => {
+      if (ev.pointerType !== "mouse") return;
+      const stNow = deps.getState();
+      if (!stNow || !stNow.running || stNow.paused || stNow.ended) return;
+      const mc = ensureMouseControlState(stNow);
+      const { x: wx, y: wy } = toWorldCoords(ev.clientX, ev.clientY);
+      mc.worldX = wx;
+      mc.worldY = wy;
+      mc.hasCursor = true;
+      mc.hovered = pickEnemyAtWorldPoint(stNow, wx, wy, deps.getWorld());
+      applyCanvasCursor(resolveCanvasCursor(mc));
+      // Hold right-click on ground to steer smoothly like WC3 / classic MOBA
+      if (mc.rightHeld && !mc.armedSkill && (!mc.order || mc.order.type === "move")) {
+        mc.order = { type: "move", x: wx, y: wy };
+      }
+    });
+
+    canvasEl.addEventListener("pointerleave", () => {
+      const stNow = deps.getState();
+      if (!stNow || !stNow.mouseCtrl) return;
+      const mc = ensureMouseControlState(stNow);
+      mc.hasCursor = false;
+      mc.hovered = null;
+      // v8.38.1 (M1): Keep mc.rightHeld active when dragging across HUD overlays (cleared on window pointerup/blur)
+      applyCanvasCursor(WC3_CURSORS.default);
+    });
+
+    window.addEventListener("pointerup", (ev) => {
+      if (ev.button === 2) {
+        const stNow = deps.getState();
+        if (stNow?.mouseCtrl) ensureMouseControlState(stNow).rightHeld = false;
+      }
+    });
+
+    // Escape cancel for armedSkill is handled at the top of the main keydown Escape branch below (v8.38.1 H3).
+
+    canvasEl.addEventListener("pointerdown", (ev) => {
+      const stNow = deps.getState();
+      if (!stNow || !stNow.running || stNow.paused || stNow.ended) return;
       AUDIO.arm();
-      const loc = clientToLocal(deps.getCanvas()!, ev.clientX, ev.clientY);
-      const effZ = Math.max(0.45, (deps.getState()!.camera.zoom || 1) * (typeof deps.getBaseZoom() === "number" ? deps.getBaseZoom() : 1));
-      const wx = loc.x / effZ + deps.getState()!.camera.x;
-      const wy = loc.y / effZ + deps.getState()!.camera.y;
-      if (Math.hypot(wx - deps.getWorld().SHOP_ZONE.x, wy - (deps.getWorld().SHOP_ZONE.y - 20)) <= 135) {
-        openShopDialog();
+      const { x: wx, y: wy } = toWorldCoords(ev.clientX, ev.clientY);
+      const mc = ensureMouseControlState(stNow);
+      if (ev.pointerType === "mouse") {
+        mc.worldX = wx;
+        mc.worldY = wy;
+        mc.hasCursor = true;
+      }
+
+      // RIGHT CLICK (button === 2): WC3 Move / Auto-Chase & Lock Target with 3-Hit Basic Attack / Cancel Armed Skill
+      if (ev.pointerType === "mouse" && ev.button === 2) {
+        ev.preventDefault();
+        if (mc.armedSkill) {
+          mc.armedSkill = null;
+          syncArmedSkillUi();
+          return;
+        }
+        if (isPreBattleActive(stNow)) return;
+        const picked = pickEnemyAtWorldPoint(stNow, wx, wy, deps.getWorld());
+        mc.hovered = picked;
+        if (picked) {
+          mc.order = { type: "chase", target: picked };
+          mc.rightHeld = false;
+          mc.ping = { x: picked.ref.x, y: picked.ref.y, kind: "attack", life: 0.44, maxLife: 0.44 };
+        } else {
+          mc.order = { type: "move", x: wx, y: wy };
+          mc.rightHeld = true;
+          mc.ping = { x: wx, y: wy, kind: "move", life: 0.46, maxLife: 0.46 };
+        }
+        applyCanvasCursor(resolveCanvasCursor(mc));
         return;
       }
-      if (ev.pointerType === "mouse") castBasicAttack();
+
+      // LEFT CLICK (button === 0) or Touch Tap: Cast armed skill toward cursor OR open Atelier Pavilion shop
+      if (ev.button === 0 || ev.pointerType !== "mouse") {
+        if (ev.pointerType === "mouse" && mc.armedSkill) {
+          const slot = mc.armedSkill;
+          mc.armedSkill = null;
+          syncArmedSkillUi();
+          if (!isPreBattleActive(stNow)) castSkill(slot, wx - stNow.kai.x, wy - stNow.kai.y);
+          return;
+        }
+        const atBase = !deps.isKaiAtBaseShop || deps.isKaiAtBaseShop();
+        if (
+          atBase &&
+          Math.hypot(wx - deps.getWorld().SHOP_ZONE.x, wy - (deps.getWorld().SHOP_ZONE.y - 20)) <= 135 &&
+          !pickEnemyAtWorldPoint(stNow, wx, wy, deps.getWorld())
+        ) {
+          openShopDialog();
+          return;
+        }
+      }
     });
     const shopRecallBtn = document.getElementById("btn-shop-recall");
     if (shopRecallBtn) {
@@ -311,6 +487,14 @@ export function createInputControls(deps: InputControlsDeps) {
       document.documentElement.setAttribute("data-calm-mode", String(deps.getCalmMode()));
       document.getElementById("btn-calm")!.setAttribute("aria-pressed", String(deps.getCalmMode()));
       applyLanguage();
+    });
+    document.getElementById("btn-ai-telemetry")?.addEventListener("click", () => {
+      if (deps.getShowAiTelemetry && deps.setShowAiTelemetry) {
+        const next = !deps.getShowAiTelemetry();
+        deps.setShowAiTelemetry(next);
+        document.getElementById("btn-ai-telemetry")?.setAttribute("aria-pressed", String(next));
+        applyLanguage();
+      }
     });
     document.getElementById("btn-sfx")!.addEventListener("click", () => {
       const m = AUDIO.setMuted(!AUDIO.isMuted());
@@ -651,6 +835,16 @@ export function createInputControls(deps: InputControlsDeps) {
     document.getElementById("btn-resume")!.addEventListener("click", resumeFromPause);
     document.getElementById("btn-restart")!.addEventListener("click", startNewMatch);
     document.getElementById("btn-play-again")!.addEventListener("click", startNewMatch);
+    document.getElementById("btn-export-telemetry")?.addEventListener("click", () => {
+      if (deps.exportMatchTelemetry) {
+        deps.exportMatchTelemetry(true);
+        const btn = document.getElementById("btn-export-telemetry");
+        if (btn) {
+          btn.textContent = t("exportMatchJsonDone");
+          setTimeout(() => { btn.textContent = t("exportMatchJson"); }, 1800);
+        }
+      }
+    });
     document.getElementById("btn-close-lore")!.addEventListener("click", () => closeModalAndResume("lore-dialog"));
 
     /* Mouse basic attack merged into unified deps.getCanvas()! pointerdown above */
@@ -668,7 +862,14 @@ export function createInputControls(deps: InputControlsDeps) {
       const kb = deps.getKeybinds();
       const action = resolveActionForEventCode(kb, e.code);
 
+      if (e.code === "Escape" && !anyModalOpen && deps.getState()?.mouseCtrl?.armedSkill) {
+        e.preventDefault();
+        ensureMouseControlState(deps.getState()!).armedSkill = null;
+        syncArmedSkillUi();
+        return;
+      }
       if (e.code === "Escape" && deps.isHudInvEditMode() && !anyModalOpen) {
+        e.preventDefault();
         deps.exitHudInvEditMode();
         return;
       }
@@ -686,7 +887,7 @@ export function createInputControls(deps: InputControlsDeps) {
           resumeIfNoModal();
           return;
         }
-        if (deps.getState()! && deps.getState()!.running && !deps.getState()!.ended && !anyModalOpen) openPauseDialog();
+        if (deps.getState()! && deps.getState()!.running && !deps.getState()!.ended && !anyModalOpen) { e.preventDefault(); openPauseDialog(); }
         else if (pauseDlg && pauseDlg.open) resumeFromPause();
         return;
       }
@@ -701,19 +902,27 @@ export function createInputControls(deps: InputControlsDeps) {
       if (e.code === "Space" || e.code === "Tab" || /^F([1-9]|1[0-2])$/.test(e.code) || e.code.startsWith("Arrow")) {
         e.preventDefault();
       }
-      if (action === "attack") castBasicAttack();
-      else if (action === "recall") castSkill("status_hex", 0, 0);
-      else if (action === "regen") castSkill("regen", 0, 0);
-      else if (action === "spell") castSkill("spell", 0, 0);
-      else if (action === "s1") castSkill("s1", 0, 0);
-      else if (action === "s2") castSkill("s2", 0, 0);
-      else if (action === "ult") castSkill("ult", 0, 0);
-      else if (action === "overdrive") { if (!e.repeat) triggerOverdrive(); }
+      const clearArmedOnHotkey = () => {
+        const stHk = deps.getState();
+        if (stHk?.mouseCtrl?.armedSkill) {
+          ensureMouseControlState(stHk).armedSkill = null;
+          syncArmedSkillUi();
+        }
+      };
+      if (action === "attack") { clearArmedOnHotkey(); castBasicAttack(); }
+      else if (action === "recall") { clearArmedOnHotkey(); castSkill("status_hex", 0, 0); }
+      else if (action === "regen") { clearArmedOnHotkey(); castSkill("regen", 0, 0); }
+      else if (action === "spell") { clearArmedOnHotkey(); castSkill("spell", 0, 0); }
+      else if (action === "s1") { clearArmedOnHotkey(); castSkill("s1", 0, 0); }
+      else if (action === "s2") { clearArmedOnHotkey(); castSkill("s2", 0, 0); }
+      else if (action === "ult") { clearArmedOnHotkey(); castSkill("ult", 0, 0); }
+      else if (action === "overdrive") { if (!e.repeat) { clearArmedOnHotkey(); triggerOverdrive(); } }
+      else if (action === "duoCombo") { if (!e.repeat) { clearArmedOnHotkey(); deps.triggerPartnerDuoCombo?.(); } }
       else if (action === "zoom") { if (!e.repeat) toggleCameraZoom(); }
       else if (action === "stanceGuard") { if (!e.repeat) setPartnerStance("guard"); }
       else if (action === "stancePush") { if (!e.repeat) setPartnerStance("push"); }
       else if (action === "stanceHunt") { if (!e.repeat) setPartnerStance("hunt"); }
-      else if (action && /^inv[1-6]$/.test(action)) { if (!e.repeat) useInventorySlot(parseInt(action.slice(3), 10) - 1); }
+      else if (action && /^inv[1-6]$/.test(action)) { if (!e.repeat) { clearArmedOnHotkey(); useInventorySlot(parseInt(action.slice(3), 10) - 1); } }
       else if (action === null && e.code === "F9") {
         if (e.repeat) return;
         if (deps.getState()! && deps.getState()!.terrain) {
@@ -740,5 +949,6 @@ export function createInputControls(deps: InputControlsDeps) {
 
   return {
     bindControls,
+    syncArmedSkillUi,
   };
 }

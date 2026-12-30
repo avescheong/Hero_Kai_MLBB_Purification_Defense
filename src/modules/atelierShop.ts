@@ -1,4 +1,5 @@
 import { deploySpyWard } from "./fogAndWards";
+import { getPreBattleSecondsLeft, isPreBattleActive, shouldShowRecommendedOpener } from "./preBattle";
 import type {
   ConsumableDef,
   GameState,
@@ -426,6 +427,11 @@ export function createAtelierShop(deps: AtelierShopDeps) {
   function useInventorySlot(slotIdx: number) {
     const st = deps.getState();
     if (!st || !st.running || st.paused || st.ended) return;
+    if (isPreBattleActive(st)) {
+      const kLocked = st.kai;
+      addPopup(kLocked.x, kLocked.y - 54, t("preBattleLocked").replace("{s}", String(getPreBattleSecondsLeft(st))), "#fde047");
+      return;
+    }
     const k = deps.getState()!.kai;
     if (k.respawnTimer > 0) return;
     const slot = k.inventory[slotIdx];
@@ -633,6 +639,19 @@ export function createAtelierShop(deps: AtelierShopDeps) {
     if (bal) bal.textContent = `${k.shards}✨`;
     if (banner) banner.classList.toggle("away", !atBase);
     if (locText) locText.textContent = atBase ? t("shopAtBaseOk") : t("shopNeedBase");
+    const pbPill = document.getElementById("shop-prebattle-pill");
+    if (pbPill) {
+      const stShop = deps.getState();
+      if (isPreBattleActive(stShop)) {
+        const secs = getPreBattleSecondsLeft(stShop);
+        pbPill.hidden = false;
+        pbPill.classList.remove("is-ready");
+        pbPill.textContent = `⏳ ${t("preBattleShopBanner").replace("{s}", String(secs))}`;
+      } else {
+        pbPill.hidden = true;
+        pbPill.classList.remove("is-ready");
+      }
+    }
     if (recallBtn) {
       recallBtn.hidden = atBase;
       const rKey = formatKeyCode(deps.getKeybinds().recall, deps.getLang());
@@ -695,13 +714,19 @@ export function createAtelierShop(deps: AtelierShopDeps) {
     const hasFreeSlot = k.inventory.some((x) => x === null);
     grid.innerHTML = "";
     if (deps.getActiveShopTab() === "relics") {
+      const stShop = deps.getState();
       RELICS.forEach((r) => {
         const owned = k.relics.includes(r.id) || isRelicCoveredByMythic(k, r.id);
+        const isRecOpener = shouldShowRecommendedOpener(stShop, r.id, owned);
         const canBuy = atBase && !owned && hasFreeSlot && k.shards >= r.cost;
         const card = document.createElement("div");
-        card.className = `shop-card${owned ? " owned" : ""}`;
+        card.className = `shop-card${owned ? " owned" : ""}${isRecOpener ? " is-opener-rec" : ""}`;
+        if (isRecOpener) card.dataset.recommendedOpener = "1";
         const label = owned ? t("owned") : (!atBase ? t("shopAtBaseLock") : (!hasFreeSlot ? t("invFull") : `${r.cost}✨`));
-        card.innerHTML = `<span class="shop-icon" style="background-image:url('${ASSETS.relics}');background-position:${iconBgPos(r.col, r.row)}"></span><div class="card-info"><strong>${escapeHtml(r.name[deps.getLang()])}</strong><small>${escapeHtml(r.stat[deps.getLang()])}</small></div><button type="button" class="buy-mini-btn${owned ? " owned-btn" : ""}" ${owned || !canBuy ? "disabled" : ""}>${escapeHtml(label)}</button>`;
+        const recBadgeHtml = isRecOpener
+          ? `<span class="opener-rec-badge" aria-label="${escapeHtml(t("recommendedOpener"))}">★ ${escapeHtml(t("recommendedOpener"))}</span>`
+          : "";
+        card.innerHTML = `<span class="shop-icon" style="background-image:url('${ASSETS.relics}');background-position:${iconBgPos(r.col, r.row)}"></span><div class="card-info"><div class="shop-card-title-row"><strong>${escapeHtml(r.name[deps.getLang()])}</strong>${recBadgeHtml}</div><small>${escapeHtml(r.stat[deps.getLang()])}</small></div><button type="button" class="buy-mini-btn${owned ? " owned-btn" : ""}" ${owned || !canBuy ? "disabled" : ""}>${escapeHtml(label)}</button>`;
         if (!owned) card.querySelector("button")?.addEventListener("click", () => buyRelic(r.id));
         grid.appendChild(card);
       });
