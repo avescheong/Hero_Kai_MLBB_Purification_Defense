@@ -586,10 +586,10 @@ export const MAP_PROP_LAYOUTS: Record<string, PlacedProp[]> = {
     { id: "sl_crystal_3", kind: "crystal_cluster", x: 3180, y: 740, scale: 0.92 },
     { id: "sl_crystal_4", kind: "crystal_cluster", x: 3180, y: 1420, scale: 0.92 },
   ],
-  sakura_shrine_modular: getSakuraEleganceAssembly().props,
-  royal_causeway_modular: getRoyalCausewayEleganceAssembly().props,
-  sanctuary_valley_modular: getSanctuaryValleyEleganceAssembly().props,
-  luminous_mire_modular: getLuminousMireEleganceAssembly().props,
+  get sakura_shrine_modular() { return getSakuraEleganceAssembly().props; },
+  get royal_causeway_modular() { return getRoyalCausewayEleganceAssembly().props; },
+  get sanctuary_valley_modular() { return getSanctuaryValleyEleganceAssembly().props; },
+  get luminous_mire_modular() { return getLuminousMireEleganceAssembly().props; },
 };
 
 export function getActiveMapProps(mapId: string): PlacedProp[] {

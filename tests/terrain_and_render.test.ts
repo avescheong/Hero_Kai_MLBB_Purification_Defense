@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { evaluateZJumpArc } from "../src/modules/leapPhysics";
 import {
   SPY_WARD_LIFESPAN_SEC,
@@ -8,6 +10,34 @@ import {
   updateSpyWards,
 } from "../src/modules/fogAndWards";
 import { createFakeDocument, withGlobalOverrides } from "./helpers/shims";
+
+test("src/main.ts: must never statically import ./modules/* or ./legacy/* (prevents Rollup circular chunk TDZ crash)", () => {
+  const mainSrc = fs.readFileSync(path.resolve("src/main.ts"), "utf8");
+  const staticRuntimeImports = mainSrc
+    .split("\n")
+    .filter((line: string) => /^\s*import\s+(?!type\b)/.test(line));
+  for (const line of staticRuntimeImports) {
+    assert.ok(
+      !/["']\.\/(modules|legacy)\//.test(line),
+      `Static runtime import of ./modules/* or ./legacy/* in src/main.ts breaks Vite/Rollup chunk init order: ${line}`
+    );
+  }
+});
+
+test("src/modules/mapProps.ts: modular MAP_PROP_LAYOUTS keys must be lazy getters (prevents tilemaps chunk TDZ crash)", () => {
+  const mapPropsSrc = fs.readFileSync(path.resolve("src/modules/mapProps.ts"), "utf8");
+  for (const key of [
+    "sakura_shrine_modular",
+    "royal_causeway_modular",
+    "sanctuary_valley_modular",
+    "luminous_mire_modular",
+  ]) {
+    assert.ok(
+      mapPropsSrc.includes(`get ${key}()`),
+      `MAP_PROP_LAYOUTS.${key} must be a lazy getter to avoid Rollup circular chunk TDZ crash`
+    );
+  }
+});
 
 test("leapPhysics: guards NaN/Infinity opts while preserving exact locked finite defaults", () => {
   const lockedMid = evaluateZJumpArc(0.36, 120);
