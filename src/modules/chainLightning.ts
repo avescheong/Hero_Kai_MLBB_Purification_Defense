@@ -195,24 +195,28 @@ export function drawChainLightningArcs(
     ctx.fillStyle = arc.waterBoosted ? "rgba(56, 189, 248, 0.45)" : "rgba(253, 224, 71, 0.45)";
     ctx.fill();
 
-    // Residual crackling sparks flying outward from each bounce point
-    const sparkCount = arc.waterBoosted ? 7 : 5;
+    // Dense tiny jagged micro-sparks crackling around each bounce point
+    const sparkCount = arc.waterBoosted ? 16 : 12;
+    const snap = Math.floor(age * 32);
     for (let sp = 0; sp < sparkCount; sp++) {
-      const spSeed = arc.seed * 3.1 + sp * 17.3;
-      const ang = (Math.sin(spSeed) * 43758.5453) % (Math.PI * 2);
-      const speed = 38 + (Math.abs(Math.cos(spSeed * 2.1)) * 68);
-      const distOut = age * speed;
-      const sx = arc.toX + Math.cos(ang) * distOut;
-      const sy = arc.toY + Math.sin(ang) * distOut;
-      const jx = Math.cos(ang + 1.4) * Math.sin(age * 42 + sp) * 5;
-      const jy = Math.sin(ang + 1.4) * Math.cos(age * 42 + sp) * 5;
-      ctx.globalAlpha = alpha * 0.92;
-      ctx.strokeStyle = sp % 2 === 0 ? (arc.waterBoosted ? "#7dd3fc" : "#fde047") : "#ffffff";
-      ctx.lineWidth = 1.6;
+      const spSeed = arc.seed * 3.7 + sp * 23.1;
+      const ang = ((Math.sin(spSeed) * 43758.5453) % 1) * Math.PI * 2;
+      const speed = 26 + (Math.abs(Math.cos(spSeed * 2.3)) * 54);
+      const distOut = 8 + age * speed;
+      const bx = arc.toX + Math.cos(ang) * distOut;
+      const by = arc.toY + Math.sin(ang) * distOut;
+      const k1 = Math.sin(spSeed + snap * 5.1) * 4.5;
+      const k2 = Math.cos(spSeed * 1.3 + snap * 7.3) * 4.5;
+      const len = 6 + (sp % 3) * 2.5;
+      const px = -Math.sin(ang), py = Math.cos(ang);
+      ctx.globalAlpha = alpha * (0.72 + 0.28 * ((sp + snap) % 2));
+      ctx.strokeStyle = sp % 3 === 0 ? "#ffffff" : (arc.waterBoosted ? "#7dd3fc" : "#fde047");
+      ctx.lineWidth = sp % 3 === 0 ? 0.9 : 1.15;
       ctx.beginPath();
-      ctx.moveTo(sx - Math.cos(ang) * 7, sy - Math.sin(ang) * 7);
-      ctx.lineTo(sx + jx * 0.5, sy + jy * 0.5);
-      ctx.lineTo(sx + Math.cos(ang) * 5 + jx, sy + Math.sin(ang) * 5 + jy);
+      ctx.moveTo(bx, by);
+      ctx.lineTo(bx + Math.cos(ang) * (len * 0.45) + px * k1, by + Math.sin(ang) * (len * 0.45) + py * k1);
+      ctx.lineTo(bx + Math.cos(ang) * (len * 0.8) - px * k2 * 0.7, by + Math.sin(ang) * (len * 0.8) - py * k2 * 0.7);
+      ctx.lineTo(bx + Math.cos(ang) * len + px * k1 * 0.4, by + Math.sin(ang) * len + py * k1 * 0.4);
       ctx.stroke();
     }
   }

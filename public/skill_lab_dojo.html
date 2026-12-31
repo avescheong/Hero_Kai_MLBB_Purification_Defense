@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Hero Kai — Cinema Skill Lab &amp; Painted Status Card Dojo (v8.55.2)</title>
+<title>Hero Kai — Cinema Skill Lab &amp; Painted Status Card Dojo (v8.55.3)</title>
 <style>
   :root {
     --bg: #050914;
@@ -313,7 +313,7 @@
 <body>
 <header>
   <div class="brand">
-    <span class="brand-eyebrow">SKILL LAB DOJO · v8.55.2</span>
+    <span class="brand-eyebrow">SKILL LAB DOJO · v8.55.3</span>
     <h1>Hero Kai — Painted MOBA Skill VFX &amp; Status Arena</h1>
   </div>
   <div class="header-actions">
@@ -609,6 +609,7 @@
     slashes: [],
     shockwaves: [],
     particles: [],
+    mistClouds: [],
   };
 
   function resetDummies() {
@@ -643,7 +644,7 @@
     const {
       color = "#fde047", color2 = "#ffffff", speedMin = 45, speedMax = 175,
       sizeMin = 2, sizeMax = 5, lifeMin = 0.25, lifeMax = 0.6,
-      gravity = 0, additive = true, spreadAngle = Math.PI * 2, baseAngle = 0, spark = false,
+      gravity = 0, additive = true, spreadAngle = Math.PI * 2, baseAngle = 0, spark = false, elec = false,
     } = opts;
     for (let i = 0; i < count; i++) {
       const ang = baseAngle + (Math.random() - 0.5) * spreadAngle;
@@ -655,10 +656,25 @@
         size: sizeMin + Math.random() * (sizeMax - sizeMin),
         life, maxLife: life,
         color: Math.random() > 0.4 ? color : color2,
-        gravity, additive, spark,
+        gravity, additive, spark, elec, seed: Math.random() * 100,
       });
     }
-    if (state.particles.length > 420) state.particles.splice(0, state.particles.length - 420);
+    if (state.particles.length > 520) state.particles.splice(0, state.particles.length - 520);
+  }
+
+  function spawnMist(x, y, count = 2, radMin = 26, radMax = 54) {
+    for (let i = 0; i < count; i++) {
+      const life = 1.15 + Math.random() * 0.95;
+      state.mistClouds.push({
+        x: x + (Math.random() - 0.5) * 34,
+        y: y + (Math.random() - 0.5) * 20,
+        vx: (Math.random() - 0.5) * 20 + 6,
+        vy: -7 - Math.random() * 12,
+        r: radMin + Math.random() * (radMax - radMin),
+        life, maxLife: life,
+      });
+    }
+    if (state.mistClouds.length > 140) state.mistClouds.splice(0, state.mistClouds.length - 140);
   }
 
   function applyStatus(unit, key, dur) {
@@ -729,9 +745,9 @@
         target: best, life: 1.55, maxLife: 1.55, water: waterBoost || targetWet, seed: Math.random() * 1000,
       });
       addShockwave(best.x, best.y, targetWet ? 68 : 44, waterBoost ? "#38bdf8" : "#fde047", 3.5, 0.44);
-      spawnParticles(best.x, best.y - 8, targetWet ? 24 : 16, {
-        color: waterBoost ? "#38bdf8" : "#fde047", color2: "#ffffff",
-        speedMin: 80, speedMax: 250, sizeMin: 2, sizeMax: 4.4, lifeMin: 0.22, lifeMax: 0.56, spark: true,
+      spawnParticles(best.x, best.y - 8, targetWet ? 34 : 26, {
+        color: waterBoost ? "#7dd3fc" : "#fde047", color2: "#ffffff",
+        speedMin: 55, speedMax: 195, sizeMin: 0.9, sizeMax: 1.7, lifeMin: 0.16, lifeMax: 0.42, elec: true,
       });
       addPopup(best.x, best.y - 68, `-${dmg} (${Math.round(mult * 100)}%)${waterBoost ? " 💧" : ""}`, waterBoost ? "#7dd3fc" : "#fde047", hop === 0 ? 1.12 : 0.96);
       hits.push(`${best.name}:${dmg}`);
@@ -834,17 +850,19 @@
       const px = state.hero.x + ux * (40 + i * 64);
       const py = state.hero.y + uy * (40 + i * 64);
       pillars.push({ x: px, y: py, scale: 0.88 + (i % 2) * 0.18, flip: i % 2 === 0 ? 1 : -1 });
-      spawnParticles(px, py, 10, {
-        color: "#7dd3fc", color2: "#e0f2fe", speedMin: 50, speedMax: 155,
-        sizeMin: 2, sizeMax: 4.8, gravity: 180, spark: true,
+      spawnMist(px, py + 4, 3, 28, 56);
+      spawnParticles(px, py, 12, {
+        color: "#7dd3fc", color2: "#e0f2fe", speedMin: 45, speedMax: 150,
+        sizeMin: 1.6, sizeMax: 3.6, gravity: 170,
       });
       for (const d of state.dummies) {
-        if (Math.hypot(d.x - px, d.y - py) < 58) {
-          applyStatus(d, "stun", 2.2);
-          applyStatus(d, "freeze", 1.6);
+        if (Math.hypot(d.x - px, d.y - py) < 62) {
+          applyStatus(d, "freeze", 2.8);
+          applyStatus(d, "chill", 4.0);
           damageDummy(d, 150);
-          addShockwave(d.x, d.y, 56, "#7dd3fc", 3.5, 0.42);
-          addPopup(d.x, d.y - 70, "FISSURE -150", "#7dd3fc", 1.04);
+          spawnMist(d.x, d.y, 4, 24, 48);
+          addShockwave(d.x, d.y, 58, "#7dd3fc", 3.5, 0.44);
+          addPopup(d.x, d.y - 70, "FROZEN -150", "#bae6fd", 1.08);
           stunned++;
         }
       }
@@ -1095,19 +1113,39 @@
       playSfx("shadow");
     }
 
-    // Residual crackling electric sparks flying off Chain Lightning targets!
+    // Dense tiny jagged electric sparks snapping off Chain Lightning targets!
     for (const res of state.shockResidues) {
       res.life -= dt;
-      if (res.life > 0 && Math.random() < 0.58) {
+      if (res.life > 0 && Math.random() < 0.88) {
         const d = res.target;
-        const ox = (Math.random() - 0.5) * 38;
-        const oy = (Math.random() - 0.5) * 42 - 10;
-        spawnParticles(d.x + ox, d.y + oy, 2, {
+        const ox = (Math.random() - 0.5) * 40;
+        const oy = (Math.random() - 0.5) * 46 - 10;
+        spawnParticles(d.x + ox, d.y + oy, 4, {
           color: res.water ? "#7dd3fc" : "#fde047", color2: "#ffffff",
-          speedMin: 65, speedMax: 195, sizeMin: 1.5, sizeMax: 3.2, lifeMin: 0.15, lifeMax: 0.36, spark: true,
+          speedMin: 38, speedMax: 145, sizeMin: 0.8, sizeMax: 1.45, lifeMin: 0.11, lifeMax: 0.28, elec: true,
         });
       }
     }
+
+    // Drifting cold frost mist from active Crystal Fissures & Frozen enemies
+    for (const f of state.fissures) {
+      if (Math.random() < 0.35 && f.pillars.length) {
+        const p = f.pillars[Math.floor(Math.random() * f.pillars.length)];
+        spawnMist(p.x, p.y + 8, 1, 24, 48);
+      }
+    }
+    for (const d of state.dummies) {
+      if (d.statuses.freeze && Math.random() < 0.28) {
+        spawnMist(d.x, d.y + 6, 1, 20, 38);
+      }
+    }
+    for (const m of state.mistClouds) {
+      m.life -= dt;
+      m.x += m.vx * dt;
+      m.y += m.vy * dt;
+      m.r += 9 * dt;
+    }
+    state.mistClouds = state.mistClouds.filter((m) => m.life > 0);
     state.shockResidues = state.shockResidues.filter((r) => r.life > 0);
     state.kaiGhosts.forEach((g) => { g.life -= dt; g.spinPhase += dt * 16; });
     state.kaiGhosts = state.kaiGhosts.filter((g) => g.life > 0);
@@ -1514,14 +1552,58 @@
         ctx.lineWidth = 2;
         ctx.beginPath(); ctx.ellipse(d.x, d.y + 16, 25, 10, 0, 0, Math.PI * 2); ctx.stroke();
 
-        const bob = Math.sin(state.t * 3.8 + d.id) * 2.2;
+        const isFrozen = Boolean(d.statuses.freeze);
+        const bob = isFrozen ? 0 : Math.sin(state.t * 3.8 + d.id) * 2.2;
         if (bugReady) {
           const fw = ASSETS.bugDummy.naturalWidth / 4;
           const fh = ASSETS.bugDummy.naturalHeight / 4;
-          const col = Math.floor(state.t * 5 + d.id) % 4;
+          const col = isFrozen ? 0 : (Math.floor(state.t * 5 + d.id) % 4);
           ctx.save();
           if (d.hitFlash > 0) ctx.filter = "brightness(2.3) saturate(0.4)";
+          else if (isFrozen) ctx.filter = "hue-rotate(155deg) brightness(1.3) saturate(1.45)";
           ctx.drawImage(ASSETS.bugDummy, col * fw, 0, fw, fh, d.x - 36, dy - 42 + bob, 72, 72);
+          ctx.restore();
+        }
+        // Visible translucent faceted Ice Prison encasing Frozen enemies!
+        if (isFrozen) {
+          const fa = Math.min(1, d.statuses.freeze.t * 2.5);
+          ctx.save();
+          ctx.globalAlpha = 0.84 * fa;
+          // Frost base puddle glow
+          const ig = ctx.createRadialGradient(d.x, dy + 14, 4, d.x, dy + 14, 38);
+          ig.addColorStop(0, "rgba(186, 230, 253, 0.55)");
+          ig.addColorStop(1, "rgba(56, 189, 248, 0)");
+          ctx.fillStyle = ig;
+          ctx.beginPath(); ctx.ellipse(d.x, dy + 14, 38, 16, 0, 0, Math.PI * 2); ctx.fill();
+
+          // Faceted translucent hexagonal ice block shell
+          ctx.beginPath();
+          ctx.moveTo(d.x - 6, dy - 40);
+          ctx.lineTo(d.x + 22, dy - 26);
+          ctx.lineTo(d.x + 26, dy + 8);
+          ctx.lineTo(d.x + 12, dy + 22);
+          ctx.lineTo(d.x - 18, dy + 22);
+          ctx.lineTo(d.x - 27, dy + 4);
+          ctx.lineTo(d.x - 21, dy - 24);
+          ctx.closePath();
+          const iceFill = ctx.createLinearGradient(d.x - 24, dy - 38, d.x + 24, dy + 22);
+          iceFill.addColorStop(0, "rgba(224, 242, 254, 0.62)");
+          iceFill.addColorStop(0.45, "rgba(56, 189, 248, 0.34)");
+          iceFill.addColorStop(1, "rgba(14, 116, 144, 0.52)");
+          ctx.fillStyle = iceFill;
+          ctx.fill();
+          ctx.strokeStyle = "rgba(224, 242, 254, 0.92)";
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+
+          // Specular crystalline bevel lines inside ice block
+          ctx.beginPath();
+          ctx.moveTo(d.x - 6, dy - 40); ctx.lineTo(d.x + 4, dy - 6); ctx.lineTo(d.x + 26, dy + 8);
+          ctx.moveTo(d.x + 4, dy - 6); ctx.lineTo(d.x - 18, dy + 22);
+          ctx.moveTo(d.x - 16, dy - 18); ctx.lineTo(d.x + 10, dy - 26);
+          ctx.strokeStyle = "rgba(255, 255, 255, 0.65)";
+          ctx.lineWidth = 1.1;
+          ctx.stroke();
           ctx.restore();
         }
 
@@ -1596,27 +1678,45 @@
       }
     }
 
-    // 6. Residual Crackling Micro-Arcs around Chain Lightning Targets!
+    // 6. Dense Tiny Jagged Electric Sparks & Surface Micro-Bolts around Chain Lightning Targets!
     for (const res of state.shockResidues) {
       const a = Math.max(0, res.life / res.maxLife);
       const d = res.target;
-      const fl = Math.floor(state.t * 26);
+      const fl = Math.floor(state.t * 32);
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
-      ctx.globalAlpha = a * 0.92;
-      for (let k = 0; k < 3; k++) {
-        const ang1 = (res.seed + k * 2.1 + fl * 0.9) % (Math.PI * 2);
-        const ang2 = ang1 + 1.15;
-        const r1 = 22 + ((fl + k * 7) % 14);
-        const r2 = 28 + ((fl * 3 + k * 5) % 18);
-        const mx = d.x + Math.cos((ang1 + ang2) / 2) * (r1 + 14);
-        const my = d.y - 10 + Math.sin((ang1 + ang2) / 2) * (r2 + 12);
-        ctx.strokeStyle = k === 0 ? "#ffffff" : (res.water ? "#7dd3fc" : "#fde047");
-        ctx.lineWidth = k === 0 ? 1.8 : 2.6;
+      const boltCount = res.water ? 11 : 9;
+      for (let k = 0; k < boltCount; k++) {
+        const h1 = Math.sin((res.seed + k * 13.7 + fl * 7.1) * 12.9898) * 43758.5453;
+        const u1 = h1 - Math.floor(h1);
+        if (u1 < 0.24) continue; // erratic high-voltage flicker
+        const ang = u1 * Math.PI * 2;
+        const rStart = 6 + ((k * 7 + fl * 3) % 16);
+        const len = 10 + ((k * 5 + fl) % 11);
+        const sx = d.x + Math.cos(ang) * rStart;
+        const sy = d.y - 10 + Math.sin(ang) * rStart * 0.85;
+        const dx = Math.cos(ang) * len;
+        const dy = Math.sin(ang) * len;
+        const px = -Math.sin(ang), py = Math.cos(ang);
+        const j1 = (((Math.sin(h1 * 3.1) * 43758.5) % 1) * 2 - 1) * 5.2;
+        const j2 = (((Math.cos(h1 * 5.7) * 43758.5) % 1) * 2 - 1) * 5.2;
+        const j3 = (((Math.sin(h1 * 9.3) * 43758.5) % 1) * 2 - 1) * 4.0;
+
+        // Faint colored electric aura
+        ctx.globalAlpha = a * 0.55;
+        ctx.strokeStyle = res.water ? "#38bdf8" : "#fde047";
+        ctx.lineWidth = 2.1;
         ctx.beginPath();
-        ctx.moveTo(d.x + Math.cos(ang1) * r1, d.y - 10 + Math.sin(ang1) * r1 * 0.8);
-        ctx.lineTo(mx, my);
-        ctx.lineTo(d.x + Math.cos(ang2) * r2, d.y - 10 + Math.sin(ang2) * r2 * 0.8);
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx + dx * 0.33 + px * j1, sy + dy * 0.33 + py * j1);
+        ctx.lineTo(sx + dx * 0.66 + px * j2, sy + dy * 0.66 + py * j2);
+        ctx.lineTo(sx + dx + px * j3, sy + dy + py * j3);
+        ctx.stroke();
+
+        // Razor-thin hot white static spark core
+        ctx.globalAlpha = a * 0.96;
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 0.85;
         ctx.stroke();
       }
       ctx.restore();
@@ -1723,13 +1823,48 @@
     // 10. Corner Stone Lanterns & Warm Glow
     drawLanterns();
 
-    // 11. Particle & Flying Electric Spark Streaks
+    // 10.5 Drifting Volumetric Cold Frost Mist (Crystal Fissure & Frozen Enemies)
+    for (const m of state.mistClouds) {
+      const prog = 1 - m.life / m.maxLife;
+      const a = Math.sin(prog * Math.PI) * 0.34;
+      ctx.save();
+      const mg = ctx.createRadialGradient(m.x, m.y, 2, m.x, m.y, m.r);
+      mg.addColorStop(0, `rgba(224, 242, 254, ${a})`);
+      mg.addColorStop(0.5, `rgba(125, 211, 252, ${a * 0.55})`);
+      mg.addColorStop(1, "rgba(56, 189, 248, 0)");
+      ctx.fillStyle = mg;
+      ctx.beginPath();
+      ctx.ellipse(m.x, m.y, m.r, m.r * 0.62, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 11. Particle, Spark Streaks & Tiny Jagged Static-Electric Z-Sparks
     for (const pt of state.particles) {
       const a = Math.max(0, pt.life / pt.maxLife);
       ctx.save();
       if (pt.additive) ctx.globalCompositeOperation = "lighter";
       ctx.globalAlpha = a;
-      if (pt.spark) {
+      if (pt.elec) {
+        // Tiny razor-sharp 2-kink electric zig-zag spark
+        const tx = pt.x - pt.vx * 0.055;
+        const ty = pt.y - pt.vy * 0.055;
+        const mx = (pt.x + tx) * 0.5 + Math.sin(state.t * 60 + pt.seed) * 3.8;
+        const my = (pt.y + ty) * 0.5 + Math.cos(state.t * 60 + pt.seed) * 3.8;
+        ctx.strokeStyle = pt.color;
+        ctx.lineWidth = Math.max(0.85, pt.size);
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(tx, ty);
+        ctx.lineTo(mx, my);
+        ctx.lineTo(pt.x, pt.y);
+        ctx.stroke();
+        // Tiny white pinprick tip
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 1.0, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (pt.spark) {
         ctx.strokeStyle = pt.color;
         ctx.lineWidth = Math.max(1.2, pt.size * 0.55);
         ctx.lineCap = "round";
