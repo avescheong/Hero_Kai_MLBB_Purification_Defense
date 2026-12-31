@@ -2265,3 +2265,52 @@ test("v8.49.8 Sunpetal 3-beat Solar Marksman combo: Hit 1 360° vault paper-turn
     assert.ok(dojoSrc.includes(marker), `companion_animation_dojo.html must stay 1:1 synced with '${marker}'`);
   }
 });
+
+test("v8.49.9 companion wiring: 1:1 Dojo timings, playable + AI partner choreography, shadow sync & dynamic atlas crops", async () => {
+  const { COMPANION_DOJO_TIMINGS, getCompanionActionTimings, heroKeyToCompanionRole } = await import("../src/modules/companionChoreography");
+  const nodeFs = await import("node:fs");
+  const nodePath = await import("node:path");
+
+  // 1. Exact 1:1 Dojo timing specs
+  assert.deepEqual(COMPANION_DOJO_TIMINGS.support.atkDurs, [0.36, 0.44, 0.66]);
+  assert.equal(COMPANION_DOJO_TIMINGS.support.castDur, 0.42);
+  assert.equal(COMPANION_DOJO_TIMINGS.support.ultDur, 0.90);
+  assert.deepEqual(COMPANION_DOJO_TIMINGS.tank.atkDurs, [0.36, 0.44, 0.62]);
+  assert.equal(COMPANION_DOJO_TIMINGS.tank.castDur, 0.44);
+  assert.equal(COMPANION_DOJO_TIMINGS.tank.ultDur, 0.96);
+  assert.deepEqual(COMPANION_DOJO_TIMINGS.marksman.atkDurs, [0.44, 0.34, 0.72]);
+  assert.equal(COMPANION_DOJO_TIMINGS.marksman.castDur, 0.44);
+  assert.equal(COMPANION_DOJO_TIMINGS.marksman.ultDur, 0.92);
+
+  assert.equal(heroKeyToCompanionRole("sage"), "support");
+  assert.equal(heroKeyToCompanionRole("ironwood"), "tank");
+  assert.equal(heroKeyToCompanionRole("sunpetal"), "marksman");
+  assert.equal(heroKeyToCompanionRole("kai"), null);
+  assert.equal(getCompanionActionTimings("support", 2).atkDur, 0.66);
+  assert.equal(getCompanionActionTimings("tank", 2).atkDur, 0.62);
+  assert.equal(getCompanionActionTimings("marksman", 0).atkDur, 0.44);
+  assert.equal(getCompanionActionTimings("marksman", 2).atkDur, 0.72);
+
+  // 2. AI partners (squad.ts) use Dojo timings, shadow shrinks on non-ult leaps, dynamic atlas crop
+  const squadSrc = nodeFs.readFileSync(nodePath.resolve("src/legacy/squad.ts"), "utf8");
+  assert.ok(squadSrc.includes("getCompanionActionTimings("), "squad.ts must use getCompanionActionTimings");
+  assert.ok(!squadSrc.includes("drawImage(compVfx, 0, 0, 512, 512"), "squad.ts must not hardcode 512x512 crop for companionVfx");
+  assert.ok(squadSrc.includes("compPose.shadowScale ?? 1"), "squad.ts must shrink shadow on non-ult leaps");
+  assert.ok(squadSrc.indexOf("const compPose = evaluateCompanionMotion(") < squadSrc.indexOf("drawShadow(p.x, p.y + 12,"), "squad.ts must evaluate compPose before drawShadow");
+
+  // 3. Playable companions (combatActions.ts + simTick.ts + overlayRenderer.ts) wire full kits while keeping Hero Kai untouched
+  const caSrc = nodeFs.readFileSync(nodePath.resolve("src/modules/combatActions.ts"), "utf8");
+  assert.ok(caSrc.includes("heroKeyToCompanionRole("), "combatActions.ts must branch on heroKeyToCompanionRole");
+  assert.ok(caSrc.includes('heroStyle: "sunpetal", heroTier: kTier'), "Sunpetal S1 must carry heroTier: kTier");
+  assert.ok(caSrc.includes('heroStyle: "sage", heroTier: kTier'), "Sage Lin S1 must carry heroTier: kTier");
+  assert.ok(caSrc.includes('heroStyle: "ironwood", heroTier: kTier'), "Ironwood S1 must carry heroTier: kTier");
+
+  const simSrc = nodeFs.readFileSync(nodePath.resolve("src/modules/simTick.ts"), "utf8");
+  assert.ok(simSrc.includes("(k as any).ultAnimT = Math.max(0, ((k as any).ultAnimT || 0) - dt);"), "simTick.ts must tick playable companion ultAnimT");
+  assert.ok(simSrc.includes("const _twU = getCompanionActionTimings("), "simTick.ts Co-op Twin-Ult must use Dojo ultDur");
+
+  const ovSrc = nodeFs.readFileSync(nodePath.resolve("src/modules/overlayRenderer.ts"), "utf8");
+  assert.ok(ovSrc.includes("const playerCompPose = (playerCompRole && playerCompTimings"), "overlayRenderer.ts must evaluate companionChoreography for playable companions");
+  assert.ok(ovSrc.includes("renderCompanionActionFlourish(ctx, k.x + playerCompPose.offsetX"), "overlayRenderer.ts must render companion flourishes for playable companions");
+  assert.ok(ovSrc.includes("IMGS.companionProjectiles.naturalWidth / 2"), "overlayRenderer.ts must use dynamic naturalWidth/2 crop for companionProjectiles");
+});

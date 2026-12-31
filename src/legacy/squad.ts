@@ -1,5 +1,5 @@
 import { computeStereoPan, evaluateZJumpArc, renderLandingImpactFlash, syncLeapAudioTriggers } from "../modules/leapPhysics";
-import { evaluateCompanionMotion, renderCompanionActionFlourish } from "../modules/companionChoreography";
+import { evaluateCompanionMotion, getCompanionActionTimings, renderCompanionActionFlourish } from "../modules/companionChoreography";
 import { computeSpinGhostPose, stepDampedWalkTurn, syncWalkTurnFacing, thinEdgeTurnScaleX } from "../modules/turnSmoothing";
 
 window.KaiMLBB = window.KaiMLBB || {};
@@ -285,9 +285,11 @@ window.KaiMLBB.SQUAD = (function () {
       const kaiLow = k.respawnTimer <= 0 && k.hp < k.maxHp * 0.76 && Math.hypot(k.x - p.x, k.y - p.y) < 420;
       const lowAlly = allPartners.find((a: any) => a && a.respawnTimer <= 0 && a.hp < a.maxHp * 0.70 && Math.hypot(a.x - p.x, a.y - p.y) < 420);
       if (p.cds.s2 <= 0 && p.mp >= 45 && (kaiLow || lowAlly || p.hp < p.maxHp * 0.65)) {
+        const _sT = getCompanionActionTimings("support");
         p.cds.s2 = 10.5;
         p.mp -= 45;
-        p.castAnimT = 0.34;
+        p.castAnimDur = _sT.castDur;
+        p.castAnimT = _sT.castDur;
         const shieldAmt = 160 + p.level * 16;
         if (k.respawnTimer <= 0 && Math.hypot(k.x - p.x, k.y - p.y) < 420) {
           k.hp = Math.min(k.maxHp, k.hp + Math.round(k.maxHp * 0.12));
@@ -311,11 +313,12 @@ window.KaiMLBB.SQUAD = (function () {
       // Sage Lin Ult — Grand Bodhi Sanctuary (v8.38.1 H7: touchdown-synced payload)
       const ultTrigger = (nearEnemyHeroes.length >= 2 || (k.respawnTimer <= 0 && k.hp < k.maxHp * 0.48 && nearEnemyHeroes.length >= 1));
       if (p.cds.ult <= 0 && p.mp >= 80 && ultTrigger) {
+        const _sU = getCompanionActionTimings("support");
         p.cds.ult = 24.0;
         p.mp -= 80;
-        p.ultAnimDur = 0.52;
-        p.ultTouchdownAt = 0.74;
-        p.ultAnimT = 0.52;
+        p.ultAnimDur = _sU.ultDur;
+        p.ultTouchdownAt = _sU.touchdownAt;
+        p.ultAnimT = _sU.ultDur;
         p._pendingUltPayload = { role: "support" };
         if (showUltComicBanner) showUltComicBanner("sage");
         if (showAnnouncer) showAnnouncer(t("annPartnerUlt"));
@@ -324,9 +327,11 @@ window.KaiMLBB.SQUAD = (function () {
     } else if (!pSilenced && p.role === "tank") {
       // Ironwood S2 — Living Bark Bulwark (self + nearby ally shield)
       if (p.cds.s2 <= 0 && p.mp >= 42 && (p.hp < p.maxHp * 0.72 || nearEnemyHeroes.length >= 1)) {
+        const _iT = getCompanionActionTimings("tank");
         p.cds.s2 = 10.0;
         p.mp -= 42;
-        p.castAnimT = 0.34;
+        p.castAnimDur = _iT.castDur;
+        p.castAnimT = _iT.castDur;
         const sh = 300 + p.level * 22;
         p.shield = Math.max(p.shield, sh);
         if (k.respawnTimer <= 0 && Math.hypot(k.x - p.x, k.y - p.y) < 320) k.shield = Math.max(k.shield, Math.round(sh * 0.6));
@@ -339,11 +344,12 @@ window.KaiMLBB.SQUAD = (function () {
       }
       // Ironwood Ult — Ancient World-Tree Bastion (v8.38.1 H7: touchdown-synced payload)
       if (p.cds.ult <= 0 && p.mp >= 75 && nearEnemyHeroes.length >= 2) {
+        const _iU = getCompanionActionTimings("tank");
         p.cds.ult = 25.0;
         p.mp -= 75;
-        p.ultAnimDur = 0.56;
-        p.ultTouchdownAt = 0.72;
-        p.ultAnimT = 0.56;
+        p.ultAnimDur = _iU.ultDur;
+        p.ultTouchdownAt = _iU.touchdownAt;
+        p.ultAnimT = _iU.ultDur;
         p._pendingUltPayload = { role: "tank" };
         if (showUltComicBanner) showUltComicBanner("ironwood");
         if (showAnnouncer) showAnnouncer(t("annIronwoodUlt"));
@@ -353,9 +359,11 @@ window.KaiMLBB.SQUAD = (function () {
       // Sunpetal S2 — Sunbeam Backflip Escape when a boss dives close!
       const closeDive = nearEnemyHeroes.find((rv: any) => Math.hypot(rv.x - p.x, rv.y - p.y) < 165);
       if (p.cds.s2 <= 0 && p.mp >= 38 && closeDive) {
+        const _aT2 = getCompanionActionTimings("marksman");
         p.cds.s2 = 9.0;
         p.mp -= 38;
-        p.castAnimT = 0.28;
+        p.castAnimDur = _aT2.castDur;
+        p.castAnimT = _aT2.castDur;
         const backAng = Math.atan2(p.y - closeDive.y, p.x - closeDive.x);
         p.x = clamp(p.x + Math.cos(backAng) * 145, 160, WORLD.W - 160);
         p.y = clamp(p.y + Math.sin(backAng) * 145, 160, WORLD.H - 160);
@@ -369,11 +377,12 @@ window.KaiMLBB.SQUAD = (function () {
       // Sunpetal Ult — Dawnstar Arrow Rain (v8.38.1 H7: touchdown-synced payload)
       if (p.cds.ult <= 0 && p.mp >= 80 && nearEnemyHeroes.length >= 1) {
         const tgt = nearEnemyHeroes[0];
+        const _aU = getCompanionActionTimings("marksman");
         p.cds.ult = 22.0;
         p.mp -= 80;
-        p.ultAnimDur = 0.54;
-        p.ultTouchdownAt = 0.74;
-        p.ultAnimT = 0.54;
+        p.ultAnimDur = _aU.ultDur;
+        p.ultTouchdownAt = _aU.touchdownAt;
+        p.ultAnimT = _aU.ultDur;
         p._pendingUltPayload = { role: "marksman", tx: tgt.x, ty: tgt.y };
         if (showUltComicBanner) showUltComicBanner("sunpetal");
         if (showAnnouncer) showAnnouncer(t("annSunpetalUlt"));
@@ -638,9 +647,11 @@ window.KaiMLBB.SQUAD = (function () {
       if (p.role === "support") {
         // Sage Lin S1 — Emerald Vine Root (+ Resonant Bind!)
         if (!pSilenced && p.cds.s1 <= 0 && p.mp >= 38 && dT < 340 && (targetObj.type === "rival" || targetObj.type === "enemy")) {
+          const _s1T = getCompanionActionTimings("support");
           p.cds.s1 = 8.5;
           p.mp -= 38;
-          p.castAnimT = 0.3;
+          p.castAnimDur = _s1T.castDur;
+          p.castAnimT = _s1T.castDur;
           if (typeof tr.stunTimer === "number") tr.stunTimer = Math.max(tr.stunTimer, 1.15);
           if (typeof tr.slowTimer === "number") tr.slowTimer = Math.max(tr.slowTimer, 2.4);
           damageTarget(targetObj, Math.round(p.atk * 1.25), false, "skill");
@@ -650,9 +661,11 @@ window.KaiMLBB.SQUAD = (function () {
           AUDIO.sfx("vine_root");
           if (tr.lotusMarkTimer > 0 && typeof api.triggerResonantBind === "function") api.triggerResonantBind(tr);
         } else if (p.cds.atk <= 0 && dT < p.atkRange) {
-          p.cds.atk = 0.95;
-          p.attackAnimT = 0.36;
           p._atkRow = ((p._atkRow ?? -1) + 1) % 3;
+          const _sAtk = getCompanionActionTimings("support", p._atkRow);
+          p.cds.atk = 0.95;
+          p.attackAnimDur = _sAtk.atkDur;
+          p.attackAnimT = _sAtk.atkDur;
           const _sTier = (S.partnerUpgradeTier || 0) >= 4 ? 3 : ((S.partnerUpgradeTier || 0) >= 2 ? 2 : 1);
           if (S.projectiles.length < 250) S.projectiles.push({
             x: p.x, y: p.y, vx: Math.cos(ang) * 485, vy: Math.sin(ang) * 485,
@@ -664,9 +677,11 @@ window.KaiMLBB.SQUAD = (function () {
       } else if (p.role === "tank") {
         // Ironwood S1 — Ironbark Taunt Slam
         if (!pSilenced && p.cds.s1 <= 0 && p.mp >= 36 && dT < 165 && (targetObj.type === "rival" || targetObj.type === "enemy")) {
+          const _i1T = getCompanionActionTimings("tank");
           p.cds.s1 = 8.0;
           p.mp -= 36;
-          p.castAnimT = 0.34;
+          p.castAnimDur = _i1T.castDur;
+          p.castAnimT = _i1T.castDur;
           getEnemyTargetsInRange(p.x, p.y, 155).forEach((eObj: any) => {
             if (eObj.type === "rival" || eObj.type === "enemy") {
               eObj.ref.stunTimer = Math.max(eObj.ref.stunTimer || 0, 0.95);
@@ -680,19 +695,23 @@ window.KaiMLBB.SQUAD = (function () {
           addPopup(p.x, p.y - 58, t("popTaunt"), "#fde047");
           AUDIO.sfx("ironwood_ult");
         } else if (p.cds.atk <= 0 && dT < p.atkRange + 20) {
-          p.cds.atk = 0.88;
-          p.attackAnimT = 0.36;
           p._atkRow = ((p._atkRow ?? -1) + 1) % 3;
+          const _iAtk = getCompanionActionTimings("tank", p._atkRow);
+          p.cds.atk = 0.88;
+          p.attackAnimDur = _iAtk.atkDur;
+          p.attackAnimT = _iAtk.atkDur;
           damageTarget(targetObj, p.atk, false, "melee");
-          S.slashes.push({ x: p.x, y: p.y, ang, reach: 96, halfArc: 0.55, color: "#f59e0b", empowered: false, comboStep: 1, life: 0.20, maxLife: 0.20 });
+          S.slashes.push({ x: p.x, y: p.y, ang, reach: 96, halfArc: 0.55, color: "#f59e0b", empowered: p._atkRow === 2, comboStep: (p._atkRow || 0) + 1, life: 0.20, maxLife: 0.20 });
           spawnParticles(tr.x, tr.y, "#fbbf24", 6);
         }
       } else if (p.role === "marksman") {
         // Sunpetal S1 — 3-Arrow Solar Burn Volley
         if (!pSilenced && p.cds.s1 <= 0 && p.mp >= 40 && dT < 410) {
+          const _a1T = getCompanionActionTimings("marksman");
           p.cds.s1 = 6.5;
           p.mp -= 40;
-          p.castAnimT = 0.40;
+          p.castAnimDur = _a1T.castDur;
+          p.castAnimT = _a1T.castDur;
           const _aTier = (S.partnerUpgradeTier || 0) >= 4 ? 3 : ((S.partnerUpgradeTier || 0) >= 2 ? 2 : 1);
           [-0.18, 0, 0.18].forEach(off => {
             if (S.projectiles.length < 250) S.projectiles.push({
@@ -704,9 +723,11 @@ window.KaiMLBB.SQUAD = (function () {
           });
           AUDIO.sfx("s1");
         } else if (p.cds.atk <= 0 && dT < p.atkRange) {
-          p.cds.atk = 0.80;
-          p.attackAnimT = 0.34;
           p._atkRow = ((p._atkRow ?? -1) + 1) % 3;
+          const _aAtk = getCompanionActionTimings("marksman", p._atkRow);
+          p.cds.atk = 0.80;
+          p.attackAnimDur = _aAtk.atkDur;
+          p.attackAnimT = _aAtk.atkDur;
           const _aTier = (S.partnerUpgradeTier || 0) >= 4 ? 3 : ((S.partnerUpgradeTier || 0) >= 2 ? 2 : 1);
           if (S.projectiles.length < 250) S.projectiles.push({
             x: p.x, y: p.y, vx: Math.cos(ang) * 590, vy: Math.sin(ang) * 590,
@@ -750,12 +771,15 @@ window.KaiMLBB.SQUAD = (function () {
     const isTank = p.role === "tank";
     const isMarksman = p.role === "marksman";
     const isSupport = p.role === "support";
-    const peakZ = isTank ? 105 : (isMarksman ? 78 : (isSupport ? 72 : 0));
-    const ultDur = (p.ultAnimDur && p.ultAnimDur > 0) ? p.ultAnimDur : 0.56;
+    const compTimings = getCompanionActionTimings(p.role || "support", p._atkRow || 0);
+    const peakZ = compTimings.peakZ;
+    const ultDur = (p.ultAnimDur && p.ultAnimDur > 0) ? p.ultAnimDur : compTimings.ultDur;
+    const atkDurNow = (p.attackAnimDur && p.attackAnimDur > 0) ? p.attackAnimDur : compTimings.atkDur;
+    const castDurNow = (p.castAnimDur && p.castAnimDur > 0) ? p.castAnimDur : compTimings.castDur;
     const ultProg = p.ultAnimT > 0 ? Math.max(0, Math.min(1, 1 - p.ultAnimT / ultDur)) : 0;
     const allyJump = (p.ultAnimT > 0 && peakZ > 0)
       ? evaluateZJumpArc(ultProg, peakZ, {
-          touchdownAt: isTank ? 0.72 : 0.74,
+          touchdownAt: p.ultTouchdownAt || compTimings.touchdownAt,
           gravityExp: isSupport ? 0.68 : 0.76,
           squashStrength: isTank ? 0.22 : 0.16,
         })
@@ -771,10 +795,31 @@ window.KaiMLBB.SQUAD = (function () {
       p._leapShakeFired = false;
     }
 
+    // Evaluate motion BEFORE shadow so non-ult leaps (Hit 1/2/3 vaults & slams) shrink the ground shadow
+    const targetRot = moving ? ((p.facing < 0 ? -1 : 1) * 0.052 * moveRatio) : 0;
+    p.smoothRot = (p.smoothRot || 0) * 0.78 + targetRot * 0.22;
+    const compPose = evaluateCompanionMotion({
+      role: p.role || "support",
+      facing: p.facing || 1,
+      moving,
+      moveRatio,
+      strideLift,
+      animT: p.animT || 0,
+      smoothRot: p.smoothRot,
+      attackAnimT: p.attackAnimT || 0,
+      attackDur: atkDurNow,
+      atkRow: p._atkRow || 0,
+      castAnimT: p.castAnimT || 0,
+      castDur: castDurNow,
+      ultAnimT: p.ultAnimT || 0,
+      ultProg,
+      hitAnimT: p.hitAnimT || 0,
+      allyJump,
+    });
     const baseShRx = moving ? (25.5 - strideLift * 2.2 * moveRatio) : 26;
     const baseShRy = moving ? (10.5 - strideLift * 0.9 * moveRatio) : 11;
-    const shScale = allyJump ? allyJump.shadowScale : 1;
-    const shAlpha = allyJump ? allyJump.shadowAlpha : 1;
+    const shScale = allyJump ? allyJump.shadowScale : (compPose.shadowScale ?? 1);
+    const shAlpha = allyJump ? allyJump.shadowAlpha : (compPose.shadowAlpha ?? 1);
     drawShadow(p.x, p.y + 12, baseShRx * shScale, baseShRy * shScale, shAlpha);
     ctx.save();
     const tierRing = ((_S && _S.partnerUpgradeTier) || 0);
@@ -811,27 +856,7 @@ window.KaiMLBB.SQUAD = (function () {
       }
     }
     ctx.restore();
-    // v8.47.0: Role-tailored Companion Action Choreography scaffolded on existing 16-frame sheets
-    const targetRot = moving ? ((p.facing < 0 ? -1 : 1) * 0.052 * moveRatio) : 0;
-    p.smoothRot = (p.smoothRot || 0) * 0.78 + targetRot * 0.22;
-    const compPose = evaluateCompanionMotion({
-      role: p.role || "support",
-      facing: p.facing || 1,
-      moving,
-      moveRatio,
-      strideLift,
-      animT: p.animT || 0,
-      smoothRot: p.smoothRot,
-      attackAnimT: p.attackAnimT || 0,
-      attackDur: isMarksman ? 0.34 : 0.36,
-      atkRow: p._atkRow || 0,
-      castAnimT: p.castAnimT || 0,
-      castDur: isMarksman ? 0.40 : (isTank ? 0.34 : 0.30),
-      ultAnimT: p.ultAnimT || 0,
-      ultProg,
-      hitAnimT: p.hitAnimT || 0,
-      allyJump,
-    });
+
 
     const pTier = (_S && _S.partnerUpgradeTier) || 0;
     const baseKey = p.imgKey || "lotusSage";
@@ -850,8 +875,8 @@ window.KaiMLBB.SQUAD = (function () {
       if (hasAtk16) {
         let aProg = 0;
         if (p.ultAnimT > 0) { aRow = 3; aProg = 1 - Math.min(1, p.ultAnimT / ultDur); }
-        else if (p.castAnimT > 0) { aRow = 3; aProg = 1 - Math.min(1, p.castAnimT / (isMarksman ? 0.40 : (isTank ? 0.34 : 0.30))); }
-        else { aRow = (p._atkRow || 0) % 3; aProg = 1 - Math.min(1, p.attackAnimT / (isMarksman ? 0.34 : 0.36)); }
+        else if (p.castAnimT > 0) { aRow = 3; aProg = 1 - Math.min(1, p.castAnimT / castDurNow); }
+        else { aRow = (p._atkRow || 0) % 3; aProg = 1 - Math.min(1, p.attackAnimT / atkDurNow); }
         aCol = Math.min(3, Math.max(0, Math.floor(aProg * 4)));
       }
       const hasCompSpin = typeof compPose.spinTheta === "number";
@@ -912,6 +937,8 @@ window.KaiMLBB.SQUAD = (function () {
       }
     }
     if (compVfx && compVfx.complete && compVfx.naturalWidth > 0) {
+      const qw = compVfx.naturalWidth / 2;
+      const qh = compVfx.naturalHeight / 2;
       if (isSupport) {
         if (allyJump && allyJump.touchdownBurstAlpha > 0) {
           const lp = allyJump.landProgress;
@@ -919,15 +946,15 @@ window.KaiMLBB.SQUAD = (function () {
           ctx.save();
           ctx.globalCompositeOperation = "lighter";
           ctx.globalAlpha = allyJump.touchdownBurstAlpha * 0.92;
-          ctx.drawImage(compVfx, 0, 0, 512, 512, p.x - sz / 2, p.y - sz / 2 - 4, sz, sz);
+          ctx.drawImage(compVfx, 0, 0, qw, qh, p.x - sz / 2, p.y - sz / 2 - 4, sz, sz);
           ctx.restore();
         } else if (p.ultAnimT <= 0 && p.castAnimT > 0) {
-          const prog = 1 - Math.min(1, p.castAnimT / 0.34);
+          const prog = 1 - Math.min(1, p.castAnimT / castDurNow);
           const sz = Math.round(112 * vScale * (0.72 + prog * 0.48));
           ctx.save();
           ctx.globalCompositeOperation = "lighter";
           ctx.globalAlpha = Math.max(0, (1 - prog * 0.75) * 0.88);
-          ctx.drawImage(compVfx, 0, 0, 512, 512, p.x - sz / 2, p.y - sz / 2 - 4, sz, sz);
+          ctx.drawImage(compVfx, 0, 0, qw, qh, p.x - sz / 2, p.y - sz / 2 - 4, sz, sz);
           ctx.restore();
         }
       } else if (isTank) {
@@ -937,7 +964,7 @@ window.KaiMLBB.SQUAD = (function () {
           ctx.save();
           ctx.globalCompositeOperation = "lighter";
           ctx.globalAlpha = allyJump.touchdownBurstAlpha * 0.94;
-          ctx.drawImage(compVfx, 512, 0, 512, 512, p.x - sz / 2, p.y - sz / 2 - 6, sz, sz);
+          ctx.drawImage(compVfx, qw, 0, qw, qh, p.x - sz / 2, p.y - sz / 2 - 6, sz, sz);
           ctx.restore();
         } else if (p.ultAnimT <= 0 && (p.castAnimT > 0 || p.shield > 40)) {
           const pulse = 1 + Math.sin((p.animT || 0) * 6) * 0.05;
@@ -946,7 +973,7 @@ window.KaiMLBB.SQUAD = (function () {
           ctx.save();
           ctx.globalCompositeOperation = "lighter";
           ctx.globalAlpha = activeCast ? 0.84 : 0.44;
-          ctx.drawImage(compVfx, 512, 0, 512, 512, p.x - sz / 2, p.y - sz / 2 - 6, sz, sz);
+          ctx.drawImage(compVfx, qw, 0, qw, qh, p.x - sz / 2, p.y - sz / 2 - 6, sz, sz);
           ctx.restore();
         }
       } else if (isMarksman) {
@@ -956,15 +983,15 @@ window.KaiMLBB.SQUAD = (function () {
           ctx.save();
           ctx.globalCompositeOperation = "lighter";
           ctx.globalAlpha = allyJump.touchdownBurstAlpha * 0.94;
-          ctx.drawImage(compVfx, 512, 512, 512, 512, p.x + p.facing * 20 - sz / 2, p.y - sz / 2 - 10, sz, sz);
+          ctx.drawImage(compVfx, qw, qh, qw, qh, p.x + p.facing * 20 - sz / 2, p.y - sz / 2 - 10, sz, sz);
           ctx.restore();
         } else if (p.ultAnimT <= 0 && p.castAnimT > 0) {
-          const prog = 1 - Math.min(1, p.castAnimT / 0.40);
+          const prog = 1 - Math.min(1, p.castAnimT / castDurNow);
           const sz = Math.round(98 * vScale * (0.75 + prog * 0.42));
           ctx.save();
           ctx.globalCompositeOperation = "lighter";
           ctx.globalAlpha = Math.max(0, (1 - prog * 0.7) * 0.88);
-          ctx.drawImage(compVfx, 0, 512, 512, 512, p.x + p.facing * 20 - sz / 2, p.y - sz / 2 - 14, sz, sz);
+          ctx.drawImage(compVfx, 0, qh, qw, qh, p.x + p.facing * 20 - sz / 2, p.y - sz / 2 - 14, sz, sz);
           ctx.restore();
         }
       }

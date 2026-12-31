@@ -6,6 +6,7 @@ import type { CameraBounds } from "../types/game";
 import { clamp } from "./hudHelpers";
 import { renderNeutralBoss } from "./neutralBoss";
 import { evaluateChoreographyPose, renderChoreographyOverlay, renderChoreographyUnderlay, renderTieredS1Overlay, renderTieredUltOverlay } from "./heroChoreography";
+import { evaluateCompanionMotion, getCompanionActionTimings, heroKeyToCompanionRole, renderCompanionActionFlourish } from "./companionChoreography";
 import { computeSpinGhostPose, stepDampedWalkTurn, syncWalkTurnFacing } from "./turnSmoothing";
 import { computeStereoPan, evaluateZJumpArc, renderAirborneFloorTelegraph, renderLandingImpactFlash, syncLeapAudioTriggers } from "./leapPhysics";
 import { drawAiTelemetryCanvasBadge } from "./aiTelemetry";
@@ -1603,31 +1604,66 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         else if (k.attackAnimT > 0) { row = 2; staticCol = Math.min(3, Math.floor((1 - k.attackAnimT / 0.28) * 4)); }
         else if (k.ultTimer > 0 && !moving) { row = 3; staticCol = 1; }
         const tNow = deps.getState()!.time;
-        const choreoPose = evaluateChoreographyPose(k, tNow);
-        const kaiZHeight = choreoPose?.zHeight || 0;
-        const kaiLandP = choreoPose?.touchdownLandP || 0;
-        const kaiIsUltChoreo = (k as any).choreo?.kind === "magic" && (k as any).choreo?.skillSlot === "ult";
-        const kaiIsCombo3Choreo = (k as any).choreo?.kind === "combo3";
-        const kaiJumpView = (kaiZHeight > 1.5 || kaiLandP > 0)
-          ? { z: kaiZHeight, airborne: kaiZHeight > 1.5, apexRatio: 0, shadowScale: 1, shadowAlpha: 1, landProgress: kaiLandP, touchdownBurstAlpha: 0, scaleX: 1, scaleY: 1 }
+        const playerCompRole = heroKeyToCompanionRole((k as any).heroKey);
+        const playerCompTimings = playerCompRole ? getCompanionActionTimings(playerCompRole, (k as any)._atkRow || 0) : null;
+        const playerCompUltDur = playerCompTimings ? (((k as any).ultAnimDur > 0) ? (k as any).ultAnimDur : playerCompTimings.ultDur) : 0;
+        const playerCompUltT = playerCompRole ? ((k as any).ultAnimT || 0) : 0;
+        const playerCompUltProg = (playerCompRole && playerCompUltT > 0 && playerCompUltDur > 0)
+          ? Math.max(0, Math.min(1, 1 - playerCompUltT / playerCompUltDur))
+          : 0;
+        const playerCompJump = (playerCompRole && playerCompUltT > 0 && playerCompTimings)
+          ? evaluateZJumpArc(playerCompUltProg, playerCompTimings.peakZ, {
+              touchdownAt: (k as any).ultTouchdownAt || playerCompTimings.touchdownAt,
+              gravityExp: playerCompRole === "support" ? 0.68 : 0.76,
+              squashStrength: playerCompRole === "tank" ? 0.22 : 0.16,
+            })
           : null;
+        const playerCompPose = (playerCompRole && playerCompTimings && k.recallTimer <= 0)
+          ? evaluateCompanionMotion({
+              role: playerCompRole,
+              facing: k.facing || 1,
+              moving,
+              moveRatio,
+              strideLift,
+              animT: k.animT || 0,
+              smoothRot: k.smoothRot || 0,
+              attackAnimT: k.attackAnimT || 0,
+              attackDur: (k as any).attackAnimDur || playerCompTimings.atkDur,
+              atkRow: (k as any)._atkRow || 0,
+              castAnimT: k.castAnimT || 0,
+              castDur: (k as any).castAnimDur || playerCompTimings.castDur,
+              ultAnimT: playerCompUltT,
+              ultProg: playerCompUltProg,
+              hitAnimT: k.hitAnimT || 0,
+              allyJump: playerCompJump,
+            })
+          : null;
+        const choreoPose = playerCompRole ? null : evaluateChoreographyPose(k, tNow);
+        const kaiZHeight = playerCompPose ? (playerCompJump?.z ?? playerCompPose.zHeight ?? 0) : (choreoPose?.zHeight || 0);
+        const kaiLandP = playerCompJump ? playerCompJump.landProgress : (choreoPose?.touchdownLandP || 0);
+        const kaiIsUltChoreo = playerCompRole ? (playerCompUltT > 0) : ((k as any).choreo?.kind === "magic" && (k as any).choreo?.skillSlot === "ult");
+        const kaiIsCombo3Choreo = !playerCompRole && (k as any).choreo?.kind === "combo3";
+        const kaiJumpView = playerCompJump
+          ? playerCompJump
+          : ((kaiZHeight > 1.5 || kaiLandP > 0)
+              ? { z: kaiZHeight, airborne: kaiZHeight > 1.5, apexRatio: 0, shadowScale: 1, shadowAlpha: 1, landProgress: kaiLandP, touchdownBurstAlpha: 0, scaleX: 1, scaleY: 1 }
+              : null);
         syncLeapAudioTriggers(k as any, kaiJumpView, {
-          heavy: kaiIsUltChoreo,
+          heavy: playerCompRole ? (playerCompRole === "tank" && playerCompUltT > 0) : kaiIsUltChoreo,
           pan: 0,
           calmMode: deps.getCalmMode(),
           landSfxName: kaiIsCombo3Choreo ? "combo3_thunder" : undefined,
         });
-        if (choreoPose && (choreoPose.touchdownLandP || 0) > 0 && !(k as any)._leapShakeFired) {
+        if (kaiLandP > 0 && !(k as any)._leapShakeFired) {
           (k as any)._leapShakeFired = true;
           if (deps.getState()!.camera && !deps.getCalmMode()) {
-            const isUltChoreo = (k as any).choreo?.kind === "magic" && (k as any).choreo?.skillSlot === "ult";
-            deps.getState()!.camera.shake = Math.max(deps.getState()!.camera.shake || 0, isUltChoreo ? 9.5 : 5.5);
+            deps.getState()!.camera.shake = Math.max(deps.getState()!.camera.shake || 0, kaiIsUltChoreo ? (playerCompRole === "tank" ? 7.5 : 9.5) : 5.5);
           }
-        } else if (!choreoPose || !(choreoPose.touchdownLandP || 0)) {
+        } else if (kaiLandP === 0) {
           (k as any)._leapShakeFired = false;
         }
-        const kShScale = choreoPose?.shadowScale ?? 1;
-        const kShAlpha = choreoPose?.shadowAlpha ?? 1;
+        const kShScale = playerCompJump ? playerCompJump.shadowScale : (playerCompPose?.shadowScale ?? choreoPose?.shadowScale ?? 1);
+        const kShAlpha = playerCompJump ? playerCompJump.shadowAlpha : (playerCompPose?.shadowAlpha ?? choreoPose?.shadowAlpha ?? 1);
         const shadowRx = (moving ? (25.5 - strideLift * 2.2 * moveRatio) : 26) * kShScale;
         const shadowRy = (moving ? (10.5 - strideLift * 0.9 * moveRatio) : 11) * kShScale;
         drawShadow(k.x, k.y + 12, shadowRx, shadowRy, kShAlpha);
@@ -1783,7 +1819,8 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
           || IMGS[hBaseKey] || IMGS.kai;
         const atk16Base = (hBaseKey === "kai" || hBaseKey === "lotusSage" || hBaseKey === "ironwoodTank" || hBaseKey === "sunpetalArcher") ? `${hBaseKey}Attack16` : "";
         const atk16Key = atk16Base ? (kTier ? `${atk16Base}${kTier}` : atk16Base) : "";
-        const useHeroAtk16 = Boolean(choreoPose && choreoPose.active && choreoPose.useAttack16 && atk16Key && IMGS[atk16Key] && IMGS[atk16Key].complete && IMGS[atk16Key].naturalWidth > 0);
+        const playerCompCombat = Boolean(playerCompRole && (playerCompUltT > 0 || k.castAnimT > 0 || k.attackAnimT > 0));
+        const useHeroAtk16 = Boolean(((choreoPose && choreoPose.active && choreoPose.useAttack16) || playerCompCombat) && atk16Key && IMGS[atk16Key] && IMGS[atk16Key].complete && IMGS[atk16Key].naturalWidth > 0);
         const heroImg = useHeroAtk16 ? IMGS[atk16Key] : baseHeroImg;
         const heroDrawSz = useHeroAtk16 ? 96 : 88;
         const kHidden = k.inBush && k.stealthRevealT <= 0;
@@ -1795,7 +1832,58 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         const kAny = k as any;
         const kTurnDt = Math.min(0.05, Math.max(0, (k.animT || 0) - (kAny._prevTurnAnimT ?? (k.animT || 0))));
         kAny._prevTurnAnimT = k.animT || 0;
-        if (choreoPose && choreoPose.active) {
+        if (playerCompPose && playerCompTimings) {
+          let cRow = row;
+          let cCol = staticCol !== null ? staticCol : (((Math.floor(phase) % 4) + 4) % 4);
+          if (useHeroAtk16) {
+            let aProg = 0;
+            if (playerCompUltT > 0) { cRow = 3; aProg = playerCompUltProg; }
+            else if (k.castAnimT > 0) { cRow = 3; aProg = 1 - Math.min(1, k.castAnimT / ((k as any).castAnimDur || playerCompTimings.castDur)); }
+            else { cRow = ((k as any)._atkRow || 0) % 3; aProg = 1 - Math.min(1, k.attackAnimT / ((k as any).attackAnimDur || playerCompTimings.atkDur)); }
+            cCol = Math.min(3, Math.max(0, Math.floor(aProg * 4)));
+          }
+          const hasCompSpin = typeof playerCompPose.spinTheta === "number";
+          const cTurn = hasCompSpin
+            ? { scaleX: 1, scaleY: 1, flipX: (Math.cos(playerCompPose.spinTheta!) * (playerCompPose.spinDir ?? (k.facing || 1))) < 0 }
+            : stepDampedWalkTurn(kAny, k.facing || 1, kTurnDt);
+          if (hasCompSpin) syncWalkTurnFacing(kAny, cTurn.flipX ? -1 : 1);
+          if (playerCompPose.ghostCount > 0 && !deps.getCalmMode()) {
+            for (let gi = playerCompPose.ghostCount; gi >= 1; gi--) {
+              const spinGhost = hasCompSpin
+                ? computeSpinGhostPose(playerCompPose.spinTheta!, playerCompPose.spinDir ?? (k.facing || 1), gi, 0.42, playerCompPose.rot)
+                : null;
+              ctx.save();
+              ctx.translate(
+                k.x + playerCompPose.offsetX + (spinGhost ? spinGhost.offsetX : playerCompPose.ghostSpreadX * gi),
+                k.y - 6 + playerCompPose.offsetY + playerCompPose.ghostSpreadY * gi
+              );
+              ctx.rotate(spinGhost ? spinGhost.rot : playerCompPose.rot * (1 - gi * 0.18));
+              ctx.scale(spinGhost ? Math.abs(spinGhost.scaleX) : playerCompPose.scaleX * cTurn.scaleX, playerCompPose.scaleY * cTurn.scaleY);
+              const gFlip = spinGhost ? (spinGhost.scaleX < 0) : cTurn.flipX;
+              const gAlpha = (spinGhost ? spinGhost.alphaScale : Math.max(0.10, 0.34 - gi * 0.09)) * baseAlpha;
+              drawSpriteCell(heroImg, cCol, cRow, 0, 0, heroDrawSz, heroDrawSz, gFlip, gAlpha);
+              ctx.restore();
+            }
+          }
+          ctx.save();
+          ctx.translate(k.x + playerCompPose.offsetX, k.y - 6 + playerCompPose.offsetY);
+          ctx.rotate(playerCompPose.rot);
+          ctx.scale(playerCompPose.scaleX * cTurn.scaleX, playerCompPose.scaleY * cTurn.scaleY);
+          if (useHeroAtk16 || staticCol !== null || row === 1) {
+            drawSpriteCell(heroImg, cCol, cRow, 0, 0, heroDrawSz, heroDrawSz, cTurn.flipX, baseAlpha);
+          } else {
+            drawSmoothSpriteCell(heroImg, phase, row, 0, 0, 88, 88, cTurn.flipX, baseAlpha, 4, 0);
+          }
+          ctx.restore();
+          const kTierNum = kTier === "T3" ? 4 : (kTier === "T2" ? 2 : 0);
+          renderCompanionActionFlourish(ctx, k.x + playerCompPose.offsetX, k.y + playerCompPose.offsetY, k.facing || 1, playerCompPose, kTierNum, deps.getCalmMode());
+          if (playerCompJump && playerCompJump.landProgress > 0 && !deps.getCalmMode()) {
+            const pCol = playerCompRole === "tank" ? "#f59e0b" : (playerCompRole === "marksman" ? "#fb7185" : "#2dd4bf");
+            const sCol = playerCompRole === "tank" ? "#fef08a" : (playerCompRole === "marksman" ? "#fde047" : "#a7f3d0");
+            const vSc = kTier === "T3" ? 1.24 : (kTier === "T2" ? 1.10 : 0.96);
+            renderLandingImpactFlash(ctx, k.x, k.y + 10, (playerCompRole === "tank" ? 118 : 108) * vSc, playerCompJump.landProgress, pCol, sCol);
+          }
+        } else if (choreoPose && choreoPose.active) {
           syncWalkTurnFacing(kAny, choreoPose.scaleX);
           // v8.48.0: Angular-phase lagged spin ghosts (Calm-Mode safe)
           if (choreoPose.ghostCount > 0 && !deps.getCalmMode()) {
@@ -2182,7 +2270,9 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         ctx.globalAlpha = 0.98;
         const pulse = 1 + Math.sin(tP * 22 + p.x * 0.05) * 0.04;
         ctx.scale(pulse, pulse);
-        ctx.drawImage(IMGS.companionProjectiles, qCol * 512, qRow * 512, 512, 512, -drawSz / 2, -drawSz / 2, drawSz, drawSz);
+        const _cpW = IMGS.companionProjectiles.naturalWidth / 2;
+        const _cpH = IMGS.companionProjectiles.naturalHeight / 2;
+        ctx.drawImage(IMGS.companionProjectiles, qCol * _cpW, qRow * _cpH, _cpW, _cpH, -drawSz / 2, -drawSz / 2, drawSz, drawSz);
         ctx.restore();
         return;
       }

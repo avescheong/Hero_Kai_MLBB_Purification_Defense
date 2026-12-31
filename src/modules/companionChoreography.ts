@@ -83,6 +83,51 @@ export function resolveCompanionVisualTier(tier: number): CompanionVisualTier {
   return tier >= 4 ? 3 : (tier >= 2 ? 2 : 1);
 }
 
+export interface CompanionRoleTimingSpec {
+  atkDurs: readonly [number, number, number];
+  castDur: number;
+  ultDur: number;
+  touchdownAt: number;
+  peakZ: number;
+}
+
+export interface CompanionActionTimings {
+  atkDur: number;
+  atkDurs: readonly [number, number, number];
+  castDur: number;
+  ultDur: number;
+  touchdownAt: number;
+  peakZ: number;
+}
+
+export const COMPANION_DOJO_TIMINGS: Readonly<Record<"support" | "tank" | "marksman", CompanionRoleTimingSpec>> = {
+  support:  { atkDurs: [0.36, 0.44, 0.66], castDur: 0.42, ultDur: 0.90, touchdownAt: 0.74, peakZ: 72 },
+  tank:     { atkDurs: [0.36, 0.44, 0.62], castDur: 0.44, ultDur: 0.96, touchdownAt: 0.72, peakZ: 105 },
+  marksman: { atkDurs: [0.44, 0.34, 0.72], castDur: 0.44, ultDur: 0.92, touchdownAt: 0.74, peakZ: 78 },
+};
+
+export function heroKeyToCompanionRole(heroKey: string | undefined | null): "support" | "tank" | "marksman" | null {
+  if (heroKey === "sage") return "support";
+  if (heroKey === "ironwood") return "tank";
+  if (heroKey === "sunpetal") return "marksman";
+  return null;
+}
+
+export function getCompanionActionTimings(role: CompanionRole, atkRow = 0): CompanionActionTimings {
+  const key: "support" | "tank" | "marksman" =
+    role === "tank" ? "tank" : (role === "marksman" ? "marksman" : "support");
+  const spec = COMPANION_DOJO_TIMINGS[key];
+  const beat = ((Math.floor(Number.isFinite(atkRow) ? atkRow : 0) % 3) + 3) % 3;
+  return {
+    atkDur: spec.atkDurs[beat],
+    atkDurs: spec.atkDurs,
+    castDur: spec.castDur,
+    ultDur: spec.ultDur,
+    touchdownAt: spec.touchdownAt,
+    peakZ: spec.peakZ,
+  };
+}
+
 /**
  * Computes the strict forward VFX anchor in front of a companion so heavy ground
  * mandalas, quake pillars, and starburst rain maintain 0% overlap with the sprite.

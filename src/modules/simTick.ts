@@ -4,6 +4,7 @@ import { isMovementPressed, type KeybindMap } from "./keybinds";
 import { ensureMouseControlState, evaluateMouseOrder, isMouseTargetAlive, resetMouseControlState } from "./mouseControls";
 import { updateNeutralBoss } from "./neutralBoss";
 import { getHeroTier, getTierPalette, startChoreography, tickChoreography } from "./heroChoreography";
+import { getCompanionActionTimings } from "./companionChoreography";
 import { isPreBattleActive, tickPreBattleCountdown } from "./preBattle";
 import { computeTowerDeficitAura } from "./combatBalance";
 import { updateSquadCoordination } from "./squadCoordinator";
@@ -236,9 +237,12 @@ export function createSimTick(deps: SimTickDeps) {
         const p = deps.getState()!.pendingPartnerUlt.partner || deps.getState()!.allyPartner;
         deps.getState()!.pendingPartnerUlt = null;
         if (p && p.respawnTimer <= 0 && !(p.statuses && (p.statuses.freeze || p.statuses.silence))) {
+          const _twU = getCompanionActionTimings(p.role || "support");
           p.cds.ult = p.role === "marksman" ? 22.0 : 24.0;
           p.mp = Math.max(0, p.mp - 70);
-          p.ultAnimT = 0.54;
+          p.ultAnimDur = _twU.ultDur;
+          p.ultTouchdownAt = _twU.touchdownAt;
+          p.ultAnimT = _twU.ultDur;
           const aKey = p.archetypeKey || "sage";
           if (p.role === "tank") {
             p.shield += 280; k.shield = (k.shield || 0) + 180;
@@ -393,6 +397,7 @@ export function createSimTick(deps: SimTickDeps) {
       if (k.vitBuffT > 0) k.hp = Math.min(k.maxHp, k.hp + 18 * dt);
       if (k.manaBuffT > 0) k.mp = Math.min(k.maxMp, k.mp + 16 * dt);
       k.castAnimT = Math.max(0, (k.castAnimT || 0) - dt);
+      (k as any).ultAnimT = Math.max(0, ((k as any).ultAnimT || 0) - dt);
       k.hitAnimT = Math.max(0, (k.hitAnimT || 0) - dt);
       k.spinAnimT = Math.max(0, (k.spinAnimT || 0) - dt);
       k.parryWindow = Math.max(0, (k.parryWindow || 0) - dt);

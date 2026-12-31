@@ -6,6 +6,7 @@ import type { DifficultyDef, GameState, LangCode, MinionUnit, RivalHero, TowerUn
 import type { EnemyTargetHit } from "./atelierShop";
 import { getBossDamageMultiplier, onNeutralBossDefeated } from "./neutralBoss";
 import { getHeroTier, getTierPalette, startChoreography } from "./heroChoreography";
+import { getCompanionActionTimings, heroKeyToCompanionRole } from "./companionChoreography";
 import { getHeroBasicEngageRange, isMouseTargetAlive, resetMouseControlState } from "./mouseControls";
 
 export interface CombatActionsDeps {
@@ -768,15 +769,29 @@ export function createCombatActions(deps: CombatActionsDeps) {
     const empowered = comboStep === 3 || k.overdriveTimer > 0;
     const kTier = getHeroTier(k);
     const kPal = getTierPalette(kTier);
-    k.attackAnimT = empowered ? 0.42 : (comboStep === 2 ? 0.28 : 0.22);
-    (k as any).attackAnimMax = k.attackAnimT;
-    (k as any).comboStepAnim = comboStep;
-    k.swingAng = ang;
-    k.spinAnimT = 0;
-    startChoreography(k, empowered ? "combo3" : (comboStep === 2 ? "combo2" : "combo1"), {
-      dur: empowered ? 0.46 : (comboStep === 2 ? 0.29 : 0.23),
-      ang,
-    });
+    const compRoleAtk = heroKeyToCompanionRole((k as any).heroKey);
+    if (compRoleAtk) {
+      const compAtkRow = comboStep - 1;
+      const compT = getCompanionActionTimings(compRoleAtk, compAtkRow);
+      (k as any)._atkRow = compAtkRow;
+      k.attackAnimT = compT.atkDur;
+      (k as any).attackAnimDur = compT.atkDur;
+      (k as any).attackAnimMax = compT.atkDur;
+      (k as any).comboStepAnim = comboStep;
+      k.swingAng = ang;
+      k.spinAnimT = 0;
+      (k as any).choreo = null;
+    } else {
+      k.attackAnimT = empowered ? 0.42 : (comboStep === 2 ? 0.28 : 0.22);
+      (k as any).attackAnimMax = k.attackAnimT;
+      (k as any).comboStepAnim = comboStep;
+      k.swingAng = ang;
+      k.spinAnimT = 0;
+      startChoreography(k, empowered ? "combo3" : (comboStep === 2 ? "combo2" : "combo1"), {
+        dur: empowered ? 0.46 : (comboStep === 2 ? 0.29 : 0.23),
+        ang,
+      });
+    }
     const reach = empowered ? 138 : 112;
     const coneHalf = empowered ? Math.PI * 0.29 : Math.PI * 0.19;
     k.stealthRevealT = 1.25;
@@ -903,10 +918,18 @@ export function createCombatActions(deps: CombatActionsDeps) {
       const kTier = getHeroTier(k);
       const kPal = getTierPalette(kTier);
       k.cds.s1 = 5.0 * k.cdMult * odCd;
-      k.castAnimT = 0.34;
-      AUDIO.sfx("s1");
+      const compRoleS1 = heroKeyToCompanionRole(hKey);
       const s1Ang = Math.atan2(ay, ax);
-      startChoreography(k, "magic", { dur: 0.36, ang: s1Ang, skillSlot: "s1" });
+      if (compRoleS1) {
+        const compT1 = getCompanionActionTimings(compRoleS1);
+        k.castAnimT = compT1.castDur;
+        (k as any).castAnimDur = compT1.castDur;
+        (k as any).choreo = null;
+      } else {
+        k.castAnimT = 0.34;
+        startChoreography(k, "magic", { dur: 0.36, ang: s1Ang, skillSlot: "s1" });
+      }
+      AUDIO.sfx("s1");
       const s1Col = hKey === "sage" ? "#2dd4bf" : hKey === "ironwood" ? "#f59e0b" : hKey === "sunpetal" ? "#fb7185" : (kTier === 3 ? kPal.secondary : (kTier === 2 ? kPal.primary : "#fb923c"));
       addShockwave(k.x, k.y, (hKey === "ironwood" ? 72 : 54) + (kTier - 1) * 14, s1Col);
       deps.getState()!.vfxBursts.push({ x: k.x + ax * 64, y: k.y + ay * 64, row: 1, rot: s1Ang, size: 112 + (kTier - 1) * 24, life: 0.24, maxLife: 0.24 });
@@ -920,7 +943,7 @@ export function createCombatActions(deps: CombatActionsDeps) {
             x: k.x, y: k.y, vx: Math.cos(ang) * 690, vy: Math.sin(ang) * 690,
             r: idx === 1 ? 15 + (rk - 1) * 2.5 : 12 + (rk - 1) * 2,
             dmg: k.atk * (idx === 1 ? 1.15 : 0.72) * (1 + (rk - 1) * 0.22),
-            pierce: idx === 1, hitIds: new Set(), skillSlot: "s1", heroStyle: "sunpetal",
+            pierce: idx === 1, hitIds: new Set(), skillSlot: "s1", heroStyle: "sunpetal", heroTier: kTier,
             life: 0.92, maxLife: 0.92, color: "#fb7185", team: "ally", fromKai: true, slow: 1.1, statusType: "burn"
           });
         });
@@ -933,7 +956,7 @@ export function createCombatActions(deps: CombatActionsDeps) {
           x: k.x, y: k.y, vx: ax * 500, vy: ay * 500,
           r: 22 + (rk - 1) * 3.8,
           dmg: k.atk * (1.80 + (rk - 1) * 0.38),
-          pierce: true, hitIds: new Set(), skillSlot: "s1", heroStyle: "sage",
+          pierce: true, hitIds: new Set(), skillSlot: "s1", heroStyle: "sage", heroTier: kTier,
           life: 1.14, maxLife: 1.14, color: "#2dd4bf", team: "ally", fromKai: true, slow: 1.8, statusType: "slow"
         });
         spawnParticles(k.x, k.y, "#5eead4", 8);
@@ -944,7 +967,7 @@ export function createCombatActions(deps: CombatActionsDeps) {
           x: k.x, y: k.y, vx: ax * 460, vy: ay * 460,
           r: 27 + (rk - 1) * 4.2,
           dmg: k.atk * (1.92 + (rk - 1) * 0.40),
-          pierce: true, hitIds: new Set(), skillSlot: "s1", heroStyle: "ironwood",
+          pierce: true, hitIds: new Set(), skillSlot: "s1", heroStyle: "ironwood", heroTier: kTier,
           life: 0.96, maxLife: 0.96, color: "#f59e0b", team: "ally", fromKai: true, slow: 2.2, statusType: "slow"
         });
         spawnParticles(k.x + ax * 18, k.y + ay * 18, "#fbbf24", 10);
@@ -962,8 +985,16 @@ export function createCombatActions(deps: CombatActionsDeps) {
       if (!spendMp(MANA_COST.s2)) return;
       const rk = k.skillRanks.s2;
       k.cds.s2 = 6.8 * k.cdMult * odCd;
-      k.castAnimT = 0.28;
-      startChoreography(k, "magic", { dur: 0.30, ang: Math.atan2(ay, ax), skillSlot: "s2" });
+      const compRoleS2 = heroKeyToCompanionRole(hKey);
+      if (compRoleS2) {
+        const compT2 = getCompanionActionTimings(compRoleS2);
+        k.castAnimT = compT2.castDur;
+        (k as any).castAnimDur = compT2.castDur;
+        (k as any).choreo = null;
+      } else {
+        k.castAnimT = 0.28;
+        startChoreography(k, "magic", { dur: 0.30, ang: Math.atan2(ay, ax), skillSlot: "s2" });
+      }
       k.dashTimer = 0.26; k.dashVx = ax * (hKey === "sunpetal" ? 700 : 640); k.dashVy = ay * (hKey === "sunpetal" ? 700 : 640);
       k.parryWindow = 0.16;
       k._parriedThisDash = false;
@@ -979,8 +1010,18 @@ export function createCombatActions(deps: CombatActionsDeps) {
       if (!spendMp(MANA_COST.ult)) return;
       const rk = k.skillRanks.ult;
       k.cds.ult = 18.5 * k.cdMult * odCd;
-      k.castAnimT = 0.44;
-      startChoreography(k, "magic", { dur: 0.68, ang: Math.atan2(ay, ax), skillSlot: "ult" });
+      const compRoleUlt = heroKeyToCompanionRole(hKey);
+      if (compRoleUlt) {
+        const compTU = getCompanionActionTimings(compRoleUlt);
+        (k as any).ultAnimDur = compTU.ultDur;
+        (k as any).ultTouchdownAt = compTU.touchdownAt;
+        (k as any).ultAnimT = compTU.ultDur;
+        k.castAnimT = 0;
+        (k as any).choreo = null;
+      } else {
+        k.castAnimT = 0.44;
+        startChoreography(k, "magic", { dur: 0.68, ang: Math.atan2(ay, ax), skillSlot: "ult" });
+      }
       k.ultTimer = 3.8 + (rk - 1) * 0.9;
       k.ultTickCd = 0; // immediate first pulse, then deterministic 0.50s pulses!
       k.shield = Math.max(k.shield, (hKey === "ironwood" ? 440 : 340) + (rk - 1) * 90);
