@@ -56,6 +56,7 @@ export const HERO_RECOMMENDED_OPENER_RELIC: Record<string, string> = {
   sage: "lotus_dew",
   ironwood: "sunlit_cloak",
   sunpetal: "bamboo_staff",
+  bug_king: "bamboo_staff",
 };
 
 export function getRecommendedOpenerRelicId(heroKey?: string | null): string {

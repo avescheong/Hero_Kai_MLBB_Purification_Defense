@@ -431,6 +431,16 @@ window.KaiMLBB.DATA = {
       role: { en: "Solar Archer", zh: "晨光神射" },
       tag: { en: "+Range & Spd", zh: "遠程疾風" },
       hp: 1100, mp: 270, atk: 59, speed: 228, atkRange: 185, mpRegen: 8.4
+    },
+    {
+      key: "bug_king",
+      imgKey: "bugKing",
+      portraitKey: "portraitVoid",
+      color: "#a855f7",
+      name: { en: "Bug King", zh: "虛空蟲王" },
+      role: { en: "Void Sovereign", zh: "六肢裂隙霸主" },
+      tag: { en: "Poison & Rift", zh: "劇毒裂隙" },
+      hp: 1380, mp: 290, atk: 58, speed: 212, atkRange: 122, mpRegen: 8.6
     }
   ],
 
@@ -876,9 +886,9 @@ window.KaiMLBB.DATA = {
 
   BATTLE_SPELLS: [
     {
-      id: "flicker", col: 0, row: 3, cd: 16,
+      id: "flicker", col: 0, row: 3, cd: 5, mpCost: 45,
       name: { en: "Petal Flicker", zh: "花瓣瞬移" },
-      desc: { en: "Instant blink forward in golden petals (16s CD).", zh: "化作金色花瓣瞬間位移突進（冷卻16秒）。" }
+      desc: { en: "Instant non-damaging blink (45 MP · 0 DMG · 5s CD).", zh: "消耗45魔力瞬間無傷害位移（冷卻5秒）。" }
     },
     {
       id: "aegis", col: 1, row: 3, cd: 18,

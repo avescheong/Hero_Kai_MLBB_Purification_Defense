@@ -73,7 +73,7 @@ export function createRivalAi(deps: RivalAiDeps) {
   }> = {
     balanced: { huntRadius: 820, huntBias: 1.0, pushBias: 1.0, objectiveBias: 1.0, defendBias: 1.15, retreatHp: 0.30, stickiness: 1.75 },
     auto_hunt: { huntRadius: 900, huntBias: 1.65, pushBias: 0.72, objectiveBias: 0.80, defendBias: 0.95, retreatHp: 0.24, stickiness: 1.85 },
-    siege: { huntRadius: 750, huntBias: 0.78, pushBias: 1.65, objectiveBias: 0.75, defendBias: 1.10, retreatHp: 0.26, stickiness: 1.90 },
+    siege: { huntRadius: 790, huntBias: 0.96, pushBias: 1.52, objectiveBias: 0.95, defendBias: 1.12, retreatHp: 0.26, stickiness: 1.85 },
     objective_first: { huntRadius: 760, huntBias: 0.85, pushBias: 0.80, objectiveBias: 1.75, defendBias: 1.05, retreatHp: 0.28, stickiness: 1.80 },
   };
 
@@ -123,16 +123,17 @@ export function createRivalAi(deps: RivalAiDeps) {
     const enemyPlan = (st as any).squadPlan && (st as any).squadPlan.enemy;
     if (enemyPlan) {
       const peel = enemyPlan.peelBoostByRivalId && enemyPlan.peelBoostByRivalId[rv.id];
+      const teamRad = (deps.getDiff?.()?.id === "master") ? (maxRadius + 160) : maxRadius;
       if (peel && peel.attackerRef && peel.attackerRef.hp > 0 && (peel.attackerRef.respawnTimer || 0) <= 0) {
         const dPeel = Math.hypot(peel.attackerRef.x - rv.x, peel.attackerRef.y - rv.y);
-        if (dPeel <= maxRadius && (peel.attackerType !== "kai" || kaiVisible)) {
+        if (dPeel <= teamRad && (peel.attackerType !== "kai" || kaiVisible)) {
           return { type: peel.attackerType, ref: peel.attackerRef, dist: dPeel };
         }
       }
       const focus = enemyPlan.focusTarget;
       if (focus && focus.ref && focus.ref.hp > 0 && (focus.ref.respawnTimer || 0) <= 0) {
         const dFocus = Math.hypot(focus.ref.x - rv.x, focus.ref.y - rv.y);
-        if (dFocus <= maxRadius && (focus.type !== "kai" || kaiVisible)) {
+        if (dFocus <= teamRad && (focus.type !== "kai" || kaiVisible)) {
           return { type: focus.type, ref: focus.ref, dist: dFocus };
         }
       }
@@ -525,7 +526,11 @@ export function createRivalAi(deps: RivalAiDeps) {
     const dangerTower = deps.getState()!.towers.find((tw) => tw.team === "ally" && tw.hp > 0 && Math.hypot(rv.x - tw.x, rv.y - tw.y) < tw.range + 40);
     const hasWaveCover = deps.getState()!.enemies.some((e) => !e.isColossus && dangerTower && Math.hypot(e.x - dangerTower.x, e.y - dangerTower.y) < dangerTower.range);
     if (dangerTower && !hasWaveCover) {
-      tx = Math.max(tx, dangerTower.x + dangerTower.range + 90);
+      const stageX = dangerTower.x + dangerTower.range + 92;
+      const incomingWave = deps.getState()!.enemies.find((e) => !e.isColossus && e.x > dangerTower.x + dangerTower.range && e.x < stageX + 420);
+      tx = Math.max(tx, incomingWave ? Math.max(stageX, incomingWave.x + 28) : stageX);
+      const tPatrol = (deps.getState()!.time || 0) * 1.9 + (rv.id || 1) * 1.3;
+      ty = clamp(dangerTower.y + Math.sin(tPatrol) * 115, 250, deps.getWorld().H - 210);
     }
 
     const steerP = TERRAIN ? TERRAIN.steerAroundObstacles(rv, tx, ty) : { x: tx, y: ty };
@@ -1071,8 +1076,14 @@ export function createRivalAi(deps: RivalAiDeps) {
         rv.aiTargetKind = "heart";
       } else if (openAllyTower && (enemyMinionsNear || Math.hypot(openAllyTower.x - rv.x, openAllyTower.y - rv.y) < 480)) {
         combatTarget = { type: "tower", ref: openAllyTower };
-        goalX = openAllyTower.x + 175;
-        goalY = openAllyTower.y;
+        const mainHasWave = hasEnemyMinionCover(openAllyTower.x, openAllyTower.y, openAllyTower.range + 20);
+        if (mainHasWave) {
+          goalX = openAllyTower.x + 175;
+          goalY = openAllyTower.y;
+        } else {
+          goalX = openAllyTower.x + openAllyTower.range + 86;
+          goalY = clamp(openAllyTower.y + Math.sin((stM.time || 0) * 1.8) * 110, 240, deps.getWorld().H - 200);
+        }
         rv.aiTargetKind = "tower";
       } else {
         const frontEnemy = stM.enemies.find((e) => !e.isColossus);

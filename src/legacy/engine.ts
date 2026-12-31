@@ -1213,10 +1213,12 @@ window.KaiMLBB.ENGINE = (function () {
   });
   const { applyStatus, cleanseStatuses, updateUnitStatuses, renderUnitStatuses } = statusSys;
 
-  function spawnMinionWave(empoweredAllies = false) {
+  function spawnMinionWave(empoweredAllies = false): number {
     if (!empoweredAllies) S.waveCount = (S.waveCount || 0) + 1;
     const lanes = (WORLD.lanes && WORLD.lanes.length) ? WORLD.lanes : [WORLD.LANE_Y];
-    const allyCap = 10 * lanes.length;
+    const perLaneAllyCap = empoweredAllies ? 18 : 10;
+    const allyCap = perLaneAllyCap * lanes.length;
+    let spawnedAllies = 0;
     const enemyCap = 11 * lanes.length;
     const enemyTowerDown = Boolean(S.towers && S.towers.some((tw: any) => tw.team === "enemy" && tw.hp <= 0));
     const allyTowerDown = Boolean(S.towers && S.towers.some((tw: any) => tw.team === "ally" && tw.hp <= 0));
@@ -1230,7 +1232,7 @@ window.KaiMLBB.ENGINE = (function () {
     }
     lanes.forEach((laneY: any, laneIdx: any) => {
       const laneAllies = S.allies.filter((a: any) => a.laneIdx === laneIdx).length;
-      if (laneAllies < 10 && S.allies.length < allyCap) {
+      if (laneAllies < perLaneAllyCap && S.allies.length < allyCap) {
         const aHp = empoweredAllies ? (500 + S.kai.level * 32) : (328 + S.kai.level * 26);
         const allyApexWave = (S.kai.level >= 8 || S.waveCount >= 14 || (S.kai.relics && S.kai.relics.length >= 4));
         if (enemyTowerDown || allyApexWave) {
@@ -1248,7 +1250,7 @@ window.KaiMLBB.ENGINE = (function () {
           ];
           t2AllySpecs.forEach((sp, i) => {
             const hpVal = Math.round(aHp * sp.hpMult);
-            S.allies.push({
+            spawnedAllies++; S.allies.push({
               id: S.nextId++,
               laneY,
               laneIdx,
@@ -1271,7 +1273,7 @@ window.KaiMLBB.ENGINE = (function () {
           const allyCount = 3;
           for (let i = 0; i < allyCount; i++) {
             const isSpirit = (i === 1 && (S.waveCount % 2 === 1 || empoweredAllies));
-            S.allies.push({
+            spawnedAllies++; S.allies.push({
               id: S.nextId++,
               laneY,
               laneIdx,
@@ -1333,6 +1335,7 @@ window.KaiMLBB.ENGINE = (function () {
         });
       }
     });
+    return spawnedAllies;
   }
 
   function spawnColossus() {
@@ -1560,6 +1563,7 @@ window.KaiMLBB.ENGINE = (function () {
     getLang: () => lang as "en" | "zh",
     getWorld: () => WORLD,
     getSelectedMapId: () => selectedMapId,
+    getSelectedSpellId: () => selectedSpellId,
     getKeybinds: () => keybinds,
     getShowAiTelemetry,
     t,

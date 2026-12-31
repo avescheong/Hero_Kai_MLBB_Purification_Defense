@@ -127,6 +127,30 @@ export function getHeroSkillLabels(
       },
     };
   }
+  if (key === "bug_king") {
+    return {
+      attack: {
+        tag: zh ? "六爪" : "Claw",
+        name: zh ? "裂隙六爪三連擊" : "Rift Claw 3-Hit Combo",
+        desc: zh ? "六肢近戰橫掃並於第三擊施加劇毒與破甲。" : "Wide 6-limb melee cleave; Hit 3 applies Venom Poison & Armor Shred.",
+      },
+      s1: {
+        tag: zh ? "新星" : "Nova",
+        name: zh ? "虛空新星" : "Void Nova",
+        desc: zh ? "發射三連裂隙虛空彈並於命中爆發劇毒。" : "Fires 3-spread Void Bolts that detonate with Venom Poison.",
+      },
+      s2: {
+        tag: zh ? "突襲" : "Rift",
+        name: zh ? "裂隙突襲" : "Rift Dash",
+        desc: zh ? "虛空閃步衝刺並獲得護盾，落點釋放毒牙衝擊波。" : "Phase-dash forward with Void Carapace shield & toxic arrival burst.",
+      },
+      ult: {
+        tag: zh ? "深淵" : "Abyss",
+        name: zh ? "深淵墜擊" : "Abyssal Dive",
+        desc: zh ? "躍空重墜引爆深淵災厄領域，持續造成劇毒與破甲。" : "High-arc Void slam unleashing Abyssal Cataclysm & toxic rift pulses.",
+      },
+    };
+  }
   return {
     attack: {
       tag: zh ? "普攻" : "Hit",

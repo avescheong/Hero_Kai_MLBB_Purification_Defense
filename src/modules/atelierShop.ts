@@ -597,25 +597,68 @@ export function createAtelierShop(deps: AtelierShopDeps) {
     if (shopDlg && shopDlg.open) renderShopDialog();
   }
 
+  function getKingdomBoostAvailability(boostId: string): { ok: boolean; reasonZh: string; reasonEn: string; metaText?: string } {
+    const st = deps.getState();
+    if (!st) return { ok: false, reasonEn: "Unavailable", reasonZh: "暫不可用" };
+    const k = st.kai;
+    if (boostId === "boost_towers") {
+      const needsTower = st.towers.some((tw) => tw.team === "ally" && tw.hp > 0 && tw.hp < tw.maxHp);
+      const needsHeart = Boolean(st.heart && st.heart.hp < st.heart.maxHp);
+      return (needsTower || needsHeart)
+        ? { ok: true, reasonEn: "", reasonZh: "" }
+        : { ok: false, reasonEn: "All Towers Full HP", reasonZh: "塔與聖心已滿血" };
+    }
+    if (boostId === "boost_wave") {
+      const wAny = deps.getWorld?.() as any;
+      const laneCount = (wAny && Array.isArray(wAny.lanes) && wAny.lanes.length) ? wAny.lanes.length : 1;
+      const maxAllies = 18 * laneCount;
+      const curAllies = (st.allies || []).length;
+      const hasRoom = curAllies < maxAllies;
+      return hasRoom
+        ? { ok: true, reasonEn: "", reasonZh: "", metaText: `${curAllies}/${maxAllies}` }
+        : { ok: false, reasonEn: `Vanguard Cap (${curAllies}/${maxAllies})`, reasonZh: `先鋒已達上限 (${curAllies}/${maxAllies})`, metaText: `${curAllies}/${maxAllies}` };
+    }
+    if (boostId === "boost_elixir") {
+      const needsElixir = k.hp < k.maxHp || k.mp < k.maxMp || (st.resonance || 0) < 100;
+      return needsElixir
+        ? { ok: true, reasonEn: "", reasonZh: "" }
+        : { ok: false, reasonEn: "HP/MP/Resonance Full", reasonZh: "狀態已全滿" };
+    }
+    return { ok: true, reasonEn: "", reasonZh: "" };
+  }
+
   function buyKingdomBoost(boostId: string) {
-    const k = deps.getState()!.kai;
+    const st = deps.getState();
+    if (!st) return;
+    const k = st.kai;
     if (!isKaiAtBaseShop()) { addPopup(k.x, k.y - 44, t("shopAtBaseLock"), "#fbbf24"); return; }
     const b = KINGDOM_BOOSTS.find((x) => x.id === boostId);
     if (!b || k.shards < b.cost) return;
-    k.shards -= b.cost;
-    AUDIO.sfx("colossus");
-    if (b.id === "boost_towers") {
-      deps.getState()!.towers.forEach((tw) => {
+    const avail = getKingdomBoostAvailability(b.id);
+    if (!avail.ok) {
+      addPopup(k.x, k.y - 42, deps.getLang() === "zh" ? avail.reasonZh : avail.reasonEn, "#fbbf24");
+      renderShopDialog();
+      return;
+    }
+    if (b.id === "boost_wave") {
+      const spawned = spawnMinionWave(true);
+      if (typeof spawned === "number" && spawned <= 0) {
+        addPopup(k.x, k.y - 42, deps.getLang() === "zh" ? "先鋒人數已滿，未扣除星塵" : "Vanguard Cap Full — No Shards Spent", "#fbbf24");
+        renderShopDialog();
+        return;
+      }
+    } else if (b.id === "boost_towers") {
+      st.towers.forEach((tw) => {
         if (tw.team === "ally" && tw.hp > 0) tw.hp = Math.min(tw.maxHp, tw.hp + Math.round(tw.maxHp * 0.35));
       });
-      deps.getState()!.heart.hp = Math.min(deps.getState()!.heart.maxHp, deps.getState()!.heart.hp + 260);
-    } else if (b.id === "boost_wave") {
-      spawnMinionWave(true);
+      st.heart.hp = Math.min(st.heart.maxHp, st.heart.hp + 260);
     } else if (b.id === "boost_elixir") {
       k.hp = Math.min(k.maxHp, k.hp + Math.round(k.maxHp * 0.5));
       k.mp = Math.min(k.maxMp, k.mp + Math.round(k.maxMp * 0.65));
       addResonance(45);
     }
+    k.shards -= b.cost;
+    AUDIO.sfx("colossus");
     addPopup(k.x, k.y - 38, b.name[deps.getLang()], "#fde047");
     updateShopUI();
     renderShopDialog();
@@ -792,12 +835,16 @@ export function createAtelierShop(deps: AtelierShopDeps) {
       });
     } else {
       KINGDOM_BOOSTS.forEach((b) => {
-        const canBuy = atBase && k.shards >= b.cost;
+        const avail = getKingdomBoostAvailability(b.id);
+        const canBuy = atBase && avail.ok && k.shards >= b.cost;
         const card = document.createElement("div");
-        card.className = "shop-card";
-        const label = !atBase ? t("shopAtBaseLock") : `${b.cost}✨`;
-        card.innerHTML = `<span class="shop-icon" style="background-image:url('${ASSETS.relics}');background-position:${iconBgPos(b.col, b.row)}"></span><div class="card-info"><strong>${b.name[deps.getLang()]}</strong><small>${b.stat[deps.getLang()]}</small></div><button type="button" class="buy-mini-btn" ${!canBuy ? "disabled" : ""}>${label}</button>`;
-        card.querySelector("button")?.addEventListener("click", () => buyKingdomBoost(b.id));
+        card.className = `shop-card${!avail.ok ? " owned" : ""}`;
+        const label = !atBase
+          ? t("shopAtBaseLock")
+          : (!avail.ok ? (deps.getLang() === "zh" ? "已滿" : "Full") : `${b.cost}✨`);
+        const extraMeta = avail.metaText ? ` · ${avail.metaText}` : "";
+        card.innerHTML = `<span class="shop-icon" style="background-image:url('${ASSETS.relics}');background-position:${iconBgPos(b.col, b.row)}"></span><div class="card-info"><strong>${b.name[deps.getLang()]}</strong><small>${b.stat[deps.getLang()]}${extraMeta}</small></div><button type="button" class="buy-mini-btn${!avail.ok ? " owned-btn" : ""}" ${!canBuy ? "disabled" : ""}>${label}</button>`;
+        if (avail.ok) card.querySelector("button")?.addEventListener("click", () => buyKingdomBoost(b.id));
         grid.appendChild(card);
       });
     }

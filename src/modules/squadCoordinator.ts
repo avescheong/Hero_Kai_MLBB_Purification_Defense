@@ -161,7 +161,7 @@ export function computeAllySquadPlan(state: any, world: any): AllySquadPlan {
   return plan;
 }
 
-export function computeEnemySquadPlan(state: any, world: any): EnemySquadPlan {
+export function computeEnemySquadPlan(state: any, world: any, diffId?: string): EnemySquadPlan {
   const plan: EnemySquadPlan = {
     focusTarget: null,
     objectiveRallyIds: [],
@@ -182,7 +182,10 @@ export function computeEnemySquadPlan(state: any, world: any): EnemySquadPlan {
     if (ap && ap.respawnTimer <= 0 && ap.hp > 0) aliveAllies.push({ type: "partner", ref: ap });
   });
 
-  // 1. Shared Focus-Fire Target (lowest-HP% hero in a skirmish where >= 2 rivals are within 650px)
+  const isMasterAi = (diffId || state.diffId) === "master";
+  const skirmishRad = isMasterAi ? 860 : 650;
+
+  // 1. Shared Focus-Fire Target (lowest-HP% hero in a skirmish; Master AI widens rally link to 860px)
   if (aliveRivals.length >= 2 && aliveAllies.length > 0) {
     let bestTarget: { type: "kai" | "partner"; ref: any } | null = null;
     let bestScore = -Infinity;
@@ -190,7 +193,7 @@ export function computeEnemySquadPlan(state: any, world: any): EnemySquadPlan {
       const ally = aliveAllies[ai];
       let nearbyRivals = 0;
       for (let ri = 0; ri < aliveRivals.length; ri++) {
-        if (Math.hypot(aliveRivals[ri].x - ally.ref.x, aliveRivals[ri].y - ally.ref.y) <= 650) {
+        if (Math.hypot(aliveRivals[ri].x - ally.ref.x, aliveRivals[ri].y - ally.ref.y) <= skirmishRad) {
           nearbyRivals++;
         }
       }
@@ -221,7 +224,8 @@ export function computeEnemySquadPlan(state: any, world: any): EnemySquadPlan {
     const healthy = aliveRivals
       .filter((rv: any) => !rv.retreating && rv.hp > rv.maxHp * 0.45)
       .sort((a: any, b: any) => Math.hypot(a.x - objPoint.x, a.y - objPoint.y) - Math.hypot(b.x - objPoint.x, b.y - objPoint.y));
-    plan.objectiveRallyIds = healthy.slice(0, 2).map((rv: any) => rv.id);
+    const rallyCap = isMasterAi && aliveRivals.length >= 4 ? 3 : 2;
+    plan.objectiveRallyIds = healthy.slice(0, rallyCap).map((rv: any) => rv.id);
   }
 
   // 4. Smart Defender Dispatch (closest 1-2 Bug Kings defend an attacked enemy tower/Rift instead of pulling all 7)
@@ -268,6 +272,28 @@ export function computeEnemySquadPlan(state: any, world: any): EnemySquadPlan {
         attackerRef: threat.ref,
         boost: 0.35,
       };
+    }
+  }
+
+  // 6. Master AI Retreat Peel: healthy nearby Bug King screens for a retreating teammate
+  if (isMasterAi && aliveRivals.length >= 2 && aliveAllies.length > 0) {
+    for (let ri = 0; ri < aliveRivals.length; ri++) {
+      const lowRv = aliveRivals[ri];
+      if (!lowRv.retreating && lowRv.hp > lowRv.maxHp * 0.36) continue;
+      let chaser: { type: "kai" | "partner"; ref: any; dist: number } | null = null;
+      for (let ai = 0; ai < aliveAllies.length; ai++) {
+        const dCh = Math.hypot(aliveAllies[ai].ref.x - lowRv.x, aliveAllies[ai].ref.y - lowRv.y);
+        if (dCh <= 440 && (!chaser || dCh < chaser.dist)) {
+          chaser = { type: aliveAllies[ai].type, ref: aliveAllies[ai].ref, dist: dCh };
+        }
+      }
+      if (!chaser) continue;
+      const peeler = aliveRivals
+        .filter((r: any) => r.id !== lowRv.id && !r.retreating && r.hp > r.maxHp * 0.5 && !plan.peelBoostByRivalId[r.id])
+        .sort((a: any, b: any) => Math.hypot(a.x - chaser!.ref.x, a.y - chaser!.ref.y) - Math.hypot(b.x - chaser!.ref.x, b.y - chaser!.ref.y))[0];
+      if (peeler && Math.hypot(peeler.x - chaser.ref.x, peeler.y - chaser.ref.y) <= 780) {
+        plan.peelBoostByRivalId[peeler.id] = { attackerType: chaser.type, attackerRef: chaser.ref, boost: 1.45 };
+      }
     }
   }
 

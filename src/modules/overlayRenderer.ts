@@ -1779,6 +1779,25 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
               ctx.restore();
             }
             ctx.restore();
+          } else if (hKey === "bug_king") {
+            // Playable Bug King: Painted Void Cataclysm Signature VFX + Spinning Abyssal Hex Ring
+            const bkUltTier = (((k.items && k.items.length) || 0) >= 4 || (k.level || 1) >= 8) ? 3 : ((((k.items && k.items.length) || 0) >= 2 || (k.level || 1) >= 4) ? 2 : 1);
+            drawBugKingSignatureVfx("original", k.x, k.y, k.facing || 1, bkUltTier, 0, 0, 0.5, tU);
+            ctx.save();
+            ctx.translate(k.x, k.y);
+            ctx.fillStyle = "rgba(168, 85, 247, 0.16)";
+            ctx.beginPath(); ctx.arc(0, 0, 174, 0, Math.PI * 2); ctx.fill();
+            ctx.rotate(-tU * 1.15);
+            ctx.strokeStyle = "rgba(192, 132, 252, 0.90)";
+            ctx.lineWidth = 3.8;
+            ctx.beginPath();
+            for (let i = 0; i <= 6; i++) {
+              const a = (i * Math.PI) / 3;
+              const px = Math.cos(a) * 168, py = Math.sin(a) * 168;
+              if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            }
+            ctx.stroke();
+            ctx.restore();
           } else if (hKey === "sunpetal") {
             // Sunpetal: Painted Solar Volley Aura (CUSTOM_22 Q2/Q3) + Spinning Dawnstar Solar Halo
             drawCompUltQuad(2, 320, -tU * 0.85, 0.56);
@@ -1831,7 +1850,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         const hEvoKey = kTier ? `${hBaseKey}${kTier}` : hBaseKey;
         const baseHeroImg = (IMGS[hEvoKey] && IMGS[hEvoKey].complete && IMGS[hEvoKey].naturalWidth > 0 ? IMGS[hEvoKey] : null)
           || IMGS[hBaseKey] || IMGS.kai;
-        const atk16Base = (hBaseKey === "kai" || hBaseKey === "lotusSage" || hBaseKey === "ironwoodTank" || hBaseKey === "sunpetalArcher") ? `${hBaseKey}Attack16` : "";
+        const atk16Base = (hBaseKey === "kai" || hBaseKey === "lotusSage" || hBaseKey === "ironwoodTank" || hBaseKey === "sunpetalArcher" || hBaseKey === "bugKing") ? `${hBaseKey}Attack16` : "";
         const atk16Key = atk16Base ? (kTier ? `${atk16Base}${kTier}` : atk16Base) : "";
         const playerCompCombat = Boolean(playerCompRole && (playerCompUltT > 0 || k.castAnimT > 0 || k.attackAnimT > 0));
         const useHeroAtk16 = Boolean(((choreoPose && choreoPose.active && choreoPose.useAttack16) || playerCompCombat) && atk16Key && IMGS[atk16Key] && IMGS[atk16Key].complete && IMGS[atk16Key].naturalWidth > 0);
@@ -1926,7 +1945,8 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
           ctx.rotate(choreoPose.rot);
           ctx.scale(Math.abs(choreoPose.scaleX), choreoPose.scaleY);
           const safeChoreoCol = (!useHeroAtk16 && choreoPose.row === 3 && choreoPose.col === 2) ? 1 : choreoPose.col;
-          drawSpriteCell(heroImg, safeChoreoCol, choreoPose.row, 0, 0, heroDrawSz, heroDrawSz, choreoPose.scaleX < 0, baseAlpha * choreoPose.alpha);
+          const bkInvertWalk = hBaseKey === "bugKing" && !useHeroAtk16;
+          drawSpriteCell(heroImg, safeChoreoCol, choreoPose.row, 0, 0, heroDrawSz, heroDrawSz, bkInvertWalk ? !(choreoPose.scaleX < 0) : (choreoPose.scaleX < 0), baseAlpha * choreoPose.alpha);
           ctx.restore();
           renderChoreographyOverlay(ctx, k, tNow, IMGS);
         } else {
@@ -1942,9 +1962,10 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
           ctx.translate(k.x, k.y - 2 + kBob + kLev);
           ctx.rotate(k.smoothRot);
           ctx.scale(kSquashX * kTurn.scaleX, kSquashY * kTurn.scaleY);
-          if (staticCol !== null) drawSpriteCell(heroImg, staticCol, row, 0, 0, 88, 88, kTurn.flipX, baseAlpha);
-          else if (row === 1) drawSpriteCell(heroImg, ((Math.floor(phase) % 4) + 4) % 4, 1, 0, 0, 88, 88, kTurn.flipX, baseAlpha);
-          else drawSmoothSpriteCell(heroImg, phase, row, 0, 0, 88, 88, kTurn.flipX, baseAlpha, 4, 0);
+          const walkFlip = hBaseKey === "bugKing" ? !kTurn.flipX : kTurn.flipX;
+          if (staticCol !== null) drawSpriteCell(heroImg, staticCol, row, 0, 0, 88, 88, walkFlip, baseAlpha);
+          else if (row === 1) drawSpriteCell(heroImg, ((Math.floor(phase) % 4) + 4) % 4, 1, 0, 0, 88, 88, walkFlip, baseAlpha);
+          else drawSmoothSpriteCell(heroImg, phase, row, 0, 0, 88, 88, walkFlip, baseAlpha, 4, 0);
           ctx.restore();
         }
         pixiGpuFrameActive = _prevPixiHero;

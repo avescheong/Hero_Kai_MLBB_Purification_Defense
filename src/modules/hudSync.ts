@@ -11,6 +11,7 @@ export interface HudSyncDeps {
   getLang: () => LangCode;
   getWorld: () => WorldDef;
   getSelectedMapId: () => string;
+  getSelectedSpellId?: () => string;
   getKeybinds: () => KeybindMap;
   getShowAiTelemetry?: () => boolean;
   t: (key: string) => string;
@@ -715,6 +716,11 @@ export function createHudSync(deps: HudSyncDeps) {
       const el = document.getElementById(id);
       if (el) el.classList.toggle("status-locked", kLocked);
     });
+    const spellBtnEl = document.getElementById("btn-spell");
+    if (spellBtnEl) {
+      const isFlickerSel = deps.getSelectedSpellId?.() === "flicker";
+      spellBtnEl.classList.toggle("is-oom", Boolean(isFlickerSel && k.mp < 45));
+    }
     const stTray = document.getElementById("kai-status-tray");
     if (stTray) {
       const pills = [];

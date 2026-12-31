@@ -2514,3 +2514,145 @@ test("v8.50.1 deep-audit hardening: 11 HIGH + top MED fixes (statusType, audio h
   const cssSrc = nodeFs.readFileSync(nodePath.resolve("src/css/theme.css"), "utf8");
   assert.ok(cssSrc.includes(".ult-vs-badge {\n  position: absolute;\n  top: 204px;\n  left: 50%;\n  transform: translate(-50%, -50%) rotate(-8deg);\n  z-index: 64;"));
 });
+
+test("v8.51.0: Playable Bug King, MP-draining 0-DMG 5s Flicker, zero-waste Kingdom Atelier & Master AI teamwork", async () => {
+  const { getHeroSkillLabels } = await import("../src/modules/hudHelpers");
+  const { getRecommendedOpenerRelicId } = await import("../src/modules/preBattle");
+  const { computeEnemySquadPlan } = await import("../src/modules/squadCoordinator");
+  const { createAtelierShop } = await import("../src/modules/atelierShop");
+  const nodeFs = await import("node:fs");
+  const nodePath = await import("node:path");
+
+  // 1. Playable Bug King metadata, HUD labels, opener & Attack16/flipX wiring
+  const dataSrc = nodeFs.readFileSync(nodePath.resolve("src/legacy/data.ts"), "utf8");
+  const ovSrc = nodeFs.readFileSync(nodePath.resolve("src/modules/overlayRenderer.ts"), "utf8");
+  assert.ok(dataSrc.includes('key: "bug_king"') && dataSrc.includes('portraitKey: "portraitVoid"'), "data.ts must register Playable Bug King");
+  assert.ok(ovSrc.includes('hBaseKey === "bugKing"'), "overlayRenderer.ts must wire bugKing Attack16 and native walk-flip");
+  assert.equal(getRecommendedOpenerRelicId("bug_king"), "bamboo_staff");
+  const bkEn = getHeroSkillLabels("bug_king", "en");
+  const bkZh = getHeroSkillLabels("bug_king", "zh");
+  assert.equal(bkEn.s1.tag, "Nova");
+  assert.equal(bkEn.s2.tag, "Rift");
+  assert.equal(bkEn.ult.tag, "Abyss");
+  assert.equal(bkZh.s1.tag, "新星");
+
+  // 2. Flicker Teleport: 45 MP drain, 0 DMG, 5s CD (blocks cast cleanly when MP < 45)
+  installWindowShim();
+  const enemyOnLanding: any = { id: 77, x: 1235, y: 1000, r: 24, hp: 500, maxHp: 500 };
+  const state: any = {
+    time: 20, running: true, paused: false, ended: false, resonance: 100,
+    kai: {
+      heroKey: "bug_king", x: 1000, y: 1000, r: 24, hp: 1380, maxHp: 1380, mp: 30, maxMp: 290,
+      atk: 60, atkCd: 0, atkCdMult: 1, cdMult: 1, facing: 1, shield: 0, shards: 1000,
+      passiveStacks: 0, respawnTimer: 0, overdriveTimer: 0, dashTimer: 0, dashVx: 0, dashVy: 0,
+      skillRanks: { s1: 1, s2: 1, ult: 1 }, cds: { s1: 0, s2: 0, ult: 0, spell: 0, regen: 0, statusHex: 0 },
+      statuses: {}, items: [], relics: [], inventory: [null, null, null, null, null, null],
+    },
+    rival: { id: 99, x: 2500, y: 1000, hp: 1200, maxHp: 1200, respawnTimer: 0, statuses: {} },
+    enemyHeroes: [], allyPartners: [], allies: [], enemies: [enemyOnLanding],
+    towers: [{ id: "at1", team: "ally", x: 600, y: 1000, hp: 1000, maxHp: 1000 }],
+    heart: { x: 300, y: 1000, hp: 5000, maxHp: 5000 },
+    neutrals: [], secrets: [], projectiles: [], slashes: [], voidBursts: [], vfxBursts: [], elemBursts: [], statusBursts: [],
+  };
+  const noop = () => {};
+  const ca = createCombatActions({
+    getState: () => state,
+    getWorld: () => ({ W: 3840, H: 2160, LANE_Y: 1000, lanes: [1000], HEART: state.heart, RIFT: { x: 3400, y: 1000 }, BUSHES: [] } as any),
+    getLang: () => "en",
+    getCalmMode: () => false,
+    getSelectedStatusSkillId: () => "frost_slow",
+    getSelectedSpellId: () => "flicker",
+    AUDIO: { sfx: noop, ult: noop },
+    TERRAIN: null,
+    MANA_COST: { s1: 30, s2: 35, ult: 60 },
+    STATUS_SKILLS: [],
+    BATTLE_SPELLS: [{ id: "flicker", cd: 5, mpCost: 45 }],
+    t: (k: string) => k,
+    addPopup: noop, addComicCallout: noop, addShockwave: noop, spawnParticles: noop,
+    showAnnouncer: noop, showUltComicBanner: noop, addResonance: noop, gainKaiXp: noop,
+    awardNearbyRivalsXp: () => [], isKaiNear: () => true, updateShopUI: noop, applyStatus: noop,
+    cleanseStatuses: noop, getEnemyTargetsInRange: () => [{ type: "enemy", ref: enemyOnLanding, dist: 0 }],
+    findKaiTarget: () => null, registerClashHit: noop, finishMatch: noop,
+  } as any);
+
+  // Insufficient MP (30 < 45): must NOT blink or set cooldown
+  ca.castSkill("spell", 1, 0);
+  assert.equal(state.kai.x, 1000, "Flicker with <45 MP must not blink");
+  assert.equal(state.kai.cds.spell, 0, "Flicker with <45 MP must not trigger cooldown");
+
+  // Sufficient MP (200 >= 45): blinks +235px, drains 45 MP, 5s CD, 0 damage to enemy on landing
+  state.kai.mp = 200;
+  ca.castSkill("spell", 1, 0);
+  assert.equal(state.kai.x, 1235, "Flicker must blink +235px");
+  assert.equal(state.kai.mp, 155, "Flicker must drain 45 MP");
+  assert.equal(state.kai.cds.spell, 5, "Flicker cooldown must be reduced to 5s");
+  assert.equal(enemyOnLanding.hp, 500, "Flicker must deal strictly 0 damage");
+
+  // Bug King S1 fires 3-spread Void Bolts & S2 grants Void Carapace shield
+  ca.castSkill("s1", 1, 0);
+  assert.equal(state.projectiles.length, 3, "Bug King S1 Void Nova must fire 3 Void Bolts");
+  assert.equal(state.projectiles[0].heroStyle, "bug_king");
+  ca.castSkill("s2", 1, 0);
+  assert.ok(state.kai.shield >= 160 && (state.kai.s2PendingBloom as any)?.heroKey === "bug_king");
+
+  // 3. Kingdom Atelier Shop: zero wasted shards when full HP / full Vanguard cap / full Elixir
+  if (!(globalThis as any).document || typeof (globalThis as any).document.getElementById !== "function") { (globalThis as any).document = { getElementById: () => null }; }
+  let spawnCalls = 0;
+  const shop = createAtelierShop({
+    getState: () => state,
+    getWorld: () => ({ W: 3840, H: 2160, lanes: [1000], HEART: { x: 300, y: 1000 } }),
+    getLang: () => "en",
+    getActiveShopTab: () => "boosts",
+    setActiveShopTab: noop,
+    resetLastTs: noop,
+    clearInputs: noop,
+    AUDIO: { sfx: noop, setModalDucked: noop },
+    ASSETS: { relics: "", skills: "" },
+    RELICS: [], MYTHIC_RELICS: [], CONSUMABLES: [], SKILL_UPGRADES: [],
+    KINGDOM_BOOSTS: [
+      { id: "boost_towers", cost: 240, col: 0, row: 0, name: { en: "Lotus Tower Mend", zh: "" }, stat: { en: "", zh: "" } },
+      { id: "boost_wave", cost: 210, col: 0, row: 1, name: { en: "Summon Golden Vanguard", zh: "" }, stat: { en: "", zh: "" } },
+      { id: "boost_elixir", cost: 170, col: 0, row: 2, name: { en: "Pure Resonance Elixir", zh: "" }, stat: { en: "", zh: "" } },
+    ],
+    t: (k: string) => k,
+    addPopup: noop, addShockwave: noop, spawnParticles: noop, addResonance: noop,
+    spawnMinionWave: () => {
+      spawnCalls++;
+      if (state.allies.length >= 18) return 0;
+      state.allies.push({ id: spawnCalls }, { id: spawnCalls + 100 }, { id: spawnCalls + 200 });
+      return 3;
+    },
+    isKaiAtBaseShop: () => true,
+  } as any);
+
+  // Full towers & full elixir must spend 0 shards
+  state.kai.shards = 1000;
+  shop.buyKingdomBoost("boost_towers");
+  assert.equal(state.kai.shards, 1000, "Lotus Tower Mend must not spend shards when all towers & Heart are full HP");
+  state.kai.hp = state.kai.maxHp; state.kai.mp = state.kai.maxMp; state.resonance = 100;
+  shop.buyKingdomBoost("boost_elixir");
+  assert.equal(state.kai.shards, 1000, "Pure Resonance Elixir must not spend shards when HP/MP/Resonance are full");
+
+  // Spamming Summon Golden Vanguard 10 times stops cleanly at 18/18 cap (6 valid buys = 18 minions, 4 blocked = 0 wasted shards!)
+  state.kai.shards = 2100;
+  for (let i = 0; i < 10; i++) shop.buyKingdomBoost("boost_wave");
+  assert.equal(state.allies.length, 18, "Golden Vanguard must spawn up to 18 allies per lane");
+  assert.equal(state.kai.shards, 2100 - 6 * 210, "Spam clicks past 18/18 cap must spend 0 extra shards");
+
+  // 4. Master AI Teamwork Collaboration (860px focus-fire + retreat peel + 3-man objective rally)
+  const lowRv = { id: 1, x: 1400, y: 1000, hp: 300, maxHp: 1200, respawnTimer: 0, retreating: true };
+  const peelerRv = { id: 2, x: 1900, y: 1000, hp: 1100, maxHp: 1200, respawnTimer: 0, retreating: false };
+  const allyRv3 = { id: 3, x: 2050, y: 1020, hp: 1150, maxHp: 1200, respawnTimer: 0, retreating: false };
+  const allyRv4 = { id: 4, x: 2100, y: 980, hp: 1150, maxHp: 1200, respawnTimer: 0, retreating: false };
+  const masterPlan = computeEnemySquadPlan({
+    diffId: "master",
+    kai: { x: 1250, y: 1000, hp: 600, maxHp: 1200, respawnTimer: 0 },
+    enemyHeroes: [lowRv, peelerRv, allyRv3, allyRv4],
+    allyPartners: [],
+    towers: [],
+    neutralBoss: { x: 1920, y: 695, hp: 2000, maxHp: 6900, respawnTimer: 0, altar: { active: true, x: 1920, y: 695 } },
+  }, { RIFT: { x: 3400, y: 1000 } }, "master");
+  assert.ok(masterPlan.focusTarget?.type === "kai", "Master AI must coordinate focus-fire up to 860px");
+  assert.ok(masterPlan.peelBoostByRivalId[2]?.attackerType === "kai", "Master AI must assign healthy teammate to peel for retreating Bug King");
+  assert.equal(masterPlan.objectiveRallyIds.length, 3, "Master AI must rally up to 3 healthy Bug Kings on active objectives");
+});
