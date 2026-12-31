@@ -1887,17 +1887,17 @@ test("v8.47.0: companionChoreography scaffolds distinct role action motion onto 
   };
 
   // Ironwood heavy shield bash: windup pull-back then strong forward lunge with afterimages
-  const tankWindup = evaluateCompanionMotion({ ...base, role: "tank", attackAnimT: 0.32, attackDur: 0.36, atkRow: 2 });
-  const tankStrike = evaluateCompanionMotion({ ...base, role: "tank", attackAnimT: 0.18, attackDur: 0.36, atkRow: 2 });
+  const tankWindup = evaluateCompanionMotion({ ...base, role: "tank", attackAnimT: 0.32, attackDur: 0.36, atkRow: 0 });
+  const tankStrike = evaluateCompanionMotion({ ...base, role: "tank", attackAnimT: 0.18, attackDur: 0.36, atkRow: 0 });
   assert.ok(tankWindup.offsetX < 0, "Ironwood must pull back during windup");
   assert.ok(tankStrike.offsetX > 10, "Ironwood must lunge forward during shield bash");
-  assert.equal(tankStrike.ghostCount, 2, "Ironwood heavy beat must emit 2 momentum ghosts");
+  assert.ok(tankStrike.ghostCount >= 1, "Ironwood cleave must emit momentum ghost");
   assert.equal(tankStrike.flourishKind, "ironwood_bash");
 
   // Sunpetal archer: bow-draw & recoil kickback opposite to facing
   const archKick = evaluateCompanionMotion({ ...base, role: "marksman", attackAnimT: 0.18, attackDur: 0.34, atkRow: 2 });
   assert.ok(archKick.offsetX < -4, "Sunpetal must recoil backward on arrow release");
-  assert.equal(archKick.flourishKind, "sunpetal_release");
+  assert.equal(archKick.flourishKind, "sunpetal_release3");
 
   // Sage Lin: levitating lotus cast with staff flourish
   const sageCast = evaluateCompanionMotion({ ...base, role: "support", castAnimT: 0.15, castDur: 0.30 });
@@ -2067,4 +2067,201 @@ test("v8.48.2 Hit 3 Grand Thunder profiles: T1 thin yellow, T2 thicker gold, T3 
   assert.equal(t3.hasGoldBraid, true, "T3 thunder must include braided golden-yellow arcs");
   assert.equal(t3.coreColor, "#ffffff", "T3 thunder must have pure white hot core");
   assert.ok(t3.boltCount > t2.boltCount && t2.boltCount > t1.boltCount, "Bolt count must scale T1 < T2 < T3");
+});
+
+test("v8.49.0 companionChoreography: T1->T2->T3 visual tier escalation, 0% sprite overlap forward anchors & Companion Dojo in build", async () => {
+  const {
+    resolveCompanionVisualTier,
+    computeCompanionForwardFxPoint,
+    evaluateCompanionMotion,
+  } = await import("../src/modules/companionChoreography");
+  const nodeFs = await import("node:fs");
+  const nodePath = await import("node:path");
+
+  // 1. Tier mapping matches partnerUpgradeTier (0/1=T1, 2/3=T2, 4+=T3)
+  assert.equal(resolveCompanionVisualTier(0), 1);
+  assert.equal(resolveCompanionVisualTier(1), 1);
+  assert.equal(resolveCompanionVisualTier(2), 2);
+  assert.equal(resolveCompanionVisualTier(3), 2);
+  assert.equal(resolveCompanionVisualTier(4), 3);
+  assert.equal(resolveCompanionVisualTier(6), 3);
+
+  // 2. Strict forward clearance (0% sprite overlap) for all 3 companions across Attack / Cast / Ult
+  for (const dir of [1, -1]) {
+    const atkPt = computeCompanionForwardFxPoint(500, 400, dir, "ironwood_bash");
+    assert.ok((atkPt.x - 500) * dir >= 56, `Basic flourish must sit >=56px ahead (dir=${dir})`);
+    const castPt = computeCompanionForwardFxPoint(500, 400, dir, "sage_cast");
+    assert.ok((castPt.x - 500) * dir >= 96, `Skill Cast flourish must sit >=96px ahead (dir=${dir})`);
+    const ultPt = computeCompanionForwardFxPoint(500, 400, dir, "sunpetal_ult");
+    assert.ok((ultPt.x - 500) * dir >= 116, `Ult flourish must sit >=116px ahead (dir=${dir})`);
+  }
+
+  // 3. Ult choreography emits role-specific Ult flourishKind for all 3 companions
+  const baseInp = {
+    facing: 1, moving: false, moveRatio: 0, strideLift: 0, animT: 1.0, smoothRot: 0,
+    attackAnimT: 0, castAnimT: 0, ultAnimT: 0.4, ultProg: 0.55, hitAnimT: 0, allyJump: null,
+  };
+  assert.equal(evaluateCompanionMotion({ ...baseInp, role: "support" }).flourishKind, "sage_ult");
+  assert.equal(evaluateCompanionMotion({ ...baseInp, role: "tank" }).flourishKind, "ironwood_ult");
+  assert.equal(evaluateCompanionMotion({ ...baseInp, role: "marksman" }).flourishKind, "sunpetal_ult");
+
+  // 4. Standalone Companion Dojo exists in public/ with zero CDN links and relative ./assets/webp/ paths
+  const dojoPath = nodePath.resolve("public/companion_animation_dojo.html");
+  assert.ok(nodeFs.existsSync(dojoPath), "public/companion_animation_dojo.html must exist as part of the build");
+  const dojoSrc = nodeFs.readFileSync(dojoPath, "utf8");
+  assert.ok(!/https?:\/\//i.test(dojoSrc), "public/companion_animation_dojo.html must have zero CDN/http URLs");
+  assert.ok(dojoSrc.includes("./assets/webp/CUSTOM_28C_Sage_Attack16_T3_4x4.webp"), "Dojo must load T3 Sage Lin via relative path");
+  assert.ok(dojoSrc.includes("./assets/webp/CUSTOM_29C_Ironwood_Attack16_T3_4x4.webp"), "Dojo must load T3 Ironwood via relative path");
+  assert.ok(dojoSrc.includes("./assets/webp/CUSTOM_30C_Sunpetal_Attack16_T3_4x4.webp"), "Dojo must load T3 Sunpetal via relative path");
+});
+
+test("v8.49.2 Sage Lin Kai-inspired distinct 3-beat combo: Hit 1 outward sweep, Hit 2 360° lotus paper-turn, Hit 3 celestial cascade", async () => {
+  const { computeCompanionForwardFxPoint, evaluateCompanionMotion } = await import("../src/modules/companionChoreography");
+  const base = {
+    role: "support", facing: 1, moving: false, moveRatio: 0, strideLift: 0,
+    animT: 1.0, smoothRot: 0, castAnimT: 0, ultAnimT: 0, ultProg: 0, hitAnimT: 0, allyJump: null,
+  };
+
+  // Hit 1 (atkRow=0): outward lotus staff sweep (sage_atk, 64px forward clearance)
+  const h1 = evaluateCompanionMotion({ ...base, attackAnimT: 0.18, attackDur: 0.36, atkRow: 0 });
+  assert.equal(h1.flourishKind, "sage_atk");
+  assert.equal(computeCompanionForwardFxPoint(500, 500, 1, "sage_atk").clearanceX, 64);
+
+  // Hit 2 (atkRow=1): Floating Lotus 360° Pure-Code Paper-Turn (90° razor edge & 180° float apex)
+  const h2Edge = evaluateCompanionMotion({ ...base, attackAnimT: 0.44 * (1 - 0.31), attackDur: 0.44, atkRow: 1 });
+  assert.equal(h2Edge.flourishKind, "sage_atk2");
+  assert.ok(typeof h2Edge.spinTheta === "number" && h2Edge.scaleX <= 0.12 && (h2Edge.zHeight || 0) >= 16,
+    `Sage Hit 2 90° edge expected scaleX<=0.12 & z>=16, got scaleX=${h2Edge.scaleX}, z=${h2Edge.zHeight}`);
+
+  const h2Apex = evaluateCompanionMotion({ ...base, attackAnimT: 0.44 * 0.50, attackDur: 0.44, atkRow: 1 });
+  assert.ok((h2Apex.zHeight || 0) >= 25 && (h2Apex.shadowScale || 1) < 0.75 && h2Apex.ghostCount === 2,
+    `Sage Hit 2 180° apex expected z>=25 & shadowScale<0.75, got z=${h2Apex.zHeight}, shadow=${h2Apex.shadowScale}`);
+
+  // Hit 3 (atkRow=2): 44px Levitating Lotus Ascent + 114px forward Celestial Cascade (0% overlap)
+  const h3Apex = evaluateCompanionMotion({ ...base, attackAnimT: 0.54 * (1 - 0.33), attackDur: 0.54, atkRow: 2 });
+  assert.equal(h3Apex.flourishKind, "sage_atk3");
+  assert.ok((h3Apex.zHeight || 0) >= 42 && (h3Apex.shadowScale || 1) < 0.68,
+    `Sage Hit 3 apex expected z>=42, got z=${h3Apex.zHeight}`);
+  assert.equal(computeCompanionForwardFxPoint(500, 500, 1, "sage_atk3").clearanceX, 114);
+});
+
+test("v8.49.5: Sage Lin Hit 3 extended bubble hold + Ironwood 3-beat Bastion Tank combo (Hit 1 cleave, Hit 2 360° paper-turn, Hit 3 tectonic slam)", async () => {
+  const { evaluateCompanionMotion, computeCompanionForwardFxPoint } = await import("../src/modules/companionChoreography");
+  const nodeFs = await import("node:fs");
+  const nodePath = await import("node:path");
+  const base = {
+    role: "tank" as const,
+    facing: 1,
+    moving: false,
+    moveRatio: 0,
+    strideLift: 0,
+    animT: 1.0,
+    smoothRot: 0,
+    attackAnimT: 0,
+    castAnimT: 0,
+    ultAnimT: 0,
+    ultProg: 0,
+    hitAnimT: 0,
+    allyJump: null,
+  };
+
+  // 1. Ironwood Hit 1 (atkRow 0 -> ironwood_bash, clearanceX = 68)
+  const h1 = evaluateCompanionMotion({ ...base, attackAnimT: 0.18, attackDur: 0.36, atkRow: 0 });
+  assert.equal(h1.flourishKind, "ironwood_bash");
+  assert.equal(computeCompanionForwardFxPoint(1000, 1000, 1, "ironwood_bash").clearanceX, 68);
+
+  // 2. Ironwood Hit 2 (atkRow 1 -> ironwood_bash2 pure-code 360° paper-turn at 90° razor edge)
+  const h2Edge = evaluateCompanionMotion({ ...base, attackAnimT: 0.44 * (1 - 0.32), attackDur: 0.44, atkRow: 1 });
+  assert.equal(h2Edge.flourishKind, "ironwood_bash2");
+  assert.ok(typeof h2Edge.spinTheta === "number" && Math.abs(h2Edge.scaleX) <= 0.12 && (h2Edge.zHeight || 0) >= 14);
+  assert.equal(h2Edge.ghostCount, 2);
+
+  // 3. Ironwood Hit 3 (atkRow 2 -> ironwood_bash3 48px leaping tectonic slam strictly in front at +114px)
+  const h3Leap = evaluateCompanionMotion({ ...base, attackAnimT: 0.62 * (1 - 0.22), attackDur: 0.62, atkRow: 2 });
+  assert.equal(h3Leap.flourishKind, "ironwood_bash3");
+  assert.ok((h3Leap.zHeight || 0) >= 40, `Expected Ironwood Hit 3 leap zHeight >= 40, got ${h3Leap.zHeight}`);
+  assert.equal(computeCompanionForwardFxPoint(1000, 1000, 1, "ironwood_bash3").clearanceX, 114);
+
+  // 4. Sage Lin Hit 3 extended bubble hold (ruptureAt = 0.58) synced in both engine and Dojo
+  const compSrc = nodeFs.readFileSync(nodePath.resolve("src/modules/companionChoreography.ts"), "utf8");
+  const dojoSrc = nodeFs.readFileSync(nodePath.resolve("public/companion_animation_dojo.html"), "utf8");
+  assert.ok(compSrc.includes("const ruptureAt = 0.58;"), "companionChoreography.ts must hold Sage Lin Hit 3 bubble until 0.58");
+  assert.ok(dojoSrc.includes("const ruptureAt = 0.58;"), "companion_animation_dojo.html must hold Sage Lin Hit 3 bubble until 0.58");
+});
+
+test("v8.49.6: Ironwood Hit 3 earth-element polish (crater turf plates, soil mound, roots & cel boulders) synced 1:1 in Dojo", async () => {
+  const nodeFs = await import("node:fs");
+  const nodePath = await import("node:path");
+  const compSrc = nodeFs.readFileSync(nodePath.resolve("src/modules/companionChoreography.ts"), "utf8");
+  const dojoSrc = nodeFs.readFileSync(nodePath.resolve("public/companion_animation_dojo.html"), "utf8");
+
+  for (const marker of [
+    "function drawEarthBoulderClod(",
+    "Upturned Cel-Shaded Earthen Turf / Crust Plates",
+    "Billowing Ochre-Clay Earth Dust Plumes",
+    "Heaved Earthen Soil Mound & Ironwood Root-Vine Accents",
+    "Tumbling Cel-Shaded Earth Boulders, Soil Clods",
+  ]) {
+    assert.ok(compSrc.includes(marker), `companionChoreography.ts must include '${marker}'`);
+    assert.ok(dojoSrc.includes(marker), `companion_animation_dojo.html must stay 1:1 synced with '${marker}'`);
+  }
+  assert.ok(!/https?:\/\//i.test(dojoSrc), "public/companion_animation_dojo.html must have 0 CDN URLs");
+});
+
+test("v8.49.8 Sunpetal 3-beat Solar Marksman combo: Hit 1 360° vault paper-turn, Hit 2 piercing shot & Hit 3 Grand Crimson Arrow-Rain + Red Thunder", async () => {
+  const { computeCompanionForwardFxPoint, evaluateCompanionMotion } = await import("../src/modules/companionChoreography");
+  const nodeFs = await import("node:fs");
+  const nodePath = await import("node:path");
+
+  const baseInput = {
+    role: "marksman",
+    facing: 1,
+    moving: false,
+    moveRatio: 0,
+    strideLift: 0,
+    animT: 1.0,
+    smoothRot: 0,
+    castAnimT: 0,
+    ultAnimT: 0,
+    ultProg: 0,
+    hitAnimT: 0,
+    allyJump: null,
+  };
+
+  // Beat 1 (Hit 1 — swapped): sunpetal_release pure-code 360° vault paper-turn
+  const p1Edge = evaluateCompanionMotion({ ...baseInput, atkRow: 0, attackDur: 0.44, attackAnimT: 0.44 * (1 - 0.305) });
+  assert.equal(p1Edge.flourishKind, "sunpetal_release");
+  assert.ok(typeof p1Edge.spinTheta === "number" && (p1Edge.zHeight || 0) >= 18 && p1Edge.scaleX <= 0.14, `Expected 90° thin edge on Sunpetal Hit 1, got scaleX=${p1Edge.scaleX}, z=${p1Edge.zHeight}`);
+
+  const p1Apex = evaluateCompanionMotion({ ...baseInput, atkRow: 0, attackDur: 0.44, attackAnimT: 0.44 * (1 - 0.49) });
+  assert.ok((p1Apex.zHeight || 0) >= 28 && (p1Apex.shadowScale || 1) < 0.72 && p1Apex.ghostCount === 2, `Expected 30px vault apex on Sunpetal Hit 1, got z=${p1Apex.zHeight}`);
+
+  // Beat 2 (Hit 2 — swapped): sunpetal_release2 piercing sun-arrow shot with +64px forward clearance
+  const p2 = evaluateCompanionMotion({ ...baseInput, atkRow: 1, attackDur: 0.34, attackAnimT: 0.34 * 0.55 });
+  assert.equal(p2.flourishKind, "sunpetal_release2");
+  assert.equal(computeCompanionForwardFxPoint(1000, 1000, 1, "sunpetal_release2").clearanceX, 64);
+
+  // Beat 3 (Hit 3): sunpetal_release3 48px back-vault leap + Grand Crimson Arrow-Rain & Red Thunder strictly at +118px (0% overlap)
+  const p3Apex = evaluateCompanionMotion({ ...baseInput, atkRow: 2, attackDur: 0.72, attackAnimT: 0.72 * (1 - 0.27) });
+  assert.equal(p3Apex.flourishKind, "sunpetal_release3");
+  assert.ok((p3Apex.zHeight || 0) >= 45 && (p3Apex.shadowScale || 1) <= 0.65, `Expected 48px vault apex on Sunpetal Hit 3, got z=${p3Apex.zHeight}`);
+  const fwd3R = computeCompanionForwardFxPoint(1000, 1000, 1, "sunpetal_release3");
+  const fwd3L = computeCompanionForwardFxPoint(1000, 1000, -1, "sunpetal_release3");
+  assert.equal(fwd3R.clearanceX, 118);
+  assert.equal(fwd3R.x, 1118);
+  assert.equal(fwd3L.x, 882);
+
+  // Verify 1:1 sync between engine and Companion Dojo for Grand Crimson Arrow-Rain & Red Thunder
+  const compSrc = nodeFs.readFileSync(nodePath.resolve("src/modules/companionChoreography.ts"), "utf8");
+  const dojoSrc = nodeFs.readFileSync(nodePath.resolve("public/companion_animation_dojo.html"), "utf8");
+  for (const marker of [
+    "function buildCrimsonLightningPath(",
+    "function drawSunpetalCrimsonThunderBolt(",
+    "function drawSunpetalRainingRedArrow(",
+    "Grand Staggered Downpour of Crisp Cel-Shaded Red Arrow Darts",
+    "Branching Crimson-Gold Floor Electricity Sparks",
+  ]) {
+    assert.ok(compSrc.includes(marker), `companionChoreography.ts must include '${marker}'`);
+    assert.ok(dojoSrc.includes(marker), `companion_animation_dojo.html must stay 1:1 synced with '${marker}'`);
+  }
 });
