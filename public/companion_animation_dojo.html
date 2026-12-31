@@ -40,10 +40,15 @@
     color: var(--gold); margin-right: 4px; white-space: nowrap;
   }
   .group {
-    display: flex; align-items: center; gap: 4px;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
+    max-width: 100%;
     padding: 3px; border-radius: 10px;
     background: rgba(255,255,255,0.04);
     border: 1px solid rgba(255,255,255,0.08);
+  }
+  @media (max-width: 480px) {
+    #topbar { padding: 6px 8px; gap: 6px; }
+    .chip { font-size: 11px; padding: 4px 7px; }
   }
   .chip {
     appearance: none; border: 1px solid transparent;
@@ -250,9 +255,9 @@
   };
 
   const COMP_META = {
-    support:  { name: "Sage Lin (Support)",  prefix: "sage", ring: "rgba(45, 212, 191, 0.58)", leapPeak: 72, ultDur: 0.90, castDur: 0.42, atkDur: 0.36, vfxQuad: 0 },
-    tank:     { name: "Ironwood (Tank)",     prefix: "iron", ring: "rgba(245, 158, 11, 0.58)", leapPeak: 105, ultDur: 0.96, castDur: 0.44, atkDur: 0.36, vfxQuad: 1 },
-    marksman: { name: "Sunpetal (Marksman)", prefix: "sun",  ring: "rgba(251, 113, 133, 0.58)", leapPeak: 78, ultDur: 0.92, castDur: 0.44, atkDur: 0.34, vfxQuad: 3 },
+    support:  { name: "Sage Lin (Support)",  prefix: "sage", ring: "rgba(45, 212, 191, 0.58)", leapPeak: 72, ultDur: 1.45, castDur: 0.42, atkDur: 0.36, vfxQuad: 0 },
+    tank:     { name: "Ironwood (Tank)",     prefix: "iron", ring: "rgba(245, 158, 11, 0.58)", leapPeak: 105, ultDur: 1.55, castDur: 0.44, atkDur: 0.36, vfxQuad: 1 },
+    marksman: { name: "Sunpetal (Marksman)", prefix: "sun",  ring: "rgba(251, 113, 133, 0.58)", leapPeak: 78, ultDur: 1.50, castDur: 0.44, atkDur: 0.34, vfxQuad: 3 },
   };
 
   // --- Shared Physics & Turn Smoothing (1:1 parity with turnSmoothing.ts & leapPhysics.ts) ---
@@ -260,57 +265,75 @@
   const WALK_TURN_DURATION_SEC = 0.08;
   function thinEdgeTurnScaleX(theta, baseDir) {
     const dir = baseDir < 0 ? -1 : 1;
-    const raw = Math.cos(theta) * dir;
-    const mag = Math.abs(raw);
-    const sign = raw === 0 ? dir : Math.sign(raw);
-    return sign * (TURN_EDGE_MIN + (1 - TURN_EDGE_MIN) * mag);
+    const c = Number.isFinite(theta) ? Math.cos(theta) : 1;
+    const mag = TURN_EDGE_MIN + (1 - TURN_EDGE_MIN) * Math.pow(Math.abs(c), 0.88);
+    const sign = c < 0 ? -dir : dir;
+    return sign * mag;
   }
   function computeSpinGhostPose(theta, baseDir, gi, spreadRad, baseRot) {
-    const gTheta = theta - gi * spreadRad;
+    const gTheta = theta - gi * spreadRad * 0.65;
+    const dir = baseDir < 0 ? -1 : 1;
+    const widthDecay = Math.max(0.76, 1 - gi * 0.06);
     return {
-      scaleX: thinEdgeTurnScaleX(gTheta, baseDir),
-      alphaScale: Math.max(0.08, 0.36 - gi * 0.09),
-      offsetX: -Math.sin(gTheta) * (baseDir < 0 ? -1 : 1) * (4 + gi * 3.5),
+      gTheta,
+      scaleX: thinEdgeTurnScaleX(gTheta, baseDir) * widthDecay,
+      alphaScale: 0.30 / (gi * 0.85 + 0.35),
+      offsetX: -Math.sin(gTheta) * dir * (4 + gi * 3.5),
       rot: baseRot * (1 - gi * 0.16),
     };
   }
   function stepDampedWalkTurn(u, facing, dt) {
     const target = facing < 0 ? -1 : 1;
-    if (typeof u._turnVis !== "number") u._turnVis = target;
+    if (typeof u._turnVis !== "number" || !Number.isFinite(u._turnVis)) u._turnVis = target;
     if (u._turnVis !== target) {
-      const step = (2 / WALK_TURN_DURATION_SEC) * Math.max(0.001, dt);
+      const step = (2 / WALK_TURN_DURATION_SEC) * Math.max(0.001, Math.min(0.05, dt));
       if (Math.abs(target - u._turnVis) <= step) u._turnVis = target;
       else u._turnVis += Math.sign(target - u._turnVis) * step;
     }
-    const mag = Math.abs(u._turnVis);
+    const rawMag = Math.abs(u._turnVis);
+    const uS = Math.max(0, Math.min(1, rawMag));
+    const smoothMag = uS * uS * (3 - 2 * uS);
     return {
-      scaleX: TURN_EDGE_MIN + (1 - TURN_EDGE_MIN) * mag,
-      scaleY: 1 + (1 - mag) * 0.04,
+      scaleX: TURN_EDGE_MIN + (1 - TURN_EDGE_MIN) * smoothMag,
+      scaleY: 1 + (1 - smoothMag) * 0.05,
       flipX: u._turnVis < 0,
     };
   }
-  function evaluateZJumpArc(p, peakZ, td = 0.72) {
-    const cp = Math.max(0, Math.min(1, p));
-    if (cp < td) {
-      const airP = cp / td;
-      const arc = Math.sin(airP * Math.PI);
-      const z = peakZ * arc;
+  function evaluateZJumpArc(progress, peakZ, td = 0.72) {
+    const p = Number.isFinite(progress) ? Math.max(0, Math.min(1, progress)) : 0;
+    const peak = Number.isFinite(peakZ) && peakZ > 0 ? peakZ : 0;
+    const tdc = Math.max(0.45, Math.min(0.88, td));
+    const gExp = 0.78;
+    const sq = 0.20;
+    if (peak <= 0) {
       return {
-        z, airborne: true,
-        shadowScale: Math.max(0.36, 1 - arc * 0.60),
-        shadowAlpha: Math.max(0.18, 0.50 - arc * 0.28),
-        landProgress: 0, touchdownBurstAlpha: 0,
-        scaleX: 1 - arc * 0.06, scaleY: 1 + arc * 0.08,
+        z: 0, airborne: false, apexRatio: 0, shadowScale: 1, shadowAlpha: 1,
+        landProgress: p >= tdc ? (p - tdc) / Math.max(0.01, 1 - tdc) : 0,
+        touchdownBurstAlpha: p >= tdc ? Math.max(0, 1 - (p - tdc) / Math.max(0.01, 1 - tdc)) : 0,
+        scaleX: 1, scaleY: 1,
       };
     }
-    const lp = (cp - td) / Math.max(0.01, 1 - td);
-    const sq = Math.sin(lp * Math.PI) * 0.16;
+    if (p < tdc) {
+      const u = p / tdc;
+      const arc = Math.sin(Math.pow(u, gExp) * Math.PI);
+      const z = peak * arc;
+      const shadowScale = Math.max(0.36, 1 - arc * 0.62);
+      const shadowAlpha = Math.max(0.42, 1 - arc * 0.52);
+      const stretch = Math.sin(u * Math.PI) * 0.09;
+      return {
+        z, airborne: z > 1.5, apexRatio: arc, shadowScale, shadowAlpha,
+        landProgress: 0, touchdownBurstAlpha: 0,
+        scaleX: 1 - stretch * 0.55, scaleY: 1 + stretch,
+      };
+    }
+    const lp = Math.max(0, Math.min(1, (p - tdc) / Math.max(0.01, 1 - tdc)));
+    const landSquash = Math.sin(lp * Math.PI);
+    const burstAlpha = lp < 0.18 ? (lp / 0.18) : Math.max(0, 1 - (lp - 0.18) / 0.82);
     return {
-      z: 0, airborne: false,
-      shadowScale: 1 + sq * 0.4, shadowAlpha: 0.50,
-      landProgress: lp,
-      touchdownBurstAlpha: Math.max(0, 1 - lp * 1.15),
-      scaleX: 1 + sq, scaleY: 1 - sq * 0.85,
+      z: 0, airborne: false, apexRatio: 0,
+      shadowScale: 1 + landSquash * 0.14, shadowAlpha: 1,
+      landProgress: lp, touchdownBurstAlpha: burstAlpha,
+      scaleX: 1 + landSquash * sq, scaleY: 1 - landSquash * (sq * 0.82),
     };
   }
 
@@ -3271,7 +3294,7 @@
 
     // Evaluate Companion Motion
     const ultProg = u.ultAnimT > 0 ? (1 - u.ultAnimT / meta.ultDur) : 0;
-    const allyJump = u.ultAnimT > 0 ? evaluateZJumpArc(ultProg, meta.leapPeak, state.role === "tank" ? 0.72 : 0.74) : null;
+    const allyJump = u.ultAnimT > 0 ? evaluateZJumpArc(ultProg, meta.leapPeak, state.role === "tank" ? 0.70 : 0.72) : null;
     const strideLift = moving ? Math.abs(Math.sin(u.walkPhase * Math.PI * 0.5)) : 0;
     u.smoothRot = u.smoothRot * 0.78 + (moving ? u.facing * 0.052 : 0) * 0.22;
 

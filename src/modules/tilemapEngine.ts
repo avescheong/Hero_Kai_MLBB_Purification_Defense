@@ -71,7 +71,7 @@ export const MODULAR_TILEMAPS: Record<string, TilemapDef> = {
     id: "sakura_shrine_modular",
     W: 3840,
     H: 2160,
-    bakeScale: 0.5,
+    bakeScale: 2048 / 3840,
     tileSize: 256,
     lanes: [480, 1110, 1820],
     laneX1: 420,
@@ -123,7 +123,7 @@ export const MODULAR_TILEMAPS: Record<string, TilemapDef> = {
     id: "royal_causeway_modular",
     W: 3840,
     H: 2160,
-    bakeScale: 0.65,
+    bakeScale: 2048 / 3840,
     tileSize: 256,
     baseGroundTileKey: "tileValleyGoldenMeadow",
     voidGroundTileKey: "tileSvTwilightSlate",
@@ -591,6 +591,13 @@ function getLegoAssemblyForMap(mapId: string) {
   return getSakuraEleganceAssembly();
 }
 
+export const MAX_TILEMAP_BAKE_DIM = 2048;
+
+export function getEffectiveBakeScale(def: { W: number; H: number; bakeScale: number }): number {
+  const maxDim = Math.max(def.W, def.H, 1);
+  return Math.min(def.bakeScale, MAX_TILEMAP_BAKE_DIM / maxDim);
+}
+
 export function getOrBakeTilemapCanvas(
   mapId: string,
   IMGS: Record<string, HTMLImageElement>
@@ -604,9 +611,9 @@ export function getOrBakeTilemapCanvas(
   const assetsReady = areTileAssetsReady(mapId, IMGS);
   if (existing && !assetsReady) return existing;
 
-  const s = def.bakeScale;
-  const cw = Math.round(def.W * s);
-  const ch = Math.round(def.H * s);
+  const s = getEffectiveBakeScale(def);
+  const cw = Math.min(MAX_TILEMAP_BAKE_DIM, Math.round(def.W * s));
+  const ch = Math.min(MAX_TILEMAP_BAKE_DIM, Math.round(def.H * s));
   const canvas = existing ? existing.canvas : document.createElement("canvas");
   canvas.width = cw;
   canvas.height = ch;
@@ -2359,7 +2366,7 @@ export function drawBakedTilemap2D(
   const baked = getOrBakeTilemapCanvas(mapId, IMGS);
   if (!baked) return false;
 
-  const s = def.bakeScale;
+  const s = getEffectiveBakeScale(def);
   const cw = baked.canvas.width;
   const ch = baked.canvas.height;
   if (cw <= 0 || ch <= 0 || s <= 0) return false;
@@ -2370,6 +2377,8 @@ export function drawBakedTilemap2D(
   const sw = sx1 - sx0;
   const sh = sy1 - sy0;
   if (sw < 1 || sh < 1) return true;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
   ctx.drawImage(
     baked.canvas,
     sx0, sy0, sw, sh,

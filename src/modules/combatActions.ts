@@ -5,7 +5,7 @@ import { computeKillBounty, computeRespawnSeconds, computeTowerDeficitAura, getA
 import type { DifficultyDef, GameState, LangCode, MinionUnit, RivalHero, TowerUnit, WorldDef } from "./engineTypes";
 import type { EnemyTargetHit } from "./atelierShop";
 import { getBossDamageMultiplier, onNeutralBossDefeated } from "./neutralBoss";
-import { getHeroTier, getTierPalette, startChoreography } from "./heroChoreography";
+import { KAI_ULT_ANIM_DUR, getHeroTier, getTierPalette, startChoreography } from "./heroChoreography";
 import { getCompanionActionTimings, heroKeyToCompanionRole } from "./companionChoreography";
 import { getHeroBasicEngageRange, isMouseTargetAlive, resetMouseControlState } from "./mouseControls";
 
@@ -19,7 +19,7 @@ export interface CombatActionsDeps {
   t: (key: string) => string;
   AUDIO: Record<string, any>;
   PARALLEL_KINGS: Record<string, any>;
-  BATTLE_SPELLS: Record<string, any>;
+  BATTLE_SPELLS: any[];
   STATUS_SKILLS: any[];
   MANA_COST: Record<string, number>;
   TERRAIN: Record<string, any> | null;
@@ -705,12 +705,12 @@ export function createCombatActions(deps: CombatActionsDeps) {
     }
   }
 
-  function tryDetonateLotusMark(targetUnit: any) {
+  function tryDetonateLotusMark(targetUnit: any, explicitType?: "rival" | "enemy" | "neutral" | "neutral_boss" | "boss_lackey") {
     if (!targetUnit || targetUnit.hp <= 0 || (targetUnit.lotusMarkTimer || 0) <= 0) return false;
     const k = deps.getState()!.kai;
     targetUnit.lotusMarkTimer = 0;
     const burst = Math.round(k.atk * 0.85);
-    const tType = targetUnit.isColossus ? "enemy" : "rival";
+    const tType = explicitType || (targetUnit.isColossus ? "enemy" : "rival");
     damageTarget({ type: tType, ref: targetUnit, dist: 0 }, burst, true, "skill");
     k.mp = Math.min(k.maxMp, k.mp + 20);
     k.cds.s2 = Math.max(0, k.cds.s2 - 1.5);
@@ -743,13 +743,18 @@ export function createCombatActions(deps: CombatActionsDeps) {
       return;
     }
     k.recallTimer = 0;
+    const hKeyAtk = (k as any).heroKey || "kai";
+    const isRangedBasicHero = hKeyAtk === "sunpetal" || hKeyAtk === "sage";
+    const basicSearchRange = isRangedBasicHero
+      ? getHeroBasicEngageRange(hKeyAtk, 24, k.r || 20) + 30
+      : 165;
     const mcOrder = deps.getState()?.mouseCtrl?.order;
-    let tgt = findKaiTarget(165);
+    let tgt = findKaiTarget(basicSearchRange);
     if (mcOrder && mcOrder.type === "chase" && isMouseTargetAlive(mcOrder.target)) {
       const lockRef = mcOrder.target.ref;
       const lockDist = Math.hypot(lockRef.x - k.x, lockRef.y - k.y);
       const wallBlocked = Boolean(TERRAIN && typeof TERRAIN.isBlockedByWall === "function" && TERRAIN.isBlockedByWall(k.x, k.y, lockRef.x, lockRef.y));
-      const lockMaxDist = Math.max(185, getHeroBasicEngageRange(k.heroKey, lockRef.r || 18, k.r || 20) + 35);
+      const lockMaxDist = Math.max(basicSearchRange, getHeroBasicEngageRange(hKeyAtk, lockRef.r || 18, k.r || 20) + 35);
       if (lockDist <= lockMaxDist && !wallBlocked) {
         tgt = { type: mcOrder.target.type, ref: lockRef, dist: lockDist };
       }
@@ -757,10 +762,12 @@ export function createCombatActions(deps: CombatActionsDeps) {
     let ang = k.facing > 0 ? 0 : Math.PI;
     if (tgt) ang = Math.atan2(tgt.ref.y - k.y, tgt.ref.x - k.x);
     k.facing = Math.cos(ang) >= 0 ? 1 : -1;
-    // Crisp 10px forward micro-lunge resolved through terrain obstacles
-    k.x += Math.cos(ang) * 10;
-    k.y += Math.sin(ang) * 10;
-    if (TERRAIN) TERRAIN.resolveObstacles(k, false, deps.getWorld().W, deps.getWorld().H);
+    // Crisp 10px forward micro-lunge for melee heroes only (ranged companions hold kiting spacing)
+    if (!isRangedBasicHero) {
+      k.x += Math.cos(ang) * 10;
+      k.y += Math.sin(ang) * 10;
+      if (TERRAIN) TERRAIN.resolveObstacles(k, false, deps.getWorld().W, deps.getWorld().H);
+    }
     const odSpeed = k.overdriveTimer > 0 ? 0.76 : 1.0;
     const chronoAtk = (k.statuses && k.statuses.chrono) ? 1.3 : 1.0;
     k.atkCd = 0.62 * k.atkCdMult * odSpeed * chronoAtk;
@@ -792,18 +799,56 @@ export function createCombatActions(deps: CombatActionsDeps) {
         ang,
       });
     }
-    const reach = empowered ? 138 : 112;
-    const coneHalf = empowered ? Math.PI * 0.29 : Math.PI * 0.19;
     k.stealthRevealT = 1.25;
     AUDIO.sfx("attack");
 
-    // Visual 3-Hit Tier-Scaled Crescent Purification Slash
-    deps.getState()!.slashes.push({
-      x: k.x, y: k.y, ang, reach, halfArc: coneHalf, comboStep: empowered ? 3 : comboStep,
-      tier: kTier,
-      color: empowered ? kPal.primary : (comboStep === 2 ? kPal.primary : kPal.secondary),
-      empowered, life: empowered ? 0.34 : 0.22, maxLife: empowered ? 0.34 : 0.22
-    });
+    // Playable ranged companions (Sunpetal Marksman & Sage Lin Support) dispatch true ranged projectiles
+    if (isRangedBasicHero) {
+      const projs = deps.getState()!.projectiles;
+      if (projs.length >= 250) { projs.shift(); if (window.KaiMLBB.ANTI_HANG) window.KaiMLBB.ANTI_HANG.perf.cappedProjectilesTotal++; }
+      const isSunpetal = hKeyAtk === "sunpetal";
+      const spd = isSunpetal ? (empowered ? 780 : 720) : (empowered ? 600 : 540);
+      const life = isSunpetal ? 0.56 : 0.54;
+      const dmg = empowered ? k.atk * 1.45 : k.atk;
+      const muzzleX = k.x + Math.cos(ang) * 24;
+      const muzzleY = k.y + Math.sin(ang) * 16;
+      projs.push({
+        x: muzzleX, y: muzzleY,
+        vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
+        r: isSunpetal ? (empowered ? 15 : 12) : (empowered ? 19 : 15),
+        dmg,
+        pierce: empowered,
+        hitIds: new Set(),
+        isBasic: true,
+        empowered,
+        comboStep: empowered ? 3 : comboStep,
+        heroStyle: hKeyAtk,
+        heroTier: kTier,
+        life, maxLife: life,
+        color: isSunpetal ? (empowered ? "#ef4444" : "#fb7185") : (empowered ? "#38bdf8" : "#2dd4bf"),
+        team: "ally",
+        fromKai: true,
+        slow: !isSunpetal ? (empowered ? 1.4 : 0.65) : 0,
+        statusType: isSunpetal && empowered ? "burn" : undefined,
+      });
+      if (empowered) {
+        spawnParticles(muzzleX + Math.cos(ang) * 20, muzzleY + Math.sin(ang) * 12, isSunpetal ? "#fde047" : "#67e8f9", kTier >= 3 ? 10 : 6);
+      }
+      return;
+    }
+
+    const reach = hKeyAtk === "ironwood" ? (empowered ? 148 : 118) : (empowered ? 138 : 112);
+    const coneHalf = hKeyAtk === "ironwood" ? (empowered ? Math.PI * 0.34 : Math.PI * 0.24) : (empowered ? Math.PI * 0.29 : Math.PI * 0.19);
+
+    // Visual 3-Hit Tier-Scaled Crescent Purification Slash (Hero Kai only; Ironwood renders bespoke locked bastion VFX)
+    if (!compRoleAtk) {
+      deps.getState()!.slashes.push({
+        x: k.x, y: k.y, ang, reach, halfArc: coneHalf, comboStep: empowered ? 3 : comboStep,
+        tier: kTier,
+        color: empowered ? kPal.primary : (comboStep === 2 ? kPal.primary : kPal.secondary),
+        empowered, life: empowered ? 0.34 : 0.22, maxLife: empowered ? 0.34 : 0.22
+      });
+    }
     if (empowered) {
       const sx = k.x + Math.cos(ang) * 44;
       const sy = k.y + Math.sin(ang) * 24 + 6;
@@ -957,7 +1002,7 @@ export function createCombatActions(deps: CombatActionsDeps) {
           r: 22 + (rk - 1) * 3.8,
           dmg: k.atk * (1.80 + (rk - 1) * 0.38),
           pierce: true, hitIds: new Set(), skillSlot: "s1", heroStyle: "sage", heroTier: kTier,
-          life: 1.14, maxLife: 1.14, color: "#2dd4bf", team: "ally", fromKai: true, slow: 1.8, statusType: "slow"
+          life: 1.14, maxLife: 1.14, color: "#2dd4bf", team: "ally", fromKai: true, slow: 1.8
         });
         spawnParticles(k.x, k.y, "#5eead4", 8);
       } else if (hKey === "ironwood") {
@@ -968,7 +1013,7 @@ export function createCombatActions(deps: CombatActionsDeps) {
           r: 27 + (rk - 1) * 4.2,
           dmg: k.atk * (1.92 + (rk - 1) * 0.40),
           pierce: true, hitIds: new Set(), skillSlot: "s1", heroStyle: "ironwood", heroTier: kTier,
-          life: 0.96, maxLife: 0.96, color: "#f59e0b", team: "ally", fromKai: true, slow: 2.2, statusType: "slow"
+          life: 0.96, maxLife: 0.96, color: "#f59e0b", team: "ally", fromKai: true, slow: 2.2
         });
         spawnParticles(k.x + ax * 18, k.y + ay * 18, "#fbbf24", 10);
       } else {
@@ -984,8 +1029,10 @@ export function createCombatActions(deps: CombatActionsDeps) {
     } else if (slot === "s2" && k.cds.s2 <= 0) {
       if (!spendMp(MANA_COST.s2)) return;
       const rk = k.skillRanks.s2;
+      const kTier = getHeroTier(k);
       k.cds.s2 = 6.8 * k.cdMult * odCd;
       const compRoleS2 = heroKeyToCompanionRole(hKey);
+      const s2Ang = Math.atan2(ay, ax);
       if (compRoleS2) {
         const compT2 = getCompanionActionTimings(compRoleS2);
         k.castAnimT = compT2.castDur;
@@ -993,19 +1040,96 @@ export function createCombatActions(deps: CombatActionsDeps) {
         (k as any).choreo = null;
       } else {
         k.castAnimT = 0.28;
-        startChoreography(k, "magic", { dur: 0.30, ang: Math.atan2(ay, ax), skillSlot: "s2" });
+        startChoreography(k, "magic", { dur: 0.30, ang: s2Ang, skillSlot: "s2" });
       }
-      k.dashTimer = 0.26; k.dashVx = ax * (hKey === "sunpetal" ? 700 : 640); k.dashVy = ay * (hKey === "sunpetal" ? 700 : 640);
-      k.parryWindow = 0.16;
-      k._parriedThisDash = false;
-      k.s2PendingBloom = { rk, ang: Math.atan2(ay, ax) };
-      const bonusShield = hKey === "ironwood" ? 65 : 0;
-      k.shield = Math.max(k.shield, 95 * rk + bonusShield);
-      AUDIO.sfx("s2");
-      const s2Col = hKey === "sage" ? "#2dd4bf" : hKey === "ironwood" ? "#f59e0b" : hKey === "sunpetal" ? "#fda4af" : "#fb7185";
-      addShockwave(k.x, k.y, hKey === "ironwood" ? 115 : 88, s2Col);
-      deps.getState()!.vfxBursts.push({ x: k.x + ax * 36, y: k.y + ay * 36, row: 1, rot: Math.atan2(ay, ax), size: 132, life: 0.28, maxLife: 0.28 });
-      spawnParticles(k.x, k.y, s2Col, 12);
+      if (hKey === "sage") {
+        // Sage Lin S2: Bamboo Blossom Aegis — heal + shield + cleanse self & nearby allies + gentle lotus glide
+        const shieldAmt = 145 + rk * 45;
+        const healAmt = Math.round(k.maxHp * (0.12 + (rk - 1) * 0.03));
+        k.hp = Math.min(k.maxHp, k.hp + healAmt);
+        k.shield = Math.max(k.shield, shieldAmt);
+        if (typeof deps.cleanseStatuses === "function") deps.cleanseStatuses(k);
+        else k.statuses = {};
+        k.slowTimer = 0;
+        k.dashTimer = 0.16; k.dashVx = ax * 340; k.dashVy = ay * 340;
+        k.s2PendingBloom = null;
+        (deps.getState()!.allyPartners || []).forEach((ap: any) => {
+          if (ap && ap.respawnTimer <= 0 && Math.hypot(ap.x - k.x, ap.y - k.y) <= 380) {
+            ap.hp = Math.min(ap.maxHp, ap.hp + Math.round(ap.maxHp * 0.14));
+            ap.shield = Math.max(ap.shield || 0, shieldAmt);
+            if (typeof deps.cleanseStatuses === "function") deps.cleanseStatuses(ap);
+            else ap.statuses = {};
+          }
+        });
+        (deps.getState()!.allies || []).forEach((m: any) => {
+          if (m && m.hp > 0 && Math.hypot(m.x - k.x, m.y - k.y) <= 320) {
+            m.hp = Math.min(m.maxHp, m.hp + Math.round(m.maxHp * 0.15));
+          }
+        });
+        getEnemyTargetsInRange(k.x, k.y, 165).forEach((tObj) => {
+          if (tObj.ref && typeof tObj.ref.slowTimer === "number") tObj.ref.slowTimer = Math.max(tObj.ref.slowTimer, 1.8);
+          damageTarget(tObj, k.atk * (0.75 + (rk - 1) * 0.2), true, "s2");
+        });
+        addShockwave(k.x, k.y, 148 + (kTier - 1) * 16, "#2dd4bf");
+        addShockwave(k.x, k.y, 96, "#fde047");
+        spawnParticles(k.x, k.y, "#99f6e4", 16);
+        addPopup(k.x, k.y - 54, t("popPartnerShield"), "#5eead4");
+        AUDIO.sfx("purify");
+      } else if (hKey === "ironwood") {
+        // Ironwood S2: Living Bark Bulwark — fortified fortress shield + vanguard bastion charge
+        const fortShield = 220 + rk * 95;
+        k.shield = Math.max(k.shield, fortShield);
+        (deps.getState()!.allyPartners || []).forEach((ap: any) => {
+          if (ap && ap.respawnTimer <= 0 && Math.hypot(ap.x - k.x, ap.y - k.y) <= 320) {
+            ap.shield = Math.max(ap.shield || 0, Math.round(fortShield * 0.55));
+          }
+        });
+        k.dashTimer = 0.22; k.dashVx = ax * 480; k.dashVy = ay * 480;
+        k.parryWindow = 0.22;
+        k._parriedThisDash = false;
+        k.s2PendingBloom = { rk, ang: s2Ang, heroKey: "ironwood" } as any;
+        addShockwave(k.x, k.y, 130 + (kTier - 1) * 14, "#f59e0b");
+        spawnParticles(k.x, k.y, "#fde68a", 14);
+        addPopup(k.x, k.y - 54, t("popBarkShield"), "#fde68a");
+        AUDIO.sfx("purify");
+      } else if (hKey === "sunpetal") {
+        // Sunpetal S2: Sunbeam Backflip Escape — evasive vault + haste + parting Dawnstar counter-shot
+        let escAx = ax, escAy = ay;
+        const closeThreat = findKaiTarget(230);
+        if (len <= 0.1 && closeThreat) {
+          const td = Math.hypot(k.x - closeThreat.ref.x, k.y - closeThreat.ref.y) || 1;
+          escAx = (k.x - closeThreat.ref.x) / td;
+          escAy = (k.y - closeThreat.ref.y) / td;
+        }
+        k.dashTimer = 0.24; k.dashVx = escAx * 720; k.dashVy = escAy * 720;
+        k.breezeTimer = Math.max(k.breezeTimer || 0, 2.2);
+        k.shield = Math.max(k.shield, 75 * rk);
+        k.s2PendingBloom = null;
+        // Fire parting Dawnstar counter-arrow at nearest threat in 420px
+        const shotTgt = closeThreat || findKaiTarget(420);
+        const shotAng = shotTgt ? Math.atan2(shotTgt.ref.y - k.y, shotTgt.ref.x - k.x) : s2Ang;
+        const projs = deps.getState()!.projectiles;
+        if (projs.length >= 250) { projs.shift(); if (window.KaiMLBB.ANTI_HANG) window.KaiMLBB.ANTI_HANG.perf.cappedProjectilesTotal++; }
+        projs.push({
+          x: k.x, y: k.y, vx: Math.cos(shotAng) * 760, vy: Math.sin(shotAng) * 760,
+          r: 14, dmg: k.atk * (1.12 + (rk - 1) * 0.28),
+          pierce: false, hitIds: new Set(), skillSlot: "s2", heroStyle: "sunpetal", heroTier: kTier,
+          life: 0.68, maxLife: 0.68, color: "#fb7185", team: "ally", fromKai: true, slow: 1.5, statusType: "burn"
+        });
+        addShockwave(k.x, k.y, 92, "#fda4af");
+        spawnParticles(k.x, k.y, "#fda4af", 14);
+        AUDIO.sfx("s2");
+      } else {
+        k.dashTimer = 0.26; k.dashVx = ax * 640; k.dashVy = ay * 640;
+        k.parryWindow = 0.16;
+        k._parriedThisDash = false;
+        k.s2PendingBloom = { rk, ang: s2Ang };
+        k.shield = Math.max(k.shield, 95 * rk);
+        AUDIO.sfx("s2");
+        addShockwave(k.x, k.y, 88, "#fb7185");
+        deps.getState()!.vfxBursts.push({ x: k.x + ax * 36, y: k.y + ay * 36, row: 1, rot: s2Ang, size: 132, life: 0.28, maxLife: 0.28 });
+        spawnParticles(k.x, k.y, "#fb7185", 12);
+      }
     } else if (slot === "ult" && k.cds.ult <= 0) {
       if (!spendMp(MANA_COST.ult)) return;
       const rk = k.skillRanks.ult;
@@ -1013,19 +1137,25 @@ export function createCombatActions(deps: CombatActionsDeps) {
       const compRoleUlt = heroKeyToCompanionRole(hKey);
       if (compRoleUlt) {
         const compTU = getCompanionActionTimings(compRoleUlt);
+        const ultTgt = hKey === "sunpetal" ? findKaiTarget(480) : null;
+        const ultTx = ultTgt ? ultTgt.ref.x : Math.max(60, Math.min(deps.getWorld().W - 60, k.x + ax * (hKey === "sunpetal" ? 260 : 80)));
+        const ultTy = ultTgt ? ultTgt.ref.y : Math.max(80, Math.min(deps.getWorld().H - 80, k.y + ay * (hKey === "sunpetal" ? 260 : 80)));
         (k as any).ultAnimDur = compTU.ultDur;
         (k as any).ultTouchdownAt = compTU.touchdownAt;
         (k as any).ultAnimT = compTU.ultDur;
+        (k as any).ultTargetX = ultTx;
+        (k as any).ultTargetY = ultTy;
+        (k as any)._pendingCompUlt = { role: compRoleUlt, heroKey: hKey, rk, tx: ultTx, ty: ultTy, tier: getHeroTier(k) };
         k.castAnimT = 0;
         (k as any).choreo = null;
       } else {
-        k.castAnimT = 0.44;
-        startChoreography(k, "magic", { dur: 0.68, ang: Math.atan2(ay, ax), skillSlot: "ult" });
+        k.castAnimT = KAI_ULT_ANIM_DUR;
+        startChoreography(k, "magic", { dur: KAI_ULT_ANIM_DUR, ang: Math.atan2(ay, ax), skillSlot: "ult" });
       }
       k.ultTimer = 3.8 + (rk - 1) * 0.9;
-      k.ultTickCd = 0; // immediate first pulse, then deterministic 0.50s pulses!
+      k.ultTickCd = compRoleUlt ? 0.55 : 0; // companions detonate their signature touchdown payload first, then pulse cleanly
       k.shield = Math.max(k.shield, (hKey === "ironwood" ? 440 : 340) + (rk - 1) * 90);
-      AUDIO.sfx("ult");
+      AUDIO.sfx(hKey === "sage" ? "sage_ult" : (hKey === "ironwood" ? "ironwood_ult" : (hKey === "sunpetal" ? "sunpetal_ult" : "ult")));
       const ultCol = hKey === "sage" ? "#2dd4bf" : hKey === "ironwood" ? "#f59e0b" : hKey === "sunpetal" ? "#fb7185" : "#fde047";
       triggerComicEdge(ultCol, 0.36);
       showUltComicBanner(hKey);
@@ -1062,6 +1192,7 @@ export function createCombatActions(deps: CombatActionsDeps) {
       k.cds.spell = sp.cd * k.cdMult;
       AUDIO.sfx("s1");
       if (sp.id === "flicker") {
+        k.dashTimer = 0; k.dashVx = 0; k.dashVy = 0; k.s2PendingBloom = null;
         addShockwave(k.x, k.y, 68, "#6ee7b7");
         spawnParticles(k.x, k.y, "#6ee7b7", 12);
         k.x = Math.max(40, Math.min(deps.getWorld().W - 40, k.x + ax * 235));

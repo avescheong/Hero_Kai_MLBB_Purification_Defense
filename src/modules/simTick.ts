@@ -63,7 +63,7 @@ export interface SimTickDeps {
   updateShopUI: () => void;
   renderEquippedStrip: () => void;
   syncHud: () => void;
-  tryDetonateLotusMark: (unit: any) => boolean;
+  tryDetonateLotusMark: (unit: any, explicitType?: any) => boolean;
   spawnButterfly: (x: number, y: number) => void;
   triggerResonantBind: (targetUnit: any) => void;
   triggerSteamReaction: (unit: any) => void;
@@ -314,7 +314,7 @@ export function createSimTick(deps: SimTickDeps) {
     if (k.respawnTimer > 0) {
       k.respawnTimer -= dt;
       if (k.respawnTimer <= 0) {
-        k.hp = k.maxHp; k.mp = k.maxMp; k.shield = 0; k.statuses = {}; k.stunTimer = 0; k.hasteTimer = 0; k.wardTimer = 0; k.slowTimer = 0; k.dashTimer = 0; k.s2PendingBloom = null; k.ultTimer = 0; k.recallTimer = 0; k.revitalizeTimer = 0; k.bufferedAction = null; k.bufferTimer = 0; k.parryWindow = 0; k._parriedThisDash = false; k.ambushReady = 0; k.breezeTimer = 0; k.combatTimer = 0; k.x = deps.getWorld().HEART.x + 180; k.y = deps.getWorld().LANE_Y;
+        k.hp = k.maxHp; k.mp = k.maxMp; k.shield = 0; k.statuses = {}; k.stunTimer = 0; k.hasteTimer = 0; k.wardTimer = 0; k.slowTimer = 0; k.dashTimer = 0; k.s2PendingBloom = null; (k as any)._pendingCompUlt = null; (k as any).ultAnimT = 0; k.ultTimer = 0; k.recallTimer = 0; k.revitalizeTimer = 0; k.bufferedAction = null; k.bufferTimer = 0; k.parryWindow = 0; k._parriedThisDash = false; k.ambushReady = 0; k.breezeTimer = 0; k.combatTimer = 0; k.x = deps.getWorld().HEART.x + 180; k.y = deps.getWorld().LANE_Y;
         resetMouseControlState(deps.getState());
         spawnParticles(k.x, k.y, "#6ee7b7", 18);
       }
@@ -441,28 +441,43 @@ export function createSimTick(deps: SimTickDeps) {
           }
           if (k.s2PendingBloom) {
             const { rk } = k.s2PendingBloom;
+            const s2Hero = (k.s2PendingBloom as any).heroKey || (k as any).heroKey || "kai";
             const kTier = getHeroTier(k);
             const kPal = getTierPalette(kTier);
             k.s2PendingBloom = null;
-            addShockwave(k.x, k.y, 115 + (kTier - 1) * 18, kTier === 1 ? "#fb7185" : kPal.primary);
-            if (kTier >= 2) addShockwave(k.x, k.y, 84 + (kTier - 1) * 16, kPal.secondary);
-            deps.getState()!.vfxBursts.push({ x: k.x, y: k.y, row: 2, rot: 0, size: 230 + (kTier - 1) * 34, life: 0.38, maxLife: 0.38 });
-            spawnParticles(k.x, k.y, kTier === 1 ? "#fb7185" : kPal.primary, 14 + (kTier - 1) * 6);
-            if (TERRAIN && deps.getState()!.terrain && deps.getState()!.terrain.dewBuds) {
-              deps.getState()!.terrain.dewBuds.forEach((bud: any) => {
-                if (bud.ready && Math.hypot(bud.x - k.x, bud.y - k.y) <= 115 + bud.r) {
-                  TERRAIN.popDewBud(deps.getState()!, bud, { addShockwave, spawnParticles, AUDIO });
+            if (s2Hero === "ironwood") {
+              addShockwave(k.x, k.y, 142 + (kTier - 1) * 20, "#f59e0b");
+              addShockwave(k.x, k.y, 94 + (kTier - 1) * 14, "#fde68a");
+              spawnParticles(k.x, k.y, "#fbbf24", 16 + (kTier - 1) * 6);
+              getEnemyTargetsInRange(k.x, k.y, 145).forEach(tObj => {
+                if (tObj.type === "rival" || tObj.type === "enemy") {
+                  tObj.ref.stunTimer = Math.max(tObj.ref.stunTimer || 0, 0.95);
+                  if (typeof tObj.ref.slowTimer === "number") tObj.ref.slowTimer = Math.max(tObj.ref.slowTimer, 2.0);
+                }
+                damageTarget(tObj, k.atk * (1.22 + (rk - 1) * 0.35), true, "s2");
+                if (tObj.type === "rival" || tObj.ref.isColossus) tryDetonateLotusMark(tObj.ref);
+              });
+            } else {
+              addShockwave(k.x, k.y, 115 + (kTier - 1) * 18, kTier === 1 ? "#fb7185" : kPal.primary);
+              if (kTier >= 2) addShockwave(k.x, k.y, 84 + (kTier - 1) * 16, kPal.secondary);
+              deps.getState()!.vfxBursts.push({ x: k.x, y: k.y, row: 2, rot: 0, size: 230 + (kTier - 1) * 34, life: 0.38, maxLife: 0.38 });
+              spawnParticles(k.x, k.y, kTier === 1 ? "#fb7185" : kPal.primary, 14 + (kTier - 1) * 6);
+              if (TERRAIN && deps.getState()!.terrain && deps.getState()!.terrain.dewBuds) {
+                deps.getState()!.terrain.dewBuds.forEach((bud: any) => {
+                  if (bud.ready && Math.hypot(bud.x - k.x, bud.y - k.y) <= 115 + bud.r) {
+                    TERRAIN.popDewBud(deps.getState()!, bud, { addShockwave, spawnParticles, AUDIO });
+                  }
+                });
+              }
+              getEnemyTargetsInRange(k.x, k.y, 115).forEach(tObj => {
+                if (tObj.ref && typeof tObj.ref.slowTimer === "number") tObj.ref.slowTimer = 1.6;
+                damageTarget(tObj, k.atk * (1.15 + (rk - 1) * 0.35), true, "s2");
+                if (tObj.type === "rival" || tObj.type === "enemy") {
+                  applyStatus(tObj.ref, "bleed", 4.4, k.atk * 0.4, true);
+                  if (tObj.type === "rival" || tObj.ref.isColossus) tryDetonateLotusMark(tObj.ref);
                 }
               });
             }
-            getEnemyTargetsInRange(k.x, k.y, 115).forEach(tObj => {
-              if (tObj.ref && typeof tObj.ref.slowTimer === "number") tObj.ref.slowTimer = 1.6;
-              damageTarget(tObj, k.atk * (1.15 + (rk - 1) * 0.35), true, "s2");
-              if (tObj.type === "rival" || tObj.type === "enemy") {
-                applyStatus(tObj.ref, "bleed", 4.4, k.atk * 0.4, true);
-                if (tObj.type === "rival" || tObj.ref.isColossus) tryDetonateLotusMark(tObj.ref);
-              }
-            });
           }
         }
       } else {
@@ -501,43 +516,149 @@ export function createSimTick(deps: SimTickDeps) {
           k.hp = Math.min(k.maxHp, k.hp + k.maxHp * 0.07 * dt);
         }
       }
+      // Playable companion touchdown-synced signature Ult detonation
+      const pendingCompUlt = (k as any)._pendingCompUlt;
+      if (pendingCompUlt) {
+        const uDur = (k as any).ultAnimDur || 1.45;
+        const uTd = (k as any).ultTouchdownAt || (pendingCompUlt.role === "tank" ? 0.70 : 0.72);
+        const uT = (k as any).ultAnimT || 0;
+        const uProg = uT > 0 ? (1 - uT / uDur) : 1;
+        if (uProg >= uTd || uT <= 0) {
+          (k as any)._pendingCompUlt = null;
+          const rk = pendingCompUlt.rk || 1;
+          if (pendingCompUlt.role === "support") {
+            const healU = 240 + k.level * 18 + (rk - 1) * 65;
+            k.hp = Math.min(k.maxHp, k.hp + healU);
+            k.shield = Math.max(k.shield, 240 + rk * 75);
+            cleanseStatuses(k);
+            (deps.getState()!.allyPartners || []).forEach((ap: any) => {
+              if (ap && ap.respawnTimer <= 0 && Math.hypot(ap.x - k.x, ap.y - k.y) <= 420) {
+                ap.hp = Math.min(ap.maxHp, ap.hp + healU);
+                ap.shield = Math.max(ap.shield || 0, 200 + rk * 55);
+                cleanseStatuses(ap);
+              }
+            });
+            getEnemyTargetsInRange(k.x, k.y, 260).forEach(tObj => {
+              if (tObj.type === "rival" || tObj.type === "enemy") {
+                tObj.ref.stunTimer = Math.max(tObj.ref.stunTimer || 0, 1.15);
+                if (typeof tObj.ref.slowTimer === "number") tObj.ref.slowTimer = Math.max(tObj.ref.slowTimer, 2.2);
+              }
+              damageTarget(tObj, k.atk * (1.55 + (rk - 1) * 0.32), true, "ult");
+            });
+            addShockwave(k.x, k.y, 260, "#14b8a6");
+            addShockwave(k.x, k.y, 180, "#fde047");
+            spawnParticles(k.x, k.y, "#5eead4", 22);
+          } else if (pendingCompUlt.role === "tank") {
+            const fortU = 460 + rk * 110;
+            k.shield = Math.max(k.shield, fortU);
+            (deps.getState()!.allyPartners || []).forEach((ap: any) => {
+              if (ap && ap.respawnTimer <= 0 && Math.hypot(ap.x - k.x, ap.y - k.y) <= 380) {
+                ap.shield = Math.max(ap.shield || 0, Math.round(fortU * 0.55));
+              }
+            });
+            getEnemyTargetsInRange(k.x, k.y, 250).forEach(tObj => {
+              if (tObj.type === "rival" || tObj.type === "enemy") {
+                tObj.ref.stunTimer = Math.max(tObj.ref.stunTimer || 0, 1.35);
+                if (typeof tObj.ref.slowTimer === "number") tObj.ref.slowTimer = Math.max(tObj.ref.slowTimer, 2.4);
+              }
+              damageTarget(tObj, k.atk * (1.75 + (rk - 1) * 0.35), true, "ult");
+            });
+            addShockwave(k.x, k.y, 250, "#f59e0b");
+            addShockwave(k.x, k.y, 170, "#fde68a");
+            spawnParticles(k.x, k.y, "#fbbf24", 24);
+          } else if (pendingCompUlt.role === "marksman") {
+            const tx = pendingCompUlt.tx ?? k.x;
+            const ty = pendingCompUlt.ty ?? k.y;
+            getEnemyTargetsInRange(tx, ty, 220).forEach(tObj => {
+              damageTarget(tObj, k.atk * (1.85 + (rk - 1) * 0.38), true, "ult");
+              if (tObj.type === "rival" || tObj.type === "enemy") {
+                applyStatus(tObj.ref, "burn", 4.0, k.atk * 0.35, true);
+              }
+            });
+            addShockwave(tx, ty, 220, "#fb7185");
+            addShockwave(tx, ty, 150, "#fde047");
+            spawnParticles(tx, ty, "#fda4af", 24);
+          }
+        }
+      }
+
       if (k.ultTimer > 0) {
         const prevUlt = k.ultTimer;
+        const hKeyUlt = (k as any).heroKey || "kai";
         k.ultTimer -= dt;
         k.ultTickCd = (k.ultTickCd || 0) - dt;
         if (k.ultTickCd <= 0) {
           k.ultTickCd += 0.50; // Deterministic 0.50s pulse (identical at 30/60/120 FPS!)
           const rk = k.skillRanks.ult;
           const pulseDmg = k.atk * (0.55 + (rk - 1) * 0.15);
-          getEnemyTargetsInRange(k.x, k.y, 170).forEach(tObj => damageTarget(tObj, pulseDmg, true, "ult"));
-          // Act 2: Heal Allied Minions inside Sanctuary!
-          deps.getState()!.allies.forEach((a: MinionUnit) => {
-            if (Math.hypot(a.x - k.x, a.y - k.y) <= 170) {
-              a.hp = Math.min(a.maxHp, a.hp + Math.round(a.maxHp * 0.06));
-              spawnParticles(a.x, a.y, "#6ee7b7", 2);
-            }
-          });
-          deps.getState()!.vfxBursts.push({ x: k.x, y: k.y, row: 2, rot: deps.getState()!.time * 1.4, size: 340, life: 0.38, maxLife: 0.38 });
+          if (hKeyUlt === "sunpetal") {
+            const tx = (k as any).ultTargetX ?? k.x;
+            const ty = (k as any).ultTargetY ?? k.y;
+            getEnemyTargetsInRange(tx, ty, 185).forEach(tObj => damageTarget(tObj, pulseDmg, true, "ult"));
+            addShockwave(tx, ty, 145, "#fb7185");
+            spawnParticles(tx, ty, "#fde047", 8);
+          } else if (hKeyUlt === "sage") {
+            getEnemyTargetsInRange(k.x, k.y, 195).forEach(tObj => damageTarget(tObj, pulseDmg * 0.85, true, "ult"));
+            k.hp = Math.min(k.maxHp, k.hp + Math.round(k.maxHp * 0.04));
+            (deps.getState()!.allyPartners || []).forEach((ap: any) => {
+              if (ap && ap.respawnTimer <= 0 && Math.hypot(ap.x - k.x, ap.y - k.y) <= 240) {
+                ap.hp = Math.min(ap.maxHp, ap.hp + Math.round(ap.maxHp * 0.05));
+              }
+            });
+            deps.getState()!.allies.forEach((a: MinionUnit) => {
+              if (Math.hypot(a.x - k.x, a.y - k.y) <= 220) {
+                a.hp = Math.min(a.maxHp, a.hp + Math.round(a.maxHp * 0.08));
+              }
+            });
+            addShockwave(k.x, k.y, 168, "#2dd4bf");
+          } else if (hKeyUlt === "ironwood") {
+            getEnemyTargetsInRange(k.x, k.y, 190).forEach(tObj => damageTarget(tObj, pulseDmg * 0.95, true, "ult"));
+            addShockwave(k.x, k.y, 165, "#f59e0b");
+          } else {
+            getEnemyTargetsInRange(k.x, k.y, 170).forEach(tObj => damageTarget(tObj, pulseDmg, true, "ult"));
+            // Act 2: Heal Allied Minions inside Sanctuary!
+            deps.getState()!.allies.forEach((a: MinionUnit) => {
+              if (Math.hypot(a.x - k.x, a.y - k.y) <= 170) {
+                a.hp = Math.min(a.maxHp, a.hp + Math.round(a.maxHp * 0.06));
+                spawnParticles(a.x, a.y, "#6ee7b7", 2);
+              }
+            });
+            deps.getState()!.vfxBursts.push({ x: k.x, y: k.y, row: 2, rot: deps.getState()!.time * 1.4, size: 340, life: 0.38, maxLife: 0.38 });
+          }
         }
-        // Act 3: Closing Petal Supernova finale!
+        // Act 3: Closing Finale (Hero Kai Petal Supernova vs Companion Signature Finale)
         if (prevUlt > 0 && k.ultTimer <= 0) {
           k.ultTimer = 0;
-          getEnemyTargetsInRange(k.x, k.y, 205).forEach(tObj => {
-            damageTarget(tObj, k.atk * 1.35, true, "ult");
-            if (tObj.type === "rival" || tObj.type === "enemy") {
-              const dx = tObj.ref.x - k.x, dy = tObj.ref.y - k.y;
-              const d = Math.hypot(dx, dy) || 1;
-              tObj.ref.x += (dx / d) * 65;
-              tObj.ref.y += (dy / d) * 65;
-              if (TERRAIN) TERRAIN.resolveObstacles(tObj.ref, false, deps.getWorld().W, deps.getWorld().H);
-            }
-          });
-          addShockwave(k.x, k.y, 220, "#fde047");
-          addShockwave(k.x, k.y, 160, "#6ee7b7");
-          deps.getState()!.vfxBursts.push({ x: k.x, y: k.y, row: 3, rot: 0, size: 380, life: 0.55, maxLife: 0.55 });
-          for (let b = 0; b < 6; b++) spawnButterfly(k.x, k.y);
-          addPopup(k.x, k.y - 58, t("popSupernova"), "#fde047");
-          AUDIO.sfx("supernova");
+          if (hKeyUlt === "sunpetal") {
+            const tx = (k as any).ultTargetX ?? k.x;
+            const ty = (k as any).ultTargetY ?? k.y;
+            getEnemyTargetsInRange(tx, ty, 210).forEach(tObj => damageTarget(tObj, k.atk * 1.25, true, "ult"));
+            addShockwave(tx, ty, 210, "#ef4444");
+            addShockwave(tx, ty, 150, "#fde047");
+            spawnParticles(tx, ty, "#fde047", 18);
+          } else if (hKeyUlt === "sage" || hKeyUlt === "ironwood") {
+            const finCol = hKeyUlt === "sage" ? "#14b8a6" : "#f59e0b";
+            getEnemyTargetsInRange(k.x, k.y, 205).forEach(tObj => damageTarget(tObj, k.atk * 1.15, true, "ult"));
+            addShockwave(k.x, k.y, 210, finCol);
+            spawnParticles(k.x, k.y, finCol, 16);
+          } else {
+            getEnemyTargetsInRange(k.x, k.y, 205).forEach(tObj => {
+              damageTarget(tObj, k.atk * 1.35, true, "ult");
+              if (tObj.type === "rival" || tObj.type === "enemy") {
+                const dx = tObj.ref.x - k.x, dy = tObj.ref.y - k.y;
+                const d = Math.hypot(dx, dy) || 1;
+                tObj.ref.x += (dx / d) * 65;
+                tObj.ref.y += (dy / d) * 65;
+                if (TERRAIN) TERRAIN.resolveObstacles(tObj.ref, false, deps.getWorld().W, deps.getWorld().H);
+              }
+            });
+            addShockwave(k.x, k.y, 220, "#fde047");
+            addShockwave(k.x, k.y, 160, "#6ee7b7");
+            deps.getState()!.vfxBursts.push({ x: k.x, y: k.y, row: 3, rot: 0, size: 380, life: 0.55, maxLife: 0.55 });
+            for (let b = 0; b < 6; b++) spawnButterfly(k.x, k.y);
+            addPopup(k.x, k.y - 58, t("popSupernova"), "#fde047");
+            AUDIO.sfx("supernova");
+          }
         }
       }
     }
@@ -1097,7 +1218,7 @@ export function createSimTick(deps: SimTickDeps) {
               if (TERRAIN) TERRAIN.resolveObstacles(h.ref, false, deps.getWorld().W, deps.getWorld().H);
               addShockwave(h.ref.x, h.ref.y, 64, "#fde047");
             }
-            if (p.skillSlot === "s1") {
+            if (p.fromKai && p.skillSlot === "s1") {
               deps.getState()!.vfxBursts.push({ x: h.ref.x, y: h.ref.y, row: 0, colOverride: 3, rot: Math.random() * Math.PI * 2, size: 92, life: 0.22, maxLife: 0.22 });
               if (h.type === "rival" || (h.type === "enemy" && h.ref.isColossus)) {
                 h.ref.lotusMarkTimer = 4.0;
@@ -1105,8 +1226,27 @@ export function createSimTick(deps: SimTickDeps) {
                 if ((h.ref.stunTimer || 0) > 0) triggerResonantBind(h.ref);
               }
             }
-            if (p.fromKai && h.type === "rival") registerClashHit(false);
-            if (p.statusType && (h.type === "rival" || h.type === "enemy")) applyStatus(h.ref, p.statusType, 4.2, deps.getState()!.kai.atk * 0.36, true);
+            if (p.fromKai && p.isBasic) {
+              if (!p._basicMpGranted) {
+                p._basicMpGranted = true;
+                const mpGain = p.empowered ? 18 : 8;
+                k.mp = Math.min(k.maxMp, k.mp + mpGain);
+                addResonance(p.empowered ? 6 : 3);
+                if (p.empowered) addPopup(k.x, k.y - 46, `+${mpGain} MP`, "#38bdf8");
+              }
+              if (p.empowered && (h.type === "rival" || h.type === "enemy")) {
+                applyStatus(h.ref, "shred", 3.5, 0, true);
+                if (h.type === "rival" || h.ref.isColossus) tryDetonateLotusMark(h.ref, h.type);
+              }
+              if (k.poisonMelee && (h.type === "rival" || h.type === "enemy")) {
+                applyStatus(h.ref, "poison", 4.0, k.atk * 0.28, true);
+              }
+            }
+            if (p.fromKai && h.type === "rival") registerClashHit(Boolean(p.empowered));
+            if (p.statusType && (h.type === "rival" || h.type === "enemy")) {
+              const casterAtk = Number.isFinite(p.casterAtk) && p.casterAtk > 0 ? p.casterAtk : deps.getState()!.kai.atk;
+              applyStatus(h.ref, p.statusType, 4.2, casterAtk * 0.36, Boolean(p.fromKai));
+            }
             if (!p.pierce) { consumed = true; break; }
           }
         }

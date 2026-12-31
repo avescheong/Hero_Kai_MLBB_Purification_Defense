@@ -2274,13 +2274,13 @@ test("v8.49.9 companion wiring: 1:1 Dojo timings, playable + AI partner choreogr
   // 1. Exact 1:1 Dojo timing specs
   assert.deepEqual(COMPANION_DOJO_TIMINGS.support.atkDurs, [0.36, 0.44, 0.66]);
   assert.equal(COMPANION_DOJO_TIMINGS.support.castDur, 0.42);
-  assert.equal(COMPANION_DOJO_TIMINGS.support.ultDur, 0.90);
+  assert.equal(COMPANION_DOJO_TIMINGS.support.ultDur, 1.45);
   assert.deepEqual(COMPANION_DOJO_TIMINGS.tank.atkDurs, [0.36, 0.44, 0.62]);
   assert.equal(COMPANION_DOJO_TIMINGS.tank.castDur, 0.44);
-  assert.equal(COMPANION_DOJO_TIMINGS.tank.ultDur, 0.96);
+  assert.equal(COMPANION_DOJO_TIMINGS.tank.ultDur, 1.55);
   assert.deepEqual(COMPANION_DOJO_TIMINGS.marksman.atkDurs, [0.44, 0.34, 0.72]);
   assert.equal(COMPANION_DOJO_TIMINGS.marksman.castDur, 0.44);
-  assert.equal(COMPANION_DOJO_TIMINGS.marksman.ultDur, 0.92);
+  assert.equal(COMPANION_DOJO_TIMINGS.marksman.ultDur, 1.50);
 
   assert.equal(heroKeyToCompanionRole("sage"), "support");
   assert.equal(heroKeyToCompanionRole("ironwood"), "tank");
@@ -2313,4 +2313,204 @@ test("v8.49.9 companion wiring: 1:1 Dojo timings, playable + AI partner choreogr
   assert.ok(ovSrc.includes("const playerCompPose = (playerCompRole && playerCompTimings"), "overlayRenderer.ts must evaluate companionChoreography for playable companions");
   assert.ok(ovSrc.includes("renderCompanionActionFlourish(ctx, k.x + playerCompPose.offsetX"), "overlayRenderer.ts must render companion flourishes for playable companions");
   assert.ok(ovSrc.includes("IMGS.companionProjectiles.naturalWidth / 2"), "overlayRenderer.ts must use dynamic naturalWidth/2 crop for companionProjectiles");
+});
+
+test("v8.50.0 3-cluster audit fix: Royal Causeway 2048px bake/viewport/DPR, longer Ults (Kai+3 Companions), and playable companion ranged basic/S2/Ult dispatch", async () => {
+  const { MAX_TILEMAP_BAKE_DIM, getEffectiveBakeScale, getOrBakeTilemapCanvas, evictTilemapCache } = await import("../src/modules/tilemapEngine");
+  const { KAI_ULT_ANIM_DUR } = await import("../src/modules/heroChoreography");
+  const { COMPANION_DOJO_TIMINGS } = await import("../src/modules/companionChoreography");
+  const nodeFs = await import("node:fs");
+  const nodePath = await import("node:path");
+
+  // Cluster 1: Royal Causeway <= 2048px bake + viewport/DPR self-healing
+  assert.equal(MAX_TILEMAP_BAKE_DIM, 2048);
+  assert.ok(getEffectiveBakeScale({ W: 3840, H: 2160, bakeScale: 0.65 }) * 3840 <= 2048 + 1e-6);
+  evictTilemapCache("royal_causeway_modular");
+  const bakedRc = getOrBakeTilemapCanvas("royal_causeway_modular", {});
+  assert.ok(bakedRc && bakedRc.canvas.width <= 2048 && bakedRc.canvas.height <= 2048, `Royal Causeway bake must stay <=2048px, got ${bakedRc?.canvas.width}x${bakedRc?.canvas.height}`);
+  assert.equal(bakedRc?.canvas.width, 2048);
+  assert.equal(bakedRc?.canvas.height, 1152);
+  const engSrc = nodeFs.readFileSync(nodePath.resolve("src/legacy/engine.ts"), "utf8");
+  const ovSrc = nodeFs.readFileSync(nodePath.resolve("src/modules/overlayRenderer.ts"), "utf8");
+  assert.ok(engSrc.includes("function getEffectiveDpr()") && engSrc.includes("const coverFloor = Math.max(vw / Math.max(1, WORLD.W), vh / Math.max(1, WORLD.H));"));
+  assert.ok(ovSrc.includes("if (canvas.width !== targetBufW || canvas.height !== targetBufH)"));
+
+  // Cluster 2: Longer Ult durations for Kai (1.35s) and all 3 Companions (1.45/1.55/1.50s), synced with both Dojos
+  assert.equal(KAI_ULT_ANIM_DUR, 1.35);
+  assert.equal(COMPANION_DOJO_TIMINGS.support.ultDur, 1.45);
+  assert.equal(COMPANION_DOJO_TIMINGS.tank.ultDur, 1.55);
+  assert.equal(COMPANION_DOJO_TIMINGS.marksman.ultDur, 1.50);
+  const kaiDojoSrc = nodeFs.readFileSync(nodePath.resolve("public/kai_animation_dojo.html"), "utf8");
+  const compDojoSrc = nodeFs.readFileSync(nodePath.resolve("public/companion_animation_dojo.html"), "utf8");
+  assert.ok(kaiDojoSrc.includes('startChoreo("magic", 1.35, { skillSlot: "ult" });'));
+  assert.ok(compDojoSrc.includes("ultDur: 1.45") && compDojoSrc.includes("ultDur: 1.55") && compDojoSrc.includes("ultDur: 1.50"));
+
+  // Cluster 3: Playable companion ranged basic attacks, bespoke S2, and touchdown-synced Ult dispatch
+  installWindowShim();
+  const sfxPlayed: string[] = [];
+  const makePlayableFixture = (heroKey: string) => {
+    const enemy: any = { id: 77, x: 1290, y: 1000, r: 24, hp: 1000, maxHp: 1000, respawnTimer: 0, slowTimer: 0, stunTimer: 0, statuses: {} };
+    const partner: any = { id: 88, x: 1050, y: 1000, r: 20, hp: 400, maxHp: 1000, mp: 0, shield: 0, respawnTimer: 0, cds: { ult: 99 }, statuses: { slow: { t: 2 } } };
+    const kai: any = {
+      heroKey, x: 1000, y: 1000, r: 20, hp: 600, maxHp: 1000, mp: 300, maxMp: 300,
+      atk: 100, atkCd: 0, atkCdMult: 1, cdMult: 1, facing: 1, level: 8, items: [1, 2, 3, 4],
+      passiveStacks: 0, respawnTimer: 0, shield: 0, statuses: { slow: { t: 2 } },
+      cds: { s1: 0, s2: 0, ult: 0, spell: 0, statusHex: 0 },
+      skillRanks: { s1: 2, s2: 2, ult: 2 },
+    };
+    const state: any = {
+      time: 10, preBattleTimer: 0, kai, rival: enemy, enemyHeroes: [enemy],
+      allyPartners: [partner], allies: [], enemies: [], towers: [], neutrals: [], secrets: [],
+      rift: { x: 3345, y: 1080, r: 48, hp: 5000, maxHp: 5000 },
+      projectiles: [], slashes: [], vfxBursts: [], elemBursts: [], camera: { shake: 0 },
+    };
+    const actions = createCombatActions({
+      getState: () => state,
+      getWorld: () => ({ W: 3840, H: 2160, RIFT: { x: 3345, y: 1080 } }),
+      getLang: () => "en",
+      getTargetLock: () => "nearest",
+      getCalmMode: () => false,
+      getSelectedStatusSkillId: () => "frost",
+      getSelectedSpellId: () => "flash",
+      AUDIO: { sfx: (name: string) => sfxPlayed.push(name) },
+      TERRAIN: null,
+      MANA_COST: { s1: 30, s2: 35, ult: 70 },
+      STATUS_SKILLS: [],
+      BATTLE_SPELLS: [],
+      t: (k: string) => k,
+      addPopup: () => {},
+      addComicCallout: () => {},
+      triggerComicEdge: () => {},
+      addShockwave: () => {},
+      spawnParticles: () => {},
+      showAnnouncer: () => {},
+      showUltComicBanner: () => {},
+      addResonance: () => {},
+      gainKaiXp: () => {},
+      awardNearbyRivalsXp: () => {},
+      updateShopUI: () => {},
+      applyStatus: () => {},
+      getEnemyTargetsInRange: (x: number, y: number, r: number) =>
+        Math.hypot(enemy.x - x, enemy.y - y) <= r ? [{ type: "rival", ref: enemy, dist: Math.hypot(enemy.x - x, enemy.y - y) }] : [],
+      findKaiTarget: (range: number) =>
+        Math.hypot(enemy.x - kai.x, enemy.y - kai.y) <= range ? { type: "rival", ref: enemy, dist: Math.hypot(enemy.x - kai.x, enemy.y - kai.y) } : null,
+      registerClashHit: () => {},
+      finishMatch: () => {},
+    } as any);
+    return { state, kai, enemy, partner, actions };
+  };
+
+  // 3A. Sunpetal ranged basic attack at 290px fires ranged projectile (no melee lunge, no Kai slash)
+  const sp = makePlayableFixture("sunpetal");
+  sp.actions.castBasicAttack();
+  assert.equal(sp.kai.x, 1000, "Ranged Sunpetal must not melee-lunge forward");
+  assert.equal(sp.state.slashes.length, 0, "Ranged Sunpetal must not push Kai melee slash");
+  assert.equal(sp.state.projectiles.length, 1, "Sunpetal basic attack must dispatch a ranged projectile");
+  assert.equal(sp.state.projectiles[0].isBasic, true);
+  assert.equal(sp.state.projectiles[0].heroStyle, "sunpetal");
+  assert.equal(sp.state.projectiles[0].fromKai, true);
+
+  // Sunpetal S2: evasive vault + haste + parting Dawnstar counter-arrow (no Kai s2PendingBloom)
+  sp.actions.castSkill("s2");
+  assert.equal(sp.kai.s2PendingBloom, null, "Sunpetal S2 must not use Kai bleed bloom");
+  assert.ok((sp.kai.breezeTimer || 0) >= 2.0, "Sunpetal S2 must grant breeze haste");
+  assert.equal(sp.state.projectiles.length, 2, "Sunpetal S2 must fire parting Dawnstar counter-arrow");
+
+  // Sunpetal Ult: lengthened 1.50s animation + sunpetal_ult SFX + touchdown payload targeting enemy at 290px
+  sp.actions.castSkill("ult");
+  assert.equal(sp.kai.ultAnimT, 1.50);
+  assert.equal(sp.kai._pendingCompUlt?.role, "marksman");
+  assert.equal(sp.kai._pendingCompUlt?.tx, sp.enemy.x);
+  assert.ok(sfxPlayed.includes("sunpetal_ult"));
+
+  // 3B. Sage Lin ranged basic attack at 220px + Bamboo Blossom Aegis S2 + Grand Bodhi Ult
+  const sg = makePlayableFixture("sage");
+  sg.enemy.x = 1220;
+  sg.actions.castBasicAttack();
+  assert.equal(sg.kai.x, 1000, "Ranged Sage Lin must not melee-lunge forward");
+  assert.equal(sg.state.projectiles.length, 1);
+  assert.equal(sg.state.projectiles[0].heroStyle, "sage");
+  assert.equal(sg.state.projectiles[0].isBasic, true);
+  const prevHp = sg.kai.hp;
+  sg.actions.castSkill("s2");
+  assert.ok(sg.kai.hp > prevHp, "Sage Lin S2 must heal self");
+  assert.ok(sg.partner.hp > 400 && sg.partner.shield > 0, "Sage Lin S2 must heal & shield nearby ally");
+  assert.deepEqual(sg.kai.statuses, {}, "Sage Lin S2 must cleanse self debuffs");
+  assert.equal(sg.kai.s2PendingBloom, null);
+  sg.actions.castSkill("ult");
+  assert.equal(sg.kai.ultAnimT, 1.45);
+  assert.equal(sg.kai._pendingCompUlt?.role, "support");
+  assert.ok(sfxPlayed.includes("sage_ult"));
+
+  // 3C. Ironwood S2 Living Bark Bulwark + Ancient World-Tree Bastion Ult
+  const iw = makePlayableFixture("ironwood");
+  iw.actions.castSkill("s2");
+  assert.ok(iw.kai.shield >= 400, "Ironwood S2 must grant heavy Living Bark Bulwark shield");
+  assert.ok(iw.partner.shield > 0, "Ironwood S2 must share shield with nearby ally");
+  assert.equal(iw.kai.s2PendingBloom?.heroKey, "ironwood");
+  iw.actions.castSkill("ult");
+  assert.equal(iw.kai.ultAnimT, 1.55);
+  assert.equal(iw.kai._pendingCompUlt?.role, "tank");
+  assert.ok(sfxPlayed.includes("ironwood_ult"));
+
+  // 3D. Hero Kai Ult uses lengthened 1.35s choreography
+  const hk = makePlayableFixture("kai");
+  hk.actions.castSkill("ult");
+  assert.equal(hk.kai.choreo?.dur, 1.35);
+  assert.equal(hk.kai.castAnimT, 1.35);
+});
+
+test("v8.50.1 deep-audit hardening: 11 HIGH + top MED fixes (statusType, audio hit, fog NaN, hero HUD, rival blink/LOS, Dojo parity)", async () => {
+  const { getHeroSkillLabels } = await import("../src/modules/hudHelpers");
+  const { isPointInAllyVision, deploySpyWard, resetFogCache } = await import("../src/modules/fogAndWards");
+  const { MODULAR_TILEMAPS } = await import("../src/modules/tilemapEngine");
+  const nodeFs = await import("node:fs");
+  const nodePath = await import("node:path");
+
+  // 1. No unhandled statusType: "slow" in combatActions.ts
+  const caSrc = nodeFs.readFileSync(nodePath.resolve("src/modules/combatActions.ts"), "utf8");
+  assert.ok(!caSrc.includes('statusType: "slow"'), 'combatActions.ts must not set unhandled statusType: "slow"');
+  assert.ok(caSrc.includes("k.dashTimer = 0; k.dashVx = 0; k.dashVy = 0; k.s2PendingBloom = null;"), "Flicker must clear active S2 dash/bloom");
+
+  // 2. simTick.ts guards S1 Lotus Mark on p.fromKai
+  const stSrc = nodeFs.readFileSync(nodePath.resolve("src/modules/simTick.ts"), "utf8");
+  assert.ok(stSrc.includes('if (p.fromKai && p.skillSlot === "s1")'), "simTick.ts must guard S1 Lotus Mark on p.fromKai");
+
+  // 3. audio.ts handles "hit" cue
+  const auSrc = nodeFs.readFileSync(nodePath.resolve("src/legacy/audio.ts"), "utf8");
+  assert.ok(auSrc.includes('case "hit":'), 'audio.ts must implement case "hit":');
+
+  // 4. fogAndWards.ts NaN/Infinity safety
+  resetFogCache();
+  const mockState: any = { kai: { x: 400, y: 400, respawnTimer: 0, wardTimer: 0 }, wards: [], nextId: 1 };
+  const mockWorld: any = { W: 3840, H: 2160 };
+  assert.equal(isPointInAllyVision(Number.NaN, 400, mockState, mockWorld), false, "NaN coordinate must never be in ally vision");
+  const w = deploySpyWard(mockState, "ally", Number.NaN, Number.POSITIVE_INFINITY, mockWorld);
+  assert.ok(Number.isFinite(w.x) && Number.isFinite(w.y), "deploySpyWard must sanitize NaN/Infinity coordinates");
+
+  // 5. Playable Companion HUD skill labels differ per heroKey (EN + ZH)
+  const kaiSk = getHeroSkillLabels("kai", "en");
+  const sageSk = getHeroSkillLabels("sage", "en");
+  const ironSk = getHeroSkillLabels("ironwood", "en");
+  const sunSk = getHeroSkillLabels("sunpetal", "en");
+  assert.equal(new Set([kaiSk.s1.tag, sageSk.s1.tag, ironSk.s1.tag, sunSk.s1.tag]).size, 4, "All 4 playable heroes must have distinct S1 HUD tags");
+  assert.equal(new Set([kaiSk.ult.name, sageSk.ult.name, ironSk.ult.name, sunSk.ult.name]).size, 4, "All 4 playable heroes must have distinct Ult names");
+
+  // 6. Sakura Shrine bakeScale standardized to 2048/3840
+  assert.ok(Math.abs(MODULAR_TILEMAPS.sakura_shrine_modular.bakeScale - 2048 / 3840) < 1e-6);
+
+  // 7. Parallel Bug Kings resolveObstacles on S2 blinks & check wall LOS
+  const raSrc = nodeFs.readFileSync(nodePath.resolve("src/modules/rivalAi.ts"), "utf8");
+  assert.ok(raSrc.includes("const aimWallBlocked = Boolean(TERRAIN && targetUnit && TERRAIN.isBlockedByWall"), "Parallel rivals must check wall LOS");
+  assert.ok((raSrc.match(/TERRAIN\.resolveObstacles\(rv, true,/g) || []).length >= 3, "frost/venom/storm S2 blinks must resolveObstacles");
+
+  // 8. Both Dojos mirror leapPhysics gravityExp=0.78 and Companion Dojo wraps mobile topbar
+  const kdSrc = nodeFs.readFileSync(nodePath.resolve("public/kai_animation_dojo.html"), "utf8");
+  const cdSrc = nodeFs.readFileSync(nodePath.resolve("public/companion_animation_dojo.html"), "utf8");
+  assert.ok(kdSrc.includes("const gExp = opts.gravityExp ?? 0.78;"), "Kai Dojo must match leapPhysics gravityExp 0.78");
+  assert.ok(cdSrc.includes("const gExp = 0.78;") && cdSrc.includes("flex-wrap: wrap; align-items: center;"), "Companion Dojo must match leapPhysics & wrap mobile topbar");
+
+  // 9. Desktop .ult-vs-badge z-index >= 64
+  const cssSrc = nodeFs.readFileSync(nodePath.resolve("src/css/theme.css"), "utf8");
+  assert.ok(cssSrc.includes(".ult-vs-badge {\n  position: absolute;\n  top: 204px;\n  left: 50%;\n  transform: translate(-50%, -50%) rotate(-8deg);\n  z-index: 64;"));
 });

@@ -1995,7 +1995,7 @@ dialog.kai-dialog::backdrop {
   top: 204px;
   left: 50%;
   transform: translate(-50%, -50%) rotate(-8deg);
-  z-index: 49;
+  z-index: 64;
   padding: 4px 14px;
   border-radius: 10px;
   border: 3px solid #fef08a;

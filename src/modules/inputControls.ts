@@ -1,3 +1,4 @@
+import { getHeroSkillLabels } from "./hudHelpers";
 import type { GameState, LangCode, WorldDef } from "./engineTypes";
 import { isPreBattleActive } from "./preBattle";
 import { cycleControlMode, isTouchJoystickEnabled, isWc3MouseEnabled, shouldArmSkillOnMouseClick, type ControlMode } from "./controlMode";
@@ -291,6 +292,7 @@ export function createInputControls(deps: InputControlsDeps) {
           const stNow = deps.getState();
           if (stNow && stNow.running && !stNow.paused && !stNow.ended) {
             const mc = ensureMouseControlState(stNow);
+            mc.armedInvSlot = null;
             if (mc.armedSkill === activeSlot) {
               mc.armedSkill = null;
               syncArmedSkillUi();
@@ -310,7 +312,30 @@ export function createInputControls(deps: InputControlsDeps) {
     });
 
     document.getElementById("btn-attack")!.addEventListener("pointerdown", e => { e.preventDefault(); AUDIO.arm(); castBasicAttack(); });
-    document.getElementById("btn-spell")!.addEventListener("pointerdown", e => { e.preventDefault(); AUDIO.arm(); castSkill("spell", 0, 0); });
+    document.getElementById("btn-spell")!.addEventListener("pointerdown", e => {
+      e.preventDefault();
+      AUDIO.arm();
+      const stNow = deps.getState();
+      const curMode = deps.getControlMode ? deps.getControlMode() : "hybrid";
+      if (e.pointerType === "mouse" && deps.getSelectedSpellId?.() === "flicker" && shouldArmSkillOnMouseClick(curMode) && stNow && stNow.running && !stNow.paused && !stNow.ended) {
+        const mc = ensureMouseControlState(stNow);
+        mc.armedInvSlot = null;
+        if (mc.armedSkill === "flicker") {
+          mc.armedSkill = null;
+          syncArmedSkillUi();
+          castSkill("spell", 0, 0);
+        } else {
+          mc.armedSkill = "flicker";
+          syncArmedSkillUi();
+        }
+        return;
+      }
+      if (stNow) {
+        const mc = ensureMouseControlState(stNow);
+        if (mc.armedSkill) { mc.armedSkill = null; syncArmedSkillUi(); }
+      }
+      castSkill("spell", 0, 0);
+    });
     document.getElementById("btn-regen")!.addEventListener("pointerdown", e => { e.preventDefault(); AUDIO.arm(); castSkill("regen", 0, 0); });
     document.getElementById("btn-recall")!.addEventListener("pointerdown", e => { e.preventDefault(); AUDIO.arm(); castSkill("status_hex", 0, 0); });
 
@@ -810,13 +835,18 @@ export function createInputControls(deps: InputControlsDeps) {
         </div>
       `;
         }
+        const hKeyGuide = deps.getState()?.kai?.heroKey || "kai";
+        const heroMetaMap = getHeroSkillLabels(hKeyGuide, l);
+        const hm = (item.id === "attack" || item.id === "s1" || item.id === "s2" || item.id === "ult") ? heroMetaMap[item.id as "attack" | "s1" | "s2" | "ult"] : null;
+        const gTitle = hm ? hm.name : (item.name[l] || item.name.en);
+        const gDesc = hm ? hm.desc : (item.desc[l] || item.desc.en);
         return `
         <div class="skill-guide-card">
           <div class="skill-guide-head">
-            <span class="skill-guide-title">${item.name[l] || item.name.en}</span>
+            <span class="skill-guide-title">${escapeHtml(gTitle)}</span>
             <span class="skill-guide-meta">${escapeHtml(dispKey)} · ${item.cost}</span>
           </div>
-          <p class="skill-guide-desc">${item.desc[l] || item.desc.en}</p>
+          <p class="skill-guide-desc">${escapeHtml(gDesc)}</p>
         </div>
       `;
       }).join("");
@@ -858,7 +888,12 @@ export function createInputControls(deps: InputControlsDeps) {
             const activeSt = deps.STATUS_SKILLS.find((s: any) => s.id === deps.getSelectedStatusSkillId()) || deps.STATUS_SKILLS[0];
             tipEl.textContent = `${activeSt.name[deps.getLang()] || activeSt.name.en} (0 MP · ${activeSt.cd}s CD) — ${activeSt.desc[deps.getLang()] || activeSt.desc.en}`;
           } else {
-            tipEl.textContent = `${entry.name[deps.getLang()] || entry.name.en} (${entry.cost}) — ${entry.desc[deps.getLang()] || entry.desc.en}`;
+            const hKeyTip = deps.getState()?.kai?.heroKey || "kai";
+            const hmMap = getHeroSkillLabels(hKeyTip, deps.getLang());
+            const hm = (id === "attack" || id === "s1" || id === "s2" || id === "ult") ? hmMap[id as "attack" | "s1" | "s2" | "ult"] : null;
+            const tName = hm ? hm.name : (entry.name[deps.getLang()] || entry.name.en);
+            const tDesc = hm ? hm.desc : (entry.desc[deps.getLang()] || entry.desc.en);
+            tipEl.textContent = `${tName} (${entry.cost}) — ${tDesc}`;
           }
           tipEl.hidden = false;
         });

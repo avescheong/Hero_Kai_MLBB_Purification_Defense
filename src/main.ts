@@ -56,7 +56,12 @@ function hasWebGLSupport(): boolean {
 
 let pixiModPromise: Promise<typeof import("./render/rendererPixi")> | null = null;
 function loadPixiModule() {
-  if (!pixiModPromise) pixiModPromise = import("./render/rendererPixi");
+  if (!pixiModPromise) {
+    pixiModPromise = import("./render/rendererPixi").catch((err) => {
+      pixiModPromise = null;
+      throw err;
+    });
+  }
   return pixiModPromise;
 }
 
@@ -64,19 +69,30 @@ window.KaiMLBB.PIXI_BRIDGE = {
   ready: true,
   bridge: null,
   sliceSheet: async (url: string, cols?: number, rows?: number, insetPx?: number) => {
-    const mod = await loadPixiModule();
-    return mod.sliceWebpSheet(url, cols, rows, insetPx);
+    try {
+      const mod = await loadPixiModule();
+      return await mod.sliceWebpSheet(url, cols, rows, insetPx);
+    } catch (err) {
+      console.warn("PIXI_BRIDGE.sliceSheet fallback:", err);
+      return [];
+    }
   },
   isInCamera: (x: number, y: number, cam: CameraBounds, margin = 160) => (
     x >= cam.x - margin && x <= cam.x + cam.w + margin && y >= cam.y - margin && y <= cam.y + cam.h + margin
   ),
   init: async (w: number, h: number, dpr?: number) => {
     if (!hasWebGLSupport()) return false;
-    const mod = await loadPixiModule();
-    if (window.KaiMLBB.PIXI_BRIDGE) window.KaiMLBB.PIXI_BRIDGE.bridge = mod.sharedPixiBridge;
-    const ok = await mod.sharedPixiBridge.init(w, h, dpr);
-    if (window.KaiMLBB.ANTI_HANG) window.KaiMLBB.ANTI_HANG.perf.pixiActive = ok;
-    return ok;
+    try {
+      const mod = await loadPixiModule();
+      if (window.KaiMLBB.PIXI_BRIDGE) window.KaiMLBB.PIXI_BRIDGE.bridge = mod.sharedPixiBridge;
+      const ok = await mod.sharedPixiBridge.init(w, h, dpr);
+      if (window.KaiMLBB.ANTI_HANG) window.KaiMLBB.ANTI_HANG.perf.pixiActive = ok;
+      return ok;
+    } catch (err) {
+      console.warn("PIXI_BRIDGE.init fallback to Canvas 2D:", err);
+      if (window.KaiMLBB.ANTI_HANG) window.KaiMLBB.ANTI_HANG.perf.pixiActive = false;
+      return false;
+    }
   },
   destroy: () => {
     const b = window.KaiMLBB.PIXI_BRIDGE?.bridge as { destroy?: () => void } | null;
@@ -105,4 +121,4 @@ async function boot(): Promise<void> {
   }
 }
 
-void boot();
+void boot().catch((err) => { console.error("Hero Kai MLBB boot failed:", err); });

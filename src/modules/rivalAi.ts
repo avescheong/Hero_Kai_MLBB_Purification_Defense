@@ -413,6 +413,29 @@ export function createRivalAi(deps: RivalAiDeps) {
 
     if (rv.retreating) {
       evaluateRivalFsm(rv, dt, { forceRetreat: true, huntTarget: null, invader: null, objective: null });
+      const distRiftP = Math.hypot(deps.getWorld().RIFT.x - rv.x, deps.getWorld().LANE_Y - rv.y);
+      const nearThreatP = (k.respawnTimer <= 0 && Math.hypot(k.x - rv.x, k.y - rv.y) < 360) ||
+        (deps.getState()!.allyPartners || []).some((ap: any) => ap && ap.respawnTimer <= 0 && Math.hypot(ap.x - rv.x, ap.y - rv.y) < 360);
+      if ((rv.recallTimer || 0) > 0) {
+        if ((rv.hitAnimT || 0) > 0 || nearThreatP) {
+          rv.recallTimer = 0;
+        } else {
+          rv.vx = 0; rv.vy = 0;
+          rv.recallTimer -= dt;
+          if (rv.recallTimer <= 0) {
+            rv.x = deps.getWorld().RIFT.x - 140;
+            rv.y = deps.getWorld().LANE_Y + (rv.laneOffsetY || 0) * 0.4;
+            rv.hp = rv.maxHp; rv.mp = rv.maxMp; rv.retreating = false;
+            addShockwave(rv.x, rv.y, 95, "#a855f7");
+            spawnParticles(rv.x, rv.y, "#c084fc", 14);
+          }
+          return;
+        }
+      } else if (distRiftP > 700 && !nearThreatP && (rv.hitAnimT || 0) <= 0) {
+        rv.recallTimer = 3.2;
+        rv.vx = 0; rv.vy = 0;
+        return;
+      }
       const tx = deps.getWorld().RIFT.x - 180, ty = deps.getWorld().LANE_Y + rv.laneOffsetY * 0.5;
       const steerR = TERRAIN ? TERRAIN.steerAroundObstacles(rv, tx, ty) : { x: tx, y: ty };
       const d = Math.hypot(steerR.x - rv.x, steerR.y - rv.y) || 1;
@@ -512,14 +535,26 @@ export function createRivalAi(deps: RivalAiDeps) {
     const rvChronoMult = (rv.statuses && rv.statuses.chrono) ? 0.75 : 1.0;
     const spd = rv.speed * (rv.slowTimer > 0 ? 0.65 : 1.0) * rvChillMult * rvChronoMult * (rv.terrainSpeedMult || 1.0);
     if (dist > 24) {
-      rv.vx = (dx / dist) * spd;
-      rv.vy = (dy / dist) * spd;
+      const prevPx = rv.x, prevPy = rv.y;
+      let mvX = dx / dist, mvY = dy / dist;
+      if ((rv._stuckT || 0) > 0.35) {
+        const sgn = ((rv.id || 1) % 2 === 0) ? 1 : -1;
+        mvX = -dy / dist * sgn;
+        mvY = dx / dist * sgn;
+      }
+      rv.vx = mvX * spd;
+      rv.vy = mvY * spd;
       rv.x += (rv.vx + (rv.terrainCurrVx || 0)) * dt;
       rv.y += (rv.vy + (rv.terrainCurrVy || 0)) * dt;
       if (TERRAIN) TERRAIN.resolveObstacles(rv, false, deps.getWorld().W, deps.getWorld().H);
       else {
         rv.x = clamp(rv.x, 180, deps.getWorld().W - 180);
         rv.y = clamp(rv.y, 220, deps.getWorld().H - 180);
+      }
+      if (Math.hypot(rv.x - prevPx, rv.y - prevPy) < spd * dt * 0.18) {
+        rv._stuckT = Math.min(1.2, (rv._stuckT || 0) + dt);
+      } else {
+        rv._stuckT = Math.max(0, (rv._stuckT || 0) - dt * 2.0);
       }
       rv.facing = (targetUnit ? targetUnit.x - rv.x : rv.vx) >= 0 ? 1 : -1;
     } else {
@@ -536,10 +571,16 @@ export function createRivalAi(deps: RivalAiDeps) {
     const aimY = targetUnit ? targetUnit.y : k.y;
     const aimAng = Math.atan2(aimY - rv.y, aimX - rv.x);
     const aimDist = targetUnit ? Math.hypot(aimX - rv.x, aimY - rv.y) : 9999;
+    const aimWallBlocked = Boolean(TERRAIN && targetUnit && TERRAIN.isBlockedByWall(rv.x, rv.y, aimX, aimY));
+    const kaiWallBlocked = Boolean(TERRAIN && kaiVisible && TERRAIN.isBlockedByWall(rv.x, rv.y, k.x, k.y));
+    const rvCdMult = rv.cdMult || 1;
+    const pS1Cost = RIVAL_MANA_COST?.s1 ?? 40;
+    const pS2Cost = RIVAL_MANA_COST?.s2 ?? 45;
+    const pUltCost = RIVAL_MANA_COST?.ult ?? 85;
 
-    if (!rvSilenced && rv.s1Cd <= 0 && rv.mp >= 40 && targetUnit && aimDist < (isArtillery ? 520 : 380)) {
-      rv.mp -= 40;
-      rv.s1Cd = (isArtillery ? 6.2 : 5.6) * diff.cdMult;
+    if (!rvSilenced && !aimWallBlocked && rv.s1Cd <= 0 && rv.mp >= pS1Cost && targetUnit && aimDist < (isArtillery ? 520 : 380)) {
+      rv.mp -= pS1Cost;
+      rv.s1Cd = (isArtillery ? 6.2 : 5.6) * diff.cdMult * rvCdMult;
       rv.castAnimT = 0.34;
       rv.stealthRevealT = 1.2;
       if (rv.variantKey === "frost") {
@@ -618,15 +659,16 @@ export function createRivalAi(deps: RivalAiDeps) {
       AUDIO.sfx("s1");
     }
 
-    if (!rvSilenced && rv.s2Cd <= 0 && rv.mp >= 45 && kaiVisible && dKai < 460) {
-      rv.mp -= 45;
-      rv.s2Cd = 9.5 * diff.cdMult;
+    if (!rvSilenced && !kaiWallBlocked && rv.s2Cd <= 0 && rv.mp >= pS2Cost && kaiVisible && dKai < 460) {
+      rv.mp -= pS2Cost;
+      rv.s2Cd = 9.5 * diff.cdMult * rvCdMult;
       rv.castAnimT = 0.36;
       rv.stealthRevealT = 1.2;
       if (rv.variantKey === "frost") {
         const flankAng = aimAng + (Math.random() < 0.5 ? 1.1 : -1.1);
         rv.x = clamp(k.x + Math.cos(flankAng) * 125, 180, deps.getWorld().W - 180);
         rv.y = clamp(k.y + Math.sin(flankAng) * 105, 220, deps.getWorld().H - 180);
+        if (TERRAIN) TERRAIN.resolveObstacles(rv, true, deps.getWorld().W, deps.getWorld().H);
         addShockwave(rv.x, rv.y, 130, "#38bdf8");
         spawnParticles(rv.x, rv.y, "#7dd3fc", 16);
         if (Math.hypot(k.x - rv.x, k.y - rv.y) < 145) {
@@ -660,6 +702,7 @@ export function createRivalAi(deps: RivalAiDeps) {
       } else if (rv.variantKey === "venom") {
         rv.x = clamp(k.x + Math.cos(aimAng + Math.PI) * 110, 180, deps.getWorld().W - 180);
         rv.y = clamp(k.y + Math.sin(aimAng + Math.PI) * 110, 220, deps.getWorld().H - 180);
+        if (TERRAIN) TERRAIN.resolveObstacles(rv, true, deps.getWorld().W, deps.getWorld().H);
         addShockwave(rv.x, rv.y, 130, "#84cc16");
         spawnParticles(rv.x, rv.y, "#a3e635", 16);
         if (Math.hypot(k.x - rv.x, k.y - rv.y) < 145) {
@@ -673,6 +716,7 @@ export function createRivalAi(deps: RivalAiDeps) {
         const flankAng = aimAng + (Math.random() < 0.5 ? 1.25 : -1.25);
         rv.x = clamp(k.x + Math.cos(flankAng) * 125, 180, deps.getWorld().W - 180);
         rv.y = clamp(k.y + Math.sin(flankAng) * 125, 220, deps.getWorld().H - 180);
+        if (TERRAIN) TERRAIN.resolveObstacles(rv, true, deps.getWorld().W, deps.getWorld().H);
         addShockwave(rv.x, rv.y, 135, "#eab308");
         spawnParticles(rv.x, rv.y, "#fef08a", 16);
         if (Math.hypot(k.x - rv.x, k.y - rv.y) < 148) {
@@ -690,9 +734,9 @@ export function createRivalAi(deps: RivalAiDeps) {
       AUDIO.sfx("s2");
     }
 
-    if (!rvSilenced && rv.ultCd <= 0 && rv.mp >= 85 && kaiVisible && dKai < (isArtillery ? 500 : 260)) {
-      rv.mp -= 85;
-      rv.ultCd = 20.0 * diff.cdMult;
+    if (!rvSilenced && !kaiWallBlocked && rv.ultCd <= 0 && rv.mp >= pUltCost && kaiVisible && dKai < (isArtillery ? 500 : 260)) {
+      rv.mp -= pUltCost;
+      rv.ultCd = 20.0 * diff.cdMult * rvCdMult;
       rv.ultAnimT = 0.58;
       rv.stealthRevealT = 1.6;
       deps.getState()!._lastClashBoss = rv;
@@ -750,8 +794,8 @@ export function createRivalAi(deps: RivalAiDeps) {
       AUDIO.sfx("void_ult");
     }
 
-    if (rv.atkCd <= 0 && targetUnit && aimDist < (isArtillery ? 360 : 120)) {
-      rv.atkCd = 1.05 * diff.cdMult;
+    if (!aimWallBlocked && rv.atkCd <= 0 && targetUnit && aimDist < (isArtillery ? 360 : 120)) {
+      rv.atkCd = 1.05 * diff.cdMult * rvCdMult;
       rv.attackAnimT = 0.26;
       rv.stealthRevealT = 1.1;
       if (isArtillery) {

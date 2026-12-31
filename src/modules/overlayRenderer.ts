@@ -327,11 +327,25 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
     const canvas = deps.getCanvas();
     if (!ctx || !canvas || !deps.getState()) return;
     refreshAlliedVisionCircles(deps.getState()!, deps.getWorld());
-    const vw = canvas.clientWidth, vh = canvas.clientHeight;
+    const vw = Math.max(0, Math.round(canvas.clientWidth || (typeof window !== "undefined" ? window.innerWidth : 0)));
+    const vh = Math.max(0, Math.round(canvas.clientHeight || (typeof window !== "undefined" ? window.innerHeight : 0)));
+    if (vw <= 0 || vh <= 0) return;
+    const isMobVp = typeof window !== "undefined" && Math.min(window.innerWidth, window.innerHeight) < 620;
+    const targetDpr = Math.min((typeof window !== "undefined" && Number.isFinite(window.devicePixelRatio) && window.devicePixelRatio > 0) ? window.devicePixelRatio : 1, isMobVp ? 1.75 : 2);
+    const targetBufW = Math.max(1, Math.round(vw * targetDpr));
+    const targetBufH = Math.max(1, Math.round(vh * targetDpr));
+    if (canvas.width !== targetBufW || canvas.height !== targetBufH) {
+      canvas.width = targetBufW;
+      canvas.height = targetBufH;
+      const pbSync = getBridge();
+      if (pbSync && pbSync.isActive()) pbSync.resize(vw, vh, targetDpr);
+    }
+    ctx.setTransform(targetDpr, 0, 0, targetDpr, 0, 0);
 
     const sx = deps.getState()!.camera.shake > 0 ? (Math.random() - 0.5) * deps.getState()!.camera.shake : 0;
     const sy = deps.getState()!.camera.shake > 0 ? (Math.random() - 0.5) * deps.getState()!.camera.shake : 0;
-    const curZ = deps.getBaseZoom() * (deps.getCalmMode() ? 1.0 : (deps.getState()!.camera.zoom || 1.0));
+    const coverFloor = Math.min(1.0, Math.max(vw / Math.max(1, deps.getWorld().W), vh / Math.max(1, deps.getWorld().H)));
+    const curZ = Math.max(coverFloor, deps.getBaseZoom() * (deps.getCalmMode() ? 1.0 : (deps.getState()!.camera.zoom || 1.0)));
     const effW = vw / Math.max(0.15, curZ);
     const effH = vh / Math.max(0.15, curZ);
     const camX = clamp(deps.getState()!.camera.x + sx, 0, Math.max(0, deps.getWorld().W - effW));

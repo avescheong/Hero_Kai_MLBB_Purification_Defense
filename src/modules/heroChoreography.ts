@@ -107,6 +107,8 @@ export function getTierPalette(tier: HeroTier): TierPalette {
   return TIER_PALETTES[tier] || TIER_PALETTES[1];
 }
 
+export const KAI_ULT_ANIM_DUR = 1.35;
+
 export function startChoreography(
   k: any,
   kind: ChoreoKind,
@@ -122,10 +124,11 @@ export function startChoreography(
     ascension: 0.88,
   };
   const tier = getHeroTier(k);
+  const fallbackDur = (kind === "magic" && opts?.skillSlot === "ult") ? KAI_ULT_ANIM_DUR : defaultDurs[kind];
   const state: ChoreoState = {
     kind,
     t: 0,
-    dur: Math.max(0.12, opts?.dur ?? defaultDurs[kind]),
+    dur: Math.max(0.12, opts?.dur ?? fallbackDur),
     dir: k.facing >= 0 ? 1 : -1,
     ang: opts?.ang ?? (k.swingAng ?? (k.facing >= 0 ? 0 : Math.PI)),
     tier,

@@ -40,14 +40,21 @@ window.KaiMLBB.ENGINE = (function () {
   let WORLD: WorldDef = (MAPS && (MAPS.royal_causeway_modular || MAPS.royal_causeway)) || window.KaiMLBB.DATA!.WORLD;
   let canvas!: HTMLCanvasElement;
   let userSetZoom = false;
+  function getEffectiveDpr() {
+    const raw = (typeof window !== "undefined" && Number.isFinite(window.devicePixelRatio) && window.devicePixelRatio > 0) ? window.devicePixelRatio : 1;
+    const isMobileViewport = typeof window !== "undefined" && Math.min(window.innerWidth, window.innerHeight) < 620;
+    return Math.min(raw, isMobileViewport ? 1.75 : 2);
+  }
   function getDefaultViewportZoom() {
+    const vw = (canvas && canvas.clientWidth) || (typeof window !== "undefined" ? window.innerWidth : 1280);
+    const vh = (canvas && canvas.clientHeight) || (typeof window !== "undefined" ? window.innerHeight : 720);
     if (typeof location !== "undefined" && location.search.includes("overview=1")) {
-      const vw = (canvas && canvas.clientWidth) || window.innerWidth;
-      const vh = (canvas && canvas.clientHeight) || window.innerHeight;
       return Math.min(vw / WORLD.W, vh / WORLD.H);
     }
     const worldDef = WORLD.defaultZoom || 1.0;
-    return (typeof window !== "undefined" && Math.min(window.innerWidth, window.innerHeight) <= 460) ? Math.min(worldDef, 0.82) : worldDef;
+    const base = (typeof window !== "undefined" && Math.min(window.innerWidth, window.innerHeight) <= 460) ? Math.min(worldDef, 0.82) : worldDef;
+    const coverFloor = Math.max(vw / Math.max(1, WORLD.W), vh / Math.max(1, WORLD.H));
+    return Math.max(base, coverFloor);
   }
   let baseZoom = getDefaultViewportZoom();
 
@@ -281,28 +288,38 @@ window.KaiMLBB.ENGINE = (function () {
     }
   }
 
+  function getCoverFloor(): number {
+    const vw = Math.max(1, (canvas && canvas.clientWidth) || window.innerWidth || 1280);
+    const vh = Math.max(1, (canvas && canvas.clientHeight) || window.innerHeight || 720);
+    return Math.min(1.0, Math.max(vw / Math.max(1, WORLD.W), vh / Math.max(1, WORLD.H)));
+  }
+
   function setCameraZoom(z: number) {
     if (!Number.isFinite(z)) return;
     userSetZoom = true;
-    baseZoom = clamp(Number(z.toFixed(2)), 0.5, 1.0);
+    const minZ = Math.max(0.5, getCoverFloor());
+    baseZoom = clamp(Number(z.toFixed(2)), minZ, 1.0);
     updateZoomButtons();
     if (S && S.kai) addPopup(S.kai.x, S.kai.y - 68, getZoomLabel(baseZoom), "#7dd3fc");
   }
 
   function toggleCameraZoom() {
     userSetZoom = true;
+    const minZ = Math.max(0.5, getCoverFloor());
+    const allowed = ZOOM_LEVELS.filter((lv) => lv >= minZ - 0.02);
+    const levels = allowed.length > 0 ? allowed : [Math.min(1.0, Number(minZ.toFixed(2)))];
     let nextIdx = 0;
-    for (let i = 0; i < ZOOM_LEVELS.length; i++) {
-      if (baseZoom > ZOOM_LEVELS[i] + 0.04) {
+    for (let i = 0; i < levels.length; i++) {
+      if (baseZoom > levels[i] + 0.04) {
         nextIdx = i;
         break;
       }
-      if (Math.abs(baseZoom - ZOOM_LEVELS[i]) <= 0.04) {
-        nextIdx = (i + 1) % ZOOM_LEVELS.length;
+      if (Math.abs(baseZoom - levels[i]) <= 0.04) {
+        nextIdx = (i + 1) % levels.length;
         break;
       }
     }
-    baseZoom = ZOOM_LEVELS[nextIdx];
+    baseZoom = Math.max(minZ, levels[nextIdx]);
     updateZoomButtons();
     if (S && S.kai) addPopup(S.kai.x, S.kai.y - 68, getZoomLabel(baseZoom), "#7dd3fc");
   }
@@ -2442,14 +2459,15 @@ window.KaiMLBB.ENGINE = (function () {
     if (!canvas) return;
     const shell = document.getElementById("game-shell");
     if (shell) shell.classList.toggle("force-landscape", orientationMode === "landscape" && window.innerHeight > window.innerWidth);
+    const vw = Math.max(1, Math.round(canvas.clientWidth || window.innerWidth));
+    const vh = Math.max(1, Math.round(canvas.clientHeight || window.innerHeight));
     if (!userSetZoom) baseZoom = getDefaultViewportZoom();
-    const isMobileViewport = Math.min(window.innerWidth, window.innerHeight) < 620;
-    const dpr = Math.min(window.devicePixelRatio || 1, isMobileViewport ? 1.75 : 2);
-    canvas.width = Math.max(1, Math.floor(canvas.clientWidth * dpr));
-    canvas.height = Math.max(1, Math.floor(canvas.clientHeight * dpr));
+    const dpr = getEffectiveDpr();
+    canvas.width = Math.max(1, Math.round(vw * dpr));
+    canvas.height = Math.max(1, Math.round(vh * dpr));
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const pb = getBridge();
-    if (pb && pb.isActive()) pb.resize(canvas.clientWidth, canvas.clientHeight, dpr);
+    if (pb && pb.isActive()) pb.resize(vw, vh, dpr);
   }
 
   let _consecutiveLoopErrors = 0;
@@ -2505,7 +2523,7 @@ window.KaiMLBB.ENGINE = (function () {
     loadImages();
     S = createInitialState();
     resize();
-    void initAndMountPixi(canvas, canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight, ASSETS, Math.min(window.devicePixelRatio || 1, Math.min(window.innerWidth, window.innerHeight) < 620 ? 1.75 : 2)).then((ok) => { if (ok) preloadPixiBiomeSheets(selectedMapId, ASSETS as Record<string, string>); });
+    void initAndMountPixi(canvas, Math.max(1, Math.round(canvas.clientWidth || window.innerWidth)), Math.max(1, Math.round(canvas.clientHeight || window.innerHeight)), ASSETS, getEffectiveDpr()).then((ok) => { if (ok) preloadPixiBiomeSheets(selectedMapId, ASSETS as Record<string, string>); });
     window.addEventListener("resize", scheduleRotationResize);
     window.addEventListener("orientationchange", scheduleRotationResize);
     if (screen.orientation && typeof screen.orientation.addEventListener === "function") {

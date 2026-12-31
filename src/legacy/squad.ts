@@ -197,6 +197,7 @@ window.KaiMLBB.SQUAD = (function () {
     p.cds.s2 = Math.max(0, p.cds.s2 - dt * chronoTick);
     p.cds.ult = Math.max(0, p.cds.ult - dt * chronoTick);
     p.slowTimer = Math.max(0, p.slowTimer - dt);
+    p.stunTimer = Math.max(0, (p.stunTimer || 0) - dt);
     p.freezeImmuneTimer = Math.max(0, (p.freezeImmuneTimer || 0) - dt);
     p.reactionCd = Math.max(0, (p.reactionCd || 0) - dt);
     p.attackAnimT = Math.max(0, p.attackAnimT - dt);
@@ -245,7 +246,7 @@ window.KaiMLBB.SQUAD = (function () {
 
     const retreatThresh = p.role === "tank" ? 0.22 : 0.28;
     if (p.hp < p.maxHp * retreatThresh) p.retreating = true;
-    if (p.statuses && p.statuses.freeze) { p.vx = 0; p.vy = 0; p.recallTimer = 0; return; }
+    if ((p.statuses && p.statuses.freeze) || (p.stunTimer || 0) > 0) { p.vx = 0; p.vy = 0; p.recallTimer = 0; return; }
     const pSilenced = Boolean(p.statuses && p.statuses.silence);
 
     const aliveEnemies: any[] = (S.enemyHeroes || []).filter((rv: any) => rv && rv.respawnTimer <= 0);
@@ -264,12 +265,18 @@ window.KaiMLBB.SQUAD = (function () {
           p.hp = p.maxHp;
           p.mp = p.maxMp;
           p.retreating = false;
+          p._pendingUltPayload = null;
+          p.ultAnimT = 0;
+          p.castAnimT = 0;
+          p.slowTimer = 0;
+          p.stunTimer = 0;
+          p.statuses = {};
           if (addShockwave) addShockwave(p.x, p.y, 95, p.color || "#34d399");
           if (spawnParticles) spawnParticles(p.x, p.y, "#6ee7b7", 14);
         }
         return;
       }
-    } else if (p.retreating && !atBase && distBase > 680 && nearEnemyHeroes.length === 0 && (p.hitAnimT || 0) <= 0) {
+    } else if (p.retreating && !p._pendingUltPayload && !atBase && distBase > 680 && nearEnemyHeroes.length === 0 && (p.hitAnimT || 0) <= 0) {
       p.recallTimer = 3.2;
       p.vx = 0; p.vy = 0;
       if (addPopup) addPopup(p.x, p.y - 46, "↺ RECALL", "#5eead4");
@@ -761,8 +768,8 @@ window.KaiMLBB.SQUAD = (function () {
     const strideLift = moving ? -Math.cos(((p.walkPhase || 0) - 0.5) * Math.PI) : 0;
     let staticCol = null;
     if (p.ultAnimT > 0) { row = 3; staticCol = 1; }
-    else if (p.castAnimT > 0) { row = 3; staticCol = p.castAnimT > 0.16 ? 0 : 1; }
-    else if (p.attackAnimT > 0) { row = 2; staticCol = Math.min(3, Math.floor((1 - p.attackAnimT / 0.28) * 4)); }
+    else if (p.castAnimT > 0) { row = 3; staticCol = p.castAnimT > ((p.castAnimDur || 0.42) * 0.5) ? 0 : 1; }
+    else if (p.attackAnimT > 0) { row = 2; staticCol = Math.max(0, Math.min(3, Math.floor((1 - p.attackAnimT / Math.max(0.16, p.attackAnimDur || 0.36)) * 4))); }
 
     // v8.36.0: Shared High-Arc Z-Jump Physics for Allied Companions
     // Ironwood (tank): 105px Bastion Fortress Leap-Slam -> Aegis Dome on landing

@@ -385,6 +385,11 @@ export function onNeutralBossDefeated(
   nb.hp = 0;
   nb.respawnTimer = 95;
   nb.aggroTarget = null;
+  nb.cracks = [];
+  nb.slamWindupT = 0;
+  nb.slamImpactT = 0;
+  nb.finisherActive = false;
+  nb.roarAnimT = 0;
   // Activate the 10-second Special Relic Altar at the pit spot!
   nb.altar.active = true;
   nb.altar.x = nb.pitX;
@@ -654,6 +659,10 @@ export function updateNeutralBoss(
         target.statuses = {};
         target.retreating = false;
         target.recallTimer = 0;
+        target.dashTimer = 0;
+        target.slowTimer = 0;
+        target.stunTimer = 0;
+        target.aiState = "PUSH";
         if (nb.aggroTarget === target) nb.aggroTarget = null;
         deps.spawnParticles(target.x, target.y, nb.accentColor || "#f59e0b", 22);
         deps.addShockwave(target.x, target.y, 110, nb.accentColor || "#f59e0b");

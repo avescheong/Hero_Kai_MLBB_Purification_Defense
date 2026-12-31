@@ -52,11 +52,14 @@ let _cachedCircleCount = 0;
 export function resetFogCache(): void {
   _cachedCircleCount = 0;
   _cachedCircles.length = 0;
+  _activeVisionMult = 1.0;
 }
 
 let _activeVisionMult = 1.0;
-function ensureVisionSlot(idx: number, x: number, y: number, r: number) {
+function ensureVisionSlot(idx: number, x: number, y: number, r: number): boolean {
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(r) || r <= 0) return false;
   r = Math.round(r * _activeVisionMult);
+  if (!Number.isFinite(r) || r <= 0) return false;
   if (idx < _cachedCircles.length) {
     _cachedCircles[idx].x = x;
     _cachedCircles[idx].y = y;
@@ -64,6 +67,7 @@ function ensureVisionSlot(idx: number, x: number, y: number, r: number) {
   } else {
     _cachedCircles.push({ x, y, r });
   }
+  return true;
 }
 
 export function refreshAlliedVisionCircles(S: any, WORLD: any): VisionCircle[] {
@@ -78,7 +82,7 @@ export function refreshAlliedVisionCircles(S: any, WORLD: any): VisionCircle[] {
   // Hero Kai
   if (S.kai && S.kai.respawnTimer <= 0) {
     const bonus = (S.kai.wardTimer || 0) > 0 ? 180 : 0;
-    ensureVisionSlot(count++, S.kai.x, S.kai.y, 470 + bonus);
+    if (ensureVisionSlot(count, S.kai.x, S.kai.y, 470 + bonus)) count++;
   }
 
   // Allied Partners
@@ -86,13 +90,13 @@ export function refreshAlliedVisionCircles(S: any, WORLD: any): VisionCircle[] {
   for (let i = 0; i < partners.length; i++) {
     const ap = partners[i];
     if (ap && ap.respawnTimer <= 0) {
-      ensureVisionSlot(count++, ap.x, ap.y, 410);
+      if (ensureVisionSlot(count, ap.x, ap.y, 410)) count++;
     }
   }
 
   // Heart Sanctuary Base
   if (WORLD.HEART) {
-    ensureVisionSlot(count++, WORLD.HEART.x, WORLD.HEART.y, 490);
+    if (ensureVisionSlot(count, WORLD.HEART.x, WORLD.HEART.y, 490)) count++;
   }
 
   // Allied Towers
@@ -100,7 +104,7 @@ export function refreshAlliedVisionCircles(S: any, WORLD: any): VisionCircle[] {
   for (let i = 0; i < towers.length; i++) {
     const tw = towers[i];
     if (tw && tw.team === "ally" && tw.hp > 0) {
-      ensureVisionSlot(count++, tw.x, tw.y, 400);
+      if (ensureVisionSlot(count, tw.x, tw.y, 400)) count++;
     }
   }
 
@@ -109,7 +113,7 @@ export function refreshAlliedVisionCircles(S: any, WORLD: any): VisionCircle[] {
   for (let i = 0; i < allies.length; i++) {
     const a = allies[i];
     if (a && a.hp > 0) {
-      ensureVisionSlot(count++, a.x, a.y, 260);
+      if (ensureVisionSlot(count, a.x, a.y, 260)) count++;
     }
   }
 
@@ -117,8 +121,8 @@ export function refreshAlliedVisionCircles(S: any, WORLD: any): VisionCircle[] {
   const wards: SpyWardUnit[] = S.wards || [];
   for (let i = 0; i < wards.length; i++) {
     const w = wards[i];
-    if (w && w.team === "ally" && w.hp > 0) {
-      ensureVisionSlot(count++, w.x, w.y, w.visionRadius || SPY_WARD_VISION_RADIUS);
+    if (w && w.team === "ally" && w.hp > 0 && w.age < w.maxLife) {
+      if (ensureVisionSlot(count, w.x, w.y, w.visionRadius || SPY_WARD_VISION_RADIUS)) count++;
     }
   }
 
@@ -127,6 +131,7 @@ export function refreshAlliedVisionCircles(S: any, WORLD: any): VisionCircle[] {
 }
 
 export function isPointInAllyVision(x: number, y: number, S: any, WORLD?: any): boolean {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
   if (!S) return true;
   if (S.kai && S.kai.respawnTimer <= 0 && (S.kai.wardTimer || 0) > 0) return true;
   if (_cachedCircleCount === 0 && WORLD) refreshAlliedVisionCircles(S, WORLD);
@@ -153,8 +158,12 @@ export function deploySpyWard(
     const idx = S.wards.indexOf(oldest);
     if (idx !== -1) S.wards.splice(idx, 1);
   }
-  const wx = Math.max(70, Math.min((WORLD?.W || 3200) - 70, x));
-  const wy = Math.max(70, Math.min((WORLD?.H || 1400) - 70, y));
+  const worldW = Number.isFinite(WORLD?.W) && WORLD.W > 140 ? WORLD.W : 3200;
+  const worldH = Number.isFinite(WORLD?.H) && WORLD.H > 140 ? WORLD.H : 1400;
+  const safeX = Number.isFinite(x) ? x : worldW * 0.5;
+  const safeY = Number.isFinite(y) ? y : worldH * 0.5;
+  const wx = Math.max(70, Math.min(worldW - 70, safeX));
+  const wy = Math.max(70, Math.min(worldH - 70, safeY));
   const ward: SpyWardUnit = {
     id: (S.nextId = (S.nextId || 1) + 1),
     team,
@@ -182,7 +191,8 @@ export function updateSpyWards(
     addPopup: (x: number, y: number, text: string, col: string) => void;
     showAnnouncer: (msg: string) => void;
     AUDIO: any;
-  }
+    WORLD?: any;
+}
 ): void {
   const wards: SpyWardUnit[] = S?.wards;
   if (!Array.isArray(wards) || wards.length === 0) return;
@@ -214,7 +224,7 @@ export function updateSpyWards(
           deps.lang === "zh" ? "偵察明燈現形（敵方可摧毀）" : "WARD REVEALED (DESTROYABLE)",
           "#fbbf24"
         );
-      } else if (isPointInAllyVision(w.x, w.y, S)) {
+      } else if (isPointInAllyVision(w.x, w.y, S, deps.WORLD)) {
         deps.addPopup(
           w.x,
           w.y - 38,
@@ -311,7 +321,8 @@ export function renderSpyWardsWorld(
   IMGS: Record<string, HTMLImageElement>,
   drawHpBar: (x: number, y: number, w: number, h: number, ratio: number, col: string) => void,
   inView: (x: number, y: number, pad?: number) => boolean,
-  calmMode = false
+  calmMode = false,
+  WORLD?: any
 ): void {
   const wards: SpyWardUnit[] = S?.wards;
   if (!Array.isArray(wards) || wards.length === 0) return;
@@ -321,7 +332,7 @@ export function renderSpyWardsWorld(
     const w = wards[i];
     if (!inView(w.x, w.y, 120)) continue;
     const isStealthed = w.age < w.vulnerableAfter;
-    if (w.team === "enemy" && ((isStealthed && !globalReveal) || !isPointInAllyVision(w.x, w.y, S))) continue;
+    if (w.team === "enemy" && ((isStealthed && !globalReveal) || !isPointInAllyVision(w.x, w.y, S, WORLD))) continue;
     const remTotal = Math.max(0, w.maxLife - w.age);
     const remMin = Math.floor(remTotal / 60);
     const remSec = Math.floor(remTotal % 60);
@@ -434,7 +445,8 @@ export function renderFogAndWardsMinimap(
   mh: number,
   sx: number,
   sy: number,
-  S: any
+  S: any,
+  WORLD?: any
 ): void {
   if (!S) return;
   // Soft fog tint on unrevealed minimap zones
@@ -479,7 +491,7 @@ export function renderFogAndWardsMinimap(
   const wards: SpyWardUnit[] = S.wards || [];
   for (let i = 0; i < wards.length; i++) {
     const w = wards[i];
-    const isEnemyRevealed = w.team === "enemy" && (w.age >= w.vulnerableAfter || (S.kai && S.kai.respawnTimer <= 0 && (S.kai.wardTimer || 0) > 0)) && isPointInAllyVision(w.x, w.y, S);
+    const isEnemyRevealed = w.team === "enemy" && (w.age >= w.vulnerableAfter || (S.kai && S.kai.respawnTimer <= 0 && (S.kai.wardTimer || 0) > 0)) && isPointInAllyVision(w.x, w.y, S, WORLD);
     if (w.team !== "ally" && !isEnemyRevealed) continue;
     const isStealthed = w.age < w.vulnerableAfter;
     miniCtx.save();

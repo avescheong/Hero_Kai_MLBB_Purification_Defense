@@ -334,6 +334,9 @@ export class PixiSceneBridge {
     this.backdropSprites.clear();
     this.loadingTiles.clear();
     this.canvasTileVersions.clear();
+    for (const tex of this.imgTexCache.values()) tex.destroy(true);
+    this.imgTexCache.clear();
+    this.canvasTileKeys.clear();
     this.canvasTileKeys.clear();
     for (const tex of this.imgTexCache.values()) tex.destroy(true);
     this.imgTexCache.clear();

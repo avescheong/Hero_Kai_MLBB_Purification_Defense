@@ -677,6 +677,11 @@ window.KaiMLBB.AUDIO = (function () {
         playNoiseBurst(0.27, 260, 0.7, 0.115 * leapGain, 0.016, sfxPan, "lowpass");
         playTone(118, 38, 0.26, "sine", 0.095 * leapGain, 0.012, 0.010, sfxPan);
         break;
+      case "hit":
+        // v8.50.1: Short punchy impact thud (neutral boss seismic hit & melee impact cue)
+        playTone(165, 58, 0.12, "triangle", 0.075 * leapGain, 0, 0.008, sfxPan);
+        playNoiseBurst(0.055, 900, 1.1, 0.06 * leapGain, 0, sfxPan, "bandpass");
+        break;
     }
   }
 

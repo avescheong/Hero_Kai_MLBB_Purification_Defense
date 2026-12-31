@@ -406,31 +406,41 @@
     return { scaleX, offsetX, rot, alphaScale, gTheta };
   }
 
-  function evaluateZJumpArc(p, maxZ, opts = {}) {
-    const touchdownAt = opts.touchdownAt ?? 0.72;
-    const gravityExp = opts.gravityExp ?? 0.76;
-    const squashStrength = opts.squashStrength ?? 0.20;
-    if (p < touchdownAt) {
-      const u = Math.max(0, Math.min(1, p / touchdownAt));
-      const arc = Math.sin(Math.pow(u, gravityExp) * Math.PI);
-      const z = Math.max(0, arc * maxZ);
-      const apexRatio = maxZ > 0 ? z / maxZ : 0;
+  function evaluateZJumpArc(progress, peakZ, opts = {}) {
+    const p = Number.isFinite(progress) ? Math.max(0, Math.min(1, progress)) : 0;
+    const peak = Number.isFinite(peakZ) && peakZ > 0 ? peakZ : 0;
+    const td = Math.max(0.45, Math.min(0.88, opts.touchdownAt ?? 0.72));
+    const gExp = opts.gravityExp ?? 0.78;
+    const sq = opts.squashStrength ?? 0.20;
+    if (peak <= 0) {
       return {
-        z, apexRatio, airborne: z > 2, landProgress: 0,
-        scaleX: 1 - apexRatio * 0.07,
-        scaleY: 1 + apexRatio * 0.09,
-        shadowScale: Math.max(0.45, 1 - apexRatio * 0.44),
-        shadowAlpha: Math.max(0.24, 0.52 - apexRatio * 0.24)
+        z: 0, airborne: false, apexRatio: 0, shadowScale: 1, shadowAlpha: 1,
+        landProgress: p >= td ? (p - td) / Math.max(0.01, 1 - td) : 0,
+        touchdownBurstAlpha: p >= td ? Math.max(0, 1 - (p - td) / Math.max(0.01, 1 - td)) : 0,
+        scaleX: 1, scaleY: 1
       };
     }
-    const landP = Math.max(0, Math.min(1, (p - touchdownAt) / Math.max(0.01, 1 - touchdownAt)));
-    const sq = Math.sin(Math.min(1, landP / 0.55) * Math.PI);
+    if (p < td) {
+      const u = p / td;
+      const arc = Math.sin(Math.pow(u, gExp) * Math.PI);
+      const z = peak * arc;
+      const shadowScale = Math.max(0.36, 1 - arc * 0.62);
+      const shadowAlpha = Math.max(0.42, 1 - arc * 0.52);
+      const stretch = Math.sin(u * Math.PI) * 0.09;
+      return {
+        z, airborne: z > 1.5, apexRatio: arc, shadowScale, shadowAlpha,
+        landProgress: 0, touchdownBurstAlpha: 0,
+        scaleX: 1 - stretch * 0.55, scaleY: 1 + stretch
+      };
+    }
+    const lp = Math.max(0, Math.min(1, (p - td) / Math.max(0.01, 1 - td)));
+    const landSquash = Math.sin(lp * Math.PI);
+    const burstAlpha = lp < 0.18 ? (lp / 0.18) : Math.max(0, 1 - (lp - 0.18) / 0.82);
     return {
-      z: 0, apexRatio: 0, airborne: false, landProgress: landP,
-      scaleX: 1 + sq * squashStrength,
-      scaleY: 1 - sq * squashStrength * 0.82,
-      shadowScale: 1 + sq * 0.16,
-      shadowAlpha: 0.52
+      z: 0, airborne: false, apexRatio: 0,
+      shadowScale: 1 + landSquash * 0.14, shadowAlpha: 1,
+      landProgress: lp, touchdownBurstAlpha: burstAlpha,
+      scaleX: 1 + landSquash * sq, scaleY: 1 - landSquash * (sq * 0.82)
     };
   }
 
@@ -611,17 +621,17 @@
 
     if (kai.comboStep === 1) {
       kai.atkCd = 0.32;
-      startChoreo("combo1", 0.36);
+      startChoreo("combo1", 0.24);
       sfx("slash1");
       damageDummiesInArc(kai.x, kai.y, 112, 1.4, kai.aimAng, 95 + settings.tier * 25, "");
     } else if (kai.comboStep === 2) {
       kai.atkCd = 0.40;
-      startChoreo("combo2", 0.44);
+      startChoreo("combo2", 0.42);
       sfx("slash2");
       damageDummiesInArc(kai.x, kai.y, 124, 1.9, kai.aimAng, 115 + settings.tier * 30, "");
     } else {
       kai.atkCd = 0.56;
-      startChoreo("combo3", 0.58);
+      startChoreo("combo3", 0.42);
       sfx("combo3_jump");
       spawnParticles(kai.x, kai.y, 12, pal.glow, 110, 0.35);
     }
@@ -630,7 +640,7 @@
   function doS1() {
     ensureAudio();
     kai.moveTarget = null;
-    startChoreo("magic", 0.42, { skillSlot: "s1" });
+    startChoreo("magic", 0.38, { skillSlot: "s1" });
     sfx("s1");
     const ang = kai.aimAng;
     projectiles.push({
@@ -643,7 +653,7 @@
   function doS2() {
     ensureAudio();
     kai.moveTarget = null;
-    startChoreo("magic", 0.44, { skillSlot: "s2" });
+    startChoreo("magic", 0.38, { skillSlot: "s2" });
     sfx("s2");
     kai.dashTimer = 0.24;
     kai.dashVx = Math.cos(kai.aimAng) * 680;
@@ -654,7 +664,7 @@
   function doUlt() {
     ensureAudio();
     kai.moveTarget = null;
-    startChoreo("magic", 1.18, { skillSlot: "ult" });
+    startChoreo("magic", 1.35, { skillSlot: "ult" });
     sfx("ult_launch");
     spawnParticles(kai.x, kai.y, 20, TIER_PALETTE[settings.tier].glow, 165, 0.55);
   }
@@ -669,7 +679,7 @@
 
   function doAscend() {
     ensureAudio();
-    startChoreo("ascend", 0.78);
+    startChoreo("ascend", 0.88);
     sfx("ascend");
     addShake(4.5, 0.22);
     effects.push({ kind: "ring", x: kai.x, y: kai.y, maxR: 130, color: TIER_PALETTE[settings.tier].accent, life: 0.5, maxLife: 0.5 });
@@ -1828,7 +1838,7 @@
         const sp = Math.max(0, Math.min(1, (p - 0.14) / 0.72));
         const hopZ = Math.sin(sp * Math.PI) * 34;
         const spinFade = Math.sin(sp * Math.PI);
-        const cy = ks.y - hopZ - 32;
+        const cy = ks.y - hopZ - 14;
         const theta = sp * Math.PI * 2;
         const edgeGlow = Math.abs(Math.sin(theta));
         if (edgeGlow > 0.35) {

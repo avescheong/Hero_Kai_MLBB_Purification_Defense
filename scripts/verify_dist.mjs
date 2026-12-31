@@ -109,4 +109,22 @@ for (const gFn of guardianSheets) {
   if (w !== 1024 || h !== 1024) throw new Error(`${gFn} must be 1024x1024, got ${w}x${h}`);
 }
 
+// v8.50.1 Standing Lock Guards: zero desynchronized: true, zero root-relative /assets/ or /bundle/, both Dojos present
+for (const dojoFile of ["kai_animation_dojo.html", "companion_animation_dojo.html"]) {
+  const dp = path.join(distDir, dojoFile);
+  if (!fs.existsSync(dp)) {
+    console.error(`FAIL: Missing standalone Dojo in dist/: ${dojoFile}`);
+    process.exit(1);
+  }
+  const dsrc = fs.readFileSync(dp, "utf8");
+  if (/desynchronized\s*:\s*true/i.test(dsrc) || /https?:\/\//i.test(dsrc)) {
+    console.error(`FAIL: Forbidden pattern in dist/${dojoFile}`);
+    process.exit(1);
+  }
+}
+const _idxHtmlCheck = fs.readFileSync(path.join(distDir, "index.html"), "utf8");
+if (/desynchronized\s*:\s*true/i.test(_idxHtmlCheck) || /["']\/(assets|bundle)\//i.test(_idxHtmlCheck)) {
+  console.error("FAIL: Forbidden desynchronized:true or root-relative /assets|/bundle path in dist/index.html");
+  process.exit(1);
+}
 console.log(`DIST VERIFY PASS: ${webps.length} WebP + ${mp3s.length} MP3, relative ./ paths confirmed, 0 CDN links across HTML/JS/CSS.`);

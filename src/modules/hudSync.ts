@@ -1,6 +1,6 @@
 import { isPointInAllyVision, renderFogAndWardsMinimap } from "./fogAndWards";
 import { getOrBakeTilemapCanvas, isModularTilemap } from "./tilemapEngine";
-import { escapeHtml } from "./hudHelpers";
+import { escapeHtml, getHeroSkillLabels } from "./hudHelpers";
 import type { GameState, LangCode, WorldDef } from "./engineTypes";
 import { formatKeyCode, type KeybindMap } from "./keybinds";
 import { getAiTelemetryBadge, summarizeAiStateTelemetry } from "./aiTelemetry";
@@ -343,7 +343,9 @@ export function createHudSync(deps: HudSyncDeps) {
   function syncHud() {
     if (!deps.getState()) return;
     const k = deps.getState()!.kai;
-    setHudText("hud-wave", `${t("scoreLabel")} ${deps.getState()!.kaiKills}-${deps.getState()!.rivalKills}`);
+    const activeHeroShort = (k.heroName && (k.heroName[deps.getLang()] || k.heroName.en)) || (deps.getLang() === "zh" ? "小凱" : "Kai");
+    const scorePrefix = deps.getLang() === "zh" ? `${activeHeroShort} vs 蟲王` : `${activeHeroShort} vs Bug King`;
+    setHudText("hud-wave", `${scorePrefix} ${deps.getState()!.kaiKills}-${deps.getState()!.rivalKills}`);
     setHudText("hud-purified", `${t("purified")} ${deps.getState()!.purifiedTotal}`);
     setHudText("hud-lasthits", `${t("lastHitsLabel")} ${deps.getState()!.lastHits}`);
     setHudText("hud-shards", `${k.shards}✨`);
@@ -404,6 +406,19 @@ export function createHudSync(deps: HudSyncDeps) {
     });
     const atkBtn = getEl("btn-attack");
     if (atkBtn && atkBtn.dataset.tier !== kTierNum) atkBtn.dataset.tier = kTierNum;
+    const heroSkillSig = `${k.heroKey || "kai"}|${deps.getLang()}`;
+    if (_hudCache._heroSkillSig !== heroSkillSig) {
+      _hudCache._heroSkillSig = heroSkillSig;
+      const skMeta = getHeroSkillLabels(k.heroKey, deps.getLang());
+      (["attack", "s1", "s2", "ult"] as const).forEach((slot) => {
+        const bEl = getEl(`btn-${slot}`);
+        if (!bEl) return;
+        const m = skMeta[slot];
+        bEl.setAttribute("aria-label", m.name);
+        const tagEl = bEl.querySelector(".btn-tag");
+        if (tagEl && tagEl.textContent !== m.tag) tagEl.textContent = m.tag;
+      });
+    }
 
     const ready = k.resonance >= 100 && k.overdriveTimer <= 0;
     setHudClass("btn-overdrive", "ready", ready || k.overdriveTimer > 0);

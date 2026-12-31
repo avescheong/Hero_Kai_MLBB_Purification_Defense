@@ -92,6 +92,10 @@ export function preloadPixiBiomeSheets(mapId: string, assets: Record<string, str
   }
 }
 
+export function resetPixiAdapterState(): void {
+  currentMapKey = "";
+}
+
 export function syncPixiBackdropTiles(
   mapId: string,
   world: { W: number; H: number; tiles?: Array<{ key: string; x: number; y: number; w: number; h: number }> | null },

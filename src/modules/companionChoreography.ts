@@ -101,9 +101,9 @@ export interface CompanionActionTimings {
 }
 
 export const COMPANION_DOJO_TIMINGS: Readonly<Record<"support" | "tank" | "marksman", CompanionRoleTimingSpec>> = {
-  support:  { atkDurs: [0.36, 0.44, 0.66], castDur: 0.42, ultDur: 0.90, touchdownAt: 0.74, peakZ: 72 },
-  tank:     { atkDurs: [0.36, 0.44, 0.62], castDur: 0.44, ultDur: 0.96, touchdownAt: 0.72, peakZ: 105 },
-  marksman: { atkDurs: [0.44, 0.34, 0.72], castDur: 0.44, ultDur: 0.92, touchdownAt: 0.74, peakZ: 78 },
+  support:  { atkDurs: [0.36, 0.44, 0.66], castDur: 0.42, ultDur: 1.45, touchdownAt: 0.72, peakZ: 72 },
+  tank:     { atkDurs: [0.36, 0.44, 0.62], castDur: 0.44, ultDur: 1.55, touchdownAt: 0.70, peakZ: 105 },
+  marksman: { atkDurs: [0.44, 0.34, 0.72], castDur: 0.44, ultDur: 1.50, touchdownAt: 0.72, peakZ: 78 },
 };
 
 export function heroKeyToCompanionRole(heroKey: string | undefined | null): "support" | "tank" | "marksman" | null {
