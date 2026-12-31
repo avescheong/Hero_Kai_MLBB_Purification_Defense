@@ -26,7 +26,7 @@ const webpDir = path.join(distDir, "assets", "webp");
 const audioDir = path.join(distDir, "assets", "audio");
 const webps = fs.readdirSync(webpDir).filter(f => f.endsWith(".webp"));
 const mp3s = fs.readdirSync(audioDir).filter(f => f.endsWith(".mp3"));
-if (webps.length < 330 || mp3s.length < 2) {
+if (webps.length < 351 || mp3s.length < 2) {
   throw new Error(`Unexpected asset count: ${webps.length} WebP, ${mp3s.length} MP3`);
 }
 for (const reqMp3 of ["bgm_sanctuary.mp3", "bgm_battle.mp3"]) {

@@ -250,7 +250,7 @@ window.KaiMLBB.BANNERS = (function () {
     clashBannerActive = true;
     if (ctx.AUDIO) ctx.AUDIO.sfx(isCoop ? "twin_ult" : "ult_clash");
     if (ctx.onClash) ctx.onClash(mode, key);
-    const clashMs = isCompactMobileViewport() ? 1150 : 1850;
+    const clashMs = 1850;
     if (clashBannerTimer !== null) { clearTimeout(clashBannerTimer); clashBannerTimer = null; }
     if (ultBannerTimer !== null) { clearTimeout(ultBannerTimer); ultBannerTimer = null; }
     clashBannerTimer = setTimeout(() => {
@@ -295,7 +295,7 @@ window.KaiMLBB.BANNERS = (function () {
     if (ctx.AUDIO) ctx.AUDIO.sfx("ult_cutin");
     if (ctx.onUltStart) ctx.onUltStart(key, prof);
     if (ultBannerTimer !== null) { clearTimeout(ultBannerTimer); ultBannerTimer = null; }
-    ultBannerTimer = setTimeout(() => { flushUltComicBanner(ctx); }, isCompactMobileViewport() ? 1150 : 2000);
+    ultBannerTimer = setTimeout(() => { flushUltComicBanner(ctx); }, 2000);
   }
 
   function showUltComicBanner(profileKey: string, ctx: any) {

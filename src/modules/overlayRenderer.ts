@@ -1224,6 +1224,41 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         }
       }});
     });
+  function resolveBugKingAttack16(
+    baseKey: string,
+    tier: number,
+    unit: any
+  ): { img: HTMLImageElement; row: number; col: number } | null {
+    const isUlt = (unit.ultAnimT || 0) > 0;
+    const isCast = (unit.castAnimT || 0) > 0;
+    const isAtk = (unit.attackAnimT || 0) > 0;
+    if (!isUlt && !isCast && !isAtk) {
+      unit._atk16Active = false;
+      return null;
+    }
+    const tierSuffix = tier === 3 ? "T3" : (tier === 2 ? "T2" : "");
+    const key = `${baseKey}Attack16${tierSuffix}`;
+    const img = (IMGS[key] && IMGS[key].complete && IMGS[key].naturalWidth > 0)
+      ? IMGS[key]
+      : ((IMGS[`${baseKey}Attack16`] && IMGS[`${baseKey}Attack16`].complete && IMGS[`${baseKey}Attack16`].naturalWidth > 0) ? IMGS[`${baseKey}Attack16`] : null);
+    if (!img) return null;
+    if (isUlt) {
+      const p = Math.max(0, Math.min(1, 1 - (unit.ultAnimT || 0) / 0.58));
+      const col = p < 0.18 ? 0 : (p < 0.72 ? 1 : (p < 0.88 ? 2 : 3));
+      return { img, row: 3, col };
+    }
+    if (isCast) {
+      const p = Math.max(0, Math.min(0.999, 1 - (unit.castAnimT || 0) / 0.36));
+      return { img, row: 2, col: Math.floor(p * 4) };
+    }
+    if (!unit._atk16Active) {
+      unit._atk16Active = true;
+      unit._atk16Combo = ((unit._atk16Combo || 0) + 1) % 2;
+    }
+    const p = Math.max(0, Math.min(0.999, 1 - (unit.attackAnimT || 0) / 0.26));
+    return { img, row: unit._atk16Combo === 1 ? 1 : 0, col: Math.floor(p * 4) };
+  }
+
   function drawBugKingSignatureVfx(
     variantKey: string,
     x: number,
@@ -1407,7 +1442,10 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         ctx.scale(rSx, rSy);
         const rvAlpha = rv.flashTimer > 0 ? 0.65 : 1;
         const rvSz = rvTier === 3 ? 108 : (rvTier === 2 ? 103 : 98);
-        if (rvStaticCol !== null) drawSpriteCell(rvSheetImg, rvStaticCol, rvRow, 0, 0, rvSz, rvSz, rv.facing > 0, rvAlpha);
+        const rvAtk16 = rv.recallTimer > 0 ? null : resolveBugKingAttack16("bugKing", rvTier, rvAny);
+        if (rvAtk16) {
+          drawSpriteCell(rvAtk16.img, rvAtk16.col, rvAtk16.row, 0, 0, rvSz * 1.12, rvSz * 1.12, rv.facing < 0, rvAlpha);
+        } else if (rvStaticCol !== null) drawSpriteCell(rvSheetImg, rvStaticCol, rvRow, 0, 0, rvSz, rvSz, rv.facing > 0, rvAlpha);
         else if (rvRow === 1) drawSpriteCell(rvSheetImg, ((Math.floor(rvPhase) % 4) + 4) % 4, 1, 0, 0, rvSz, rvSz, rv.facing > 0, rvAlpha);
         else drawSmoothSpriteCell(rvSheetImg, rvPhase, rvRow, 0, 0, rvSz, rvSz, rv.facing > 0, rvAlpha, 4, 0);
         ctx.restore();
@@ -1505,7 +1543,10 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         const a2 = rv2.flashTimer > 0 ? 0.65 : 1;
         const flipRv2 = (!rv2Upgraded && rv2.nativeFacing === -1) ? (rv2.facing > 0) : (rv2.facing < 0);
         const rv2Sz = rv2Tier === 3 ? 106 : (rv2Tier === 2 ? 101 : 96);
-        if (rv2Img && rv2Img.complete) {
+        const rv2Atk16 = resolveBugKingAttack16(rv2.imgKey, rv2Tier, rv2Any);
+        if (rv2Atk16) {
+          drawSpriteCell(rv2Atk16.img, rv2Atk16.col, rv2Atk16.row, 0, 0, rv2Sz * 1.12, rv2Sz * 1.12, rv2.facing < 0, a2);
+        } else if (rv2Img && rv2Img.complete) {
           if (rv2StaticCol !== null) drawSpriteCell(rv2Img, rv2StaticCol, rv2Row, 0, 0, rv2Sz, rv2Sz, flipRv2, a2);
           else if (rv2Row === 1) drawSpriteCell(rv2Img, ((Math.floor(rv2Phase) % 4) + 4) % 4, 1, 0, 0, rv2Sz, rv2Sz, flipRv2, a2);
           else drawSmoothSpriteCell(rv2Img, rv2Phase, rv2Row, 0, 0, rv2Sz, rv2Sz, flipRv2, a2, 4, 0);
@@ -1598,11 +1639,12 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         }
         if (k.overdriveTimer > 0) {
           ctx.save();
-          const g = ctx.createRadialGradient(k.x, k.y, 8, k.x, k.y, 64);
-          g.addColorStop(0, "rgba(253, 224, 71, 0.55)");
+          const g = ctx.createRadialGradient(k.x, k.y + 4, 38, k.x, k.y + 4, 86);
+          g.addColorStop(0, "rgba(253, 224, 71, 0)");
+          g.addColorStop(0.55, "rgba(253, 224, 71, 0.28)");
           g.addColorStop(1, "rgba(253, 224, 71, 0)");
           ctx.fillStyle = g;
-          ctx.beginPath(); ctx.arc(k.x, k.y, 64, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(k.x, k.y + 4, 86, 0, Math.PI * 2); ctx.fill();
           ctx.restore();
           if (COMBAT) COMBAT.renderOverdriveHalo(ctx, k, deps.getState()!.time);
         }
@@ -1610,8 +1652,26 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         if (k.ultTimer > 0) {
           const hKey = (k as any).heroKey || "kai";
           const tU = deps.getState()!.time;
+          const compVfxImg = IMGS.companionVfx;
+          const hasCompVfx = Boolean(compVfxImg && compVfxImg.complete && compVfxImg.naturalWidth > 0);
+          const drawCompUltQuad = (quad: number, sz: number, rot: number, alpha: number) => {
+            if (!hasCompVfx) return;
+            const qw = compVfxImg.naturalWidth / 2;
+            const qh = compVfxImg.naturalHeight / 2;
+            const qCol = quad % 2;
+            const qRow = Math.floor(quad / 2);
+            ctx.save();
+            ctx.translate(k.x, k.y + 8);
+            ctx.rotate(rot);
+            ctx.globalCompositeOperation = "lighter";
+            ctx.globalAlpha = alpha;
+            ctx.drawImage(compVfxImg, qCol * qw, qRow * qh, qw, qh, -sz / 2, -sz / 2, sz, sz);
+            ctx.restore();
+          };
           if (hKey === "sage") {
-            // Sage Lin: Spinning Emerald-Jade Botanical Mandala + 8 Orbiting Jade Lotus Petals
+            // Sage Lin: Painted Lotus Bloom (CUSTOM_22 Q0/Q3) + Emerald-Jade Botanical Mandala
+            drawCompUltQuad(0, 320, tU * 0.65, 0.56);
+            drawCompUltQuad(3, 240, -tU * 0.9, 0.36);
             ctx.save();
             ctx.translate(k.x, k.y);
             ctx.fillStyle = "rgba(45, 212, 191, 0.14)";
@@ -1631,7 +1691,9 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
             }
             ctx.restore();
           } else if (hKey === "ironwood") {
-            // Ironwood: Rotating Hexagonal Golden-Bamboo Fortress Dome + 6 Shield Pillars
+            // Ironwood: Painted Aegis Fortress Burst (CUSTOM_22 Q1/Q3) + Hexagonal Golden-Bamboo Dome
+            drawCompUltQuad(1, 330, tU * 0.45, 0.54);
+            drawCompUltQuad(3, 250, -tU * 0.75, 0.34);
             ctx.save();
             ctx.translate(k.x, k.y);
             ctx.fillStyle = "rgba(245, 158, 11, 0.14)";
@@ -1659,7 +1721,9 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
             }
             ctx.restore();
           } else if (hKey === "sunpetal") {
-            // Sunpetal: Spinning Dawnstar Solar Halo + 8 Outward-Pointing Golden Arrows
+            // Sunpetal: Painted Solar Volley Aura (CUSTOM_22 Q2/Q3) + Spinning Dawnstar Solar Halo
+            drawCompUltQuad(2, 320, -tU * 0.85, 0.56);
+            drawCompUltQuad(3, 240, tU * 1.05, 0.36);
             ctx.save();
             ctx.translate(k.x, k.y);
             ctx.fillStyle = "rgba(251, 113, 133, 0.14)";
@@ -1690,14 +1754,14 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
             ctx.lineWidth = 3.5; ctx.stroke();
             ctx.restore();
           }
-          // Subtle backlit golden halo behind hero's shoulders so silhouette pops crisply
+          // Subtle outer backlit rim halo outside hero silhouette so face & armor stay crystal clear
           ctx.save();
-          const hg = ctx.createRadialGradient(k.x, k.y - 12, 10, k.x, k.y - 12, 54);
-          hg.addColorStop(0, "rgba(254, 249, 195, 0.42)");
-          hg.addColorStop(0.55, "rgba(253, 224, 71, 0.16)");
+          const hg = ctx.createRadialGradient(k.x, k.y - 6, 36, k.x, k.y - 6, 74);
+          hg.addColorStop(0, "rgba(254, 249, 195, 0)");
+          hg.addColorStop(0.55, "rgba(253, 224, 71, 0.22)");
           hg.addColorStop(1, "rgba(253, 224, 71, 0)");
           ctx.fillStyle = hg;
-          ctx.beginPath(); ctx.arc(k.x, k.y - 12, 54, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(k.x, k.y - 6, 74, 0, Math.PI * 2); ctx.fill();
           ctx.restore();
         }
         renderChoreographyUnderlay(ctx, k, tNow, IMGS);
@@ -1732,7 +1796,8 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
               );
               ctx.rotate(choreoPose.rot * (1 - gi * 0.25));
               ctx.scale(Math.abs(gScaleX), choreoPose.scaleY);
-              drawSpriteCell(heroImg, choreoPose.col, choreoPose.row, 0, 0, heroDrawSz, heroDrawSz, gScaleX < 0, gFade);
+              const safeGhostCol = (!useHeroAtk16 && choreoPose.row === 3 && choreoPose.col === 2) ? 1 : choreoPose.col;
+              drawSpriteCell(heroImg, safeGhostCol, choreoPose.row, 0, 0, heroDrawSz, heroDrawSz, gScaleX < 0, gFade);
               ctx.restore();
             }
           }
@@ -1740,18 +1805,20 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
           ctx.translate(k.x + choreoPose.offsetX, k.y - 6 + choreoPose.offsetY);
           ctx.rotate(choreoPose.rot);
           ctx.scale(Math.abs(choreoPose.scaleX), choreoPose.scaleY);
-          drawSpriteCell(heroImg, choreoPose.col, choreoPose.row, 0, 0, heroDrawSz, heroDrawSz, choreoPose.scaleX < 0, baseAlpha * choreoPose.alpha);
+          const safeChoreoCol = (!useHeroAtk16 && choreoPose.row === 3 && choreoPose.col === 2) ? 1 : choreoPose.col;
+          drawSpriteCell(heroImg, safeChoreoCol, choreoPose.row, 0, 0, heroDrawSz, heroDrawSz, choreoPose.scaleX < 0, baseAlpha * choreoPose.alpha);
           ctx.restore();
           renderChoreographyOverlay(ctx, k, tNow, IMGS);
         } else {
           ctx.save();
-          const kBob = moving ? (-0.6 - strideLift * 2.0 * moveRatio) : Math.sin(k.animT * 3.4) * 1.8;
-          const kLev = (k.ultTimer > 0) ? -9 + Math.sin(k.animT * 5) * 2.5 : 0;
-          const targetKRot = moving ? (k.facing * 0.052 * moveRatio) : 0;
+          const stepArc = moving ? Math.abs(Math.sin(walkPhase * Math.PI * 0.5)) : 0;
+          const kBob = moving ? (1.2 - stepArc * 2.4 * moveRatio) : Math.sin(k.animT * 3.4) * 1.2;
+          const kLev = (k.ultTimer > 0) ? -4 + Math.sin(k.animT * 5) * 1.6 : 0;
+          const targetKRot = moving ? (k.facing * 0.045 * moveRatio) : 0;
           k.smoothRot = (k.smoothRot || 0) * 0.78 + targetKRot * 0.22;
-          const kSquashX = k.hitAnimT > 0 ? 1.12 : (1 + (moving ? -strideLift * 0.022 * moveRatio : Math.sin(k.animT * 3.4) * 0.018));
-          const kSquashY = k.hitAnimT > 0 ? 0.89 : (1 + (moving ? strideLift * 0.024 * moveRatio : -Math.sin(k.animT * 3.4) * 0.018));
-          ctx.translate(k.x, k.y - 6 + kBob + kLev);
+          const kSquashX = k.hitAnimT > 0 ? 1.12 : (1 + (moving ? (1 - stepArc * 2) * 0.018 * moveRatio : Math.sin(k.animT * 3.4) * 0.014));
+          const kSquashY = k.hitAnimT > 0 ? 0.89 : (1 + (moving ? (stepArc * 2 - 1) * 0.020 * moveRatio : -Math.sin(k.animT * 3.4) * 0.014));
+          ctx.translate(k.x, k.y - 2 + kBob + kLev);
           ctx.rotate(k.smoothRot);
           ctx.scale(kSquashX, kSquashY);
           if (staticCol !== null) drawSpriteCell(heroImg, staticCol, row, 0, 0, 88, 88, k.facing < 0, baseAlpha);
@@ -2654,18 +2721,21 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         }
       }
 
-      // 4. Armed Skill True-Hitbox Preview (Left-click S1/S2 -> Aim with mouse -> Left-click map to cast; parity with drag-to-aim)
-      if (mcVis.armedSkill && mcVis.hasCursor && deps.getState()!.kai.respawnTimer <= 0) {
+      // 4. Armed Skill True-Hitbox Preview (Keyboard press-aim-press while moving OR Mouse left-click aim)
+      if (mcVis.armedSkill && (mcVis.hasCursor || mcVis.aimSource === "keyboard") && deps.getState()!.kai.respawnTimer <= 0) {
         const kk = deps.getState()!.kai;
-        const dx = mcVis.worldX - kk.x;
-        const dy = mcVis.worldY - kk.y;
-        const d = Math.hypot(dx, dy) || 1;
-        const ux = dx / d;
-        const uy = dy / d;
+        const isKbAim = mcVis.aimSource === "keyboard" || !mcVis.hasCursor;
+        const rawDx = isKbAim ? (Number.isFinite(mcVis.kbAimX) ? mcVis.kbAimX! : (kk.facing >= 0 ? 1 : -1)) : (mcVis.worldX - kk.x);
+        const rawDy = isKbAim ? (Number.isFinite(mcVis.kbAimY) ? mcVis.kbAimY! : 0) : (mcVis.worldY - kk.y);
+        const d = Math.hypot(rawDx, rawDy) || 1;
+        const ux = rawDx / d;
+        const uy = rawDy / d;
         const ang = Math.atan2(uy, ux);
+        const dx = isKbAim ? ux * 235 : rawDx;
+        const dy = isKbAim ? uy * 235 : rawDy;
         ctx.save();
         if (mcVis.armedSkill === "flicker") {
-          const blinkDist = Math.min(235, Math.hypot(dx, dy));
+          const blinkDist = isKbAim ? 235 : Math.min(235, Math.hypot(dx, dy));
           const lx = kk.x + ux * blinkDist;
           const ly = kk.y + uy * blinkDist;
           ctx.strokeStyle = "rgba(110, 231, 183, 0.92)";

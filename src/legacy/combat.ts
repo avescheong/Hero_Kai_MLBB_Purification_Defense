@@ -25,14 +25,15 @@ window.KaiMLBB.COMBAT = (function () {
         ctx.drawImage(slashImg, col * qw, row * qh, qw, qh, -drawSz / 2, -drawSz / 2, drawSz, drawSz);
         ctx.restore();
       };
-      const fwd = baseReach * (step === 3 ? 0.34 : 0.28);
+      const fwd = baseReach * (step === 1 ? 0.74 : (step === 3 ? 0.62 : 0.58));
       const ox = Math.cos(sl.ang) * fwd;
-      const oy = Math.sin(sl.ang) * fwd * 0.72 - 6;
+      const oy = Math.sin(sl.ang) * fwd * 0.72 + (step === 1 ? (6 - tProg * 20) : -6);
       if (step === 1) {
-        const rot = sl.ang - Math.PI * 0.88 + tProg * 0.38;
-        drawQuad(0, ox, oy, rot, sz, fade * 0.96, "source-over");
+        // v8.46.3: Rotate Q0 fire arc CCW ~90° sweeping bottom-to-up cleanly outward from Kai's spear
+        const rot = sl.ang - Math.PI * 0.44 - tProg * 0.24;
+        drawQuad(0, ox, oy, rot, sz * 0.94, fade * 0.96, "source-over");
         if (tier >= 2) {
-          drawQuad(0, ox, oy, rot + 0.08, sz * 1.08, fade * (tier === 3 ? 0.62 : 0.38), "lighter");
+          drawQuad(0, ox, oy, rot - 0.06, sz * 1.02, fade * (tier === 3 ? 0.58 : 0.36), "lighter");
         }
       } else if (step === 2) {
         const rot = sl.ang - Math.PI * 0.12 - tProg * 0.38;
@@ -43,10 +44,10 @@ window.KaiMLBB.COMBAT = (function () {
       } else {
         const rotWind = sl.ang - Math.PI * 0.85 + tProg * 0.52;
         drawQuad(2, ox, oy, rotWind, sz * 1.06, fade * 0.96, "source-over");
-        if (tier >= 2) {
-          const rotBolt = sl.ang - Math.PI * 0.18 - tProg * 0.42;
-          drawQuad(3, ox, oy, rotBolt, sz * (tier === 3 ? 1.14 : 0.96), fade * (tier === 3 ? 0.88 : 0.55), "lighter");
-        }
+        const rotBolt = sl.ang - Math.PI * 0.18 - tProg * 0.42;
+        const boltScale = tier === 3 ? 1.18 : (tier === 2 ? 1.02 : 0.88);
+        const boltAlpha = tier === 3 ? 0.94 : (tier === 2 ? 0.78 : 0.64);
+        drawQuad(3, ox, oy, rotBolt, sz * boltScale, fade * boltAlpha, "lighter");
       }
       return;
     }
@@ -290,15 +291,54 @@ window.KaiMLBB.COMBAT = (function () {
   }
 
   /* === 3-ACT ULT SANCTUARY AURA (orbiting golden lotus lanterns!) === */
-  function renderUltSanctuaryAct2(ctx: CanvasRenderingContext2D, k: any, time: number, _IMGS: Record<string, HTMLImageElement>, _drawSpriteCell: (...args: any[]) => void) {
-    // v8.29.0: Hollow-center Sacred Lotus Floor Mandala rendered UNDER the hero (zero sprite occlusion!)
+  function renderUltSanctuaryAct2(ctx: CanvasRenderingContext2D, k: any, time: number, IMGS: Record<string, HTMLImageElement>, _drawSpriteCell: (...args: any[]) => void) {
+    // v8.44.0: Painted VFX Sanctuary Mandala (CUSTOM_06 Row 3 + Row 2 + CUSTOM_21 Q2 vortex) layered under the hero!
     ctx.save();
     ctx.translate(k.x, k.y + 10);
     const pulse = 0.96 + Math.sin(time * 5.2) * 0.04;
-    const outerR = 172 * pulse;
+    const outerR = 188 * pulse;
+    // v8.46.1: Punch a clean 66px inner eye cutout (evenodd clip) so painted Ult VFX blooms in the outer ring without washing out Hero Kai
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(0, 0, outerR * 1.16, 0, Math.PI * 2);
+    ctx.arc(0, -6, 66, 0, Math.PI * 2, true);
+    ctx.clip("evenodd");
+    const vfxImg = IMGS && IMGS.vfx;
+    if (vfxImg && vfxImg.complete && vfxImg.naturalWidth > 0) {
+      const cw = vfxImg.naturalWidth / 4;
+      const ch = vfxImg.naturalHeight / 4;
+      const fIdx = Math.floor(time * 6) % 4;
+      const sz = outerR * 2.08;
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.globalAlpha = 0.38;
+      ctx.rotate(time * 0.55);
+      ctx.drawImage(vfxImg, fIdx * cw, 3 * ch, cw, ch, -sz / 2, -sz / 2, sz, sz);
+      ctx.restore();
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.globalAlpha = 0.24;
+      ctx.rotate(-time * 0.85);
+      const mSz = outerR * 1.92;
+      ctx.drawImage(vfxImg, ((fIdx + 1) % 4) * cw, 2 * ch, cw, ch, -mSz / 2, -mSz / 2, mSz, mSz);
+      ctx.restore();
+    }
+    const impactImg = IMGS && IMGS.kaiTier3ImpactVfx;
+    if (impactImg && impactImg.complete && impactImg.naturalWidth > 0) {
+      const qw = impactImg.naturalWidth / 2;
+      const qh = impactImg.naturalHeight / 2;
+      const vSz = outerR * 1.65;
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.globalAlpha = 0.20;
+      ctx.rotate(time * 1.15);
+      ctx.drawImage(impactImg, 0, qh, qw, qh, -vSz / 2, -vSz / 2, vSz, vSz);
+      ctx.restore();
+    }
+    ctx.restore();
 
-    // Hollow radial glow: 0% opacity inside r=54px so Kai's feet & silhouette stay crystal clear
-    const ringGlow = ctx.createRadialGradient(0, 0, 52, 0, 0, outerR);
+    // Hollow radial glow: 0% opacity inside r=76px so Kai's feet & silhouette stay crystal clear
+    const ringGlow = ctx.createRadialGradient(0, 0, 76, 0, 0, outerR);
     ringGlow.addColorStop(0, "rgba(253, 224, 71, 0)");
     ringGlow.addColorStop(0.58, "rgba(52, 211, 153, 0.09)");
     ringGlow.addColorStop(0.88, "rgba(253, 224, 71, 0.22)");

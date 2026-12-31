@@ -234,6 +234,8 @@ export interface RivalHero {
   stealthRevealT: number;
   aiState?: RivalAiState;
   aiStateTimer?: number;
+  killStreak?: number;
+  deathStreak?: number;
   aiTargetKind?: string;
   aiTimer?: number;
   statuses?: StatusMap;
@@ -365,6 +367,7 @@ export interface GameState {
   totalHealingDone: number;
   bossPurifications: Record<string, number>;
   aiStateTime?: Record<RivalAiState, number>;
+  squadPlan?: any;
   unlockedAphorisms: string[];
   kingdomBoosts: Record<string, number>;
   _appliedAiHpPct?: number;

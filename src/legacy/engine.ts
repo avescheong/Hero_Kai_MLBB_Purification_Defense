@@ -8,6 +8,7 @@ import { createStatusSystem } from "../modules/statusSystem";
 import { createAtelierShop } from "../modules/atelierShop";
 import { createHudSync } from "../modules/hudSync";
 import { createRivalAi } from "../modules/rivalAi";
+import { computeComebackXpMult, computeRespawnSeconds, computeTowerDeficitAura, getAverageRivalLevel } from "../modules/combatBalance";
 import { createCombatActions } from "../modules/combatActions";
 import { createOverlayRenderer } from "../modules/overlayRenderer";
 import { createNeutralBossState } from "../modules/neutralBoss";
@@ -101,7 +102,7 @@ window.KaiMLBB.ENGINE = (function () {
       victory: Boolean(S?.lastVictory),
       mapId: selectedMapId,
       modeKey: String((S as any)?.modeKey || selectedMatchMode || "2v4_squad"),
-      version: "8.42.0",
+      version: "8.42.1",
     });
     if (triggerDownload) downloadMatchTelemetryJson(report);
     return report;
@@ -382,7 +383,7 @@ window.KaiMLBB.ENGINE = (function () {
     const pk = PARALLEL_KINGS[variantKey] || PARALLEL_KINGS.frost;
     const lvlScale = Math.max(0, level - 1);
     const mapAdv = getMapAiAdv();
-    const baseMaxHp = Math.round((1220 * pk.hpMult + lvlScale * 135) * diff.multHp * hpScale * mapAdv.hpMult);
+    const baseMaxHp = Math.round((1320 * pk.hpMult + lvlScale * 125) * diff.multHp * hpScale * mapAdv.hpMult);
     const maxHp = Math.max(100, Math.round(baseMaxHp * getAiHpMult()));
     const atk = Math.round((44 * pk.atkMult + lvlScale * 8) * diff.multAtk * (hpScale < 1 ? 0.90 : 1.0) * mapAdv.atkMult);
     const offsetY = pk.laneOffsetY * laneSign;
@@ -405,7 +406,7 @@ window.KaiMLBB.ENGINE = (function () {
       r: 27,
       level, xp: 0, nextXp: 130 + lvlScale * 48,
       relicsOwned: 0, relics: [], shards: 60,
-      hp: maxHp, maxHp, baseMaxHp, deaths: 0,
+      hp: maxHp, maxHp, baseMaxHp, deaths: 0, killStreak: 0, deathStreak: 0,
       mp: 240, maxMp: 240, mpRegen: 8.0,
       atk, speed: Math.round(pk.speed * mapAdv.spdMult), cdMult: 1.0,
       attackAnimT: 0, castAnimT: 0, ultAnimT: 0, hitAnimT: 0,
@@ -456,20 +457,20 @@ window.KaiMLBB.ENGINE = (function () {
       createParallelRival("phantom", diff, 1, 99995, 0.88, -0.65)
     ];
     if (selectedMatchMode === "2v7_swarm") return [
-      createParallelRival("frost", diff, 1, 99998, 0.62, 1),
-      createParallelRival("clockwork", diff, 1, 99997, 0.62, -1),
-      createParallelRival("solar", diff, 1, 99996, 0.62, 0.65),
-      createParallelRival("phantom", diff, 1, 99995, 0.62, -0.65),
-      createParallelRival("venom", diff, 1, 99994, 0.62, 0.9),
-      createParallelRival("storm", diff, 1, 99993, 0.62, -0.9)
+      createParallelRival("frost", diff, 1, 99998, 0.66, 1),
+      createParallelRival("clockwork", diff, 1, 99997, 0.66, -1),
+      createParallelRival("solar", diff, 1, 99996, 0.66, 0.65),
+      createParallelRival("phantom", diff, 1, 99995, 0.66, -0.65),
+      createParallelRival("venom", diff, 1, 99994, 0.66, 0.9),
+      createParallelRival("storm", diff, 1, 99993, 0.66, -0.9)
     ];
     if (selectedMatchMode === "4v7_omega") return [
-      createParallelRival("frost", diff, 1, 99998, 0.78, 1),
-      createParallelRival("clockwork", diff, 1, 99997, 0.78, -1),
-      createParallelRival("solar", diff, 1, 99996, 0.78, 0.65),
-      createParallelRival("phantom", diff, 1, 99995, 0.78, -0.65),
-      createParallelRival("venom", diff, 1, 99994, 0.78, 0.9),
-      createParallelRival("storm", diff, 1, 99993, 0.78, -0.9)
+      createParallelRival("frost", diff, 1, 99998, 0.80, 1),
+      createParallelRival("clockwork", diff, 1, 99997, 0.80, -1),
+      createParallelRival("solar", diff, 1, 99996, 0.80, 0.65),
+      createParallelRival("phantom", diff, 1, 99995, 0.80, -0.65),
+      createParallelRival("venom", diff, 1, 99994, 0.80, 0.9),
+      createParallelRival("storm", diff, 1, 99993, 0.80, -0.9)
     ];
     return [];
   }
@@ -483,10 +484,11 @@ window.KaiMLBB.ENGINE = (function () {
       ...tw, team: "enemy", hp: tw.maxHp, baseAtk: tw.atk ?? null, baseCd: tw.cd ?? null, cd: 0, range: tw.range ?? 305, shield: 0, lockTarget: null, ramp: 0
     }));
     const rivalScale = selectedMatchMode === "4v5_sanctuary" ? 0.88
-      : ((selectedMatchMode === "3v5_vanguard" || selectedMatchMode === "4v7_omega") ? 0.78
+      : (selectedMatchMode === "4v7_omega" ? 0.80
+      : (selectedMatchMode === "3v5_vanguard" ? 0.78
       : (selectedMatchMode === "2v4_squad" ? 0.76
       : (selectedMatchMode === "2v5_legend" ? 0.70
-      : (selectedMatchMode === "2v7_swarm" ? 0.62 : 1.0))));
+      : (selectedMatchMode === "2v7_swarm" ? 0.66 : 1.0)))));
     const parallels = buildEnemyParallelList(diff);
     const lanes = (WORLD.lanes && WORLD.lanes.length) ? WORLD.lanes : [WORLD.LANE_Y];
     if (lanes.length > 1) {
@@ -498,14 +500,14 @@ window.KaiMLBB.ENGINE = (function () {
     const heroDefs: any[] = (window.KaiMLBB.DATA && window.KaiMLBB.DATA.PLAYABLE_HEROES) || [];
     const chosenHero = heroDefs.find((h: any) => h.key === selectedHeroKey) || heroDefs[0] || {
       key: "kai", imgKey: "kai", portraitKey: "portraitKai", color: "#34d399",
-      name: { en: "Hero Kai", zh: "小凱英雄" }, hp: 1120, mp: 260, atk: 54, speed: 214, atkRange: 105, mpRegen: 8
+      name: { en: "Hero Kai", zh: "小凱英雄" }, hp: 1240, mp: 260, atk: 54, speed: 214, atkRange: 105, mpRegen: 8
     };
     const allyPartners = (SQUAD && typeof SQUAD.createAllySquad === "function")
       ? SQUAD.createAllySquad(selectedMatchMode, WORLD, diff, selectedPartnerKey, chosenHero.key)
       : [];
     const allyPartner = allyPartners[0] || null;
     const mapAdv = getMapAiAdv();
-    const rivalBaseMaxHp = Math.round(1280 * diff.multHp * rivalScale * mapAdv.hpMult);
+    const rivalBaseMaxHp = Math.round(1380 * diff.multHp * rivalScale * mapAdv.hpMult);
     const rivalMaxHp = Math.max(100, Math.round(rivalBaseMaxHp * getAiHpMult()));
     if (TERRAIN && typeof TERRAIN.setActiveMap === "function") TERRAIN.setActiveMap(selectedMapId);
     const state: any = {
@@ -555,7 +557,7 @@ window.KaiMLBB.ENGINE = (function () {
         facing: 1,
         r: chosenHero.key === "ironwood" ? 25 : 22,
         level: 1, xp: 0, nextXp: 130,
-        hp: chosenHero.hp || 1120, maxHp: chosenHero.hp || 1120,
+        hp: chosenHero.hp || 1240, maxHp: chosenHero.hp || 1240,
         mp: chosenHero.mp || 260, maxMp: chosenHero.mp || 260, mpRegen: chosenHero.mpRegen || 8,
         shield: 0,
         atk: chosenHero.atk || 54,
@@ -590,7 +592,7 @@ window.KaiMLBB.ENGINE = (function () {
         revitalizeTimer: 0, revX: 0, revY: 0,
         blessingTimer: 0,
         respawnTimer: 0,
-        deaths: 0,
+        deaths: 0, killStreak: 0, deathStreak: 0,
         inBush: false, stealthRevealT: 0,
         animT: 0
       },
@@ -626,6 +628,8 @@ window.KaiMLBB.ENGINE = (function () {
         recallTimer: 0,
         respawnTimer: 0,
         deaths: 0,
+        killStreak: 0,
+        deathStreak: 0,
         retreating: false,
         slowTimer: 0,
         stunTimer: 0,
@@ -885,6 +889,12 @@ window.KaiMLBB.ENGINE = (function () {
       AUDIO.sfx("shatter");
     }
     if (!Number.isFinite(dmg) || dmg <= 0) return;
+    if (S && Array.isArray(S.towers)) {
+      const allyAlive = S.towers.filter((tw: any) => tw && tw.team === "ally" && tw.hp > 0).length;
+      const enemyAlive = S.towers.filter((tw: any) => tw && tw.team === "enemy" && tw.hp > 0).length;
+      const aura = computeTowerDeficitAura(allyAlive, enemyAlive);
+      if (aura.allyDamageReduction > 0) dmg = Math.max(1, Math.round(dmg * (1 - aura.allyDamageReduction)));
+    }
     let rem = Math.max(1, Math.round(dmg));
     if (partner.shield > 0) {
       const abs = Math.min(partner.shield, rem);
@@ -896,7 +906,12 @@ window.KaiMLBB.ENGINE = (function () {
     partner.combatTimer = 3.5;
     if (partner.hp <= 0) {
       partner.deaths = (partner.deaths || 0) + 1;
-      partner.respawnTimer = 8.5 + (partner.deaths - 1) * 3;
+      partner.respawnTimer = computeRespawnSeconds({
+        deaths: partner.deaths,
+        victimLevel: partner.level || 1,
+        avgOpponentLevel: getAverageRivalLevel(S),
+        role: "partner",
+      });
       partner.statuses = {};
       partner.shield = 0;
       const eHeroes = (S.enemyHeroes && S.enemyHeroes.length) ? S.enemyHeroes : [S.rival];
@@ -1025,13 +1040,14 @@ window.KaiMLBB.ENGINE = (function () {
   function gainKaiXp(amount: number) {
     const k = S.kai;
     if (k.level >= 15) return;
-    k.xp += amount;
+    const comebackMult = computeComebackXpMult(k.level || 1, getAverageRivalLevel(S));
+    k.xp += Math.round(amount * comebackMult);
     let _kLvlGuard = 0; while (k.xp >= k.nextXp && k.level < 15 && ++_kLvlGuard <= 16) {
       k.xp -= k.nextXp;
       k.level++;
       k.nextXp = Math.round(k.nextXp * 1.24);
-      k.maxHp += 105;
-      k.hp = Math.min(k.maxHp, k.hp + 145);
+      k.maxHp += 125;
+      k.hp = Math.min(k.maxHp, k.hp + 165);
       k.maxMp += 24;
       k.mp = Math.min(k.maxMp, k.mp + 45);
       k.mpRegen += 0.6;
@@ -1092,12 +1108,14 @@ window.KaiMLBB.ENGINE = (function () {
     const rv = targetRival || S.rival;
     if (!rv || rv.level >= 15) return;
     const diff = getDiff();
-    rv.xp += amount * (diff.xpMult || 1.0) * getMapAiAdv().xpMult;
+    const kaiLv = (S && S.kai && Number.isFinite(S.kai.level)) ? S.kai.level : 1;
+    const rivalComebackMult = computeComebackXpMult(rv.level || 1, kaiLv);
+    rv.xp += amount * (diff.xpMult || 1.0) * getMapAiAdv().xpMult * rivalComebackMult;
     let _rLvlGuard = 0; while (rv.xp >= rv.nextXp && rv.level < 15 && ++_rLvlGuard <= 16) {
       rv.xp -= rv.nextXp;
       rv.level++;
       rv.nextXp = Math.round(rv.nextXp * 1.24);
-      const baseGain = Math.round(115 * diff.multHp);
+      const baseGain = Math.round(125 * diff.multHp);
       rv.baseMaxHp = (rv.baseMaxHp || rv.maxHp) + baseGain;
       rv.maxHp = Math.max(100, Math.round(rv.baseMaxHp * getAiHpMult()));
       rv.hp = Math.min(rv.maxHp, rv.hp + Math.round(150 * diff.multHp * getAiHpMult()));

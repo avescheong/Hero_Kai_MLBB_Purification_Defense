@@ -5,6 +5,8 @@ import { ensureMouseControlState, evaluateMouseOrder, isMouseTargetAlive, resetM
 import { updateNeutralBoss } from "./neutralBoss";
 import { getHeroTier, getTierPalette, startChoreography, tickChoreography } from "./heroChoreography";
 import { isPreBattleActive, tickPreBattleCountdown } from "./preBattle";
+import { computeTowerDeficitAura } from "./combatBalance";
+import { updateSquadCoordination } from "./squadCoordinator";
 
 export interface SimTickDeps {
   getState: () => GameState | null;
@@ -291,7 +293,11 @@ export function createSimTick(deps: SimTickDeps) {
     k.overdriveTimer = Math.max(0, k.overdriveTimer - dt);
 
     if (Math.floor(deps.getState()!.time) !== Math.floor(deps.getState()!.time - dt)) {
-      k.shards += 2;
+      const stSh = deps.getState()!;
+      const allyTw = (stSh.towers || []).filter((tw: any) => tw && tw.team === "ally" && tw.hp > 0).length;
+      const enemyTw = (stSh.towers || []).filter((tw: any) => tw && tw.team === "enemy" && tw.hp > 0).length;
+      const aura = computeTowerDeficitAura(allyTw, enemyTw);
+      k.shards += Math.max(2, Math.round(2 * aura.allyPassiveShardMult));
       updateShopUI();
     }
     if (k.respawnTimer <= 0) {
@@ -331,6 +337,12 @@ export function createSimTick(deps: SimTickDeps) {
       }
       if (mc.hovered && !isMouseTargetAlive(mc.hovered, stTick)) mc.hovered = null;
       const manualMoveActive = Math.hypot(mx, my) > 0.05;
+      if (mc.armedSkill && manualMoveActive) {
+        const aimLen = Math.hypot(mx, my) || 1;
+        mc.aimSource = "keyboard";
+        mc.kbAimX = mx / aimLen;
+        mc.kbAimY = my / aimLen;
+      }
       const mouseSteer = evaluateMouseOrder(stTick, manualMoveActive, TERRAIN, dt, deps.getWorld());
       if (!manualMoveActive) {
         mx = mouseSteer.mx;
@@ -534,6 +546,7 @@ export function createSimTick(deps: SimTickDeps) {
     }
 
     if (SQUAD) SQUAD.assignEnemyEngagementSlots(deps.getState()!);
+    updateSquadCoordination(deps.getState()!, deps.getWorld(), dt);
     updateRivalHero(dt);
     (deps.getState()!.parallelRivals || [deps.getState()!.rival2, deps.getState()!.rival3]).forEach((rv) => updateParallelRival(rv, dt));
     if (SQUAD && deps.getState()!.allyPartners && deps.getState()!.allyPartners.length) {

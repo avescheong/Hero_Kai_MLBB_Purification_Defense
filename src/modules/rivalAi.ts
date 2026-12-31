@@ -2,6 +2,7 @@ import { deploySpyWard } from "./fogAndWards";
 import { SPECIAL_BOSS_RELIC } from "./neutralBoss";
 import type { AiProfileKey, DifficultyDef, GameState, LangCode, RivalAiState, RivalHero, WorldDef } from "./engineTypes";
 import { clamp } from "./hudHelpers";
+import { computeTowerDeficitAura } from "./combatBalance";
 
 export interface RivalAiDeps {
   getState: () => GameState | null;
@@ -113,10 +114,27 @@ export function createRivalAi(deps: RivalAiDeps) {
       if (!ap || ap.respawnTimer > 0 || ap.hp <= 0) continue;
       const dp = Math.hypot(ap.x - rv.x, ap.y - rv.y);
       if (dp <= maxRadius) {
-        // Slightly prefer lower-HP or closer hero target
         const effBest = best ? best.dist - (best.ref.hp < best.ref.maxHp * 0.35 ? 110 : 0) : Infinity;
         const effCur = dp - (ap.hp < ap.maxHp * 0.35 ? 110 : 0);
         if (effCur < effBest) best = { type: "partner", ref: ap, dist: dp };
+      }
+    }
+    // v8.43.0 Coordinated Squad AI: prefer shared enemy squad focus target or artillery peel target when in range
+    const enemyPlan = (st as any).squadPlan && (st as any).squadPlan.enemy;
+    if (enemyPlan) {
+      const peel = enemyPlan.peelBoostByRivalId && enemyPlan.peelBoostByRivalId[rv.id];
+      if (peel && peel.attackerRef && peel.attackerRef.hp > 0 && (peel.attackerRef.respawnTimer || 0) <= 0) {
+        const dPeel = Math.hypot(peel.attackerRef.x - rv.x, peel.attackerRef.y - rv.y);
+        if (dPeel <= maxRadius && (peel.attackerType !== "kai" || kaiVisible)) {
+          return { type: peel.attackerType, ref: peel.attackerRef, dist: dPeel };
+        }
+      }
+      const focus = enemyPlan.focusTarget;
+      if (focus && focus.ref && focus.ref.hp > 0 && (focus.ref.respawnTimer || 0) <= 0) {
+        const dFocus = Math.hypot(focus.ref.x - rv.x, focus.ref.y - rv.y);
+        if (dFocus <= maxRadius && (focus.type !== "kai" || kaiVisible)) {
+          return { type: focus.type, ref: focus.ref, dist: dFocus };
+        }
       }
     }
     return best;
@@ -215,16 +233,22 @@ export function createRivalAi(deps: RivalAiDeps) {
       return recordAiTime(cur);
     }
 
+    const enemyPlan = (deps.getState() as any)?.squadPlan?.enemy;
+    const isRallyMember = Boolean(enemyPlan && Array.isArray(enemyPlan.objectiveRallyIds) && enemyPlan.objectiveRallyIds.includes(rv.id));
+    const hasDefenderRoster = Boolean(enemyPlan && Array.isArray(enemyPlan.defenderIds) && enemyPlan.defenderIds.length > 0);
+    const isDesignatedDefender = !hasDefenderRoster || enemyPlan.defenderIds.includes(rv.id);
+    const peelBonus = (enemyPlan && enemyPlan.peelBoostByRivalId && enemyPlan.peelBoostByRivalId[rv.id]) ? enemyPlan.peelBoostByRivalId[rv.id].boost : 0;
+
     const scores: Record<"HUNT" | "PUSH" | "OBJECTIVE" | "DEFEND", number> = {
       PUSH: 1.0 * role.push * prof.pushBias,
       HUNT: opts.huntTarget
-        ? (1.28 + Math.max(0, 1 - opts.huntTarget.dist / prof.huntRadius) * 0.55) * role.hunt * prof.huntBias
+        ? (1.28 + Math.max(0, 1 - opts.huntTarget.dist / prof.huntRadius) * 0.55 + peelBonus) * role.hunt * prof.huntBias
         : -1,
       DEFEND: opts.invader
-        ? (1.42 + (opts.invader.distToStruct < 360 ? 0.45 : 0)) * role.defend * prof.defendBias
+        ? (1.42 + (opts.invader.distToStruct < 360 ? 0.45 : 0)) * role.defend * prof.defendBias * (isDesignatedDefender ? 1.0 : 0.48)
         : -1,
       OBJECTIVE: opts.objective
-        ? (1.15 * opts.objective.priority) * role.objective * prof.objectiveBias
+        ? (1.15 * opts.objective.priority + (isRallyMember ? 0.55 : 0)) * role.objective * prof.objectiveBias
         : -1,
     };
 
@@ -286,7 +310,11 @@ export function createRivalAi(deps: RivalAiDeps) {
     rv.ultAnimT = Math.max(0, rv.ultAnimT - dt);
     rv.hitAnimT = Math.max(0, rv.hitAnimT - dt);
     rv.stealthRevealT = Math.max(0, rv.stealthRevealT - dt);
-    rv.shards += 1.8 * dt;
+    const stShR = deps.getState()!;
+    const aTwR = (stShR.towers || []).filter((tw) => tw && tw.team === "ally" && tw.hp > 0).length;
+    const eTwR = (stShR.towers || []).filter((tw) => tw && tw.team === "enemy" && tw.hp > 0).length;
+    const rAura = computeTowerDeficitAura(aTwR, eTwR);
+    rv.shards += 1.8 * rAura.enemyPassiveShardMult * dt;
 
     if (rv.respawnTimer > 0) {
       rv.respawnTimer -= dt;
@@ -306,7 +334,7 @@ export function createRivalAi(deps: RivalAiDeps) {
         const _rAdv = (deps.getWorld() as any).aiAdvantage;
         const _hpAdv = (_rAdv && _rAdv.enabled) ? (_rAdv.hpMult || 1.0) : 1.0;
         const _atkAdv = (_rAdv && _rAdv.enabled) ? (_rAdv.atkMult || 1.0) : 1.0;
-        rv.baseMaxHp = Math.round((1220 * pk.hpMult + lvlScale * 115) * diff.multHp * hpScale * _hpAdv);
+        rv.baseMaxHp = Math.round((1320 * pk.hpMult + lvlScale * 125) * diff.multHp * hpScale * _hpAdv);
         rv.maxHp = Math.max(100, Math.round(rv.baseMaxHp * deps.getAiHpMult()));
         rv.atk = Math.round((44 * pk.atkMult + lvlScale * 8) * diff.multAtk * (hpScale < 1 ? 0.90 : 1.0) * _atkAdv);
         // v8.38.1 (H2): Re-apply owned counter-relics and Heart of Sanctuary after base respawn recalculation
@@ -434,8 +462,10 @@ export function createRivalAi(deps: RivalAiDeps) {
       rv.aiTargetKind = objTargetP.kind;
     } else if (parState === "HUNT" && huntTargetP) {
       const ht = huntTargetP.ref;
-      tx = ht.x + (ht.x < rv.x ? idealDist * 0.65 : -idealDist * 0.65);
-      ty = clamp(ht.y + rv.laneOffsetY * 0.6, 250, deps.getWorld().H - 210);
+      const flankOff = (deps.getState() as any)?.squadPlan?.enemy?.flankOffsetsByRivalId?.[rv.id] || 0;
+      const baseAng = Math.atan2(rv.y - ht.y, rv.x - ht.x) + flankOff;
+      tx = clamp(ht.x + Math.cos(baseAng) * (idealDist * 0.78), 200, deps.getWorld().W - 200);
+      ty = clamp(ht.y + Math.sin(baseAng) * (idealDist * 0.78), 250, deps.getWorld().H - 210);
       targetUnit = ht;
       rv.aiTargetKind = huntTargetP.type;
     } else {

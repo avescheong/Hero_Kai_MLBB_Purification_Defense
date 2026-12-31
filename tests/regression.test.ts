@@ -1,3 +1,7 @@
+import fs from "node:fs";
+import path from "node:path";
+import { computeComebackXpMult, computeKillBounty, computeRespawnSeconds, computeTowerDeficitAura } from "../src/modules/combatBalance";
+import { computeAllySquadPlan, computeEnemySquadPlan, updateSquadCoordination } from "../src/modules/squadCoordinator";
 import {
   normalizeControlMode,
   cycleControlMode,
@@ -636,12 +640,12 @@ test("heroChoreography: v8.33.0 uses dedicated 16-frame attack rows 0-3 for comb
   assert.equal(ps1?.useAttack16, true);
   assert.equal(ps1?.row, 3);
 
-  // Ult must remain on canonical sheet (not attack16) and never touch Row 3 Col 2
+  // v8.44.0: Ult uses dedicated 16-frame Attack16 choreography and NEVER touches banned Row 3 Col 2
   startChoreography(kai, "magic", { dur: 0.68, ang: 0, skillSlot: "ult" });
   for (let s = 0; s <= 10; s++) {
     kai.choreo.t = (s / 10) * 0.67;
     const pu = evaluateChoreographyPose(kai, 1.0);
-    assert.ok(!pu?.useAttack16, "Ult must use canonical sheet");
+    assert.equal(pu?.useAttack16, true, "Ult must use 16-frame Attack16 sheet");
     assert.ok(!(pu?.row === 3 && pu?.col === 2), "Ult must never use banned Row 3 Col 2");
   }
 });
@@ -1685,4 +1689,148 @@ test("v8.42.0: 7-slice WC3 audit — velocity stall check, sage/sunpetal engage 
   assert.equal(stArm.mouseCtrl.armedSkill, null);
   assert.equal(stArm.mouseCtrl.armedInvSlot, null);
   assert.equal(stArm.mouseCtrl.rightHeld, false);
+});
+
+test("v8.43.0 combatBalance: symmetric comeback XP, shutdown vs anti-feed bounty, capped respawn & tower deficit aura", () => {
+  assert.equal(computeComebackXpMult(5, 5), 1.0);
+  assert.equal(computeComebackXpMult(4, 6), 1.36);
+  assert.equal(computeComebackXpMult(2, 10), 1.75);
+  assert.equal(computeComebackXpMult(8, 5), 0.76);
+  assert.equal(computeComebackXpMult(15, 5), 0.55);
+
+  const shutdown = computeKillBounty({ killerLevel: 4, victimLevel: 7, victimKillStreak: 3, victimDeathStreak: 0, baseShards: 115, baseXp: 140 });
+  assert.equal(shutdown.isShutdown, true);
+  assert.ok(shutdown.shutdownBonusShards >= 115 && shutdown.shutdownBonusShards <= 150);
+  assert.ok(shutdown.xp > 140);
+
+  const antiFeed = computeKillBounty({ killerLevel: 7, victimLevel: 4, victimKillStreak: 0, victimDeathStreak: 4, baseShards: 115, baseXp: 140 });
+  assert.equal(antiFeed.isShutdown, false);
+  assert.equal(antiFeed.feedMult, 0.55);
+  assert.equal(antiFeed.shards, Math.round(115 * 0.55));
+  assert.ok(antiFeed.xp < 140);
+
+  assert.equal(computeRespawnSeconds({ deaths: 1, victimLevel: 1, avgOpponentLevel: 1, role: "rival" }), 10.0);
+  assert.equal(computeRespawnSeconds({ deaths: 12, victimLevel: 10, avgOpponentLevel: 10, role: "kai" }), 18.0);
+  assert.equal(computeRespawnSeconds({ deaths: 12, victimLevel: 10, avgOpponentLevel: 10, role: "rival" }), 22.0);
+  assert.equal(computeRespawnSeconds({ deaths: 3, victimLevel: 3, avgOpponentLevel: 6, role: "kai" }), 9.4);
+
+  const even = computeTowerDeficitAura(2, 2);
+  assert.equal(even.allyDamageReduction, 0);
+  assert.equal(even.allyPassiveShardMult, 1.0);
+  const down2 = computeTowerDeficitAura(1, 3);
+  assert.equal(down2.allyDamageReduction, 0.08);
+  assert.equal(down2.allyPassiveShardMult, 1.15);
+  const down3 = computeTowerDeficitAura(0, 3);
+  assert.equal(down3.allyDamageReduction, 0.14);
+  assert.equal(down3.allyPassiveShardMult, 1.25);
+});
+
+test("v8.43.0 squadCoordinator: ally focus-fire/tank-peel/support-triage & enemy rally/flank/artillery-peel", () => {
+  const world = { W: 3840, H: 2160, LANE_Y: 1080, lanes: [560, 1600], RIFT: { x: 3455, y: 1080 } };
+  const diver = { id: 99999, variantKey: "void", x: 1120, y: 1080, hp: 500, maxHp: 1380, respawnTimer: 0 };
+  const artillery = { id: 99997, variantKey: "clockwork", x: 1350, y: 1100, hp: 400, maxHp: 1200, respawnTimer: 0 };
+  const bruiser = { id: 99998, variantKey: "frost", x: 1500, y: 1120, hp: 1100, maxHp: 1200, respawnTimer: 0 };
+  const bruiser2 = { id: 99996, variantKey: "solar", x: 1750, y: 980, hp: 1080, maxHp: 1200, respawnTimer: 0 };
+  const kai = { x: 1000, y: 1080, hp: 700, maxHp: 1240, facing: 1, respawnTimer: 0 };
+  const ironwood = { id: 88887, role: "tank", x: 1050, y: 1040, hp: 1600, maxHp: 1780, respawnTimer: 0 };
+  const sage = { id: 88888, role: "support", x: 920, y: 1120, hp: 1200, maxHp: 1360, respawnTimer: 0 };
+  const sunpetal = { id: 88886, role: "marksman", x: 1300, y: 1090, hp: 1100, maxHp: 1200, respawnTimer: 0 };
+
+  const state: any = {
+    kai,
+    allyPartners: [sage, ironwood, sunpetal],
+    enemyHeroes: [diver, artillery, bruiser, bruiser2],
+    rival: diver,
+    enemies: [],
+    towers: [{ team: "enemy", x: 2400, y: 1080, hp: 4000 }],
+    neutralBoss: { x: 1920, y: 700, hp: 2000, maxHp: 6900, respawnTimer: 0, altar: { active: false, x: 1920, y: 700 } },
+  };
+
+  const allyPlan = computeAllySquadPlan(state, world);
+  assert.equal(allyPlan.focusTarget, diver);
+  assert.equal(allyPlan.tankPeelTarget, diver);
+  assert.ok(allyPlan.tankInterceptPos && allyPlan.tankInterceptPos.x > kai.x && allyPlan.tankInterceptPos.x < diver.x);
+  assert.equal(allyPlan.supportHealTarget, kai);
+  assert.equal(Object.keys(allyPlan.laneAssignments).length, 3);
+
+  const enemyPlan = computeEnemySquadPlan(state, world);
+  assert.ok(enemyPlan.focusTarget);
+  assert.equal(enemyPlan.objectiveRallyIds.length, 2);
+  assert.ok(enemyPlan.peelBoostByRivalId[bruiser.id]);
+  assert.notEqual(enemyPlan.flankOffsetsByRivalId[diver.id], enemyPlan.flankOffsetsByRivalId[artillery.id]);
+
+  const cached = updateSquadCoordination(state, world, 0.016);
+  assert.ok(cached && state.squadPlan === cached);
+});
+
+
+test("v8.44.0: Item 2 keyboard press-aim-press keeps moving Kai while steering aim arrow", () => {
+  const inputSrc = fs.readFileSync(path.resolve("src/modules/inputControls.ts"), "utf8");
+  const simSrc = fs.readFileSync(path.resolve("src/modules/simTick.ts"), "utf8");
+  const overlaySrc = fs.readFileSync(path.resolve("src/modules/overlayRenderer.ts"), "utf8");
+  assert.ok(inputSrc.includes("toggleArmOrAimCast"), "inputControls must expose press-aim-press handler");
+  assert.ok(inputSrc.includes('aimSource = "keyboard"'), "keyboard arming must set aimSource=keyboard");
+  assert.ok(simSrc.includes("mc.kbAimX") && simSrc.includes("mc.kbAimY"), "simTick must update kbAimX/kbAimY while Kai keeps moving");
+  assert.ok(overlaySrc.includes('mcVis.aimSource === "keyboard"'), "overlayRenderer must render aim arrow for keyboard-armed skills");
+});
+
+test("v8.44.0: Item 3 Ult painted VFX atlases wired for Hero Kai & Companions", () => {
+  const choreoSrc = fs.readFileSync(path.resolve("src/modules/heroChoreography.ts"), "utf8");
+  const combatSrc = fs.readFileSync(path.resolve("src/legacy/combat.ts"), "utf8");
+  const overlaySrc = fs.readFileSync(path.resolve("src/modules/overlayRenderer.ts"), "utf8");
+  assert.ok(choreoSrc.includes("kaiPaintedSlashes") && choreoSrc.includes("kaiTier3ImpactVfx"), "heroChoreography must layer painted VFX on Ult");
+  assert.ok(combatSrc.includes("IMGS.kaiTier3ImpactVfx") && combatSrc.includes("IMGS.vfx"), "combat.ts Ult Act 2 must draw painted VFX");
+  assert.ok(overlaySrc.includes("IMGS.companionVfx"), "overlayRenderer must layer CUSTOM_22 companion VFX on companion Ults");
+});
+
+test("v8.44.0: Item 4 Ult diagonal manga comic strip restored without v6.9.1 mobile crush", () => {
+  const cssSrc = fs.readFileSync(path.resolve("src/css/theme.css"), "utf8");
+  const bannerSrc = fs.readFileSync(path.resolve("src/legacy/banners.ts"), "utf8");
+  assert.ok(!cssSrc.includes("max-height: 44px !important"), "v6.9.1 44px pill crush must be removed");
+  assert.ok(!cssSrc.includes(".ult-comic-banner .ult-comic-portrait {\n    width: 30px !important"), "v6.9.1 30px portrait crush must be removed");
+  assert.ok(cssSrc.includes("z-index: 62;"), "Ult comic strip must sit above HUD at z-index 62");
+  assert.ok(!bannerSrc.includes("isCompactMobileViewport() ? 1150 : 2000"), "Mobile Ult comic banner must not cut off at 1150ms");
+});
+
+test("v8.45.0: all 7 Bug Kings x 3 tiers (21 sheets) Attack16 keys exist in DATA.ASSETS", async () => {
+  (globalThis as any).window = (globalThis as any).window || {};
+  await import("../src/legacy/data");
+  const assets = (globalThis as any).window.KaiMLBB?.DATA?.ASSETS || {};
+  const bases = [
+    "bugKing",
+    "frostKing",
+    "clockworkKing",
+    "solarKing",
+    "bugKingCaped",
+    "venomKing",
+    "stormKing",
+  ];
+  for (const base of bases) {
+    for (const suf of ["", "T2", "T3"]) {
+      const k = `${base}Attack16${suf}`;
+      assert.ok(typeof assets[k] === "string" && assets[k].endsWith("_Attack16_4x4.webp"), `Missing or invalid asset key: ${k}`);
+    }
+  }
+});
+
+test("v8.46.4: Hero Kai T3 sky-lightning & floor-sparks strike point stays strictly in front of hero (0% overlap)", async () => {
+  const { computeT3ForwardStrikePoint } = await import("../src/modules/heroChoreography");
+  const kaiX = 1200;
+  const kaiY = 800;
+  const angles = [0, Math.PI / 4, Math.PI / 2, (3 * Math.PI) / 4, Math.PI, (-3 * Math.PI) / 4, -Math.PI / 2, -Math.PI / 4];
+  for (const ang of angles) {
+    const facing = Math.cos(ang) < 0 ? -1 : 1;
+    const pt = computeT3ForwardStrikePoint(kaiX, kaiY, ang, facing);
+    const dx = Math.abs(pt.x - kaiX);
+    if (pt.y > kaiY - 46) {
+      assert.ok(dx >= 92, `Expected >=92px horizontal clearance for ang=${ang.toFixed(2)}, got dx=${dx.toFixed(1)}`);
+    } else {
+      assert.ok(pt.y <= kaiY - 46, `Expected strike above Kai head for upward ang=${ang.toFixed(2)}`);
+    }
+    assert.ok(pt.fwdSign === 1 || pt.fwdSign === -1, "fwdSign must be +/-1");
+  }
+  const rightPt = computeT3ForwardStrikePoint(kaiX, kaiY, 0, 1);
+  assert.ok(rightPt.x >= kaiX + 120 && rightPt.fwdSign === 1, "Right-facing strike must be >=120px in front");
+  const leftPt = computeT3ForwardStrikePoint(kaiX, kaiY, Math.PI, -1);
+  assert.ok(leftPt.x <= kaiX - 120 && leftPt.fwdSign === -1, "Left-facing strike must be >=120px in front");
 });

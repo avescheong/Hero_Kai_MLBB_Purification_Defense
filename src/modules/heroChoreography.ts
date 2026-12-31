@@ -304,25 +304,33 @@ export function evaluateChoreographyPose(k: any, time: number): ChoreoPoseTransf
   if (ch.kind === "magic") {
     const isUlt = ch.skillSlot === "ult";
     if (isUlt) {
-      // v8.36.0: 112px High-Arc Heroic Sky-Drop Ultimate (strictly never Row 3 Col 2!)
-      // Phase 1 (0..0.18): Planted windup crouch (Row 3 Col 0)
-      // Phase 2 (0.18..0.76): 112px high-arc skyward apex in upright power stance (Row 3 Col 1)
-      // Phase 3 (0.76..1.0): Heavy touchdown slam follow-through (Row 2 Col 3 — strictly never Row 3 Col 2!)
+      // v8.44.0: 16-Frame Attack16 112px High-Arc Heroic Sky-Drop Ultimate (walk-sheet fallback still bans Row 3 Col 2!)
+      // Phase 1 (0..0.18): Attack16 Row 3 Col 0 -> Col 1 (channel windup & launch)
+      // Phase 2 (0.18..0.76): 112px skyward apex cycling Attack16 Row 3 Col 1 -> Col 2 -> Col 3 -> Row 2 Col 1
+      // Phase 3 (0.76..1.0): Heavy touchdown slam Attack16 Row 2 Col 2 -> Row 2 Col 3
       const jump = evaluateZJumpArc(p, 112, { touchdownAt: 0.76, gravityExp: 0.72, squashStrength: 0.22 });
       let row = 3, col = 1, sx = d * jump.scaleX, sy = jump.scaleY, rot = 0;
       if (p < 0.18) {
         const t1 = p / 0.18;
-        row = 3; col = 0;
+        row = 3; col = t1 < 0.5 ? 0 : 1;
         sx = d * (1 + t1 * 0.06);
         sy = 1 - t1 * 0.06;
         rot = -d * 0.05 * t1;
       } else if (p < 0.76) {
-        row = 3; col = 1;
-        sx = d * (1.04 + jump.apexRatio * 0.12) * jump.scaleX;
+        const t2 = (p - 0.18) / 0.58;
+        if (t2 < 0.28) { row = 3; col = 1; }
+        else if (t2 < 0.56) { row = 3; col = 3; }
+        else if (t2 < 0.78) { row = 2; col = 0; }
+        else { row = 2; col = 1; }
+        // v8.46.3: Recall-Vortex accelerating 3-revolution 2.5D spin (lands cleanly at cos(6π)=+1 facing d)
+        const spinCycles = t2 * 1.15 + Math.pow(t2, 2.0) * 1.85;
+        const theta = spinCycles * Math.PI * 2;
+        sx = turnScaleX(theta, d) * (1.04 + jump.apexRatio * 0.12) * jump.scaleX;
         sy = (1.02 + jump.apexRatio * 0.08) * jump.scaleY;
-        rot = -d * 0.08 * jump.apexRatio;
+        rot = Math.sin(theta) * 0.09 * d - d * 0.05 * jump.apexRatio;
       } else {
-        row = 2; col = 3;
+        const t3 = (p - 0.76) / 0.24;
+        row = 2; col = t3 < 0.45 ? 2 : 3;
         sx = d * jump.scaleX;
         sy = jump.scaleY;
         rot = d * 0.06 * (1 - jump.landProgress);
@@ -340,6 +348,7 @@ export function evaluateChoreographyPose(k: any, time: number): ChoreoPoseTransf
         ghostCount: p >= 0.18 && p < 0.76 ? 3 : 0,
         ghostSpread: 0.36,
         auraIntensity: 0.98 + ch.tier * 0.14,
+        useAttack16: true,
         zHeight: jump.z,
         shadowScale: jump.shadowScale,
         shadowAlpha: jump.shadowAlpha,
@@ -463,6 +472,357 @@ export function evaluateChoreographyPose(k: any, time: number): ChoreoPoseTransf
  * Draws ground rings, petal vortexes, and ascension pillars UNDER Hero Kai.
  * Zero ctx.shadowBlur for silky 60fps Canvas performance.
  */
+/**
+ * v8.46.4: Compute T3 sky-lightning & floor-spark strike point cleanly IN FRONT of Hero Kai
+ * so descending sky bolts and ground sparks NEVER overlap Hero Kai's body silhouette.
+ */
+export function computeT3ForwardStrikePoint(
+  kaiX: number,
+  kaiY: number,
+  ang: number,
+  facing: number = 1
+): { x: number; y: number; fwdSign: number } {
+  const safeAng = Number.isFinite(ang) ? ang : (facing < 0 ? Math.PI : 0);
+  const ux = Math.cos(safeAng);
+  const uy = Math.sin(safeAng);
+  const dirSign = Math.abs(ux) >= 0.12 ? (ux >= 0 ? 1 : -1) : (facing < 0 ? -1 : 1);
+  let x = kaiX + ux * 124;
+  const y = kaiY + uy * 68 + 8;
+  // If aiming steeply down/diagonally such that vertical sky bolts would pass through Kai's torso,
+  // shift strikeX outward in Kai's facing direction for >=92px horizontal clearance.
+  if (Math.abs(x - kaiX) < 92 && y > kaiY - 46) {
+    x = kaiX + dirSign * 92;
+  }
+  return { x, y, fwdSign: x >= kaiX ? 1 : -1 };
+}
+
+/**
+ * v8.46.4: Enhanced T3 crackling floor electricity arcs, cross-sparks & hopping spark motes,
+ * strictly forward-biased so zero sparks overlap Hero Kai.
+ */
+function renderT3FloorElectricitySparks(
+  ctx: CanvasRenderingContext2D,
+  ix: number,
+  iy: number,
+  fwdSign: number,
+  eFade: number,
+  ep: number,
+  isPostLand: boolean,
+  flickerSeed: number
+) {
+  if (eFade <= 0.01) return;
+  ctx.save();
+  ctx.translate(ix, iy);
+  ctx.scale(1, 0.50);
+
+  // Electrified ground double-ring (kept compact toward Kai, wider forward)
+  const eRad = (isPostLand ? 62 + Math.min(0.34, ep * 0.34) * 112 : 34 + ep * 38);
+  ctx.globalCompositeOperation = "source-over";
+  ctx.globalAlpha = eFade * 0.42;
+  ctx.strokeStyle = "#0369a1";
+  ctx.lineWidth = 11.5;
+  ctx.beginPath();
+  ctx.arc(fwdSign * 14, 0, eRad * 0.92, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.globalCompositeOperation = "lighter";
+  ctx.globalAlpha = eFade * 0.68;
+  ctx.strokeStyle = "#38bdf8";
+  ctx.lineWidth = 7.5;
+  ctx.beginPath();
+  ctx.arc(fwdSign * 14, 0, eRad * 0.92, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.globalAlpha = eFade * 0.92;
+  ctx.strokeStyle = "#e0f2fe";
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.arc(fwdSign * 14, 0, eRad * 0.78, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // 16 crackling branching floor electricity arcs skittering outward (capped toward Kai to guarantee 0% hero overlap)
+  const arcCount = 16;
+  const tipCoords: Array<{ x: number; y: number }> = [];
+  for (let ai = 0; ai < arcCount; ai++) {
+    const baseAng = (ai * Math.PI * 2) / arcCount + ((flickerSeed * 0.41 + ai * 1.17) % 0.42);
+    const towardKai = Math.cos(baseAng) * fwdSign < -0.15;
+    const rawLen = (isPostLand ? 96 : 62) * (0.76 + ((ai * 17 + flickerSeed * 13) % 5) * 0.11);
+    const maxLen = towardKai ? Math.min(rawLen, 50) : rawLen;
+    const midA1 = baseAng + (((ai + flickerSeed) % 2 === 0 ? 1 : -1) * 0.25);
+    const midA2 = baseAng + (((ai + flickerSeed) % 2 === 0 ? -1 : 1) * 0.22);
+    const x0 = Math.cos(baseAng) * 8;
+    const y0 = Math.sin(baseAng) * 8;
+    const x1 = Math.cos(midA1) * maxLen * 0.36;
+    const y1 = Math.sin(midA1) * maxLen * 0.36;
+    const x2 = Math.cos(midA2) * maxLen * 0.70;
+    const y2 = Math.sin(midA2) * maxLen * 0.70;
+    const x3 = Math.cos(baseAng) * maxLen;
+    const y3 = Math.sin(baseAng) * maxLen;
+    tipCoords.push({ x: x2, y: y2 });
+
+    // Dark contrast backing so electricity reads crisply over bright sunlit marble
+    ctx.globalCompositeOperation = "source-over";
+    ctx.globalAlpha = eFade * 0.78;
+    ctx.strokeStyle = ai % 3 === 0 ? "#b45309" : "#0369a1";
+    ctx.lineWidth = 7.4;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.lineTo(x3, y3);
+    ctx.stroke();
+
+    // Electric plasma stroke
+    ctx.globalCompositeOperation = "lighter";
+    ctx.globalAlpha = eFade * 0.94;
+    ctx.strokeStyle = ai % 3 === 0 ? "#fde047" : "#38bdf8";
+    ctx.lineWidth = 4.4;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.lineTo(x3, y3);
+    ctx.stroke();
+
+    // White hot inner filament
+    ctx.globalAlpha = eFade;
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 1.7;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.lineTo(x3, y3);
+    ctx.stroke();
+
+    // Secondary crackling fork off segment 2
+    const fAng = baseAng + ((ai % 2 === 0 ? 1 : -1) * 0.60);
+    const fLen = towardKai ? maxLen * 0.18 : maxLen * 0.32;
+    ctx.globalAlpha = eFade * 0.82;
+    ctx.strokeStyle = ai % 2 === 0 ? "#7dd3fc" : "#fde047";
+    ctx.lineWidth = 1.9;
+    ctx.beginPath();
+    ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 + Math.cos(fAng) * fLen, y2 + Math.sin(fAng) * fLen);
+    ctx.stroke();
+  }
+
+  // Tangential cross-sparks jumping between adjacent floor arcs (electrified ground web)
+  for (let ci = 0; ci < tipCoords.length; ci += 2) {
+    const a = tipCoords[ci];
+    const b = tipCoords[(ci + 1) % tipCoords.length];
+    if (!a || !b) continue;
+    if ((a.x * fwdSign < -42) || (b.x * fwdSign < -42)) continue;
+    const mx = (a.x + b.x) * 0.5 + (((ci + flickerSeed) % 2 === 0 ? 1 : -1) * 9);
+    const my = (a.y + b.y) * 0.5 + (((ci + flickerSeed) % 3 === 0 ? -7 : 7));
+    ctx.globalAlpha = eFade * 0.78;
+    ctx.strokeStyle = ci % 4 === 0 ? "#fde047" : "#bae6fd";
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(mx, my);
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+  }
+
+  // 24 hopping floor electricity spark motes (biased forward in front of Kai)
+  for (let si = 0; si < 24; si++) {
+    const sAng = (si * 2.39996) + flickerSeed * 0.45;
+    const towardKai = Math.cos(sAng) * fwdSign < -0.1;
+    const sDist = (16 + ((si * 31 + flickerSeed * 19) % (towardKai ? 36 : 86))) * (isPostLand ? 1.15 : 0.78);
+    const sxp = Math.cos(sAng) * sDist + fwdSign * 10;
+    const syp = Math.sin(sAng) * sDist;
+    const sr = 2.6 + ((si + flickerSeed) % 3) * 1.25;
+    ctx.globalAlpha = eFade * 0.96;
+    ctx.fillStyle = si % 3 === 0 ? "#fde047" : (si % 2 === 0 ? "#7dd3fc" : "#ffffff");
+    ctx.beginPath();
+    ctx.arc(sxp, syp, sr, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/**
+ * v8.46.4: Enhanced T3 Sky-to-Ground Multi-Bolt Lightning Storm + Upward Floor Electricity Sparks,
+ * positioned strictly IN FRONT of Hero Kai (zero overlap with Hero Kai).
+ */
+function renderT3SkyLightningStorm(
+  ctx: CanvasRenderingContext2D,
+  strikeX: number,
+  strikeY: number,
+  fwdSign: number,
+  lAlpha: number,
+  descendFrac: number,
+  lp: number,
+  seed: number,
+  impactImg?: HTMLImageElement | null
+) {
+  if (lAlpha <= 0.01) return;
+  const skyTopY = strikeY - 440;
+  const boltBottomY = skyTopY + (strikeY - skyTopY) * descendFrac;
+
+  // 1. Forward-biased Painted Sky-to-Ground Lightning Pillars (CUSTOM_21 Q3) — never overlapping Hero Kai
+  if (impactImg && descendFrac >= 0.45) {
+    const pW = 140;
+    const pH = 310;
+    drawVfxQuad2x2(ctx, impactImg, 3, strikeX, strikeY - pH * 0.44, pW, pH, 0, lAlpha * 0.96, "lighter", 1);
+    drawVfxQuad2x2(ctx, impactImg, 3, strikeX + fwdSign * 38, strikeY - pH * 0.40, pW * 0.68, pH * 0.88, fwdSign * 0.10, lAlpha * 0.72, "lighter", 1);
+    drawVfxQuad2x2(ctx, impactImg, 3, strikeX + fwdSign * 68, strikeY - pH * 0.34, pW * 0.54, pH * 0.78, fwdSign * 0.16, lAlpha * 0.56, "lighter", 1);
+  }
+
+  // 2. Crisp Multi-Bolt Jagged Sky-to-Ground Lightning Storm + Sky Storm Flare + Forked Branches
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  // Broad radial sky-crack canopy flare high above the strike zone
+  const skyCenterX = strikeX + fwdSign * 22;
+  const skyR = 92 * (0.88 + Math.sin(lp * Math.PI) * 0.24);
+  const skyGrad = ctx.createRadialGradient(skyCenterX, skyTopY + 18, 4, skyCenterX, skyTopY + 18, skyR);
+  skyGrad.addColorStop(0, "rgba(255, 255, 255, 0.92)");
+  skyGrad.addColorStop(0.38, "rgba(186, 230, 253, 0.56)");
+  skyGrad.addColorStop(0.72, "rgba(56, 189, 248, 0.24)");
+  skyGrad.addColorStop(1, "rgba(56, 189, 248, 0)");
+  ctx.globalAlpha = lAlpha;
+  ctx.fillStyle = skyGrad;
+  ctx.beginPath();
+  ctx.arc(skyCenterX, skyTopY + 18, skyR, 0, Math.PI * 2);
+  ctx.fill();
+
+  const drawSkyBolt = (
+    topOx: number,
+    botOx: number,
+    widthScale: number,
+    boltAlpha: number,
+    boltSeed: number,
+    goldTint: boolean = false
+  ) => {
+    const segs = 9;
+    const pts: Array<{ x: number; y: number }> = [];
+    for (let i = 0; i <= segs; i++) {
+      const t = i / segs;
+      const by = skyTopY + (boltBottomY - skyTopY) * t;
+      const baseX = strikeX + topOx + (botOx - topOx) * t;
+      const jitterAmp = (i === 0 || i === segs) ? 0 : 25 * Math.sin(t * Math.PI);
+      const jDir = ((i * 7 + boltSeed * 11) % 2 === 0) ? 1 : -1;
+      const jMag = 0.42 + (((i * 13 + boltSeed * 5) % 10) / 10) * 0.58;
+      pts.push({ x: baseX + jDir * jitterAmp * jMag, y: by });
+    }
+    // Outer electric aura
+    ctx.globalAlpha = boltAlpha * 0.58;
+    ctx.strokeStyle = goldTint ? "#facc15" : "#38bdf8";
+    ctx.lineWidth = 14.0 * widthScale;
+    ctx.beginPath();
+    pts.forEach((pt, idx) => idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y));
+    ctx.stroke();
+
+    // Mid high-voltage glow
+    ctx.globalAlpha = boltAlpha * 0.90;
+    ctx.strokeStyle = goldTint ? "#fef08a" : "#bae6fd";
+    ctx.lineWidth = 6.2 * widthScale;
+    ctx.beginPath();
+    pts.forEach((pt, idx) => idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y));
+    ctx.stroke();
+
+    // Pure white hot core
+    ctx.globalAlpha = boltAlpha;
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2.6 * widthScale;
+    ctx.beginPath();
+    pts.forEach((pt, idx) => idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y));
+    ctx.stroke();
+
+    // Forked side branches crackling off the descending trunk (biased forward away from Kai)
+    for (let b = 2; b <= 7; b += 2) {
+      const origin = pts[b];
+      if (!origin) continue;
+      const dirB = (b % 4 === 2) ? fwdSign : (((b + boltSeed) % 2 === 0) ? fwdSign : -fwdSign * 0.55);
+      const bx1 = origin.x + dirB * 32;
+      const by1 = origin.y + 30;
+      const bx2 = bx1 + dirB * 24;
+      const by2 = by1 + 32;
+      ctx.globalAlpha = boltAlpha * 0.78;
+      ctx.strokeStyle = goldTint ? "#fde047" : "#7dd3fc";
+      ctx.lineWidth = 3.0 * widthScale;
+      ctx.beginPath();
+      ctx.moveTo(origin.x, origin.y);
+      ctx.lineTo(bx1, by1);
+      ctx.lineTo(bx2, by2);
+      ctx.stroke();
+
+      ctx.globalAlpha = boltAlpha * 0.95;
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.25 * widthScale;
+      ctx.beginPath();
+      ctx.moveTo(origin.x, origin.y);
+      ctx.lineTo(bx1, by1);
+      ctx.lineTo(bx2, by2);
+      ctx.stroke();
+    }
+  };
+
+  // 5 dramatic descending sky bolts — all strictly in front of Hero Kai (0% hero overlap)
+  drawSkyBolt(0, 0, 1.18, lAlpha, seed, false);
+  drawSkyBolt(fwdSign * 30, fwdSign * 28, 0.86, lAlpha * 0.90, seed + 3, true);
+  drawSkyBolt(fwdSign * 62, fwdSign * 56, 0.72, lAlpha * 0.84, seed + 7, false);
+  drawSkyBolt(-fwdSign * 20, -fwdSign * 22, 0.74, lAlpha * 0.84, seed + 11, false);
+  drawSkyBolt(fwdSign * 48, fwdSign * 14, 0.64, lAlpha * 0.78, seed + 17, true);
+
+  // Ground strike electric flash + 16 upward-hopping crackling floor spark needles (in front of Kai)
+  if (descendFrac >= 0.88) {
+    const gFlashR = 78 * lAlpha;
+    ctx.save();
+    ctx.translate(strikeX + fwdSign * 14, strikeY);
+    ctx.scale(1.42, 0.56);
+    const gGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, gFlashR);
+    gGrad.addColorStop(0, "rgba(255, 255, 255, 0.85)");
+    gGrad.addColorStop(0.38, "rgba(125, 211, 252, 0.50)");
+    gGrad.addColorStop(0.72, "rgba(253, 224, 71, 0.24)");
+    gGrad.addColorStop(1, "rgba(56, 189, 248, 0)");
+    ctx.globalAlpha = lAlpha;
+    ctx.fillStyle = gGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, gFlashR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    const needleCount = 16;
+    for (let ni = 0; ni < needleCount; ni++) {
+      const nAng = -Math.PI + (ni / Math.max(1, needleCount - 1)) * Math.PI + ((seed % 3) - 1) * 0.08;
+      const towardKai = Math.cos(nAng) * fwdSign < -0.2;
+      const rawDist = (32 + ((ni * 23 + seed * 11) % 48)) * (0.70 + lp * 0.55);
+      const nDist = towardKai ? Math.min(rawDist, 42) : rawDist;
+      const ox = strikeX + fwdSign * 10 + Math.cos(nAng) * 10;
+      const nx1 = strikeX + fwdSign * 10 + Math.cos(nAng) * nDist * 0.46;
+      const ny1 = strikeY + Math.sin(nAng) * nDist * 0.42 - 12;
+      const nx2 = strikeX + fwdSign * 10 + Math.cos(nAng) * nDist;
+      const ny2 = strikeY + Math.sin(nAng) * nDist * 0.54 - 6;
+
+      ctx.globalAlpha = lAlpha * 0.94;
+      ctx.strokeStyle = ni % 3 === 0 ? "#fde047" : (ni % 2 === 0 ? "#38bdf8" : "#bae6fd");
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(ox, strikeY);
+      ctx.lineTo(nx1, ny1);
+      ctx.lineTo(nx2, ny2);
+      ctx.stroke();
+
+      ctx.globalAlpha = lAlpha;
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(ox, strikeY);
+      ctx.lineTo(nx1, ny1);
+      ctx.lineTo(nx2, ny2);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
 export function renderChoreographyUnderlay(
   ctx: CanvasRenderingContext2D,
   k: any,
@@ -554,25 +914,135 @@ export function renderChoreographyUnderlay(
     }
     ctx.restore();
 
-    // Hit 3 (v8.36.0): Touchdown-Gated Earth Cracks + Impact Flash + Painted Smoke Ring (strictly p >= 0.70!)
+    // Hit 3 (v8.46.0 / v8.46.4): Electrified Floor Ground Impact + Crackling Floor Electricity Sparks + Earth Cracks
     if (ch.kind === "combo3") {
       const c3Jump = evaluateZJumpArc(p, 76, { touchdownAt: 0.70, gravityExp: 0.76, squashStrength: 0.20 });
+      const t3Pt = tier === 3 ? computeT3ForwardStrikePoint(k.x, k.y, ch.ang, k.facing ?? ch.dir) : null;
+      const ix = t3Pt ? t3Pt.x : (k.x + Math.cos(ch.ang) * 78);
+      const iy = t3Pt ? t3Pt.y : (k.y + Math.sin(ch.ang) * 44 + 8);
+
+      // Ground electric charge & crackling floor sparks (builds at p>=0.52, erupts at touchdown 0.70..1.0)
+      if (p >= 0.52) {
+        const ep = Math.min(1, (p - 0.52) / 0.48);
+        const isPostLand = p >= 0.66;
+        const eFade = isPostLand ? Math.max(0, 1 - (p - 0.66) / 0.34) : (p - 0.52) / 0.14;
+        const flickerSeed = Math.floor(p * 26);
+        if (tier === 3 && t3Pt) {
+          renderT3FloorElectricitySparks(ctx, ix, iy, t3Pt.fwdSign, eFade, ep, isPostLand, flickerSeed);
+        } else {
+        ctx.save();
+        ctx.translate(ix, iy);
+        ctx.scale(1, 0.50);
+        ctx.globalCompositeOperation = "lighter";
+
+        // Electrified ground aura ring
+        const eRad = (isPostLand ? 58 + (p - 0.66) * 145 : 30 + ep * 42) + tier * 10;
+        ctx.globalAlpha = eFade * 0.52;
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 6 + tier * 1.4;
+        ctx.beginPath();
+        ctx.arc(0, 0, eRad, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.globalAlpha = eFade * 0.85;
+        ctx.strokeStyle = "#e0f2fe";
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(0, 0, eRad * 0.86, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Crackling branching floor electricity arcs skittering outward across the ground
+        const arcCount = tier === 3 ? 10 : (tier === 2 ? 8 : 6);
+        for (let ai = 0; ai < arcCount; ai++) {
+          const baseAng = (ai * Math.PI * 2) / arcCount + ((flickerSeed * 0.37 + ai * 1.13) % 0.45);
+          const maxLen = (isPostLand ? 56 + tier * 18 : 34 + tier * 8) * (0.72 + ((ai * 17 + flickerSeed * 13) % 5) * 0.11);
+          const midA1 = baseAng + (((ai + flickerSeed) % 2 === 0 ? 1 : -1) * 0.24);
+          const midA2 = baseAng + (((ai + flickerSeed) % 2 === 0 ? -1 : 1) * 0.20);
+          const x1 = Math.cos(midA1) * maxLen * 0.36;
+          const y1 = Math.sin(midA1) * maxLen * 0.36;
+          const x2 = Math.cos(midA2) * maxLen * 0.72;
+          const y2 = Math.sin(midA2) * maxLen * 0.72;
+          const x3 = Math.cos(baseAng) * maxLen;
+          const y3 = Math.sin(baseAng) * maxLen;
+
+          // Contrast-backed electric floor arc (crisp even over bright sunlit marble)
+          ctx.globalCompositeOperation = "source-over";
+          ctx.globalAlpha = eFade * 0.72;
+          ctx.strokeStyle = ai % 3 === 0 ? "#b45309" : "#0369a1";
+          ctx.lineWidth = 6.2 + tier * 0.7;
+          ctx.lineCap = "round";
+          ctx.lineJoin = "round";
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(baseAng) * 8, Math.sin(baseAng) * 8);
+          ctx.lineTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.lineTo(x3, y3);
+          ctx.stroke();
+
+          ctx.globalCompositeOperation = "lighter";
+          ctx.globalAlpha = eFade * 0.88;
+          ctx.strokeStyle = ai % 3 === 0 ? "#fde047" : "#38bdf8";
+          ctx.lineWidth = 3.6 + tier * 0.5;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(baseAng) * 8, Math.sin(baseAng) * 8);
+          ctx.lineTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.lineTo(x3, y3);
+          ctx.stroke();
+
+          ctx.globalAlpha = eFade * 0.96;
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(baseAng) * 8, Math.sin(baseAng) * 8);
+          ctx.lineTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.lineTo(x3, y3);
+          ctx.stroke();
+
+          // Tiny fork off segment 2
+          const fAng = baseAng + ((ai % 2 === 0 ? 1 : -1) * 0.58);
+          ctx.globalAlpha = eFade * 0.75;
+          ctx.strokeStyle = "#7dd3fc";
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(x2, y2);
+          ctx.lineTo(x2 + Math.cos(fAng) * maxLen * 0.28, y2 + Math.sin(fAng) * maxLen * 0.28);
+          ctx.stroke();
+        }
+
+        // Hopping floor electricity spark motes
+        const sparkCount = tier === 3 ? 14 : (tier === 2 ? 11 : 8);
+        for (let si = 0; si < sparkCount; si++) {
+          const sAng = (si * 2.39996) + flickerSeed * 0.42;
+          const sDist = (18 + ((si * 29 + flickerSeed * 19) % 70)) * (isPostLand ? 1.15 : 0.75);
+          const sxp = Math.cos(sAng) * sDist;
+          const syp = Math.sin(sAng) * sDist;
+          const sr = 2.4 + ((si + flickerSeed) % 3) * 1.1;
+          ctx.globalAlpha = eFade * 0.95;
+          ctx.fillStyle = si % 3 === 0 ? "#fde047" : (si % 2 === 0 ? "#7dd3fc" : "#ffffff");
+          ctx.beginPath();
+          ctx.arc(sxp, syp, sr, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+        }
+      }
+
       if (c3Jump.landProgress > 0) {
         const hp = c3Jump.landProgress;
         const hFade = 1 - hp;
-        const ix = k.x + Math.cos(ch.ang) * 18;
-        const iy = k.y + 10;
-        renderLandingImpactFlash(ctx, ix, iy, 82 + tier * 16, hp, tier === 3 ? "#fde047" : (tier === 2 ? "#fb923c" : "#34d399"), "#ffffff");
+        renderLandingImpactFlash(ctx, ix, iy, 88 + tier * 18, hp, tier === 3 ? "#fde047" : "#38bdf8", "#ffffff");
         ctx.save();
         ctx.translate(ix, iy);
         ctx.scale(1, 0.54);
-        ctx.strokeStyle = tier === 3 ? "#fde047" : (tier === 2 ? "#fb923c" : "#cbd5e1");
-        ctx.lineWidth = tier === 3 ? 3.5 : 2.2;
+        ctx.strokeStyle = tier === 3 ? "#fde047" : (tier === 2 ? "#7dd3fc" : "#38bdf8");
+        ctx.lineWidth = tier === 3 ? 3.5 : 2.4;
         ctx.globalAlpha = hFade * 0.88;
-        const rays = tier === 1 ? 5 : (tier === 2 ? 7 : 10);
+        const rays = tier === 1 ? 6 : (tier === 2 ? 8 : 10);
         for (let ri = 0; ri < rays; ri++) {
           const a = ri * ((Math.PI * 2) / rays) + 0.3;
-          const len = (48 + tier * 24) * Math.min(1, hp * 3.0);
+          const len = (50 + tier * 24) * Math.min(1, hp * 3.0);
           ctx.beginPath();
           ctx.moveTo(0, 0);
           ctx.lineTo(Math.cos(a + 0.12) * len * 0.5, Math.sin(a + 0.12) * len * 0.5);
@@ -609,9 +1079,58 @@ export function renderChoreographyUnderlay(
       ctx.fill();
     }
     ctx.restore();
-    // v8.36.0: Touchdown-gated Sky-Drop Ultimate Impact Flash + Painted Smoke Burst (strictly p >= 0.76)
+    // v8.46.4: T3 S1 Celestial Thunder floor electricity sparks cleanly IN FRONT of Hero Kai
+    if (tier === 3 && ch.kind === "magic" && ch.skillSlot === "s1" && p >= 0.16) {
+      const tp = (p - 0.16) / 0.84;
+      const tAlpha = tp < 0.2 ? (tp / 0.2) : Math.max(0, 1 - (tp - 0.2) / 0.8);
+      const t3Pt = computeT3ForwardStrikePoint(k.x, k.y, ch.ang, k.facing ?? ch.dir);
+      renderT3FloorElectricitySparks(ctx, t3Pt.x, t3Pt.y, t3Pt.fwdSign, tAlpha, tp, tp >= 0.22, Math.floor(p * 28));
+    }
+    // v8.46.3: Recall-Vortex rising energy column & counter-rotating seal during airborne Ult Sky-Drop
     if (ch.kind === "magic" && ch.skillSlot === "ult") {
       const uJump = evaluateZJumpArc(p, 112, { touchdownAt: 0.76, gravityExp: 0.72, squashStrength: 0.22 });
+      // v8.46.4: T3 Ult touchdown floor electricity sparks cleanly IN FRONT of Hero Kai
+      if (tier === 3 && uJump.landProgress > 0) {
+        const lp = uJump.landProgress;
+        const lFade = Math.max(0, 1 - lp);
+        const t3Pt = computeT3ForwardStrikePoint(k.x, k.y, ch.ang, k.facing ?? ch.dir);
+        renderT3FloorElectricitySparks(ctx, t3Pt.x, t3Pt.y, t3Pt.fwdSign, lFade, lp, true, Math.floor(p * 30));
+      }
+      if (p >= 0.10 && p < 0.78) {
+        const vp = Math.sin(((p - 0.10) / 0.68) * Math.PI);
+        ctx.save();
+        ctx.translate(k.x, k.y + 10);
+        const bw = (26 + tier * 5) * (0.75 + vp * 0.35);
+        const bh = 165 + uJump.z * 0.85;
+        const beamG = ctx.createLinearGradient(0, 0, 0, -bh);
+        beamG.addColorStop(0, tier === 3 ? `rgba(56, 189, 248, ${0.42 * vp})` : `rgba(253, 224, 71, ${0.42 * vp})`);
+        beamG.addColorStop(0.55, `rgba(253, 224, 71, ${0.24 * vp})`);
+        beamG.addColorStop(1, "rgba(255, 255, 255, 0)");
+        ctx.globalCompositeOperation = "lighter";
+        ctx.fillStyle = beamG;
+        for (const [wf, af] of [[1.35, 0.24], [0.85, 0.42], [0.42, 0.62]] as const) {
+          ctx.globalAlpha = af;
+          ctx.beginPath();
+          ctx.moveTo(-bw * wf * 0.72, 0);
+          ctx.lineTo(-bw * wf, -bh);
+          ctx.lineTo(bw * wf, -bh);
+          ctx.lineTo(bw * wf * 0.72, 0);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = "source-over";
+
+        ctx.strokeStyle = pal.primary;
+        ctx.globalAlpha = 0.72 * vp;
+        ctx.lineWidth = 2.6;
+        ctx.setLineDash([10, 6]);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 56 + vp * 10, 24 + vp * 4, 0, -time * 5.2, -time * 5.2 + Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
       if (uJump.landProgress > 0) {
         const lp = uJump.landProgress;
         renderLandingImpactFlash(ctx, k.x, k.y + 10, 128 + tier * 18, lp, pal.primary, "#ffffff");
@@ -689,16 +1208,17 @@ export function renderChoreographyOverlay(
     // Hit 1 & 2: Hand-Painted Sacred Fire / Solar Lotus Crescent Slashes (CUSTOM_23) + T2/T3 Painted Explosions!
     const isHit1 = ch.kind === "combo1";
     const dir = isHit1 ? 1 : -1;
-    const strikeX = k.x + Math.cos(ch.ang) * 44;
-    const strikeY = k.y + Math.sin(ch.ang) * 28 - 10;
+    const strikeX = k.x + Math.cos(ch.ang) * 76;
+    const strikeY = k.y + Math.sin(ch.ang) * 46 - 8;
     if (hasSlashImg) {
       const quad = isHit1 ? 0 : 1;
-      const baseSz = tier === 1 ? 114 : (tier === 2 ? 142 : 170);
-      const sz = baseSz * (0.86 + p * 0.28);
-      const sx = k.x + Math.cos(ch.ang) * (24 + p * 12);
-      const sy = k.y + Math.sin(ch.ang) * 16 - 10;
+      const baseSz = tier === 1 ? 114 : (tier === 2 ? 138 : 162);
+      const sz = baseSz * (0.86 + p * 0.24);
+      const fwdDist = isHit1 ? (78 + p * 16) : (64 + p * 16);
+      const sx = k.x + Math.cos(ch.ang) * fwdDist;
+      const sy = k.y + Math.sin(ch.ang) * 34 + (isHit1 ? (8 - p * 22) : -8);
       const rot = isHit1
-        ? (ch.ang - Math.PI * 0.90 + p * 0.44)
+        ? (ch.ang - Math.PI * 0.44 - p * 0.24)
         : (ch.ang - Math.PI * 0.10 - p * 0.44);
       drawVfxQuad2x2(ctx, slashImg, quad, sx, sy, sz, sz, rot, fade * 0.96, "source-over", 1);
       if (tier >= 2) {
@@ -742,8 +1262,8 @@ export function renderChoreographyOverlay(
     const c3Y = k.y - c3Jump.z;
     if (tier === 1 || !impactImg) {
       if (hasSlashImg) {
-        const wSz = 126 + p * 36;
-        drawVfxQuad2x2(ctx, slashImg, 2, k.x, c3Y - 6, wSz, wSz, p * 6.2 * ch.dir, fade * 0.92, "source-over", 0.62);
+        const wSz = 152 + p * 42;
+        drawVfxQuad2x2(ctx, slashImg, 2, k.x + Math.cos(ch.ang) * 24, c3Y + 12, wSz, wSz, p * 6.2 * ch.dir, fade * 0.50, "lighter", 0.56);
       } else {
         ctx.save();
         ctx.translate(k.x, k.y - 6);
@@ -759,24 +1279,184 @@ export function renderChoreographyOverlay(
         ctx.restore();
       }
     } else if (tier === 2) {
-      const vSz = 128 + p * 54;
-      drawVfxQuad2x2(ctx, impactImg, 2, k.x, c3Y - 4, vSz, vSz, p * 6.5 * ch.dir, fade * 0.75, "lighter", 0.56);
+      const vSz = 158 + p * 58;
+      drawVfxQuad2x2(ctx, impactImg, 2, k.x + Math.cos(ch.ang) * 26, c3Y + 12, vSz, vSz, p * 6.5 * ch.dir, fade * 0.44, "lighter", 0.52);
       if (hasSlashImg) {
-        drawVfxQuad2x2(ctx, slashImg, 2, k.x, c3Y - 8, 144 + p * 44, 144 + p * 44, p * 7.2 * ch.dir, fade * 0.90, "source-over", 0.60);
+        drawVfxQuad2x2(ctx, slashImg, 2, k.x + Math.cos(ch.ang) * 26, c3Y + 10, 168 + p * 46, 168 + p * 46, p * 7.2 * ch.dir, fade * 0.52, "lighter", 0.56);
       }
     } else {
-      const vSz = 165 + p * 78;
-      drawVfxQuad2x2(ctx, impactImg, 2, k.x, c3Y, vSz, vSz, p * 8.2 * ch.dir, fade * 0.95, "lighter", 0.54);
-      drawVfxQuad2x2(ctx, impactImg, 2, k.x, c3Y - 22, vSz * 0.78, vSz * 0.78, -p * 6.0 * ch.dir, fade * 0.76, "lighter", 0.48);
+      const vSz = 192 + p * 82;
+      drawVfxQuad2x2(ctx, impactImg, 2, k.x + Math.cos(ch.ang) * 28, c3Y + 14, vSz, vSz, p * 8.2 * ch.dir, fade * 0.48, "lighter", 0.50);
       if (hasSlashImg) {
-        const wSz = 168 + p * 56;
-        drawVfxQuad2x2(ctx, slashImg, 2, k.x, c3Y - 8, wSz, wSz, p * 8.4 * ch.dir, fade * 0.94, "source-over", 0.60);
-        drawVfxQuad2x2(ctx, slashImg, 2, k.x, c3Y - 16, wSz * 0.92, wSz * 0.92, p * 8.4 * ch.dir + Math.PI, fade * 0.74, "lighter", 0.56);
+        const wSz = 196 + p * 58;
+        drawVfxQuad2x2(ctx, slashImg, 2, k.x + Math.cos(ch.ang) * 28, c3Y + 10, wSz, wSz, p * 8.4 * ch.dir, fade * 0.52, "lighter", 0.54);
       }
     }
+    // v8.46.0 / v8.46.4: Sky-to-Ground Lightning Bolt Strike on Kai's Normal Last Attack (T3 upgraded to 5-bolt storm strictly in front of Kai)
+    if (p >= 0.44) {
+      const lp = Math.min(1, (p - 0.44) / 0.56);
+      // Fast dramatic descent (0.44..0.62) -> bright impact hold (0.62..0.82) -> crisp fade (0.82..1.0)
+      const descendFrac = Math.min(1, (p - 0.44) / 0.16);
+      const lAlpha = p < 0.56
+        ? (p - 0.44) / 0.12
+        : (p < 0.78 ? 1.0 : Math.max(0, 1 - (p - 0.78) / 0.22));
+      const seed = Math.floor(p * 24);
+      if (tier === 3) {
+        const t3Pt = computeT3ForwardStrikePoint(k.x, k.y, ch.ang, k.facing ?? ch.dir);
+        renderT3SkyLightningStorm(ctx, t3Pt.x, t3Pt.y, t3Pt.fwdSign, lAlpha, descendFrac, lp, seed, impactImg);
+      } else {
+      const strikeX = k.x + Math.cos(ch.ang) * 78;
+      const strikeY = k.y + Math.sin(ch.ang) * 44 + 6;
+      const skyTopY = strikeY - (340 + tier * 28);
+      const boltBottomY = skyTopY + (strikeY - skyTopY) * descendFrac;
+
+      // 1. Painted Sky-to-Ground Lightning Pillar (CUSTOM_21 Q3) across ALL tiers
+      if (impactImg && p >= 0.52) {
+        const pW = tier === 2 ? 136 : 112;
+        const pH = tier === 2 ? 248 : 216;
+        drawVfxQuad2x2(ctx, impactImg, 3, strikeX, strikeY - pH * 0.42, pW, pH, 0, lAlpha * 0.88, "lighter", 1);
+        if (tier >= 2) {
+          drawVfxQuad2x2(ctx, impactImg, 3, strikeX - 30, strikeY - pH * 0.36, pW * 0.56, pH * 0.82, -0.11, lAlpha * 0.58, "lighter", 1);
+          drawVfxQuad2x2(ctx, impactImg, 3, strikeX + 30, strikeY - pH * 0.36, pW * 0.56, pH * 0.82, 0.11, lAlpha * 0.58, "lighter", 1);
+        }
+      }
+
+      // 2. Crisp Multi-Segment Jagged Sky-to-Ground Lightning Bolts + Sky Flash + Forked Branches (zero shadowBlur!)
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+
+      // Soft radial sky-crack flare high in the sky (no hard oval disc)
+      const skyR = (42 + tier * 10) * (0.85 + Math.sin(lp * Math.PI) * 0.25);
+      const skyGrad = ctx.createRadialGradient(strikeX, skyTopY + 16, 2, strikeX, skyTopY + 16, skyR);
+      skyGrad.addColorStop(0, "rgba(224, 242, 254, 0.85)");
+      skyGrad.addColorStop(0.45, "rgba(56, 189, 248, 0.38)");
+      skyGrad.addColorStop(1, "rgba(56, 189, 248, 0)");
+      ctx.globalAlpha = lAlpha;
+      ctx.fillStyle = skyGrad;
+      ctx.beginPath();
+      ctx.arc(strikeX, skyTopY + 16, skyR, 0, Math.PI * 2);
+      ctx.fill();
+
+      const drawSkyBolt = (ox: number, widthScale: number, boltAlpha: number, boltSeed: number) => {
+        const segs = 7;
+        const pts: Array<{ x: number; y: number }> = [];
+        for (let i = 0; i <= segs; i++) {
+          const t = i / segs;
+          const by = skyTopY + (boltBottomY - skyTopY) * t;
+          const jitterAmp = (i === 0 || i === segs) ? 0 : (18 + tier * 3) * Math.sin(t * Math.PI);
+          const jDir = ((i * 7 + boltSeed * 11) % 2 === 0) ? 1 : -1;
+          const jMag = 0.45 + (((i * 13 + boltSeed * 5) % 10) / 10) * 0.55;
+          pts.push({ x: strikeX + ox + jDir * jitterAmp * jMag, y: by });
+        }
+        // Outer cyan-blue plasma aura
+        ctx.globalAlpha = boltAlpha * 0.52;
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = (9.5 + tier * 1.5) * widthScale;
+        ctx.beginPath();
+        pts.forEach((pt, idx) => idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y));
+        ctx.stroke();
+
+        // Mid sky-electric glow
+        ctx.globalAlpha = boltAlpha * 0.88;
+        ctx.strokeStyle = "#bae6fd";
+        ctx.lineWidth = (4.6 + tier * 0.6) * widthScale;
+        ctx.beginPath();
+        pts.forEach((pt, idx) => idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y));
+        ctx.stroke();
+
+        // Pure white hot core
+        ctx.globalAlpha = boltAlpha;
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2.2 * widthScale;
+        ctx.beginPath();
+        pts.forEach((pt, idx) => idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y));
+        ctx.stroke();
+
+        // Forked side branches crackling off the sky trunk
+        for (let b = 2; b <= 5; b += 2) {
+          const origin = pts[b];
+          if (!origin) continue;
+          const dirB = ((b + boltSeed) % 2 === 0) ? 1 : -1;
+          const bx1 = origin.x + dirB * (20 + tier * 5);
+          const by1 = origin.y + 24;
+          const bx2 = bx1 + dirB * (16 + tier * 4);
+          const by2 = by1 + 26;
+          ctx.globalAlpha = boltAlpha * 0.72;
+          ctx.strokeStyle = "#7dd3fc";
+          ctx.lineWidth = 2.6 * widthScale;
+          ctx.beginPath();
+          ctx.moveTo(origin.x, origin.y);
+          ctx.lineTo(bx1, by1);
+          ctx.lineTo(bx2, by2);
+          ctx.stroke();
+
+          ctx.globalAlpha = boltAlpha * 0.92;
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 1.1 * widthScale;
+          ctx.beginPath();
+          ctx.moveTo(origin.x, origin.y);
+          ctx.lineTo(bx1, by1);
+          ctx.lineTo(bx2, by2);
+          ctx.stroke();
+        }
+      };
+
+      // Primary sky bolt
+      drawSkyBolt(0, 1.0, lAlpha, seed);
+      // Secondary flanking sky bolt(s)
+      drawSkyBolt(ch.dir * 26, 0.62, lAlpha * 0.78, seed + 3);
+      if (tier >= 2) {
+        drawSkyBolt(-ch.dir * 28, 0.58, lAlpha * 0.72, seed + 7);
+      }
+
+      // Ground strike radial electric glow + upward-hopping floor sparks (keeps Kai & sparks crisp!)
+      if (descendFrac >= 0.92) {
+        const gFlashR = (44 + tier * 10) * lAlpha;
+        ctx.save();
+        ctx.translate(strikeX, strikeY);
+        ctx.scale(1.35, 0.58);
+        const gGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, gFlashR);
+        gGrad.addColorStop(0, "rgba(255, 255, 255, 0.72)");
+        gGrad.addColorStop(0.35, "rgba(125, 211, 252, 0.42)");
+        gGrad.addColorStop(1, "rgba(56, 189, 248, 0)");
+        ctx.globalAlpha = lAlpha;
+        ctx.fillStyle = gGrad;
+        ctx.beginPath();
+        ctx.arc(0, 0, gFlashR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Crisp electric spark needles leaping off the floor
+        const needleCount = tier === 2 ? 8 : 6;
+        for (let ni = 0; ni < needleCount; ni++) {
+          const nAng = -Math.PI + (ni / Math.max(1, needleCount - 1)) * Math.PI + ((seed % 3) - 1) * 0.08;
+          const nDist = (26 + ((ni * 19 + seed * 11) % 34)) * (0.65 + lp * 0.55);
+          const nx1 = strikeX + Math.cos(nAng) * nDist * 0.48;
+          const ny1 = strikeY + Math.sin(nAng) * nDist * 0.38 - 6;
+          const nx2 = strikeX + Math.cos(nAng) * nDist;
+          const ny2 = strikeY + Math.sin(nAng) * nDist * 0.52 - 4;
+          ctx.globalAlpha = lAlpha * 0.92;
+          ctx.strokeStyle = ni % 2 === 0 ? "#fde047" : "#7dd3fc";
+          ctx.lineWidth = 2.1;
+          ctx.beginPath();
+          ctx.moveTo(strikeX + Math.cos(nAng) * 10, strikeY);
+          ctx.lineTo(nx1, ny1);
+          ctx.lineTo(nx2, ny2);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+      }
+    }
+
     if (c3Jump.landProgress > 0 && impactImg) {
       const bp = c3Jump.landProgress;
-      drawVfxQuad2x2(ctx, impactImg, 0, k.x + Math.cos(ch.ang) * 18, k.y - 6, 86 + bp * 74, 86 + bp * 74, 0, (1 - bp) * 0.85, "lighter", 1);
+      const burstPt = tier === 3 ? computeT3ForwardStrikePoint(k.x, k.y, ch.ang, k.facing ?? ch.dir) : null;
+      const bx = burstPt ? burstPt.x : (k.x + Math.cos(ch.ang) * 44);
+      const by = burstPt ? (burstPt.y - 6) : (k.y + Math.sin(ch.ang) * 24);
+      drawVfxQuad2x2(ctx, impactImg, 0, bx, by, 90 + bp * 78, 90 + bp * 78, 0, (1 - bp) * 0.85, "lighter", 1);
     }
   } else if (ch.kind === "magic") {
     // S1 Celestial Thunder Summoning: Painted Thunder-Plasma Crescent (CUSTOM_23 Q3) + Thunder Pillars!
@@ -812,16 +1492,43 @@ export function renderChoreographyOverlay(
         drawVfxQuad2x2(ctx, impactImg, 1, sx, sy + 6, 75 + tp * 80, 75 + tp * 80, tp * 0.2, (1 - tp) * 0.75, "source-over", 0.56);
         drawVfxQuad2x2(ctx, impactImg, 3, sx, sy - 54, 112, 148, 0, tAlpha * 0.88, "lighter", 1);
       } else {
-        drawVfxQuad2x2(ctx, impactImg, 1, sx, sy + 8, 96 + tp * 126, 96 + tp * 126, tp * 0.35, (1 - tp) * 0.94, "source-over", 0.56);
-        drawVfxQuad2x2(ctx, impactImg, 3, sx, sy - 64, 152, 198, 0, tAlpha, "lighter", 1);
-        drawVfxQuad2x2(ctx, impactImg, 3, sx - 36, sy - 46, 84, 112, -0.14, tAlpha * 0.68, "lighter", 1);
-        drawVfxQuad2x2(ctx, impactImg, 3, sx + 36, sy - 46, 84, 112, 0.14, tAlpha * 0.68, "lighter", 1);
-        drawVfxQuad2x2(ctx, impactImg, 0, sx, sy - 12, 86 + tp * 56, 86 + tp * 56, 0, tAlpha * 0.65, "lighter", 1);
+        // v8.46.4: T3 S1 sky-to-ground lightning storm & floor sparks cleanly IN FRONT of Hero Kai (0% hero overlap)
+        const t3Pt = computeT3ForwardStrikePoint(k.x, k.y, ch.ang, k.facing ?? ch.dir);
+        const s1Descend = Math.min(1, tp / 0.20);
+        drawVfxQuad2x2(ctx, impactImg, 1, t3Pt.x, t3Pt.y + 6, 92 + tp * 118, 92 + tp * 118, tp * 0.35, (1 - tp) * 0.88, "source-over", 0.56);
+        renderT3SkyLightningStorm(ctx, t3Pt.x, t3Pt.y, t3Pt.fwdSign, tAlpha, s1Descend, tp, Math.floor(p * 28), impactImg);
+        drawVfxQuad2x2(ctx, impactImg, 0, t3Pt.x, t3Pt.y - 10, 82 + tp * 52, 82 + tp * 52, 0, tAlpha * 0.62, "lighter", 1);
       }
     }
-    // Orbiting focus runes — for Ultimate, orbit wide at r=60px outside Kai's silhouette so hero stays 100% unobstructed
+    // Orbiting focus runes + painted Ult VFX bursts (CUSTOM_21 / CUSTOM_23)
     const isUlt = ch.skillSlot === "ult";
-    const ultJumpZ = isUlt ? evaluateZJumpArc(p, 112, { touchdownAt: 0.76, gravityExp: 0.72, squashStrength: 0.22 }).z : 0;
+    const ultJump = isUlt ? evaluateZJumpArc(p, 112, { touchdownAt: 0.76, gravityExp: 0.72, squashStrength: 0.22 }) : null;
+    const ultJumpZ = ultJump ? ultJump.z : 0;
+    if (isUlt && ultJump) {
+      if (p >= 0.16 && p < 0.78) {
+        const apexFade = Math.sin(((p - 0.16) / 0.62) * Math.PI);
+        if (hasSlashImg) {
+          const wSz = 148 + tier * 24 + apexFade * 28;
+          drawVfxQuad2x2(ctx, slashImg, 2, k.x, k.y - ultJumpZ + 6, wSz, wSz, p * 7.5 * ch.dir, apexFade * 0.82, "lighter", 0.54);
+        }
+        if (impactImg) {
+          const vSz = 136 + tier * 26;
+          drawVfxQuad2x2(ctx, impactImg, 2, k.x, k.y - ultJumpZ - 2, vSz, vSz, -p * 6.4 * ch.dir, apexFade * 0.72, "lighter", 0.56);
+        }
+      }
+      if (ultJump.landProgress > 0 && impactImg) {
+        const lp = ultJump.landProgress;
+        const lFade = Math.max(0, 1 - lp);
+        if (tier === 3) {
+          const t3Pt = computeT3ForwardStrikePoint(k.x, k.y, ch.ang, k.facing ?? ch.dir);
+          renderT3SkyLightningStorm(ctx, t3Pt.x, t3Pt.y, t3Pt.fwdSign, lFade, 1.0, lp, Math.floor(p * 30), impactImg);
+          drawVfxQuad2x2(ctx, impactImg, 0, t3Pt.x, t3Pt.y - 10, 118 + lp * 96, 118 + lp * 96, lp * 0.35, lFade * 0.86, "lighter", 1);
+        } else {
+          drawVfxQuad2x2(ctx, impactImg, 3, k.x, k.y - 68, 134 + tier * 22, 186 + tier * 24, 0, lFade * 0.88, "lighter", 1);
+          drawVfxQuad2x2(ctx, impactImg, 0, k.x, k.y - 10, 128 + lp * 112, 128 + lp * 112, lp * 0.35, lFade * 0.90, "lighter", 1);
+        }
+      }
+    }
     ctx.save();
     ctx.translate(k.x, k.y - (isUlt ? 8 + ultJumpZ : 14));
     ctx.globalAlpha = fade * 0.90;

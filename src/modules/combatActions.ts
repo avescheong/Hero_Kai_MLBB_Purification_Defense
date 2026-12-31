@@ -1,6 +1,7 @@
 import { triggerHitStop } from "./simTick";
 import { isPointInPropBush } from "./mapProps";
 import { getPreBattleSecondsLeft, isPreBattleActive } from "./preBattle";
+import { computeKillBounty, computeRespawnSeconds, computeTowerDeficitAura, getAverageRivalLevel } from "./combatBalance";
 import type { DifficultyDef, GameState, LangCode, MinionUnit, RivalHero, TowerUnit, WorldDef } from "./engineTypes";
 import type { EnemyTargetHit } from "./atelierShop";
 import { getBossDamageMultiplier, onNeutralBossDefeated } from "./neutralBoss";
@@ -362,6 +363,15 @@ export function createCombatActions(deps: CombatActionsDeps) {
         backdoorShield = true;
       }
     }
+    if (tObj.type === "rival") {
+      const stAura = deps.getState();
+      if (stAura && Array.isArray(stAura.towers)) {
+        const allyAlive = stAura.towers.filter((tw: any) => tw && tw.team === "ally" && tw.hp > 0).length;
+        const enemyAlive = stAura.towers.filter((tw: any) => tw && tw.team === "enemy" && tw.hp > 0).length;
+        const aura = computeTowerDeficitAura(allyAlive, enemyAlive);
+        if (aura.enemyDamageReduction > 0) mult *= (1 - aura.enemyDamageReduction);
+      }
+    }
     const dmg = Math.max(1, Math.round(rawAmount * mult));
 
     // v8.38.1 (H4): Absorb damage via shield before subtracting from HP
@@ -391,9 +401,18 @@ export function createCombatActions(deps: CombatActionsDeps) {
 
     if (ref.hp <= 0) {
       if (tObj.type === "rival") {
+        const prevVictimKillStreak = ref.killStreak || 0;
+        const prevVictimDeathStreak = ref.deathStreak || 0;
         ref.hp = 0;
         ref.deaths = (ref.deaths || 0) + 1;
-        ref.respawnTimer = 10 + (ref.deaths - 1) * 3;
+        ref.killStreak = 0;
+        ref.deathStreak = prevVictimDeathStreak + 1;
+        ref.respawnTimer = computeRespawnSeconds({
+          deaths: ref.deaths,
+          victimLevel: ref.level || 1,
+          avgOpponentLevel: k.level || 1,
+          role: "rival",
+        });
         ref.retreating = false;
         ref.recallTimer = 0;
         const isEnvExecution = sourceType === "boss" || sourceType === "neutral";
@@ -411,22 +430,33 @@ export function createCombatActions(deps: CombatActionsDeps) {
             deps.getState()!.partnerAssists = (deps.getState()!.partnerAssists || 0) + 1;
           }
         });
+        const baseKillShards = (deps.getSelectedMatchMode() === "1v3_gauntlet" || deps.getSelectedMatchMode() === "2v4_squad" || deps.getSelectedMatchMode() === "2v5_legend" || deps.getSelectedMatchMode() === "3v5_vanguard" || deps.getSelectedMatchMode() === "4v5_sanctuary" || deps.getSelectedMatchMode() === "2v7_swarm" || deps.getSelectedMatchMode() === "4v7_omega") ? 132 : 115;
+        const bounty = computeKillBounty({
+          killerLevel: k.level || 1,
+          victimLevel: ref.level || 1,
+          victimKillStreak: prevVictimKillStreak,
+          victimDeathStreak: prevVictimDeathStreak,
+          baseShards: baseKillShards,
+          baseXp: 140,
+        });
         if (kaiNearKill) {
           deps.getState()!.multiKillCount = deps.getState()!.multiKillTimer > 0 ? (deps.getState()!.multiKillCount + 1) : 1;
           deps.getState()!.multiKillTimer = 14.0;
           const mk = deps.getState()!.multiKillCount;
-          const bugKingXp = Math.round(140 * (1 + 0.5 * (mk - 1)));
+          const bugKingXp = Math.round(bounty.xp * (1 + 0.5 * (mk - 1)));
           gainKaiXp(bugKingXp);
           addPopup(ref.x, ref.y - 44, mk >= 2 ? `+${bugKingXp} XP (${mk}×!)` : `+${bugKingXp} XP`, mk >= 2 ? "#fde047" : "#a7f3d0");
           if (mk >= 2) triggerMultiKillFx(mk, ref.x, ref.y, bugKingXp);
         }
         if (creditKaiBounty) {
-          k.shards += ((deps.getSelectedMatchMode() === "1v3_gauntlet" || deps.getSelectedMatchMode() === "2v4_squad" || deps.getSelectedMatchMode() === "2v5_legend" || deps.getSelectedMatchMode() === "3v5_vanguard" || deps.getSelectedMatchMode() === "4v5_sanctuary" || deps.getSelectedMatchMode() === "2v7_swarm" || deps.getSelectedMatchMode() === "4v7_omega") ? 132 : 115);
+          k.killStreak = (k.killStreak || 0) + 1;
+          k.deathStreak = 0;
+          k.shards += bounty.shards;
           addResonance(45);
           triggerHitStop(deps.getState(), 0.038, deps.getCalmMode());
-          if (ref.level >= k.level + 2 || (deps.getState()!.rivalKills >= 2 && deps.getState()!.kaiKills === 1)) {
-            k.shards += 40;
-            addPopup(ref.x, ref.y - 68, t("popShutdown"), "#fbbf24");
+          if (bounty.isShutdown || (deps.getState()!.rivalKills >= 2 && deps.getState()!.kaiKills === 1)) {
+            if (!bounty.isShutdown) k.shards += 45;
+            addPopup(ref.x, ref.y - 68, `${t("popShutdown")} +${bounty.isShutdown ? bounty.shutdownBonusShards : 45}✨`, "#fbbf24");
             AUDIO.sfx("shutdown");
           }
         }
@@ -614,6 +644,12 @@ export function createCombatActions(deps: CombatActionsDeps) {
     k.combatTimer = 3.5;
     if (atkHero) atkHero.combatTimer = 3.5;
     if (k.recallTimer > 0) k.recallTimer = 0;
+    if (Array.isArray(st.towers)) {
+      const allyAlive = st.towers.filter((tw: any) => tw && tw.team === "ally" && tw.hp > 0).length;
+      const enemyAlive = st.towers.filter((tw: any) => tw && tw.team === "enemy" && tw.hp > 0).length;
+      const aura = computeTowerDeficitAura(allyAlive, enemyAlive);
+      if (aura.allyDamageReduction > 0) dmg = Math.max(1, Math.round(dmg * (1 - aura.allyDamageReduction)));
+    }
     let rem = dmg;
     if (k.shield > 0) {
       const abs = Math.min(k.shield, rem);
@@ -623,13 +659,34 @@ export function createCombatActions(deps: CombatActionsDeps) {
     k.hitAnimT = 0.16;
     if (!deps.getCalmMode()) deps.getState()!.camera.shake = 5;
     if (k.hp <= 0) {
+      const prevKaiStreak = k.killStreak || 0;
+      const prevKaiDeathStreak = k.deathStreak || 0;
       k.deaths = (k.deaths || 0) + 1;
-      k.respawnTimer = 7.5 + (k.deaths - 1) * 3;
+      k.killStreak = 0;
+      k.deathStreak = prevKaiDeathStreak + 1;
+      k.respawnTimer = computeRespawnSeconds({
+        deaths: k.deaths,
+        victimLevel: k.level || 1,
+        avgOpponentLevel: getAverageRivalLevel(deps.getState()),
+        role: "kai",
+      });
       k.stunTimer = 0;
       resetMouseControlState(deps.getState());
       deps.getState()!.rivalKills++;
       const killer = atkHero || deps.getState()!.rival;
-      if (killer) killer.shards = (killer.shards || 0) + 110;
+      const aiBounty = computeKillBounty({
+        killerLevel: (killer && killer.level) ? killer.level : 1,
+        victimLevel: k.level || 1,
+        victimKillStreak: prevKaiStreak,
+        victimDeathStreak: prevKaiDeathStreak,
+        baseShards: 110,
+        baseXp: 160,
+      });
+      if (killer) {
+        killer.shards = (killer.shards || 0) + aiBounty.shards;
+        killer.killStreak = (killer.killStreak || 0) + 1;
+        killer.deathStreak = 0;
+      }
       const stKill = deps.getState()!;
       const eHeroesK = (stKill.enemyHeroes && stKill.enemyHeroes.length) ? stKill.enemyHeroes : [stKill.rival];
       const anyNearEnemy = eHeroesK.some((rvx: any) => rvx && rvx.respawnTimer <= 0 && Math.hypot(rvx.x - k.x, rvx.y - k.y) <= XP_SOAK_RADIUS);
@@ -637,7 +694,7 @@ export function createCombatActions(deps: CombatActionsDeps) {
         stKill.aiMultiKillCount = (stKill.aiMultiKillTimer || 0) > 0 ? ((stKill.aiMultiKillCount || 0) + 1) : 1;
         stKill.aiMultiKillTimer = 14.0;
         const aiMk = stKill.aiMultiKillCount;
-        const aiKillXp = Math.round(160 * (1 + 0.5 * (aiMk - 1)));
+        const aiKillXp = Math.round(aiBounty.xp * (1 + 0.5 * (aiMk - 1)));
         awardNearbyRivalsXp(k.x, k.y, aiKillXp, killer, Math.round(aiKillXp * 0.55));
         if (killer && killer.respawnTimer <= 0 && Math.hypot(killer.x - k.x, killer.y - k.y) <= XP_SOAK_RADIUS) {
           addPopup(killer.x, killer.y - 46, `+${aiKillXp} XP${aiMk >= 2 ? ` (${aiMk}×)` : ""}`, "#f472b6");
@@ -711,13 +768,13 @@ export function createCombatActions(deps: CombatActionsDeps) {
     const empowered = comboStep === 3 || k.overdriveTimer > 0;
     const kTier = getHeroTier(k);
     const kPal = getTierPalette(kTier);
-    k.attackAnimT = empowered ? 0.36 : (comboStep === 2 ? 0.28 : 0.22);
+    k.attackAnimT = empowered ? 0.42 : (comboStep === 2 ? 0.28 : 0.22);
     (k as any).attackAnimMax = k.attackAnimT;
     (k as any).comboStepAnim = comboStep;
     k.swingAng = ang;
     k.spinAnimT = 0;
     startChoreography(k, empowered ? "combo3" : (comboStep === 2 ? "combo2" : "combo1"), {
-      dur: empowered ? 0.40 : (comboStep === 2 ? 0.29 : 0.23),
+      dur: empowered ? 0.46 : (comboStep === 2 ? 0.29 : 0.23),
       ang,
     });
     const reach = empowered ? 138 : 112;
@@ -730,8 +787,14 @@ export function createCombatActions(deps: CombatActionsDeps) {
       x: k.x, y: k.y, ang, reach, halfArc: coneHalf, comboStep: empowered ? 3 : comboStep,
       tier: kTier,
       color: empowered ? kPal.primary : (comboStep === 2 ? kPal.primary : kPal.secondary),
-      empowered, life: empowered ? 0.28 : 0.22, maxLife: empowered ? 0.28 : 0.22
+      empowered, life: empowered ? 0.34 : 0.22, maxLife: empowered ? 0.34 : 0.22
     });
+    if (empowered) {
+      const sx = k.x + Math.cos(ang) * 44;
+      const sy = k.y + Math.sin(ang) * 24 + 6;
+      spawnParticles(sx, sy, "#7dd3fc", kTier >= 3 ? 12 : 8);
+      spawnParticles(sx, sy, "#fde047", kTier >= 3 ? 8 : 5);
+    }
 
     // Hit Dew Fruit Buds inside melee arc
     if (TERRAIN && deps.getState()!.terrain && deps.getState()!.terrain.dewBuds) {
@@ -777,7 +840,7 @@ export function createCombatActions(deps: CombatActionsDeps) {
       if (empowered) {
         if (hitHeavy) triggerHitStop(deps.getState(), 0.04, deps.getCalmMode());
         addShockwave(k.x + Math.cos(ang) * 70, k.y + Math.sin(ang) * 70, 90, "#fde047");
-        deps.getState()!.vfxBursts.push({ x: k.x + Math.cos(ang) * 58, y: k.y + Math.sin(ang) * 58, row: 1, rot: ang, size: 148, life: 0.26, maxLife: 0.26 });
+        deps.getState()!.vfxBursts.push({ x: k.x + Math.cos(ang) * 84, y: k.y + Math.sin(ang) * 84, row: 1, rot: ang, size: 148, life: 0.26, maxLife: 0.26 });
         addPopup(k.x, k.y - 46, `+${mpGain} MP`, "#38bdf8");
       }
     }
@@ -846,7 +909,7 @@ export function createCombatActions(deps: CombatActionsDeps) {
       startChoreography(k, "magic", { dur: 0.36, ang: s1Ang, skillSlot: "s1" });
       const s1Col = hKey === "sage" ? "#2dd4bf" : hKey === "ironwood" ? "#f59e0b" : hKey === "sunpetal" ? "#fb7185" : (kTier === 3 ? kPal.secondary : (kTier === 2 ? kPal.primary : "#fb923c"));
       addShockwave(k.x, k.y, (hKey === "ironwood" ? 72 : 54) + (kTier - 1) * 14, s1Col);
-      deps.getState()!.vfxBursts.push({ x: k.x + ax * 28, y: k.y + ay * 28, row: 1, rot: s1Ang, size: 112 + (kTier - 1) * 24, life: 0.24, maxLife: 0.24 });
+      deps.getState()!.vfxBursts.push({ x: k.x + ax * 64, y: k.y + ay * 64, row: 1, rot: s1Ang, size: 112 + (kTier - 1) * 24, life: 0.24, maxLife: 0.24 });
       if (hKey === "sunpetal") {
         // Sunpetal S1: 3-Arrow Dawnstar Solar Volley
         const spread = [-0.14, 0, 0.14];

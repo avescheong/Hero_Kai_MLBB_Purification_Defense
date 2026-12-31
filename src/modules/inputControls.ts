@@ -19,6 +19,7 @@ import {
   rebindAction,
   resetKeybinds,
   resolveActionForEventCode,
+  isMovementPressed,
   saveKeybinds,
   type KeybindAction,
   type KeybindMap,
@@ -402,9 +403,11 @@ export function createInputControls(deps: InputControlsDeps) {
       if (!stNow || !stNow.running || stNow.paused || stNow.ended) return;
       const mc = ensureMouseControlState(stNow);
       const { x: wx, y: wy } = toWorldCoords(ev.clientX, ev.clientY);
+      const movedMouse = Math.abs(wx - mc.worldX) > 1.5 || Math.abs(wy - mc.worldY) > 1.5;
       mc.worldX = wx;
       mc.worldY = wy;
       mc.hasCursor = true;
+      if (movedMouse) mc.aimSource = "mouse";
       mc.hovered = pickEnemyAtWorldPoint(stNow, wx, wy, deps.getWorld());
       applyCanvasCursor(resolveCanvasCursor(mc));
       // Self-heal stuck rightHeld if mouse button 2 is no longer physically depressed
@@ -973,8 +976,6 @@ export function createInputControls(deps: InputControlsDeps) {
       if (e.code === "Space" || e.code === "Tab" || /^F([1-9]|1[0-2])$/.test(e.code) || e.code.startsWith("Arrow")) {
         e.preventDefault();
       }
-      const curModeHk: ControlMode = deps.getControlMode ? deps.getControlMode() : "hybrid";
-      const armOnHotkey = shouldArmSkillOnMouseClick(curModeHk);
       const clearArmedOnHotkey = () => {
         const stHk = deps.getState();
         if (stHk?.mouseCtrl?.armedSkill) {
@@ -984,18 +985,49 @@ export function createInputControls(deps: InputControlsDeps) {
           syncArmedSkillUi();
         }
       };
-      const toggleArmOrQuickCast = (slot: "s1" | "s2" | "flicker", quickCast: () => void) => {
+      const getKeyboardAimDir = (stHk: any): { ux: number; uy: number } => {
+        let kx = 0, ky = 0;
+        if (isMovementPressed(kb, KEYS, "moveUp")) ky -= 1;
+        if (isMovementPressed(kb, KEYS, "moveDown")) ky += 1;
+        if (isMovementPressed(kb, KEYS, "moveLeft")) kx -= 1;
+        if (isMovementPressed(kb, KEYS, "moveRight")) kx += 1;
+        const kLen = Math.hypot(kx, ky);
+        if (kLen > 0.05) return { ux: kx / kLen, uy: ky / kLen };
+        const vx = stHk?.kai?.vx || 0;
+        const vy = stHk?.kai?.vy || 0;
+        const vLen = Math.hypot(vx, vy);
+        if (vLen > 14) return { ux: vx / vLen, uy: vy / vLen };
+        const fDir = (stHk?.kai?.facing ?? 1) >= 0 ? 1 : -1;
+        return { ux: fDir, uy: 0 };
+      };
+      const resolveArmedAimDelta = (stHk: any, mcHk: any, defaultDist: number): { dx: number; dy: number } => {
+        if (mcHk.aimSource === "mouse" && mcHk.hasCursor && stHk?.kai) {
+          const mdx = mcHk.worldX - stHk.kai.x;
+          const mdy = mcHk.worldY - stHk.kai.y;
+          if (Math.hypot(mdx, mdy) > 1) return { dx: mdx, dy: mdy };
+        }
+        const ux = Number.isFinite(mcHk.kbAimX) ? mcHk.kbAimX : ((stHk?.kai?.facing ?? 1) >= 0 ? 1 : -1);
+        const uy = Number.isFinite(mcHk.kbAimY) ? mcHk.kbAimY : 0;
+        const uLen = Math.hypot(ux, uy) || 1;
+        return { dx: (ux / uLen) * defaultDist, dy: (uy / uLen) * defaultDist };
+      };
+      const toggleArmOrAimCast = (slot: "s1" | "s2" | "flicker", fireAimed: (dx: number, dy: number) => void, defaultDist: number) => {
         const stHk = deps.getState();
-        if (!armOnHotkey || !stHk) { clearArmedOnHotkey(); quickCast(); return; }
+        if (!stHk) { clearArmedOnHotkey(); fireAimed(0, 0); return; }
         const mcHk = ensureMouseControlState(stHk);
         if (mcHk.armedSkill === slot) {
+          const { dx, dy } = resolveArmedAimDelta(stHk, mcHk, defaultDist);
           mcHk.armedSkill = null;
           mcHk.armedInvSlot = null;
           syncArmedSkillUi();
-          quickCast();
+          fireAimed(dx, dy);
         } else {
+          const initAim = getKeyboardAimDir(stHk);
           mcHk.armedSkill = slot;
           mcHk.armedInvSlot = null;
+          mcHk.aimSource = "keyboard";
+          mcHk.kbAimX = initAim.ux;
+          mcHk.kbAimY = initAim.uy;
           syncArmedSkillUi();
         }
       };
@@ -1005,12 +1037,12 @@ export function createInputControls(deps: InputControlsDeps) {
       else if (action === "spell") {
         if (!e.repeat) {
           const isFlicker = (deps.getSelectedSpellId?.() || "flicker") === "flicker";
-          if (isFlicker) toggleArmOrQuickCast("flicker", () => castSkill("spell", 0, 0));
+          if (isFlicker) toggleArmOrAimCast("flicker", (dx, dy) => castSkill("spell", dx, dy), 235);
           else { clearArmedOnHotkey(); castSkill("spell", 0, 0); }
         }
       }
-      else if (action === "s1") { if (!e.repeat) toggleArmOrQuickCast("s1", () => castSkill("s1", 0, 0)); }
-      else if (action === "s2") { if (!e.repeat) toggleArmOrQuickCast("s2", () => castSkill("s2", 0, 0)); }
+      else if (action === "s1") { if (!e.repeat) toggleArmOrAimCast("s1", (dx, dy) => castSkill("s1", dx, dy), 540); }
+      else if (action === "s2") { if (!e.repeat) toggleArmOrAimCast("s2", (dx, dy) => castSkill("s2", dx, dy), 166); }
       else if (action === "ult") { if (!e.repeat) { clearArmedOnHotkey(); castSkill("ult", 0, 0); } }
       else if (action === "overdrive") { if (!e.repeat) { clearArmedOnHotkey(); triggerOverdrive(); } }
       else if (action === "duoCombo") { if (!e.repeat) { clearArmedOnHotkey(); deps.triggerPartnerDuoCombo?.(); } }
@@ -1023,16 +1055,21 @@ export function createInputControls(deps: InputControlsDeps) {
           const idx = parseInt(action.slice(3), 10) - 1;
           const stHk = deps.getState();
           const sl = stHk?.kai?.inventory?.[idx];
-          if (armOnHotkey && stHk && sl && sl.kind === "consumable" && sl.id === "spy_ward") {
+          if (stHk && sl && sl.kind === "consumable" && sl.id === "spy_ward") {
             const mcHk = ensureMouseControlState(stHk);
             if (mcHk.armedSkill === "spy_ward" && mcHk.armedInvSlot === idx) {
+              const { dx, dy } = resolveArmedAimDelta(stHk, mcHk, 220);
               mcHk.armedSkill = null;
               mcHk.armedInvSlot = null;
               syncArmedSkillUi();
-              useInventorySlot(idx);
+              useInventorySlot(idx, stHk.kai.x + dx, stHk.kai.y + dy);
             } else {
+              const initAim = getKeyboardAimDir(stHk);
               mcHk.armedSkill = "spy_ward";
               mcHk.armedInvSlot = idx;
+              mcHk.aimSource = "keyboard";
+              mcHk.kbAimX = initAim.ux;
+              mcHk.kbAimY = initAim.uy;
               syncArmedSkillUi();
             }
           } else {

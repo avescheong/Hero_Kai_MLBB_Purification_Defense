@@ -96,6 +96,27 @@ window.KaiMLBB.DATA = {
     sunpetalArcherAttack16: "assets/webp/CUSTOM_30_Sunpetal_Attack16_T1_4x4.webp",
     sunpetalArcherAttack16T2: "assets/webp/CUSTOM_30B_Sunpetal_Attack16_T2_4x4.webp",
     sunpetalArcherAttack16T3: "assets/webp/CUSTOM_30C_Sunpetal_Attack16_T3_4x4.webp",
+    bugKingAttack16: "assets/webp/CUSTOM_39_Void_Bug_King_T1_Attack16_4x4.webp",
+    bugKingAttack16T2: "assets/webp/CUSTOM_39B_Void_Bug_King_T2_Attack16_4x4.webp",
+    bugKingAttack16T3: "assets/webp/CUSTOM_39C_Void_Bug_King_T3_Attack16_4x4.webp",
+    frostKingAttack16: "assets/webp/CUSTOM_33_Frost_Mantis_King_T1_Attack16_4x4.webp",
+    frostKingAttack16T2: "assets/webp/CUSTOM_33B_Frost_Mantis_King_T2_Attack16_4x4.webp",
+    frostKingAttack16T3: "assets/webp/CUSTOM_33C_Frost_Mantis_King_T3_Attack16_4x4.webp",
+    clockworkKingAttack16: "assets/webp/CUSTOM_34_Clockwork_Brass_Emperor_T1_Attack16_4x4.webp",
+    clockworkKingAttack16T2: "assets/webp/CUSTOM_34B_Clockwork_Brass_Emperor_T2_Attack16_4x4.webp",
+    clockworkKingAttack16T3: "assets/webp/CUSTOM_34C_Clockwork_Brass_Emperor_T3_Attack16_4x4.webp",
+    solarKingAttack16: "assets/webp/CUSTOM_35_Solar_Ember_Sovereign_T1_Attack16_4x4.webp",
+    solarKingAttack16T2: "assets/webp/CUSTOM_35B_Solar_Ember_Sovereign_T2_Attack16_4x4.webp",
+    solarKingAttack16T3: "assets/webp/CUSTOM_35C_Solar_Ember_Sovereign_T3_Attack16_4x4.webp",
+    bugKingCapedAttack16: "assets/webp/CUSTOM_36_Abyssal_Phantom_Lord_T1_Attack16_4x4.webp",
+    bugKingCapedAttack16T2: "assets/webp/CUSTOM_36B_Abyssal_Phantom_Lord_T2_Attack16_4x4.webp",
+    bugKingCapedAttack16T3: "assets/webp/CUSTOM_36C_Abyssal_Phantom_Lord_T3_Attack16_4x4.webp",
+    venomKingAttack16: "assets/webp/CUSTOM_37_Venom_Stag_King_T1_Attack16_4x4.webp",
+    venomKingAttack16T2: "assets/webp/CUSTOM_37B_Venom_Stag_King_T2_Attack16_4x4.webp",
+    venomKingAttack16T3: "assets/webp/CUSTOM_37C_Venom_Stag_King_T3_Attack16_4x4.webp",
+    stormKingAttack16: "assets/webp/CUSTOM_38_Storm_Tempest_King_T1_Attack16_4x4.webp",
+    stormKingAttack16T2: "assets/webp/CUSTOM_38B_Storm_Tempest_King_T2_Attack16_4x4.webp",
+    stormKingAttack16T3: "assets/webp/CUSTOM_38C_Storm_Tempest_King_T3_Attack16_4x4.webp",
     obsidianLackey: "assets/webp/CUSTOM_08b_Obsidian_Lackey.webp",
     relicAltar: "assets/webp/CUSTOM_08c_Relic_Altar.webp",
     spyWard: "assets/webp/CUSTOM_08d_Spy_Ward.webp",
@@ -379,7 +400,7 @@ window.KaiMLBB.DATA = {
       name: { en: "Hero Kai", zh: "小凱英雄" },
       role: { en: "Lotus Striker", zh: "蓮華戰士" },
       tag: { en: "Balanced", zh: "均衡全能" },
-      hp: 1120, mp: 260, atk: 54, speed: 214, atkRange: 105, mpRegen: 8.0
+      hp: 1240, mp: 260, atk: 54, speed: 214, atkRange: 105, mpRegen: 8.0
     },
     {
       key: "sage",
@@ -389,7 +410,7 @@ window.KaiMLBB.DATA = {
       name: { en: "Sage Lin", zh: "蓮竹行者·林" },
       role: { en: "Mystic Healer", zh: "蓮露療癒" },
       tag: { en: "+MP & Heal", zh: "魔力回春" },
-      hp: 1060, mp: 320, atk: 50, speed: 216, atkRange: 155, mpRegen: 10.2
+      hp: 1180, mp: 320, atk: 50, speed: 216, atkRange: 155, mpRegen: 10.2
     },
     {
       key: "ironwood",
@@ -399,7 +420,7 @@ window.KaiMLBB.DATA = {
       name: { en: "Ironwood", zh: "鐵木先鋒" },
       role: { en: "Bastion Tank", zh: "蒼竹巨盾" },
       tag: { en: "+25% HP", zh: "高防護盾" },
-      hp: 1400, mp: 240, atk: 49, speed: 204, atkRange: 100, mpRegen: 7.5
+      hp: 1560, mp: 240, atk: 49, speed: 204, atkRange: 100, mpRegen: 7.5
     },
     {
       key: "sunpetal",
@@ -409,7 +430,7 @@ window.KaiMLBB.DATA = {
       name: { en: "Sunpetal", zh: "日瓣射手" },
       role: { en: "Solar Archer", zh: "晨光神射" },
       tag: { en: "+Range & Spd", zh: "遠程疾風" },
-      hp: 990, mp: 270, atk: 59, speed: 228, atkRange: 185, mpRegen: 8.4
+      hp: 1100, mp: 270, atk: 59, speed: 228, atkRange: 185, mpRegen: 8.4
     }
   ],
 
@@ -645,7 +666,7 @@ window.KaiMLBB.DATA = {
       color: "#2dd4bf", ringColor: "rgba(45, 212, 191, 0.72)",
       name: { en: "Sage Lin", zh: "蓮竹行者·林" },
       role: "support", lanePref: 0, range: 265,
-      hp: 1240, mp: 280, atk: 44, speed: 212,
+      hp: 1360, mp: 280, atk: 44, speed: 212,
       spawnOffX: 165, spawnOffY: 70
     },
     ironwood: {
@@ -653,7 +674,7 @@ window.KaiMLBB.DATA = {
       color: "#f59e0b", ringColor: "rgba(245, 158, 11, 0.78)",
       name: { en: "Ironwood", zh: "鐵木先鋒" },
       role: "tank", lanePref: 0, range: 112,
-      hp: 1620, mp: 240, atk: 40, speed: 204,
+      hp: 1780, mp: 240, atk: 40, speed: 204,
       spawnOffX: 235, spawnOffY: -78
     },
     sunpetal: {
@@ -661,7 +682,7 @@ window.KaiMLBB.DATA = {
       color: "#fb7185", ringColor: "rgba(251, 113, 133, 0.78)",
       name: { en: "Sunpetal", zh: "日瓣射手" },
       role: "marksman", lanePref: 1, range: 390,
-      hp: 1080, mp: 260, atk: 54, speed: 226,
+      hp: 1200, mp: 260, atk: 54, speed: 226,
       spawnOffX: 155, spawnOffY: -96
     }
   },

@@ -41,6 +41,9 @@ export interface MouseControlState {
   rightHeld: boolean;
   armedSkill: ArmedSkillSlot | null;
   armedInvSlot?: number | null;
+  aimSource?: "mouse" | "keyboard";
+  kbAimX?: number;
+  kbAimY?: number;
   ping: MousePingFx | null;
   stallT?: number;
   lastKx?: number;
@@ -111,6 +114,9 @@ export function ensureMouseControlState(state: GameState): MouseControlState {
       rightHeld: false,
       armedSkill: null,
       armedInvSlot: null,
+      aimSource: "mouse",
+      kbAimX: 1,
+      kbAimY: 0,
       ping: null,
       stallT: 0,
       lastKx: 0,
@@ -139,6 +145,7 @@ export function resetMouseControlState(state: GameState | null): void {
   mc.rightHeld = false;
   mc.armedSkill = null;
   mc.armedInvSlot = null;
+  mc.aimSource = "mouse";
   mc.stallT = 0;
 }
 

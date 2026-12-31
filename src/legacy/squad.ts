@@ -11,7 +11,7 @@ window.KaiMLBB.SQUAD = (function () {
       color: "#34d399", ringColor: "rgba(52, 211, 153, 0.78)",
       name: { en: "Hero Kai", zh: "小凱英雄" },
       role: "striker", lanePref: 0, range: 145,
-      hp: 1320, mp: 260, atk: 52, speed: 218,
+      hp: 1440, mp: 260, atk: 52, speed: 218,
       spawnOffX: 175, spawnOffY: 64
     },
     sage: {
@@ -19,7 +19,7 @@ window.KaiMLBB.SQUAD = (function () {
       color: "#2dd4bf", ringColor: "rgba(45, 212, 191, 0.72)",
       name: { en: "Sage Lin", zh: "蓮竹行者·林" },
       role: "support", lanePref: 0, range: 265,
-      hp: 1240, mp: 280, atk: 44, speed: 212,
+      hp: 1360, mp: 280, atk: 44, speed: 212,
       spawnOffX: 165, spawnOffY: 70
     },
     ironwood: {
@@ -27,7 +27,7 @@ window.KaiMLBB.SQUAD = (function () {
       color: "#f59e0b", ringColor: "rgba(245, 158, 11, 0.78)",
       name: { en: "Ironwood", zh: "鐵木先鋒" },
       role: "tank", lanePref: 0, range: 112,
-      hp: 1620, mp: 240, atk: 40, speed: 204,
+      hp: 1780, mp: 240, atk: 40, speed: 204,
       spawnOffX: 235, spawnOffY: -78
     },
     sunpetal: {
@@ -35,7 +35,7 @@ window.KaiMLBB.SQUAD = (function () {
       color: "#fb7185", ringColor: "rgba(251, 113, 133, 0.78)",
       name: { en: "Sunpetal", zh: "日瓣射手" },
       role: "marksman", lanePref: 1, range: 390,
-      hp: 1080, mp: 260, atk: 54, speed: 226,
+      hp: 1200, mp: 260, atk: 54, speed: 226,
       spawnOffX: 155, spawnOffY: -96
     }
   };
@@ -206,7 +206,7 @@ window.KaiMLBB.SQUAD = (function () {
     // Sync level with Kai + role-appropriate scaling
     let _lvlGuard = 0; while (p.level < k.level && p.level < 15 && ++_lvlGuard <= 16) {
       p.level++;
-      const hpGain = p.role === "tank" ? 165 : (p.role === "marksman" ? 105 : 125);
+      const hpGain = p.role === "tank" ? 185 : (p.role === "marksman" ? 125 : 140);
       p.maxHp += hpGain;
       p.hp = Math.min(p.maxHp, p.hp + hpGain);
       p.maxMp += 22;
@@ -432,7 +432,11 @@ window.KaiMLBB.SQUAD = (function () {
     }
 
     // === TACTICAL POSITIONING BY STANCE & ROLE (Supports 1-Lane AND 2-Lane!) ===
-    const assignedLaneY = lanes.length > 1 ? lanes[p.lanePref % lanes.length] : WORLD.LANE_Y;
+    const allyPlan = S.squadPlan && S.squadPlan.ally ? S.squadPlan.ally : null;
+    const coordLaneIdx = (allyPlan && allyPlan.laneAssignments && typeof allyPlan.laneAssignments[p.id] === "number")
+      ? allyPlan.laneAssignments[p.id]
+      : (p.lanePref % lanes.length);
+    const assignedLaneY = lanes.length > 1 ? lanes[coordLaneIdx % lanes.length] : WORLD.LANE_Y;
     let goalX = WORLD.HEART.x + 260;
     let goalY = assignedLaneY;
     let targetObj = null;
@@ -485,7 +489,10 @@ window.KaiMLBB.SQUAD = (function () {
       const laneAllies = (S.allies || []).filter((a: any) => Math.abs((a.laneY || a.y) - assignedLaneY) < 420);
       const frontAlly = (laneAllies.length ? laneAllies : (S.allies || [])).slice().sort((a: any, b: any) => b.x - a.x)[0];
       const nearEnemies = getEnemyTargetsInRange(p.x, p.y, p.role === "marksman" ? 500 : 420);
-      targetObj = nearEnemies[0] || null;
+      const focusHitPush = (allyPlan && allyPlan.focusTarget && allyPlan.focusTarget.hp > 0 && allyPlan.focusTarget.respawnTimer <= 0 && Math.hypot(allyPlan.focusTarget.x - p.x, allyPlan.focusTarget.y - p.y) <= (p.role === "marksman" ? 520 : 420))
+        ? { type: "rival", ref: allyPlan.focusTarget }
+        : null;
+      targetObj = focusHitPush || nearEnemies[0] || null;
       const standOff = p.role === "tank" ? 68 : (p.role === "marksman" ? 285 : 175);
       if (targetObj) {
         goalX = targetObj.ref.x - standOff;
@@ -498,20 +505,33 @@ window.KaiMLBB.SQUAD = (function () {
         goalY = assignedLaneY;
       }
     } else {
-      // Guard Kai stance (default) — crisp formation around Hero Kai!
+      // Guard Kai stance (default) — v8.43.0 Coordinated Squad Formation (Tank Peel, Support Triage & Shared Focus-Fire)
       if (k.respawnTimer <= 0) {
         if (p.role === "tank") {
-          goalX = clamp(k.x + 88 * (k.facing || 1), 220, WORLD.W - 220);
-          goalY = clamp(k.y - 44, 160, WORLD.H - 160);
+          if (allyPlan && allyPlan.tankInterceptPos) {
+            goalX = allyPlan.tankInterceptPos.x;
+            goalY = allyPlan.tankInterceptPos.y;
+          } else {
+            goalX = clamp(k.x + 88 * (k.facing || 1), 220, WORLD.W - 220);
+            goalY = clamp(k.y - 44, 160, WORLD.H - 160);
+          }
         } else if (p.role === "marksman") {
           goalX = clamp(k.x - 145 * (k.facing || 1), 220, WORLD.W - 220);
           goalY = clamp(k.y - 54, 160, WORLD.H - 160);
+        } else if (p.role === "support" && allyPlan && allyPlan.supportHealTarget && p.cds.s2 <= 1.5) {
+          const ht = allyPlan.supportHealTarget;
+          goalX = clamp(ht.x - 95 * (ht.facing || 1), 220, WORLD.W - 220);
+          goalY = clamp(ht.y + 52, 160, WORLD.H - 160);
         } else {
           goalX = clamp(k.x - 105 * (k.facing || 1), 220, WORLD.W - 220);
           goalY = clamp(k.y + 72, 160, WORLD.H - 160);
         }
       }
-      if (closestDiverToKai && Math.hypot(closestDiverToKai.x - k.x, closestDiverToKai.y - k.y) < 420) {
+      if (p.role === "tank" && allyPlan && allyPlan.tankPeelTarget && allyPlan.tankPeelTarget.hp > 0 && allyPlan.tankPeelTarget.respawnTimer <= 0) {
+        targetObj = { type: "rival", ref: allyPlan.tankPeelTarget };
+      } else if (allyPlan && allyPlan.focusTarget && allyPlan.focusTarget.hp > 0 && allyPlan.focusTarget.respawnTimer <= 0 && Math.hypot(allyPlan.focusTarget.x - p.x, allyPlan.focusTarget.y - p.y) <= (p.role === "marksman" ? 520 : 420)) {
+        targetObj = { type: "rival", ref: allyPlan.focusTarget };
+      } else if (closestDiverToKai && Math.hypot(closestDiverToKai.x - k.x, closestDiverToKai.y - k.y) < 420) {
         targetObj = { type: "rival", ref: closestDiverToKai };
       } else {
         const nearby = getEnemyTargetsInRange(p.x, p.y, p.role === "marksman" ? 430 : 340);

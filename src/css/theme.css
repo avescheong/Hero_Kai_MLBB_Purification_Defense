@@ -1885,7 +1885,7 @@ dialog.kai-dialog::backdrop {
   position: absolute;
   top: 166px;
   left: 0;
-  z-index: 46;
+  z-index: 62;
   width: min(400px, 42vw);
   max-width: calc(100% - 16px);
   display: flex;
@@ -1922,7 +1922,7 @@ dialog.kai-dialog::backdrop {
 .ult-comic-clash.is-clash {
   top: 166px;
   width: min(380px, 42vw);
-  z-index: 47;
+  z-index: 63;
 }
 .ult-comic-speedlines {
   position: absolute;
@@ -3872,39 +3872,51 @@ dialog.kai-dialog * {
     display: none !important;
   }
 
-  /* 3. Compact Bug King / Hero Ult & Boss Intro banners so they never cover central lane */
+  /* 3. v8.44.0 Restored diagonal manga Ult comic strip (mobile-safe without crushing portrait/tag/actor) */
   .ult-comic-banner,
   #ult-comic-banner,
   #ult-comic-clash {
-    top: calc(env(safe-area-inset-top, 4px) + 38px) !important;
-    width: min(46vw, 210px) !important;
-    min-height: 36px !important;
-    max-height: 44px !important;
-    padding: 4px 8px !important;
-    gap: 6px !important;
-    border-radius: 10px !important;
-    pointer-events: none !important;
+    top: calc(env(safe-area-inset-top, 4px) + 56px);
+    width: min(336px, 86vw);
+    padding: 5px 18px 5px 9px;
+    gap: 9px;
+    z-index: 62;
+    pointer-events: none;
+  }
+  .ult-comic-banner.from-right,
+  #ult-comic-banner.from-right,
+  #ult-comic-clash.from-right {
+    padding: 5px 9px 5px 18px;
   }
   .ult-comic-banner .ult-comic-portrait {
-    width: 30px !important;
-    height: 30px !important;
-    flex: 0 0 30px !important;
+    width: 96px;
+    height: 48px;
+    flex: 0 0 96px;
   }
-  .ult-comic-banner .ult-comic-tag,
-  .ult-comic-banner .ult-comic-actor {
-    display: none !important;
+  .ult-comic-banner .ult-comic-tag {
+    display: block;
+    font-size: 9px;
   }
   .ult-comic-banner .ult-comic-title {
-    font-size: 11px !important;
-    line-height: 1.15 !important;
-    white-space: nowrap !important;
-    overflow: hidden !important;
-    text-overflow: ellipsis !important;
+    font-size: 13.5px;
+    line-height: 1.15;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ult-comic-banner .ult-comic-actor {
+    display: block;
+    font-size: 10px;
+  }
+  .ult-comic-clash.is-clash {
+    top: calc(env(safe-area-inset-top, 4px) + 126px);
+    z-index: 63;
   }
   #ult-vs-badge {
-    top: calc(env(safe-area-inset-top, 4px) + 46px) !important;
-    font-size: 11px !important;
-    padding: 2px 7px !important;
+    top: calc(env(safe-area-inset-top, 4px) + 104px);
+    z-index: 64;
+    font-size: 12px;
+    padding: 3px 9px;
   }
   #boss-intro-banner {
     top: calc(env(safe-area-inset-top, 4px) + 38px) !important;
@@ -3985,10 +3997,18 @@ dialog.kai-dialog * {
   text-overflow: ellipsis !important;
 }
 #game-shell.force-landscape .ult-comic-banner {
-  top: 36px !important;
-  width: min(42dvh, 210px) !important;
-  max-height: 42px !important;
-  padding: 4px 8px !important;
+  top: 46px;
+  width: min(48dvh, 316px);
+  padding: 4px 16px 4px 8px;
+  z-index: 62;
+}
+#game-shell.force-landscape .ult-comic-banner.from-right {
+  padding: 4px 8px 4px 16px;
+}
+#game-shell.force-landscape .ult-comic-banner .ult-comic-portrait {
+  width: 92px;
+  height: 46px;
+  flex: 0 0 92px;
 }
 
 /* v7.1.0 Companion Shop Upgrade Button */
@@ -5079,7 +5099,7 @@ html[data-control-mode="touch"] #joystick-zone,
 }
 @media (max-height: 460px) {
   .prebattle-banner {
-    top: 56px;
+    top: 82px;
     padding: 6px 10px;
     gap: 4px;
   }
@@ -5117,4 +5137,131 @@ html[data-control-mode="touch"] #joystick-zone,
   letter-spacing: 0.03em;
   line-height: 1.35;
   white-space: nowrap;
+}
+
+/* === v8.42.1 LANDSCAPE 844x390 SQUAD CHIP & PARTNER STANCE POLISH === */
+@media (max-height: 500px) and (orientation: landscape) {
+  #enemy-squad-strip {
+    gap: 3px !important;
+  }
+  #enemy-squad-strip .squad-chip {
+    width: 48px !important;
+    min-width: 48px !important;
+    padding: 2px 3px 3px !important;
+    overflow: hidden !important;
+  }
+  #enemy-squad-strip .squad-chip-portrait {
+    width: 100% !important;
+    height: 18px !important;
+  }
+  #enemy-squad-strip .squad-chip-meta {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 3px !important;
+    padding: 0 1px !important;
+    font-size: 7px !important;
+    white-space: nowrap !important;
+  }
+  #enemy-squad-strip.is-7boss {
+    gap: 2px !important;
+  }
+  #enemy-squad-strip.is-7boss .squad-chip {
+    width: 44px !important;
+    min-width: 44px !important;
+    padding: 1.5px 2.5px 2px !important;
+  }
+  #enemy-squad-strip.is-7boss .squad-chip-portrait {
+    width: 100% !important;
+    height: 14px !important;
+  }
+  #enemy-squad-strip.is-7boss .squad-chip-meta {
+    gap: 2px !important;
+    padding: 0 1px !important;
+    font-size: 6.5px !important;
+  }
+  #partner-hud-card,
+  #game-shell.has-multi-allies #partner-hud-card {
+    width: 158px !important;
+    max-width: 158px !important;
+    padding: 4px 5px !important;
+    gap: 3px !important;
+    overflow: hidden !important;
+  }
+  #partner-hud-card .partner-stance-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 3px !important;
+  }
+  #partner-hud-card .stance-btn {
+    min-width: 0 !important;
+    min-height: 18px !important;
+    padding: 2px 4px !important;
+    font-size: 7.5px !important;
+    line-height: 1.15 !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    text-align: center !important;
+  }
+}
+
+#game-shell.force-landscape #enemy-squad-strip {
+  gap: 3px !important;
+}
+#game-shell.force-landscape #enemy-squad-strip .squad-chip {
+  width: 48px !important;
+  min-width: 48px !important;
+  padding: 2px 3px 3px !important;
+  overflow: hidden !important;
+}
+#game-shell.force-landscape #enemy-squad-strip .squad-chip-portrait {
+  width: 100% !important;
+  height: 18px !important;
+}
+#game-shell.force-landscape #enemy-squad-strip .squad-chip-meta {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 3px !important;
+  padding: 0 1px !important;
+  font-size: 7px !important;
+  white-space: nowrap !important;
+}
+#game-shell.force-landscape #enemy-squad-strip.is-7boss {
+  gap: 2px !important;
+}
+#game-shell.force-landscape #enemy-squad-strip.is-7boss .squad-chip {
+  width: 44px !important;
+  min-width: 44px !important;
+  padding: 1.5px 2.5px 2px !important;
+}
+#game-shell.force-landscape #enemy-squad-strip.is-7boss .squad-chip-portrait {
+  width: 100% !important;
+  height: 14px !important;
+}
+#game-shell.force-landscape #enemy-squad-strip.is-7boss .squad-chip-meta {
+  gap: 2px !important;
+  padding: 0 1px !important;
+  font-size: 6.5px !important;
+}
+#game-shell.force-landscape #partner-hud-card,
+#game-shell.force-landscape.has-multi-allies #partner-hud-card {
+  width: 158px !important;
+  max-width: 158px !important;
+  padding: 4px 5px !important;
+  gap: 3px !important;
+  overflow: hidden !important;
+}
+#game-shell.force-landscape #partner-hud-card .partner-stance-row {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 3px !important;
+}
+#game-shell.force-landscape #partner-hud-card .stance-btn {
+  min-width: 0 !important;
+  min-height: 18px !important;
+  padding: 2px 4px !important;
+  font-size: 7.5px !important;
+  line-height: 1.15 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  text-align: center !important;
 }
