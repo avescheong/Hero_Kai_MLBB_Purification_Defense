@@ -1834,3 +1834,237 @@ test("v8.46.4: Hero Kai T3 sky-lightning & floor-sparks strike point stays stric
   const leftPt = computeT3ForwardStrikePoint(kaiX, kaiY, Math.PI, -1);
   assert.ok(leftPt.x <= kaiX - 120 && leftPt.fwdSign === -1, "Left-facing strike must be >=120px in front");
 });
+
+// ============================================================================
+// v8.47.0 — Combo3 Sky-Lightning Thunder Snap SFX & Companion Action Polish
+// ============================================================================
+test("v8.47.0: combo3 touchdown emits dedicated combo3_thunder cue and audio.ts synthesizes noise+thunder", async () => {
+  const { syncLeapAudioTriggers, evaluateZJumpArc } = await import("../src/modules/leapPhysics");
+  const captured: { name: string; pan?: number }[] = [];
+  const u: Record<string, any> = {};
+  syncLeapAudioTriggers(u, evaluateZJumpArc(0.25, 76, { touchdownAt: 0.70 }), {
+    heavy: false,
+    pan: 0,
+    haptic: false,
+    landSfxName: "combo3_thunder",
+    onSfx: (name, o) => captured.push({ name, pan: o?.pan }),
+  });
+  syncLeapAudioTriggers(u, evaluateZJumpArc(0.76, 76, { touchdownAt: 0.70 }), {
+    heavy: false,
+    pan: 0,
+    haptic: false,
+    landSfxName: "combo3_thunder",
+    onSfx: (name, o) => captured.push({ name, pan: o?.pan }),
+  });
+  assert.deepEqual(captured, [
+    { name: "leap_takeoff", pan: undefined },
+    { name: "combo3_thunder", pan: undefined },
+  ]);
+
+  const audioSrc = fs.readFileSync(path.join(process.cwd(), "src/legacy/audio.ts"), "utf8");
+  assert.ok(audioSrc.includes('case "combo3_thunder":'), "audio.ts must define combo3_thunder SFX");
+  assert.ok(audioSrc.includes("function playNoiseBurst("), "audio.ts must provide playNoiseBurst helper");
+
+  const ovSrc = fs.readFileSync(path.join(process.cwd(), "src/modules/overlayRenderer.ts"), "utf8");
+  assert.ok(ovSrc.includes('landSfxName: kaiIsCombo3Choreo ? "combo3_thunder" : undefined'), "overlayRenderer must route combo3 touchdown to combo3_thunder");
+});
+
+test("v8.47.0: companionChoreography scaffolds distinct role action motion onto existing 16F sheets", async () => {
+  const { evaluateCompanionMotion } = await import("../src/modules/companionChoreography");
+  const base = {
+    facing: 1,
+    moving: false,
+    moveRatio: 0,
+    strideLift: 0,
+    animT: 1.0,
+    smoothRot: 0,
+    attackAnimT: 0,
+    castAnimT: 0,
+    ultAnimT: 0,
+    ultProg: 0,
+    hitAnimT: 0,
+    allyJump: null,
+  };
+
+  // Ironwood heavy shield bash: windup pull-back then strong forward lunge with afterimages
+  const tankWindup = evaluateCompanionMotion({ ...base, role: "tank", attackAnimT: 0.32, attackDur: 0.36, atkRow: 2 });
+  const tankStrike = evaluateCompanionMotion({ ...base, role: "tank", attackAnimT: 0.18, attackDur: 0.36, atkRow: 2 });
+  assert.ok(tankWindup.offsetX < 0, "Ironwood must pull back during windup");
+  assert.ok(tankStrike.offsetX > 10, "Ironwood must lunge forward during shield bash");
+  assert.equal(tankStrike.ghostCount, 2, "Ironwood heavy beat must emit 2 momentum ghosts");
+  assert.equal(tankStrike.flourishKind, "ironwood_bash");
+
+  // Sunpetal archer: bow-draw & recoil kickback opposite to facing
+  const archKick = evaluateCompanionMotion({ ...base, role: "marksman", attackAnimT: 0.18, attackDur: 0.34, atkRow: 2 });
+  assert.ok(archKick.offsetX < -4, "Sunpetal must recoil backward on arrow release");
+  assert.equal(archKick.flourishKind, "sunpetal_release");
+
+  // Sage Lin: levitating lotus cast with staff flourish
+  const sageCast = evaluateCompanionMotion({ ...base, role: "support", castAnimT: 0.15, castDur: 0.30 });
+  assert.ok(sageCast.offsetY < -4, "Sage Lin must levitate gently during lotus cast");
+  assert.equal(sageCast.flourishKind, "sage_cast");
+  assert.equal(sageCast.ghostCount, 1);
+});
+
+test("v8.48.0: turnSmoothing thinEdgeTurnScaleX, angular-phase spin ghosts, and 80ms damped walk turns", async () => {
+  const {
+    TURN_EDGE_MIN,
+    WALK_TURN_DURATION_SEC,
+    thinEdgeTurnScaleX,
+    computeSpinGhostPose,
+    stepDampedWalkTurn,
+    syncWalkTurnFacing,
+  } = await import("../src/modules/turnSmoothing");
+  const { evaluateChoreographyPose, turnScaleX } = await import("../src/modules/heroChoreography");
+  const { evaluateCompanionMotion } = await import("../src/modules/companionChoreography");
+
+  // 1. Thin-edge turnScaleX: 0.07 floor at 90/270 deg, exact +/-1 at 0/pi/2pi
+  assert.equal(TURN_EDGE_MIN, 0.07);
+  assert.equal(WALK_TURN_DURATION_SEC, 0.08);
+  assert.ok(Math.abs(thinEdgeTurnScaleX(0, 1) - 1) < 1e-6);
+  assert.ok(Math.abs(thinEdgeTurnScaleX(Math.PI, 1) + 1) < 1e-6);
+  assert.ok(Math.abs(Math.abs(thinEdgeTurnScaleX(Math.PI / 2, 1)) - 0.07) < 0.005);
+  assert.ok(Math.abs(Math.abs(thinEdgeTurnScaleX(Math.PI * 1.5, -1)) - 0.07) < 0.005);
+  assert.equal(turnScaleX(Math.PI / 2, 1), thinEdgeTurnScaleX(Math.PI / 2, 1));
+  assert.ok(Number.isFinite(thinEdgeTurnScaleX(Number.NaN, 1)));
+
+  // 2. Angular-phase spin ghosts trail behind spinTheta with distinct widths & decaying alpha
+  const g1 = computeSpinGhostPose(1.5, 1, 1, 0.36, 0.1);
+  const g2 = computeSpinGhostPose(1.5, 1, 2, 0.36, 0.1);
+  const g3 = computeSpinGhostPose(1.5, 1, 3, 0.36, 0.1);
+  assert.ok(g1.gTheta < 1.5 && g2.gTheta < g1.gTheta && g3.gTheta < g2.gTheta);
+  assert.ok(g1.alphaScale > g2.alphaScale && g2.alphaScale > g3.alphaScale);
+  assert.notEqual(Math.round(g1.scaleX * 1000), Math.round(g3.scaleX * 1000));
+
+  // 3. 80ms damped walk turns: instant first-frame lock, thin edge at 40ms, settled at 80ms
+  const unit: Record<string, number> = {};
+  const init = stepDampedWalkTurn(unit, 1, 0.016);
+  assert.equal(init.scaleX, 1);
+  assert.equal(init.flipX, false);
+  assert.equal(init.turning, false);
+
+  // Flip to -1 and advance 40ms (halfway -> crosses 0 at thin edge)
+  const mid = stepDampedWalkTurn(unit, -1, 0.04);
+  assert.equal(mid.turning, true);
+  assert.ok(mid.scaleX <= 0.12 && mid.scaleX >= TURN_EDGE_MIN, `Expected thin edge at 40ms, got ${mid.scaleX}`);
+  assert.ok(mid.scaleY > 1.02 && mid.scaleY <= 1.05);
+
+  // Advance another 40ms (80ms total -> fully settled at -1)
+  const done = stepDampedWalkTurn(unit, -1, 0.04);
+  assert.equal(done.turning, false);
+  assert.equal(done.scaleX, 1);
+  assert.equal(done.scaleY, 1);
+  assert.equal(done.flipX, true);
+
+  // Rapid zig-zag reversal preserves continuity without snapping
+  const zig1 = stepDampedWalkTurn(unit, 1, 0.02);
+  assert.equal(zig1.turning, true);
+  const zig2 = stepDampedWalkTurn(unit, -1, 0.02);
+  assert.equal(zig2.turning, true);
+  assert.ok(zig2.visualFacing < zig1.visualFacing);
+
+  // syncWalkTurnFacing locks immediately after a spin choreography
+  syncWalkTurnFacing(unit, 0.8);
+  const synced = stepDampedWalkTurn(unit, 1, 0.016);
+  assert.equal(synced.turning, false);
+  assert.equal(synced.flipX, false);
+
+  // 4. Hero & Companion spinning choreographies emit spinTheta while honoring Row 3 Col 2 ban
+  const ultPose = evaluateChoreographyPose(
+    { facing: 1, recallTimer: 0, choreo: { kind: "magic", skillSlot: "ult", t: 0.45, dur: 1.0, dir: 1, ang: 0, tier: 3 } },
+    1.0
+  );
+  assert.ok(ultPose && typeof ultPose.spinTheta === "number" && ultPose.ghostCount === 3);
+
+  const recallPose = evaluateChoreographyPose({ facing: -1, recallTimer: 1.2 }, 2.0);
+  assert.ok(recallPose && typeof recallPose.spinTheta === "number" && !(recallPose.row === 3 && recallPose.col === 2));
+
+  const compUlt = evaluateCompanionMotion({
+    role: "marksman",
+    facing: 1,
+    moving: false,
+    moveRatio: 0,
+    strideLift: 0,
+    animT: 1.0,
+    smoothRot: 0,
+    attackAnimT: 0,
+    castAnimT: 0,
+    ultAnimT: 0.3,
+    ultProg: 0.37,
+    hitAnimT: 0,
+    allyJump: { z: 72, airborne: true, apexRatio: 0.9, shadowScale: 0.5, shadowAlpha: 0.5, landProgress: 0, touchdownBurstAlpha: 0, scaleX: 1, scaleY: 1 },
+  });
+  assert.ok(typeof compUlt.spinTheta === "number" && compUlt.ghostCount === 3);
+});
+
+test("v8.48.1 normal combo polish: Hit 2 pure-code 360° paper-turn, Hit 3 forward lightning clearance & Dojo in build", async () => {
+  const { computeT3ForwardStrikePoint } = await import("../src/modules/heroChoreography");
+  const nodeFs = await import("node:fs");
+  const nodePath = await import("node:path");
+
+  // 1. Hit 2 (combo2): 3-phase pure-code 360° airborne paper-turn
+  const kai: any = { x: 1000, y: 1000, facing: 1, level: 9, items: [1, 2, 3, 4] };
+  startChoreography(kai, "combo2", { dur: 0.42, ang: 0 });
+
+  // Wind-up crouch (p = 0.07)
+  kai.choreo.t = 0.42 * 0.07;
+  const pWind = evaluateChoreographyPose(kai, 1.0);
+  assert.ok(pWind && pWind.zHeight === 0 && pWind.scaleX > 1.0, "Hit 2 wind-up must stay grounded with slight crouch squash");
+
+  // 90° razor-thin vertical edge (sp = 0.25 -> p = 0.14 + 0.18 = 0.32)
+  kai.choreo.t = 0.42 * 0.32;
+  const pEdge90 = evaluateChoreographyPose(kai, 1.1);
+  assert.ok(
+    pEdge90 && Math.abs(pEdge90.scaleX) <= 0.12 && (pEdge90.zHeight || 0) >= 20 && typeof pEdge90.spinTheta === "number",
+    `Hit 2 90° edge expected |scaleX|<=0.12 and z>=20, got scaleX=${pEdge90?.scaleX}, z=${pEdge90?.zHeight}`
+  );
+
+  // 180° mid-air left-flip apex (sp = 0.50 -> p = 0.50)
+  kai.choreo.t = 0.42 * 0.50;
+  const pFlip180 = evaluateChoreographyPose(kai, 1.2);
+  assert.ok(
+    pFlip180 && pFlip180.scaleX < -0.95 && (pFlip180.zHeight || 0) >= 33 && (pFlip180.shadowScale || 1) < 0.7 && pFlip180.ghostCount === 2,
+    `Hit 2 180° apex expected left flip scaleX<-0.95 & z>=33, got scaleX=${pFlip180?.scaleX}, z=${pFlip180?.zHeight}`
+  );
+
+  // 270° razor-thin vertical edge (sp = 0.75 -> p = 0.14 + 0.54 = 0.68)
+  kai.choreo.t = 0.42 * 0.68;
+  const pEdge270 = evaluateChoreographyPose(kai, 1.3);
+  assert.ok(
+    pEdge270 && Math.abs(pEdge270.scaleX) <= 0.12 && (pEdge270.zHeight || 0) >= 20,
+    `Hit 2 270° edge expected |scaleX|<=0.12, got scaleX=${pEdge270?.scaleX}`
+  );
+
+  // Landing bounce (p = 0.93)
+  kai.choreo.t = 0.42 * 0.93;
+  const pLand = evaluateChoreographyPose(kai, 1.4);
+  assert.ok(pLand && pLand.zHeight === 0 && pLand.scaleX > 0.95, "Hit 2 landing must return grounded facing right");
+
+  // 2. Hit 3 (combo3): forward strike point sits strictly in front of Hero Kai (>= 92px clearance)
+  const strikeR = computeT3ForwardStrikePoint(1000, 1000, 0, 1);
+  assert.ok(strikeR.x - 1000 >= 92, `Right-facing Hit 3 strike must be >=92px ahead, got ${strikeR.x - 1000}`);
+  const strikeL = computeT3ForwardStrikePoint(1000, 1000, Math.PI, -1);
+  assert.ok(1000 - strikeL.x >= 92, `Left-facing Hit 3 strike must be >=92px ahead, got ${1000 - strikeL.x}`);
+
+  // 3. Dojo is included in public/ with zero CDN links and relative ./assets/webp/ paths
+  const dojoPath = nodePath.resolve("public/kai_animation_dojo.html");
+  assert.ok(nodeFs.existsSync(dojoPath), "public/kai_animation_dojo.html must exist as part of the build");
+  const dojoSrc = nodeFs.readFileSync(dojoPath, "utf8");
+  assert.ok(!/https?:\/\//i.test(dojoSrc), "public/kai_animation_dojo.html must have zero CDN/http URLs");
+  assert.ok(dojoSrc.includes("./assets/webp/CUSTOM_19_Kai_T1_Attack16_4x4.webp"), "Dojo must use relative ./assets/webp/ paths");
+});
+
+test("v8.48.2 Hit 3 Grand Thunder profiles: T1 thin yellow, T2 thicker gold, T3 blue+white+yellow storm", async () => {
+  const { getCombo3ThunderProfile } = await import("../src/modules/heroChoreography");
+  const t1 = getCombo3ThunderProfile(1);
+  const t2 = getCombo3ThunderProfile(2);
+  const t3 = getCombo3ThunderProfile(3);
+
+  assert.ok(t1.trunkWidth < t2.trunkWidth && t2.trunkWidth < t3.trunkWidth, "Thunder thickness must escalate T1 < T2 < T3");
+  assert.equal(t1.hasBluePlasma, false, "T1 thunder must be pure thin yellow (no blue)");
+  assert.equal(t2.hasBluePlasma, false, "T2 thunder must be thicker golden-amber (no blue)");
+  assert.equal(t3.hasBluePlasma, true, "T3 thunder must include electric blue plasma");
+  assert.equal(t3.hasGoldBraid, true, "T3 thunder must include braided golden-yellow arcs");
+  assert.equal(t3.coreColor, "#ffffff", "T3 thunder must have pure white hot core");
+  assert.ok(t3.boltCount > t2.boltCount && t2.boltCount > t1.boltCount, "Bolt count must scale T1 < T2 < T3");
+});

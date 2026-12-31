@@ -8,6 +8,7 @@
  */
 
 import { evaluateZJumpArc, renderLandingImpactFlash } from "./leapPhysics";
+import { thinEdgeTurnScaleX } from "./turnSmoothing";
 
 export type HeroTier = 1 | 2 | 3;
 
@@ -89,6 +90,8 @@ export interface ChoreoPoseTransform {
   shadowScale?: number;
   shadowAlpha?: number;
   touchdownLandP?: number;
+  spinTheta?: number;
+  spinDir?: number;
 }
 
 export function getHeroTier(k: any): HeroTier {
@@ -111,7 +114,7 @@ export function startChoreography(
 ): ChoreoState {
   const defaultDurs: Record<ChoreoKind, number> = {
     combo1: 0.24,
-    combo2: 0.30,
+    combo2: 0.42,
     combo3: 0.42,
     magic: 0.38,
     teleport_arrive: 0.48,
@@ -153,15 +156,11 @@ export function tickChoreography(k: any, dt: number): { ascendedTo: HeroTier | n
 }
 
 /**
- * Smooth 2.5D horizontal turn helper.
- * Maps phase angle (radians) to a non-collapsing signed scaleX so the sprite
- * visibly turns in 3D space without vanishing to 0px thickness at 90°/270°.
+ * Smooth 2.5D horizontal turn helper (v8.48.0 thin-edge upgrade).
+ * Delegates to thinEdgeTurnScaleX (0.07 edge floor) so spins glide cleanly across 90°/270°.
  */
-function turnScaleX(theta: number, baseDir: number): number {
-  const c = Math.cos(theta);
-  const sign = c >= 0 ? 1 : -1;
-  const mag = 0.22 + 0.78 * Math.abs(c);
-  return sign * mag * (baseDir >= 0 ? 1 : -1);
+export function turnScaleX(theta: number, baseDir: number): number {
+  return thinEdgeTurnScaleX(theta, baseDir);
 }
 
 /**
@@ -221,9 +220,11 @@ export function evaluateChoreographyPose(k: any, time: number): ChoreoPoseTransf
       offsetY: lift,
       rot: Math.sin(theta) * 0.08 * baseDir,
       alpha,
-      ghostCount: pct > 0.55 ? 2 : 1,
+      ghostCount: pct > 0.55 ? 3 : 2,
       ghostSpread: 0.35 + pct * 0.45,
       auraIntensity: 0.4 + pct * 0.9,
+      spinTheta: theta,
+      spinDir: baseDir,
     };
   }
 
@@ -254,24 +255,78 @@ export function evaluateChoreographyPose(k: any, time: number): ChoreoPoseTransf
     };
   }
 
-  // 3. Hit 2: Dedicated 16-Frame Row 1 — Reverse Fire Crescent Sweep
+  // 3. Hit 2: Pure-Code 360° Airborne Paper-Turn Spin (v8.48.1 — matches reference paper-turn video)
   if (ch.kind === "combo2") {
-    const ease = Math.sin(p * Math.PI);
-    const col = Math.min(3, Math.floor(p * 4));
+    if (p < 0.14) {
+      const t1 = p / 0.14;
+      return {
+        active: true,
+        row: 1,
+        col: 0,
+        scaleX: d * (1 + t1 * 0.06),
+        scaleY: 1 - t1 * 0.07,
+        offsetX: Math.cos(ch.ang) * t1 * 8,
+        offsetY: Math.sin(ch.ang) * t1 * 6,
+        rot: -d * 0.08 * t1,
+        alpha: 1,
+        ghostCount: 0,
+        ghostSpread: 0.24,
+        auraIntensity: 0.42 + ch.tier * 0.12,
+        useAttack16: true,
+        zHeight: 0,
+        shadowScale: 1,
+        shadowAlpha: 0.48,
+      };
+    }
+    if (p < 0.86) {
+      const sp = (p - 0.14) / 0.72;
+      const theta = sp * Math.PI * 2;
+      const hopArc = Math.sin(sp * Math.PI);
+      const zH = hopArc * 34;
+      const edgePinch = Math.abs(Math.sin(theta));
+      const sx = turnScaleX(theta, d) * (1 + hopArc * 0.04);
+      const sy = 1 + edgePinch * 0.07 - hopArc * 0.02;
+      const col = sp < 0.30 ? 1 : (sp < 0.72 ? 2 : 3);
+      return {
+        active: true,
+        row: 1,
+        col,
+        scaleX: sx,
+        scaleY: sy,
+        offsetX: Math.cos(ch.ang) * (8 + hopArc * 12),
+        offsetY: Math.sin(ch.ang) * (6 + hopArc * 8) - zH,
+        rot: Math.sin(theta) * 0.10 * d,
+        alpha: 1,
+        ghostCount: 2,
+        ghostSpread: 0.34,
+        auraIntensity: 0.62 + ch.tier * 0.16,
+        useAttack16: true,
+        zHeight: zH,
+        shadowScale: 1 - hopArc * 0.34,
+        shadowAlpha: 0.48 - hopArc * 0.16,
+        spinTheta: theta,
+        spinDir: d,
+      };
+    }
+    const lp = (p - 0.86) / 0.14;
+    const landBounce = Math.sin(lp * Math.PI);
     return {
       active: true,
       row: 1,
-      col,
-      scaleX: d * (1 + ease * 0.08),
-      scaleY: 1 - ease * 0.05,
-      offsetX: Math.cos(ch.ang) * ease * 18,
-      offsetY: Math.sin(ch.ang) * ease * 18 - ease * 5,
-      rot: d * (-0.12 + p * 0.24),
+      col: 3,
+      scaleX: d * (1 + landBounce * 0.08),
+      scaleY: 1 - landBounce * 0.07,
+      offsetX: Math.cos(ch.ang) * (8 * (1 - lp)),
+      offsetY: Math.sin(ch.ang) * (6 * (1 - lp)),
+      rot: d * 0.04 * (1 - lp),
       alpha: 1,
-      ghostCount: ch.tier >= 2 ? 2 : 1,
-      ghostSpread: 0.32,
-      auraIntensity: 0.50 + ch.tier * 0.16,
+      ghostCount: 0,
+      ghostSpread: 0.24,
+      auraIntensity: 0.35 * (1 - lp),
       useAttack16: true,
+      zHeight: 0,
+      shadowScale: 1,
+      shadowAlpha: 0.48,
     };
   }
 
@@ -310,6 +365,7 @@ export function evaluateChoreographyPose(k: any, time: number): ChoreoPoseTransf
       // Phase 3 (0.76..1.0): Heavy touchdown slam Attack16 Row 2 Col 2 -> Row 2 Col 3
       const jump = evaluateZJumpArc(p, 112, { touchdownAt: 0.76, gravityExp: 0.72, squashStrength: 0.22 });
       let row = 3, col = 1, sx = d * jump.scaleX, sy = jump.scaleY, rot = 0;
+      let ultSpinTheta: number | undefined;
       if (p < 0.18) {
         const t1 = p / 0.18;
         row = 3; col = t1 < 0.5 ? 0 : 1;
@@ -325,6 +381,7 @@ export function evaluateChoreographyPose(k: any, time: number): ChoreoPoseTransf
         // v8.46.3: Recall-Vortex accelerating 3-revolution 2.5D spin (lands cleanly at cos(6π)=+1 facing d)
         const spinCycles = t2 * 1.15 + Math.pow(t2, 2.0) * 1.85;
         const theta = spinCycles * Math.PI * 2;
+        ultSpinTheta = theta;
         sx = turnScaleX(theta, d) * (1.04 + jump.apexRatio * 0.12) * jump.scaleX;
         sy = (1.02 + jump.apexRatio * 0.08) * jump.scaleY;
         rot = Math.sin(theta) * 0.09 * d - d * 0.05 * jump.apexRatio;
@@ -353,6 +410,8 @@ export function evaluateChoreographyPose(k: any, time: number): ChoreoPoseTransf
         shadowScale: jump.shadowScale,
         shadowAlpha: jump.shadowAlpha,
         touchdownLandP: jump.landProgress,
+        spinTheta: ultSpinTheta,
+        spinDir: d,
       };
     }
     const isS1 = ch.skillSlot === "s1" || !ch.skillSlot;
@@ -389,9 +448,11 @@ export function evaluateChoreographyPose(k: any, time: number): ChoreoPoseTransf
       offsetY: Math.sin(ch.ang) * Math.sin(p * Math.PI) * 10 + lift,
       rot: d * Math.sin(theta) * 0.10,
       alpha: 1,
-      ghostCount: 2,
+      ghostCount: 3,
       ghostSpread: 0.30,
       auraIntensity: 0.65 + ch.tier * 0.12,
+      spinTheta: theta,
+      spinDir: d,
     };
   }
 
@@ -414,9 +475,11 @@ export function evaluateChoreographyPose(k: any, time: number): ChoreoPoseTransf
       offsetY: dropY,
       rot: d * Math.sin(theta) * 0.09,
       alpha: Math.min(1, 0.35 + p * 2.4),
-      ghostCount: 2,
+      ghostCount: 3,
       ghostSpread: 0.36,
       auraIntensity: 1.0 - p * 0.65,
+      spinTheta: theta,
+      spinDir: d,
     };
   }
 
@@ -439,6 +502,8 @@ export function evaluateChoreographyPose(k: any, time: number): ChoreoPoseTransf
       ghostCount: 2,
       ghostSpread: 0.32,
       auraIntensity: 0.95,
+      spinTheta: theta,
+      spinDir: d,
     };
   }
 
@@ -462,6 +527,8 @@ export function evaluateChoreographyPose(k: any, time: number): ChoreoPoseTransf
       ghostCount: 3,
       ghostSpread: 0.50,
       auraIntensity: 1.25,
+      spinTheta: theta,
+      spinDir: d,
     };
   }
 
@@ -657,7 +724,8 @@ function renderT3SkyLightningStorm(
   descendFrac: number,
   lp: number,
   seed: number,
-  impactImg?: HTMLImageElement | null
+  impactImg?: HTMLImageElement | null,
+  tier: HeroTier = 3
 ) {
   if (lAlpha <= 0.01) return;
   const skyTopY = strikeY - 440;
@@ -764,12 +832,16 @@ function renderT3SkyLightningStorm(
     }
   };
 
-  // 5 dramatic descending sky bolts — all strictly in front of Hero Kai (0% hero overlap)
-  drawSkyBolt(0, 0, 1.18, lAlpha, seed, false);
-  drawSkyBolt(fwdSign * 30, fwdSign * 28, 0.86, lAlpha * 0.90, seed + 3, true);
-  drawSkyBolt(fwdSign * 62, fwdSign * 56, 0.72, lAlpha * 0.84, seed + 7, false);
-  drawSkyBolt(-fwdSign * 20, -fwdSign * 22, 0.74, lAlpha * 0.84, seed + 11, false);
-  drawSkyBolt(fwdSign * 48, fwdSign * 14, 0.64, lAlpha * 0.78, seed + 17, true);
+  // Dramatic descending sky bolts — strictly in front of Hero Kai (0% hero overlap across T1/T2/T3)
+  drawSkyBolt(0, 0, tier === 3 ? 1.18 : (tier === 2 ? 1.02 : 0.90), lAlpha, seed, false);
+  drawSkyBolt(fwdSign * 30, fwdSign * 28, tier === 3 ? 0.86 : 0.72, lAlpha * 0.90, seed + 3, true);
+  if (tier >= 2) {
+    drawSkyBolt(fwdSign * 60, fwdSign * 54, 0.70, lAlpha * 0.84, seed + 7, false);
+  }
+  if (tier >= 3) {
+    drawSkyBolt(-fwdSign * 16, -fwdSign * 16, 0.72, lAlpha * 0.82, seed + 11, false);
+    drawSkyBolt(fwdSign * 48, fwdSign * 14, 0.64, lAlpha * 0.78, seed + 17, true);
+  }
 
   // Ground strike electric flash + 16 upward-hopping crackling floor spark needles (in front of Kai)
   if (descendFrac >= 0.88) {
@@ -820,6 +892,562 @@ function renderT3SkyLightningStorm(
       ctx.stroke();
     }
   }
+  ctx.restore();
+}
+
+
+/**
+ * v8.48.2: Tier-scaled Hit 3 ("combo3") Grand Thunder profiles.
+ * T1 = Thin Yellow Thunder | T2 = Thicker Solar-Gold Thunder | T3 = Grand Blue + White + Yellow Storm.
+ */
+export interface Combo3ThunderProfile {
+  tier: HeroTier;
+  trunkWidth: number;
+  boltCount: number;
+  forkCount: number;
+  needleCount: number;
+  mistCount: number;
+  haloColor: string;
+  outerColor: string;
+  midColor: string;
+  coreColor: string;
+  accentColor: string;
+  groundRimColor: string;
+  hasBluePlasma: boolean;
+  hasGoldBraid: boolean;
+}
+
+export function getCombo3ThunderProfile(tier: HeroTier): Combo3ThunderProfile {
+  if (tier === 1) {
+    return {
+      tier: 1,
+      trunkWidth: 3.2,
+      boltCount: 2,
+      forkCount: 4,
+      needleCount: 14,
+      mistCount: 16,
+      haloColor: "#d97706",
+      outerColor: "#fbbf24",
+      midColor: "#fef08a",
+      coreColor: "#fffbeb",
+      accentColor: "#fde047",
+      groundRimColor: "rgba(250, 204, 21, 0.34)",
+      hasBluePlasma: false,
+      hasGoldBraid: false,
+    };
+  }
+  if (tier === 2) {
+    return {
+      tier: 2,
+      trunkWidth: 6.0,
+      boltCount: 3,
+      forkCount: 6,
+      needleCount: 20,
+      mistCount: 26,
+      haloColor: "#ea580c",
+      outerColor: "#f59e0b",
+      midColor: "#fde047",
+      coreColor: "#ffffff",
+      accentColor: "#fef08a",
+      groundRimColor: "rgba(245, 158, 11, 0.44)",
+      hasBluePlasma: false,
+      hasGoldBraid: true,
+    };
+  }
+  return {
+    tier: 3,
+    trunkWidth: 8.4,
+    boltCount: 5,
+    forkCount: 9,
+    needleCount: 28,
+    mistCount: 44,
+    haloColor: "#1d4ed8",
+    outerColor: "#38bdf8",
+    midColor: "#bae6fd",
+    coreColor: "#ffffff",
+    accentColor: "#fde047",
+    groundRimColor: "rgba(56, 189, 248, 0.48)",
+    hasBluePlasma: true,
+    hasGoldBraid: true,
+  };
+}
+
+function thunderHash01(n: number): number {
+  const s = Math.sin(n * 127.1 + 311.7) * 43758.5453123;
+  return s - Math.floor(s);
+}
+
+/**
+ * Generates an organic multi-level midpoint-displacement jagged bolt path (17 vertices).
+ */
+function buildOrganicThunderPath(
+  topX: number,
+  topY: number,
+  botX: number,
+  botY: number,
+  swayAmp: number,
+  seed: number
+): Array<{ x: number; y: number }> {
+  let pts: Array<{ x: number; y: number }> = [
+    { x: topX, y: topY },
+    { x: botX, y: botY },
+  ];
+  let amp = swayAmp;
+  for (let level = 0; level < 4; level++) {
+    const next: Array<{ x: number; y: number }> = [pts[0]];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i];
+      const b = pts[i + 1];
+      const mx = (a.x + b.x) * 0.5;
+      const my = (a.y + b.y) * 0.5;
+      const r = thunderHash01(seed * 53.7 + level * 19.3 + i * 7.13) * 2 - 1;
+      const tNorm = (i + 0.5) / (pts.length - 1);
+      const env = Math.sin(tNorm * Math.PI);
+      const dx = r * amp * (0.45 + env * 0.72);
+      const dy = (thunderHash01(seed * 29.1 + level * 11.7 + i * 13.3) - 0.5) * (amp * 0.14);
+      next.push({ x: mx + dx, y: my + dy });
+      next.push(b);
+    }
+    pts = next;
+    amp *= 0.54;
+  }
+  return pts;
+}
+
+/**
+ * Renders a tapered 4-layer optical plasma bolt across [revealStart..revealEnd].
+ */
+function strokeTaperedPlasmaBolt(
+  ctx: CanvasRenderingContext2D,
+  pts: Array<{ x: number; y: number }>,
+  revealStart: number,
+  revealEnd: number,
+  baseWidth: number,
+  alpha: number,
+  haloColor: string,
+  outerColor: string,
+  midColor: string,
+  coreColor: string
+) {
+  if (pts.length < 2 || alpha <= 0.01 || revealEnd <= revealStart + 0.01) return;
+  const maxIdx = pts.length - 1;
+  const startF = Math.max(0, Math.min(1, revealStart)) * maxIdx;
+  const endF = Math.max(0, Math.min(1, revealEnd)) * maxIdx;
+  const i0 = Math.floor(startF);
+  const i1 = Math.min(maxIdx, Math.ceil(endF));
+  if (i1 <= i0) return;
+
+  const layers = [
+    { mult: 4.8, a: 0.20, col: haloColor },
+    { mult: 2.45, a: 0.54, col: outerColor },
+    { mult: 1.25, a: 0.88, col: midColor },
+    { mult: 0.52, a: 1.0, col: coreColor },
+  ];
+
+  // 4 longitudinal taper bands: wider energized upper trunk -> crisp tapered ground tip
+  const bandCount = 4;
+  const span = Math.max(1, i1 - i0);
+  for (const layer of layers) {
+    ctx.strokeStyle = layer.col;
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha * layer.a));
+    for (let b = 0; b < bandCount; b++) {
+      const b0 = i0 + Math.floor((b / bandCount) * span);
+      const b1 = Math.min(i1, i0 + Math.ceil(((b + 1) / bandCount) * span));
+      if (b1 <= b0) continue;
+      const tMid = (b0 + b1) * 0.5 / maxIdx;
+      const taper = 1.26 - tMid * 0.58 + (tMid > 0.85 ? 0.22 : 0);
+      ctx.lineWidth = Math.max(0.75, baseWidth * layer.mult * taper);
+      ctx.beginPath();
+      ctx.moveTo(pts[b0].x, pts[b0].y);
+      for (let k = b0 + 1; k <= b1; k++) {
+        ctx.lineTo(pts[k].x, pts[k].y);
+      }
+      ctx.stroke();
+    }
+  }
+}
+
+/**
+ * v8.48.2: Hit 3 Floor Thunder Crackle & Electrified Ground Pool strictly IN FRONT of Hero Kai.
+ */
+function renderCombo3FloorThunder(
+  ctx: CanvasRenderingContext2D,
+  sx: number,
+  sy: number,
+  fwdSign: number,
+  eFade: number,
+  ep: number,
+  isPostLand: boolean,
+  flickerSeed: number,
+  tier: HeroTier
+) {
+  if (eFade <= 0.01) return;
+  const prof = getCombo3ThunderProfile(tier);
+  ctx.save();
+  ctx.translate(sx, sy);
+  ctx.scale(1, 0.50);
+  ctx.globalCompositeOperation = "lighter";
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  const poolR = (tier === 3 ? 118 : (tier === 2 ? 92 : 68)) * (0.66 + ep * 0.44);
+  const gPool = ctx.createRadialGradient(fwdSign * 14, 0, 3, fwdSign * 14, 0, poolR);
+  gPool.addColorStop(0, "rgba(255, 255, 255, 0.90)");
+  gPool.addColorStop(0.26, prof.hasBluePlasma ? "rgba(186, 230, 253, 0.68)" : "rgba(254, 240, 138, 0.66)");
+  gPool.addColorStop(0.56, prof.hasBluePlasma ? "rgba(56, 189, 248, 0.38)" : prof.groundRimColor);
+  gPool.addColorStop(0.80, prof.hasBluePlasma ? "rgba(168, 85, 247, 0.18)" : "rgba(217, 119, 6, 0.14)");
+  gPool.addColorStop(1, "rgba(0, 0, 0, 0)");
+  ctx.globalAlpha = eFade;
+  ctx.fillStyle = gPool;
+  ctx.beginPath();
+  ctx.arc(fwdSign * 14, 0, poolR, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Concentric electrified shock rings
+  const ringR1 = (tier === 3 ? 52 : (tier === 2 ? 42 : 30)) + ep * (tier === 3 ? 72 : 48);
+  ctx.globalAlpha = eFade * 0.85;
+  ctx.strokeStyle = prof.outerColor;
+  ctx.lineWidth = tier === 3 ? 4.4 : (tier === 2 ? 3.2 : 2.1);
+  ctx.beginPath();
+  ctx.arc(fwdSign * 10, 0, ringR1, 0, Math.PI * 2);
+  ctx.stroke();
+
+  if (tier >= 2) {
+    ctx.globalAlpha = eFade * 0.72;
+    ctx.strokeStyle = prof.accentColor;
+    ctx.lineWidth = tier === 3 ? 2.6 : 1.8;
+    ctx.beginPath();
+    ctx.arc(fwdSign * 10, 0, ringR1 * 0.68, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // Radiating floor crackle arcs (strictly clamped on Hero Kai's side for 0% overlap)
+  const arcCount = tier === 3 ? 14 : (tier === 2 ? 10 : 7);
+  for (let ai = 0; ai < arcCount; ai++) {
+    const baseAng = (ai / arcCount) * Math.PI * 2 + (flickerSeed % 5) * 0.22;
+    const towardKai = Math.cos(baseAng) * fwdSign < -0.15;
+    const rawLen = (tier === 3 ? 92 : (tier === 2 ? 72 : 52)) * (0.72 + thunderHash01(ai * 13 + flickerSeed * 7) * 0.45) * (isPostLand ? 1.12 : 0.82);
+    const maxLen = towardKai ? Math.min(rawLen, 36) : rawLen;
+    const pAng = baseAng + Math.PI * 0.5;
+    const x0 = fwdSign * 8 + Math.cos(baseAng) * 8;
+    const y0 = Math.sin(baseAng) * 8;
+    const j1 = (thunderHash01(ai * 19 + flickerSeed * 11) - 0.5) * 24;
+    const j2 = (thunderHash01(ai * 23 + flickerSeed * 17) - 0.5) * 28;
+    const x1 = fwdSign * 8 + Math.cos(baseAng) * maxLen * 0.36 + Math.cos(pAng) * j1;
+    const y1 = Math.sin(baseAng) * maxLen * 0.36 + Math.sin(pAng) * j1;
+    const x2 = fwdSign * 8 + Math.cos(baseAng) * maxLen * 0.72 + Math.cos(pAng) * j2;
+    const y2 = Math.sin(baseAng) * maxLen * 0.72 + Math.sin(pAng) * j2;
+    const x3 = fwdSign * 8 + Math.cos(baseAng) * maxLen;
+    const y3 = Math.sin(baseAng) * maxLen;
+
+    const useGold = prof.hasBluePlasma ? (ai % 3 === 0) : true;
+    ctx.globalAlpha = eFade * 0.70;
+    ctx.strokeStyle = useGold ? (tier === 3 ? "#facc15" : prof.outerColor) : "#38bdf8";
+    ctx.lineWidth = tier === 3 ? 4.4 : (tier === 2 ? 3.2 : 2.0);
+    ctx.beginPath();
+    ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineTo(x3, y3);
+    ctx.stroke();
+
+    ctx.globalAlpha = eFade;
+    ctx.strokeStyle = prof.coreColor;
+    ctx.lineWidth = tier === 3 ? 1.6 : (tier === 2 ? 1.3 : 0.95);
+    ctx.beginPath();
+    ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineTo(x3, y3);
+    ctx.stroke();
+  }
+
+  // Hopping floor spark motes
+  const moteCount = tier === 3 ? 28 : (tier === 2 ? 18 : 12);
+  for (let si = 0; si < moteCount; si++) {
+    const sAng = si * 2.39996 + flickerSeed * 0.42;
+    const towardKai = Math.cos(sAng) * fwdSign < -0.1;
+    const sDist = (14 + thunderHash01(si * 31 + flickerSeed * 13) * (towardKai ? 30 : (tier === 3 ? 96 : 68))) * (isPostLand ? 1.12 : 0.80);
+    const sxp = Math.cos(sAng) * sDist + fwdSign * 12;
+    const syp = Math.sin(sAng) * sDist;
+    const sr = (tier === 3 ? 2.8 : (tier === 2 ? 2.3 : 1.8)) + (si % 3) * 0.9;
+    ctx.globalAlpha = eFade * 0.95;
+    ctx.fillStyle = prof.hasBluePlasma
+      ? (si % 3 === 0 ? "#fde047" : (si % 2 === 0 ? "#7dd3fc" : "#ffffff"))
+      : (si % 2 === 0 ? "#fde047" : "#ffffff");
+    ctx.beginPath();
+    ctx.arc(sxp, syp, sr, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/**
+ * v8.48.2: Cinema-Grade Hit 3 Sky-to-Ground Grand Thunder Renderer.
+ * Matches progressive sky-to-ground strike -> radial starburst climax -> top-down dissipation,
+ * with organic fractal trunks, 2-level dendritic capillary forks, sky ionization mist, and exact T1/T2/T3 tiers.
+ */
+function renderCombo3GrandThunder(
+  ctx: CanvasRenderingContext2D,
+  strikeX: number,
+  strikeY: number,
+  fwdSign: number,
+  p: number,
+  seed: number,
+  tier: HeroTier
+) {
+  if (p < 0.42) return;
+  const u = Math.max(0, Math.min(1, (p - 0.42) / 0.58));
+  const prof = getCombo3ThunderProfile(tier);
+
+  // 3-Act Strike Lifecycle (descent -> climax -> top-down dissipation)
+  let revealStart = 0;
+  let revealEnd = 1;
+  let alpha = 1;
+  let widthDecay = 1;
+  if (u < 0.24) {
+    const d = u / 0.24;
+    revealStart = 0;
+    revealEnd = 0.10 + d * 0.90;
+    alpha = 0.65 + d * 0.35;
+  } else if (u < 0.68) {
+    revealStart = 0;
+    revealEnd = 1.0;
+    alpha = 1.0;
+  } else {
+    const dp = (u - 0.68) / 0.32;
+    revealStart = dp * 0.78;
+    revealEnd = 1.0;
+    alpha = Math.max(0, 1 - dp * 0.92);
+    widthDecay = 1 - dp * 0.52;
+  }
+  if (alpha <= 0.01) return;
+
+  const skyTopY = strikeY - 470;
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  // 1. Sky-origin ionization cloud portal & plasma mist flare (top of column)
+  if (revealStart < 0.45) {
+    const skyFade = alpha * Math.max(0, 1 - revealStart / 0.45);
+    const skyX = strikeX + fwdSign * (tier === 3 ? 22 : 10);
+    const skyY = strikeY - 335;
+    const skyR = (tier === 3 ? 132 : (tier === 2 ? 96 : 64)) * (0.90 + Math.sin(u * Math.PI) * 0.22);
+    const skyG = ctx.createRadialGradient(skyX, skyY, 4, skyX, skyY, skyR);
+    skyG.addColorStop(0, "rgba(255, 255, 255, 0.94)");
+    skyG.addColorStop(0.28, prof.hasBluePlasma ? "rgba(103, 232, 249, 0.66)" : "rgba(254, 240, 138, 0.62)");
+    skyG.addColorStop(0.62, prof.hasBluePlasma ? "rgba(37, 99, 235, 0.32)" : "rgba(245, 158, 11, 0.28)");
+    skyG.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.globalAlpha = skyFade;
+    ctx.fillStyle = skyG;
+    ctx.beginPath();
+    ctx.arc(skyX, skyY, skyR, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Helper to draw 2-level dendritic capillary forks off any bolt trunk
+  const drawDendriticForks = (
+    pts: Array<{ x: number; y: number }>,
+    forkTotal: number,
+    wScale: number,
+    boltAlpha: number,
+    fSeed: number,
+    outerCol: string,
+    midCol: string,
+    coreCol: string
+  ) => {
+    const maxIdx = pts.length - 1;
+    for (let fi = 0; fi < forkTotal; fi++) {
+      const tPos = 0.14 + (fi / Math.max(1, forkTotal)) * 0.66;
+      if (tPos < revealStart || tPos > revealEnd) continue;
+      const idx = Math.max(1, Math.min(maxIdx - 2, Math.floor(tPos * maxIdx)));
+      const origin = pts[idx];
+      if (!origin) continue;
+      // Bias branches forward (away from Hero Kai) so 0% overlaps Kai
+      const preferFwd = thunderHash01(fSeed * 17 + fi * 11) > 0.28;
+      const dirX = preferFwd ? fwdSign : -fwdSign * 0.42;
+      const segLen = (tier === 3 ? 28 : (tier === 2 ? 22 : 16)) * (0.75 + thunderHash01(fSeed * 9 + fi * 23) * 0.55);
+      const fPts: Array<{ x: number; y: number }> = [origin];
+      let cx = origin.x;
+      let cy = origin.y;
+      for (let s = 1; s <= 5; s++) {
+        const zig = (s % 2 === 0 ? 1 : -1) * (10 + thunderHash01(fSeed * 41 + fi * 13 + s * 7) * 16);
+        const drift = (0.42 + s * 0.12) * dirX * segLen * 0.48;
+        cx += drift + zig;
+        if ((cx - strikeX) * fwdSign < -32) cx = strikeX - fwdSign * 32;
+        cy += segLen * (0.44 + thunderHash01(fSeed * 19 + fi * 5 + s * 3) * 0.38);
+        fPts.push({ x: cx, y: cy });
+      }
+      // Outer fork glow
+      ctx.globalAlpha = boltAlpha * 0.62;
+      ctx.strokeStyle = outerCol;
+      ctx.lineWidth = Math.max(1.2, 2.8 * wScale * widthDecay);
+      ctx.beginPath();
+      fPts.forEach((fp, k) => (k === 0 ? ctx.moveTo(fp.x, fp.y) : ctx.lineTo(fp.x, fp.y)));
+      ctx.stroke();
+
+      // Mid + core hairline
+      ctx.globalAlpha = boltAlpha * 0.92;
+      ctx.strokeStyle = midCol;
+      ctx.lineWidth = Math.max(0.75, 1.3 * wScale * widthDecay);
+      ctx.beginPath();
+      fPts.forEach((fp, k) => (k === 0 ? ctx.moveTo(fp.x, fp.y) : ctx.lineTo(fp.x, fp.y)));
+      ctx.stroke();
+
+      ctx.globalAlpha = boltAlpha;
+      ctx.strokeStyle = coreCol;
+      ctx.lineWidth = Math.max(0.55, 0.7 * wScale * widthDecay);
+      ctx.beginPath();
+      ctx.moveTo(fPts[0].x, fPts[0].y);
+      ctx.lineTo(fPts[1].x, fPts[1].y);
+      ctx.lineTo(fPts[2].x, fPts[2].y);
+      ctx.stroke();
+
+      // Level-2 fine capillary twig off mid-fork
+      if (tier >= 2 && fPts[2]) {
+        const twigX = fPts[2].x + dirX * segLen * 0.52;
+        const twigY = fPts[2].y + segLen * 0.58;
+        ctx.globalAlpha = boltAlpha * 0.58;
+        ctx.strokeStyle = midCol;
+        ctx.lineWidth = Math.max(0.6, 0.85 * wScale * widthDecay);
+        ctx.beginPath();
+        ctx.moveTo(fPts[2].x, fPts[2].y);
+        ctx.lineTo(twigX, twigY);
+        ctx.stroke();
+      }
+    }
+  };
+
+  // 2. Build & render tier-specific organic fractal thunder bolts
+  const primaryPts = buildOrganicThunderPath(
+    strikeX + fwdSign * 4,
+    skyTopY,
+    strikeX,
+    strikeY,
+    tier === 3 ? 42 : (tier === 2 ? 34 : 26),
+    seed
+  );
+
+  // Primary grand trunk
+  strokeTaperedPlasmaBolt(
+    ctx,
+    primaryPts,
+    revealStart,
+    revealEnd,
+    prof.trunkWidth * widthDecay,
+    alpha,
+    prof.haloColor,
+    prof.outerColor,
+    prof.midColor,
+    prof.coreColor
+  );
+  drawDendriticForks(primaryPts, prof.forkCount, prof.trunkWidth / 5.5, alpha * 0.92, seed + 5, prof.outerColor, prof.midColor, prof.coreColor);
+
+  if (tier === 1) {
+    // T1: Thin yellow harmonic filament closely tracing the main thin yellow bolt
+    const filPts = buildOrganicThunderPath(strikeX + fwdSign * 16, skyTopY + 18, strikeX + fwdSign * 10, strikeY, 22, seed + 7);
+    strokeTaperedPlasmaBolt(ctx, filPts, revealStart, revealEnd, 1.55 * widthDecay, alpha * 0.78, "#d97706", "#fbbf24", "#fef08a", "#fffbeb");
+  } else if (tier === 2) {
+    // T2: Thicker intertwined golden-amber twin bolt + crisp forward yellow arc
+    const twinPts = buildOrganicThunderPath(strikeX + fwdSign * 24, skyTopY + 10, strikeX + fwdSign * 18, strikeY, 36, seed + 9);
+    strokeTaperedPlasmaBolt(ctx, twinPts, revealStart, revealEnd, 4.1 * widthDecay, alpha * 0.90, "#ea580c", "#f59e0b", "#fde047", "#ffffff");
+    drawDendriticForks(twinPts, 4, 0.75, alpha * 0.78, seed + 13, "#f59e0b", "#fde047", "#ffffff");
+
+    const flankPts = buildOrganicThunderPath(strikeX + fwdSign * 48, skyTopY + 24, strikeX + fwdSign * 40, strikeY, 28, seed + 17);
+    strokeTaperedPlasmaBolt(ctx, flankPts, revealStart, Math.min(1, revealEnd * 1.04), 2.8 * widthDecay, alpha * 0.80, "#d97706", "#fbbf24", "#fef08a", "#ffffff");
+  } else {
+    // T3: Grand Blue + White + Yellow Storm!
+    // Braided sacred golden-yellow bolt coiling tightly with the massive blue-white trunk
+    const goldBraidPts = buildOrganicThunderPath(strikeX + fwdSign * 14, skyTopY + 6, strikeX + fwdSign * 6, strikeY, 46, seed + 11);
+    strokeTaperedPlasmaBolt(ctx, goldBraidPts, revealStart, revealEnd, 5.4 * widthDecay, alpha * 0.94, "#d97706", "#facc15", "#fef08a", "#ffffff");
+    drawDendriticForks(goldBraidPts, 5, 0.95, alpha * 0.86, seed + 19, "#facc15", "#fef08a", "#ffffff");
+
+    // Forward cobalt-cyan storm bolt
+    const blueBolt2 = buildOrganicThunderPath(strikeX + fwdSign * 44, skyTopY + 12, strikeX + fwdSign * 34, strikeY, 38, seed + 23);
+    strokeTaperedPlasmaBolt(ctx, blueBolt2, revealStart, revealEnd, 5.2 * widthDecay, alpha * 0.92, "#1d4ed8", "#38bdf8", "#bae6fd", "#ffffff");
+    drawDendriticForks(blueBolt2, 5, 0.90, alpha * 0.84, seed + 29, "#38bdf8", "#bae6fd", "#ffffff");
+
+    // Far-forward blue-white crackling storm bolt
+    const blueBolt3 = buildOrganicThunderPath(strikeX + fwdSign * 74, skyTopY + 26, strikeX + fwdSign * 60, strikeY, 32, seed + 31);
+    strokeTaperedPlasmaBolt(ctx, blueBolt3, revealStart, revealEnd, 3.6 * widthDecay, alpha * 0.84, "#1e40af", "#60a5fa", "#e0f2fe", "#ffffff");
+
+    // Secondary golden-white lightning whip on the outer forward edge
+    const goldWhip = buildOrganicThunderPath(strikeX + fwdSign * 56, skyTopY + 20, strikeX + fwdSign * 24, strikeY, 34, seed + 37);
+    strokeTaperedPlasmaBolt(ctx, goldWhip, revealStart, revealEnd, 3.1 * widthDecay, alpha * 0.82, "#f59e0b", "#fde047", "#fef9c3", "#ffffff");
+  }
+
+  // 3. Electric Ionization Mist / Plasma Dust Particles drifting along the lightning channel
+  for (let mi = 0; mi < prof.mistCount; mi++) {
+    const tPos = thunderHash01(mi * 17.3 + seed * 3.1);
+    if (tPos < revealStart || tPos > revealEnd) continue;
+    const idx = Math.min(primaryPts.length - 1, Math.floor(tPos * (primaryPts.length - 1)));
+    const anchor = primaryPts[idx];
+    if (!anchor) continue;
+    const spread = (tier === 3 ? 54 : (tier === 2 ? 36 : 24));
+    let ox = (thunderHash01(mi * 29.7 + seed * 7.3) - 0.35) * spread * fwdSign;
+    if ((anchor.x + ox - strikeX) * fwdSign < -34) ox = -fwdSign * 20;
+    const oy = (thunderHash01(mi * 43.1 + seed * 11.9) - 0.5) * 32;
+    const r = (tier === 3 ? 2.4 : 1.7) * (0.45 + thunderHash01(mi * 13.7) * 0.85);
+    ctx.globalAlpha = alpha * (0.38 + thunderHash01(mi * 5.9 + seed) * 0.52);
+    ctx.fillStyle = prof.hasBluePlasma
+      ? (mi % 4 === 0 ? "#fde047" : (mi % 2 === 0 ? "#67e8f9" : "#ffffff"))
+      : (mi % 3 === 0 ? "#ffffff" : "#fde047");
+    ctx.beginPath();
+    ctx.arc(anchor.x + ox, anchor.y + oy, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 4. Explosive Ground Impact Starburst Needles & Luminous Plasma Core (on touchdown: u >= 0.22)
+  if (revealEnd >= 0.92) {
+    const impactFade = u < 0.68 ? Math.min(1, (u - 0.20) / 0.10) : alpha;
+    const burstR = (tier === 3 ? 98 : (tier === 2 ? 74 : 52)) * (0.85 + Math.sin(u * Math.PI) * 0.28);
+
+    // Multi-layered elliptical impact glow pool (white core -> cyan/gold mid -> violet/amber rim)
+    ctx.save();
+    ctx.translate(strikeX + fwdSign * 10, strikeY);
+    ctx.scale(1.48, 0.56);
+    const impG = ctx.createRadialGradient(0, 0, 2, 0, 0, burstR);
+    impG.addColorStop(0, "rgba(255, 255, 255, 0.96)");
+    impG.addColorStop(0.26, prof.hasBluePlasma ? "rgba(186, 230, 253, 0.78)" : "rgba(254, 240, 138, 0.76)");
+    impG.addColorStop(0.56, prof.hasBluePlasma ? "rgba(56, 189, 248, 0.42)" : "rgba(250, 204, 21, 0.40)");
+    impG.addColorStop(0.82, prof.hasBluePlasma ? "rgba(192, 132, 252, 0.22)" : "rgba(245, 158, 11, 0.18)");
+    impG.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.globalAlpha = impactFade;
+    ctx.fillStyle = impG;
+    ctx.beginPath();
+    ctx.arc(0, 0, burstR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Sharp radiating plasma starburst needles shooting upward & outward (like reference frames 4-5)
+    for (let ni = 0; ni < prof.needleCount; ni++) {
+      const nAng = -Math.PI + (ni / Math.max(1, prof.needleCount - 1)) * Math.PI + ((seed % 3) - 1) * 0.06;
+      const towardKai = Math.cos(nAng) * fwdSign < -0.18;
+      const rawDist = (tier === 3 ? 88 : (tier === 2 ? 64 : 42)) * (0.65 + thunderHash01(ni * 19 + seed * 13) * 0.75) * (0.80 + u * 0.45);
+      const nDist = towardKai ? Math.min(rawDist, 34) : rawDist;
+      const ox = strikeX + fwdSign * 8 + Math.cos(nAng) * 8;
+      const oy = strikeY - 2;
+      const nx1 = ox + Math.cos(nAng) * nDist * 0.48;
+      const ny1 = oy + Math.sin(nAng) * nDist * 0.82 - 12;
+      const nx2 = ox + Math.cos(nAng) * nDist;
+      const ny2 = oy + Math.sin(nAng) * nDist * 1.05 - 8;
+
+      const needleCol = prof.hasBluePlasma
+        ? (ni % 3 === 0 ? "#fde047" : (ni % 3 === 1 ? "#38bdf8" : "#c084fc"))
+        : (ni % 2 === 0 ? "#fbbf24" : "#fde047");
+
+      ctx.globalAlpha = impactFade * 0.90;
+      ctx.strokeStyle = needleCol;
+      ctx.lineWidth = tier === 3 ? 3.2 : (tier === 2 ? 2.4 : 1.7);
+      ctx.beginPath();
+      ctx.moveTo(ox, oy); ctx.lineTo(nx1, ny1); ctx.lineTo(nx2, ny2);
+      ctx.stroke();
+
+      ctx.globalAlpha = impactFade;
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = tier === 3 ? 1.3 : 0.95;
+      ctx.beginPath();
+      ctx.moveTo(ox, oy); ctx.lineTo(nx1, ny1); ctx.lineTo(nx2, ny2);
+      ctx.stroke();
+    }
+  }
+
   ctx.restore();
 }
 
@@ -917,116 +1545,17 @@ export function renderChoreographyUnderlay(
     // Hit 3 (v8.46.0 / v8.46.4): Electrified Floor Ground Impact + Crackling Floor Electricity Sparks + Earth Cracks
     if (ch.kind === "combo3") {
       const c3Jump = evaluateZJumpArc(p, 76, { touchdownAt: 0.70, gravityExp: 0.76, squashStrength: 0.20 });
-      const t3Pt = tier === 3 ? computeT3ForwardStrikePoint(k.x, k.y, ch.ang, k.facing ?? ch.dir) : null;
-      const ix = t3Pt ? t3Pt.x : (k.x + Math.cos(ch.ang) * 78);
-      const iy = t3Pt ? t3Pt.y : (k.y + Math.sin(ch.ang) * 44 + 8);
+      const fwdPt = computeT3ForwardStrikePoint(k.x, k.y, ch.ang, k.facing ?? ch.dir);
+      const ix = fwdPt.x;
+      const iy = fwdPt.y;
 
-      // Ground electric charge & crackling floor sparks (builds at p>=0.52, erupts at touchdown 0.70..1.0)
-      if (p >= 0.52) {
-        const ep = Math.min(1, (p - 0.52) / 0.48);
-        const isPostLand = p >= 0.66;
-        const eFade = isPostLand ? Math.max(0, 1 - (p - 0.66) / 0.34) : (p - 0.52) / 0.14;
+      // v8.48.2: Tier-scaled floor thunder crackle strictly IN FRONT of Kai (T1 thin yellow / T2 thick gold / T3 blue+white+yellow)
+      if (p >= 0.48) {
+        const ep = Math.min(1, (p - 0.48) / 0.52);
+        const isPostLand = p >= 0.60;
+        const eFade = isPostLand ? Math.max(0, 1 - (p - 0.68) / 0.32) : Math.min(1, (p - 0.48) / 0.12);
         const flickerSeed = Math.floor(p * 26);
-        if (tier === 3 && t3Pt) {
-          renderT3FloorElectricitySparks(ctx, ix, iy, t3Pt.fwdSign, eFade, ep, isPostLand, flickerSeed);
-        } else {
-        ctx.save();
-        ctx.translate(ix, iy);
-        ctx.scale(1, 0.50);
-        ctx.globalCompositeOperation = "lighter";
-
-        // Electrified ground aura ring
-        const eRad = (isPostLand ? 58 + (p - 0.66) * 145 : 30 + ep * 42) + tier * 10;
-        ctx.globalAlpha = eFade * 0.52;
-        ctx.strokeStyle = "#38bdf8";
-        ctx.lineWidth = 6 + tier * 1.4;
-        ctx.beginPath();
-        ctx.arc(0, 0, eRad, 0, Math.PI * 2);
-        ctx.stroke();
-
-        ctx.globalAlpha = eFade * 0.85;
-        ctx.strokeStyle = "#e0f2fe";
-        ctx.lineWidth = 2.4;
-        ctx.beginPath();
-        ctx.arc(0, 0, eRad * 0.86, 0, Math.PI * 2);
-        ctx.stroke();
-
-        // Crackling branching floor electricity arcs skittering outward across the ground
-        const arcCount = tier === 3 ? 10 : (tier === 2 ? 8 : 6);
-        for (let ai = 0; ai < arcCount; ai++) {
-          const baseAng = (ai * Math.PI * 2) / arcCount + ((flickerSeed * 0.37 + ai * 1.13) % 0.45);
-          const maxLen = (isPostLand ? 56 + tier * 18 : 34 + tier * 8) * (0.72 + ((ai * 17 + flickerSeed * 13) % 5) * 0.11);
-          const midA1 = baseAng + (((ai + flickerSeed) % 2 === 0 ? 1 : -1) * 0.24);
-          const midA2 = baseAng + (((ai + flickerSeed) % 2 === 0 ? -1 : 1) * 0.20);
-          const x1 = Math.cos(midA1) * maxLen * 0.36;
-          const y1 = Math.sin(midA1) * maxLen * 0.36;
-          const x2 = Math.cos(midA2) * maxLen * 0.72;
-          const y2 = Math.sin(midA2) * maxLen * 0.72;
-          const x3 = Math.cos(baseAng) * maxLen;
-          const y3 = Math.sin(baseAng) * maxLen;
-
-          // Contrast-backed electric floor arc (crisp even over bright sunlit marble)
-          ctx.globalCompositeOperation = "source-over";
-          ctx.globalAlpha = eFade * 0.72;
-          ctx.strokeStyle = ai % 3 === 0 ? "#b45309" : "#0369a1";
-          ctx.lineWidth = 6.2 + tier * 0.7;
-          ctx.lineCap = "round";
-          ctx.lineJoin = "round";
-          ctx.beginPath();
-          ctx.moveTo(Math.cos(baseAng) * 8, Math.sin(baseAng) * 8);
-          ctx.lineTo(x1, y1);
-          ctx.lineTo(x2, y2);
-          ctx.lineTo(x3, y3);
-          ctx.stroke();
-
-          ctx.globalCompositeOperation = "lighter";
-          ctx.globalAlpha = eFade * 0.88;
-          ctx.strokeStyle = ai % 3 === 0 ? "#fde047" : "#38bdf8";
-          ctx.lineWidth = 3.6 + tier * 0.5;
-          ctx.beginPath();
-          ctx.moveTo(Math.cos(baseAng) * 8, Math.sin(baseAng) * 8);
-          ctx.lineTo(x1, y1);
-          ctx.lineTo(x2, y2);
-          ctx.lineTo(x3, y3);
-          ctx.stroke();
-
-          ctx.globalAlpha = eFade * 0.96;
-          ctx.strokeStyle = "#ffffff";
-          ctx.lineWidth = 1.5;
-          ctx.beginPath();
-          ctx.moveTo(Math.cos(baseAng) * 8, Math.sin(baseAng) * 8);
-          ctx.lineTo(x1, y1);
-          ctx.lineTo(x2, y2);
-          ctx.lineTo(x3, y3);
-          ctx.stroke();
-
-          // Tiny fork off segment 2
-          const fAng = baseAng + ((ai % 2 === 0 ? 1 : -1) * 0.58);
-          ctx.globalAlpha = eFade * 0.75;
-          ctx.strokeStyle = "#7dd3fc";
-          ctx.lineWidth = 1.6;
-          ctx.beginPath();
-          ctx.moveTo(x2, y2);
-          ctx.lineTo(x2 + Math.cos(fAng) * maxLen * 0.28, y2 + Math.sin(fAng) * maxLen * 0.28);
-          ctx.stroke();
-        }
-
-        // Hopping floor electricity spark motes
-        const sparkCount = tier === 3 ? 14 : (tier === 2 ? 11 : 8);
-        for (let si = 0; si < sparkCount; si++) {
-          const sAng = (si * 2.39996) + flickerSeed * 0.42;
-          const sDist = (18 + ((si * 29 + flickerSeed * 19) % 70)) * (isPostLand ? 1.15 : 0.75);
-          const sxp = Math.cos(sAng) * sDist;
-          const syp = Math.sin(sAng) * sDist;
-          const sr = 2.4 + ((si + flickerSeed) % 3) * 1.1;
-          ctx.globalAlpha = eFade * 0.95;
-          ctx.fillStyle = si % 3 === 0 ? "#fde047" : (si % 2 === 0 ? "#7dd3fc" : "#ffffff");
-          ctx.beginPath();
-          ctx.arc(sxp, syp, sr, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.restore();
-        }
+        renderCombo3FloorThunder(ctx, ix, iy, fwdPt.fwdSign, eFade, ep, isPostLand, flickerSeed, tier);
       }
 
       if (c3Jump.landProgress > 0) {
@@ -1205,12 +1734,61 @@ export function renderChoreographyOverlay(
   const slashImg = IMGS?.kaiPaintedSlashes;
   const hasSlashImg = Boolean(slashImg && slashImg.complete && slashImg.naturalWidth > 0);
   if (ch.kind === "combo1" || ch.kind === "combo2") {
-    // Hit 1 & 2: Hand-Painted Sacred Fire / Solar Lotus Crescent Slashes (CUSTOM_23) + T2/T3 Painted Explosions!
+    // Hit 1: v8.46.3 outward-rotated fire slash (0% hero block).
+    // Hit 2: v8.48.1 pure-code 360° paper-turn wrapping golden-emerald crescent ribbon.
     const isHit1 = ch.kind === "combo1";
     const dir = isHit1 ? 1 : -1;
     const strikeX = k.x + Math.cos(ch.ang) * 76;
     const strikeY = k.y + Math.sin(ch.ang) * 46 - 8;
-    if (hasSlashImg) {
+    if (!isHit1 && p >= 0.12 && p < 0.88) {
+      const sp = Math.max(0, Math.min(1, (p - 0.14) / 0.72));
+      const hopZ = Math.sin(sp * Math.PI) * 34;
+      const spinFade = Math.sin(sp * Math.PI);
+      const cy = k.y - hopZ - 14;
+      const theta = sp * Math.PI * 2;
+      const edgeGlow = Math.abs(Math.sin(theta));
+      if (edgeGlow > 0.35) {
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        const hg = ctx.createRadialGradient(k.x, cy, 4, k.x, cy, 62);
+        hg.addColorStop(0, "rgba(110, 231, 183, 0.36)");
+        hg.addColorStop(0.55, "rgba(253, 224, 71, 0.16)");
+        hg.addColorStop(1, "rgba(52, 211, 153, 0)");
+        ctx.globalAlpha = spinFade * edgeGlow * 0.85;
+        ctx.fillStyle = hg;
+        ctx.beginPath();
+        ctx.arc(k.x, cy, 62, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      if (hasSlashImg) {
+        const wSz = (tier === 1 ? 124 : (tier === 2 ? 142 : 158)) * (0.90 + hopZ / 160);
+        const wRot = ch.ang + (sp * Math.PI * 1.45 - Math.PI * 0.65) * ch.dir;
+        drawVfxQuad2x2(ctx, slashImg, 1, k.x + Math.cos(ch.ang) * 10, cy + 4, wSz, wSz, wRot, spinFade * 0.92, "lighter", 0.72);
+        if (tier >= 2) {
+          drawVfxQuad2x2(ctx, slashImg, 1, k.x + Math.cos(ch.ang) * 14, cy + 4, wSz * 1.08, wSz * 1.08, wRot - 0.35 * ch.dir, spinFade * 0.45, "lighter", 0.66);
+        }
+      }
+      ctx.save();
+      ctx.translate(k.x, cy + 6);
+      ctx.scale(1, 0.46);
+      ctx.globalCompositeOperation = "lighter";
+      ctx.lineCap = "round";
+      const arcStart = (sp * Math.PI * 2.2 - 0.9) * ch.dir;
+      ctx.globalAlpha = spinFade * 0.82;
+      ctx.strokeStyle = "#fde047";
+      ctx.lineWidth = 7 + tier * 1.2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 58 + tier * 5, arcStart, arcStart + Math.PI * 1.15);
+      ctx.stroke();
+      ctx.globalAlpha = spinFade * 0.74;
+      ctx.strokeStyle = "#34d399";
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 64 + tier * 5, arcStart + 0.3, arcStart + Math.PI * 1.35);
+      ctx.stroke();
+      ctx.restore();
+    } else if (hasSlashImg) {
       const quad = isHit1 ? 0 : 1;
       const baseSz = tier === 1 ? 114 : (tier === 2 ? 138 : 162);
       const sz = baseSz * (0.86 + p * 0.24);
@@ -1292,171 +1870,11 @@ export function renderChoreographyOverlay(
         drawVfxQuad2x2(ctx, slashImg, 2, k.x + Math.cos(ch.ang) * 28, c3Y + 10, wSz, wSz, p * 8.4 * ch.dir, fade * 0.52, "lighter", 0.54);
       }
     }
-    // v8.46.0 / v8.46.4: Sky-to-Ground Lightning Bolt Strike on Kai's Normal Last Attack (T3 upgraded to 5-bolt storm strictly in front of Kai)
-    if (p >= 0.44) {
-      const lp = Math.min(1, (p - 0.44) / 0.56);
-      // Fast dramatic descent (0.44..0.62) -> bright impact hold (0.62..0.82) -> crisp fade (0.82..1.0)
-      const descendFrac = Math.min(1, (p - 0.44) / 0.16);
-      const lAlpha = p < 0.56
-        ? (p - 0.44) / 0.12
-        : (p < 0.78 ? 1.0 : Math.max(0, 1 - (p - 0.78) / 0.22));
+    // v8.48.2: Cinema-Grade Hit 3 Grand Thunder (T1 thin yellow / T2 thick gold / T3 blue+white+yellow) strictly IN FRONT of Kai
+    if (p >= 0.42) {
       const seed = Math.floor(p * 24);
-      if (tier === 3) {
-        const t3Pt = computeT3ForwardStrikePoint(k.x, k.y, ch.ang, k.facing ?? ch.dir);
-        renderT3SkyLightningStorm(ctx, t3Pt.x, t3Pt.y, t3Pt.fwdSign, lAlpha, descendFrac, lp, seed, impactImg);
-      } else {
-      const strikeX = k.x + Math.cos(ch.ang) * 78;
-      const strikeY = k.y + Math.sin(ch.ang) * 44 + 6;
-      const skyTopY = strikeY - (340 + tier * 28);
-      const boltBottomY = skyTopY + (strikeY - skyTopY) * descendFrac;
-
-      // 1. Painted Sky-to-Ground Lightning Pillar (CUSTOM_21 Q3) across ALL tiers
-      if (impactImg && p >= 0.52) {
-        const pW = tier === 2 ? 136 : 112;
-        const pH = tier === 2 ? 248 : 216;
-        drawVfxQuad2x2(ctx, impactImg, 3, strikeX, strikeY - pH * 0.42, pW, pH, 0, lAlpha * 0.88, "lighter", 1);
-        if (tier >= 2) {
-          drawVfxQuad2x2(ctx, impactImg, 3, strikeX - 30, strikeY - pH * 0.36, pW * 0.56, pH * 0.82, -0.11, lAlpha * 0.58, "lighter", 1);
-          drawVfxQuad2x2(ctx, impactImg, 3, strikeX + 30, strikeY - pH * 0.36, pW * 0.56, pH * 0.82, 0.11, lAlpha * 0.58, "lighter", 1);
-        }
-      }
-
-      // 2. Crisp Multi-Segment Jagged Sky-to-Ground Lightning Bolts + Sky Flash + Forked Branches (zero shadowBlur!)
-      ctx.save();
-      ctx.globalCompositeOperation = "lighter";
-      ctx.lineCap = "round";
-      ctx.lineJoin = "round";
-
-      // Soft radial sky-crack flare high in the sky (no hard oval disc)
-      const skyR = (42 + tier * 10) * (0.85 + Math.sin(lp * Math.PI) * 0.25);
-      const skyGrad = ctx.createRadialGradient(strikeX, skyTopY + 16, 2, strikeX, skyTopY + 16, skyR);
-      skyGrad.addColorStop(0, "rgba(224, 242, 254, 0.85)");
-      skyGrad.addColorStop(0.45, "rgba(56, 189, 248, 0.38)");
-      skyGrad.addColorStop(1, "rgba(56, 189, 248, 0)");
-      ctx.globalAlpha = lAlpha;
-      ctx.fillStyle = skyGrad;
-      ctx.beginPath();
-      ctx.arc(strikeX, skyTopY + 16, skyR, 0, Math.PI * 2);
-      ctx.fill();
-
-      const drawSkyBolt = (ox: number, widthScale: number, boltAlpha: number, boltSeed: number) => {
-        const segs = 7;
-        const pts: Array<{ x: number; y: number }> = [];
-        for (let i = 0; i <= segs; i++) {
-          const t = i / segs;
-          const by = skyTopY + (boltBottomY - skyTopY) * t;
-          const jitterAmp = (i === 0 || i === segs) ? 0 : (18 + tier * 3) * Math.sin(t * Math.PI);
-          const jDir = ((i * 7 + boltSeed * 11) % 2 === 0) ? 1 : -1;
-          const jMag = 0.45 + (((i * 13 + boltSeed * 5) % 10) / 10) * 0.55;
-          pts.push({ x: strikeX + ox + jDir * jitterAmp * jMag, y: by });
-        }
-        // Outer cyan-blue plasma aura
-        ctx.globalAlpha = boltAlpha * 0.52;
-        ctx.strokeStyle = "#38bdf8";
-        ctx.lineWidth = (9.5 + tier * 1.5) * widthScale;
-        ctx.beginPath();
-        pts.forEach((pt, idx) => idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y));
-        ctx.stroke();
-
-        // Mid sky-electric glow
-        ctx.globalAlpha = boltAlpha * 0.88;
-        ctx.strokeStyle = "#bae6fd";
-        ctx.lineWidth = (4.6 + tier * 0.6) * widthScale;
-        ctx.beginPath();
-        pts.forEach((pt, idx) => idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y));
-        ctx.stroke();
-
-        // Pure white hot core
-        ctx.globalAlpha = boltAlpha;
-        ctx.strokeStyle = "#ffffff";
-        ctx.lineWidth = 2.2 * widthScale;
-        ctx.beginPath();
-        pts.forEach((pt, idx) => idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y));
-        ctx.stroke();
-
-        // Forked side branches crackling off the sky trunk
-        for (let b = 2; b <= 5; b += 2) {
-          const origin = pts[b];
-          if (!origin) continue;
-          const dirB = ((b + boltSeed) % 2 === 0) ? 1 : -1;
-          const bx1 = origin.x + dirB * (20 + tier * 5);
-          const by1 = origin.y + 24;
-          const bx2 = bx1 + dirB * (16 + tier * 4);
-          const by2 = by1 + 26;
-          ctx.globalAlpha = boltAlpha * 0.72;
-          ctx.strokeStyle = "#7dd3fc";
-          ctx.lineWidth = 2.6 * widthScale;
-          ctx.beginPath();
-          ctx.moveTo(origin.x, origin.y);
-          ctx.lineTo(bx1, by1);
-          ctx.lineTo(bx2, by2);
-          ctx.stroke();
-
-          ctx.globalAlpha = boltAlpha * 0.92;
-          ctx.strokeStyle = "#ffffff";
-          ctx.lineWidth = 1.1 * widthScale;
-          ctx.beginPath();
-          ctx.moveTo(origin.x, origin.y);
-          ctx.lineTo(bx1, by1);
-          ctx.lineTo(bx2, by2);
-          ctx.stroke();
-        }
-      };
-
-      // Primary sky bolt
-      drawSkyBolt(0, 1.0, lAlpha, seed);
-      // Secondary flanking sky bolt(s)
-      drawSkyBolt(ch.dir * 26, 0.62, lAlpha * 0.78, seed + 3);
-      if (tier >= 2) {
-        drawSkyBolt(-ch.dir * 28, 0.58, lAlpha * 0.72, seed + 7);
-      }
-
-      // Ground strike radial electric glow + upward-hopping floor sparks (keeps Kai & sparks crisp!)
-      if (descendFrac >= 0.92) {
-        const gFlashR = (44 + tier * 10) * lAlpha;
-        ctx.save();
-        ctx.translate(strikeX, strikeY);
-        ctx.scale(1.35, 0.58);
-        const gGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, gFlashR);
-        gGrad.addColorStop(0, "rgba(255, 255, 255, 0.72)");
-        gGrad.addColorStop(0.35, "rgba(125, 211, 252, 0.42)");
-        gGrad.addColorStop(1, "rgba(56, 189, 248, 0)");
-        ctx.globalAlpha = lAlpha;
-        ctx.fillStyle = gGrad;
-        ctx.beginPath();
-        ctx.arc(0, 0, gFlashR, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-
-        // Crisp electric spark needles leaping off the floor
-        const needleCount = tier === 2 ? 8 : 6;
-        for (let ni = 0; ni < needleCount; ni++) {
-          const nAng = -Math.PI + (ni / Math.max(1, needleCount - 1)) * Math.PI + ((seed % 3) - 1) * 0.08;
-          const nDist = (26 + ((ni * 19 + seed * 11) % 34)) * (0.65 + lp * 0.55);
-          const nx1 = strikeX + Math.cos(nAng) * nDist * 0.48;
-          const ny1 = strikeY + Math.sin(nAng) * nDist * 0.38 - 6;
-          const nx2 = strikeX + Math.cos(nAng) * nDist;
-          const ny2 = strikeY + Math.sin(nAng) * nDist * 0.52 - 4;
-          ctx.globalAlpha = lAlpha * 0.92;
-          ctx.strokeStyle = ni % 2 === 0 ? "#fde047" : "#7dd3fc";
-          ctx.lineWidth = 2.1;
-          ctx.beginPath();
-          ctx.moveTo(strikeX + Math.cos(nAng) * 10, strikeY);
-          ctx.lineTo(nx1, ny1);
-          ctx.lineTo(nx2, ny2);
-          ctx.stroke();
-        }
-      }
-      ctx.restore();
-      }
-    }
-
-    if (c3Jump.landProgress > 0 && impactImg) {
-      const bp = c3Jump.landProgress;
-      const burstPt = tier === 3 ? computeT3ForwardStrikePoint(k.x, k.y, ch.ang, k.facing ?? ch.dir) : null;
-      const bx = burstPt ? burstPt.x : (k.x + Math.cos(ch.ang) * 44);
-      const by = burstPt ? (burstPt.y - 6) : (k.y + Math.sin(ch.ang) * 24);
-      drawVfxQuad2x2(ctx, impactImg, 0, bx, by, 90 + bp * 78, 90 + bp * 78, 0, (1 - bp) * 0.85, "lighter", 1);
+      const fwdPt = computeT3ForwardStrikePoint(k.x, k.y, ch.ang, k.facing ?? ch.dir);
+      renderCombo3GrandThunder(ctx, fwdPt.x, fwdPt.y, fwdPt.fwdSign, p, seed, tier);
     }
   } else if (ch.kind === "magic") {
     // S1 Celestial Thunder Summoning: Painted Thunder-Plasma Crescent (CUSTOM_23 Q3) + Thunder Pillars!

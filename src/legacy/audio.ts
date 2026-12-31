@@ -360,6 +360,48 @@ window.KaiMLBB.AUDIO = (function () {
     } catch (_) {}
   }
 
+  function playNoiseBurst(dur: number, filterFreq: number, q = 1.2, vol = 0.08, delay = 0, pan = 0, filterType: BiquadFilterType = "bandpass") {
+    if (muted || !ctx || ctx.state !== "running" || activeVoices >= MAX_VOICES) return;
+    try {
+      const now = ctx.currentTime + delay;
+      const src = ctx.createBufferSource();
+      src.buffer = ensureAmbientNoiseBuffer(ctx);
+      const filter = ctx.createBiquadFilter();
+      filter.type = filterType;
+      filter.frequency.setValueAtTime(Math.max(60, filterFreq), now);
+      filter.Q.setValueAtTime(Math.max(0.3, q), now);
+      const gain = ctx.createGain();
+      let panner: StereoPannerNode | null = null;
+      gain.gain.setValueAtTime(0.0001, now);
+      const effVol = Math.max(0.0002, vol * (calmMode ? 0.65 : 1.0));
+      gain.gain.linearRampToValueAtTime(effVol, now + Math.min(0.008, dur * 0.25));
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      src.connect(filter);
+      filter.connect(gain);
+      if (Number.isFinite(pan) && Math.abs(pan) > 0.02 && typeof ctx.createStereoPanner === "function") {
+        panner = ctx.createStereoPanner();
+        panner.pan.setValueAtTime(Math.max(-0.85, Math.min(0.85, pan)), now);
+        gain.connect(panner);
+        panner.connect(ctx.destination);
+      } else {
+        gain.connect(ctx.destination);
+      }
+      let cleaned = false;
+      const releaseVoice = () => {
+        if (cleaned) return;
+        cleaned = true;
+        activeVoices = Math.max(0, activeVoices - 1);
+        try { src.disconnect(); filter.disconnect(); gain.disconnect(); if (panner) panner.disconnect(); } catch (_) {}
+      };
+      let safetyTimer: ReturnType<typeof setTimeout> | null = null;
+      src.onended = () => { if (safetyTimer) clearTimeout(safetyTimer); releaseVoice(); };
+      const offset = Math.random() * Math.max(0.05, (src.buffer.duration || 2.0) - dur - 0.05);
+      src.start(now, offset, dur + 0.02);
+      activeVoices++;
+      safetyTimer = setTimeout(releaseVoice, Math.ceil((delay + dur + 0.18) * 1000));
+    } catch (_) {}
+  }
+
   function playBgmTick() {
     const el = getActiveEl();
     if (el && !el.paused) { stopFallbackBgm(); return; }
@@ -625,6 +667,15 @@ window.KaiMLBB.AUDIO = (function () {
         playTone(112, 36, 0.28, "sine", 0.098 * leapGain, 0, 0.012, sfxPan);
         playTone(196, 62, 0.17, "triangle", 0.066 * leapGain, 0.012, 0.012, sfxPan);
         playTone(520, 125, 0.09, "sawtooth", 0.036 * leapGain, 0.016, 0.010, sfxPan);
+        break;
+      case "combo3_thunder":
+        // v8.47.0: Crisp crackle-thunder snap on Hero Kai combo3 sky-lightning touchdown
+        playNoiseBurst(0.065, 3200, 1.4, 0.11 * leapGain, 0, sfxPan, "bandpass");
+        playTone(1860, 420, 0.072, "sawtooth", 0.048 * leapGain, 0, 0.005, sfxPan);
+        playNoiseBurst(0.085, 2100, 1.8, 0.082 * leapGain, 0.036, sfxPan, "bandpass");
+        playTone(1240, 310, 0.062, "square", 0.030 * leapGain, 0.032, 0.005, sfxPan);
+        playNoiseBurst(0.27, 260, 0.7, 0.115 * leapGain, 0.016, sfxPan, "lowpass");
+        playTone(118, 38, 0.26, "sine", 0.095 * leapGain, 0.012, 0.010, sfxPan);
         break;
     }
   }

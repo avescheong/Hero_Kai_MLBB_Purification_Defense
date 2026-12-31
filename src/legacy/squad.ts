@@ -1,4 +1,6 @@
 import { computeStereoPan, evaluateZJumpArc, renderLandingImpactFlash, syncLeapAudioTriggers } from "../modules/leapPhysics";
+import { evaluateCompanionMotion, renderCompanionActionFlourish } from "../modules/companionChoreography";
+import { computeSpinGhostPose, stepDampedWalkTurn, syncWalkTurnFacing, thinEdgeTurnScaleX } from "../modules/turnSmoothing";
 
 window.KaiMLBB = window.KaiMLBB || {};
 
@@ -809,21 +811,27 @@ window.KaiMLBB.SQUAD = (function () {
       }
     }
     ctx.restore();
-    // Stride-locked motion juice synced to Hero Kai v8.22.3
-    const bob = moving ? (-0.6 - strideLift * 2.0 * moveRatio) : Math.sin((p.animT || 0) * 3.4) * 1.8;
-    const pLev = allyJump ? -allyJump.z : (p.ultAnimT > 0 ? -7 + Math.sin((p.animT || 0) * 5) * 2.2 : 0);
-    const pAtkWave = p.attackAnimT > 0 ? Math.sin((p.attackAnimT / 0.28) * Math.PI) : 0;
-    const pLungeX = p.attackAnimT > 0 ? (p.facing < 0 ? -1 : 1) * pAtkWave * 11 : 0;
+    // v8.47.0: Role-tailored Companion Action Choreography scaffolded on existing 16-frame sheets
     const targetRot = moving ? ((p.facing < 0 ? -1 : 1) * 0.052 * moveRatio) : 0;
     p.smoothRot = (p.smoothRot || 0) * 0.78 + targetRot * 0.22;
-    const marksmanSpinRot = (isMarksman && allyJump && allyJump.airborne) ? (ultProg / 0.74) * Math.PI * 2 * (p.facing < 0 ? -1 : 1) : 0;
-    const pRot = marksmanSpinRot !== 0
-      ? marksmanSpinRot
-      : (p.attackAnimT > 0
-          ? (p.facing < 0 ? -1 : 1) * (0.18 - (1 - p.attackAnimT / 0.28) * 0.34)
-          : p.smoothRot);
-    const pSquashX = (allyJump ? allyJump.scaleX : 1) * (p.hitAnimT > 0 ? 1.12 : (1 + (moving ? -strideLift * 0.022 * moveRatio : Math.sin((p.animT || 0) * 3.4) * 0.018)));
-    const pSquashY = (allyJump ? allyJump.scaleY : 1) * (p.hitAnimT > 0 ? 0.89 : (1 + (moving ? strideLift * 0.024 * moveRatio : -Math.sin((p.animT || 0) * 3.4) * 0.018)));
+    const compPose = evaluateCompanionMotion({
+      role: p.role || "support",
+      facing: p.facing || 1,
+      moving,
+      moveRatio,
+      strideLift,
+      animT: p.animT || 0,
+      smoothRot: p.smoothRot,
+      attackAnimT: p.attackAnimT || 0,
+      attackDur: isMarksman ? 0.34 : 0.36,
+      atkRow: p._atkRow || 0,
+      castAnimT: p.castAnimT || 0,
+      castDur: isMarksman ? 0.40 : (isTank ? 0.34 : 0.30),
+      ultAnimT: p.ultAnimT || 0,
+      ultProg,
+      hitAnimT: p.hitAnimT || 0,
+      allyJump,
+    });
 
     const pTier = (_S && _S.partnerUpgradeTier) || 0;
     const baseKey = p.imgKey || "lotusSage";
@@ -837,22 +845,52 @@ window.KaiMLBB.SQUAD = (function () {
       : ((IMGS[evoKey] && IMGS[evoKey].complete && IMGS[evoKey].naturalWidth > 0 ? IMGS[evoKey] : null)
         || IMGS[baseKey] || IMGS.lotusSage);
     if (pImg && pImg.complete && pImg.naturalWidth > 0) {
-      ctx.save();
-      ctx.translate(p.x + pLungeX, p.y - 6 + bob + pLev);
-      ctx.rotate(pRot);
-      ctx.scale(pSquashX, pSquashY);
+      let aRow = 0;
+      let aCol = 0;
       if (hasAtk16) {
-        let aRow = 0;
         let aProg = 0;
-        if (p.ultAnimT > 0) { aRow = 3; aProg = 1 - Math.min(1, p.ultAnimT / 0.56); }
-        else if (p.castAnimT > 0) { aRow = 3; aProg = 1 - Math.min(1, p.castAnimT / 0.40); }
-        else { aRow = (p._atkRow || 0) % 3; aProg = 1 - Math.min(1, p.attackAnimT / 0.36); }
-        const aCol = Math.min(3, Math.max(0, Math.floor(aProg * 4)));
-        drawSpriteCell(pImg, aCol, aRow, 0, 0, 96, 96, p.facing < 0, p.hitAnimT > 0 ? 0.72 : 1);
-      } else if (staticCol !== null) drawSpriteCell(pImg, staticCol, row, 0, 0, 88, 88, p.facing < 0, p.hitAnimT > 0 ? 0.72 : 1);
-      else if (row === 1) drawSpriteCell(pImg, ((Math.floor(phase) % 4) + 4) % 4, 1, 0, 0, 88, 88, p.facing < 0, p.hitAnimT > 0 ? 0.72 : 1);
-      else drawSmoothSpriteCell(pImg, phase, row, 0, 0, 88, 88, p.facing < 0, p.hitAnimT > 0 ? 0.72 : 1, 4, 0);
+        if (p.ultAnimT > 0) { aRow = 3; aProg = 1 - Math.min(1, p.ultAnimT / ultDur); }
+        else if (p.castAnimT > 0) { aRow = 3; aProg = 1 - Math.min(1, p.castAnimT / (isMarksman ? 0.40 : (isTank ? 0.34 : 0.30))); }
+        else { aRow = (p._atkRow || 0) % 3; aProg = 1 - Math.min(1, p.attackAnimT / (isMarksman ? 0.34 : 0.36)); }
+        aCol = Math.min(3, Math.max(0, Math.floor(aProg * 4)));
+      }
+      const hasCompSpin = typeof compPose.spinTheta === "number";
+      const pTurn = hasCompSpin
+        ? { scaleX: 1, scaleY: 1, flipX: thinEdgeTurnScaleX(compPose.spinTheta!, compPose.spinDir ?? (p.facing || 1)) < 0 }
+        : stepDampedWalkTurn(p, p.facing || 1, pDt);
+      if (hasCompSpin) syncWalkTurnFacing(p, pTurn.flipX ? -1 : 1);
+      // v8.48.0: Angular-phase lagged spin ghosts & kinetic motion echoes (Calm-Mode safe)
+      if (compPose.ghostCount > 0 && !(_S && _S.calmMode)) {
+        for (let gi = compPose.ghostCount; gi >= 1; gi--) {
+          const spinGhost = hasCompSpin
+            ? computeSpinGhostPose(compPose.spinTheta!, compPose.spinDir ?? (p.facing || 1), gi, 0.42, compPose.rot)
+            : null;
+          ctx.save();
+          ctx.translate(
+            p.x + compPose.offsetX + (spinGhost ? spinGhost.offsetX : compPose.ghostSpreadX * gi),
+            p.y - 6 + compPose.offsetY + compPose.ghostSpreadY * gi
+          );
+          ctx.rotate(spinGhost ? spinGhost.rot : compPose.rot * (1 - gi * 0.18));
+          ctx.scale(spinGhost ? Math.abs(spinGhost.scaleX) : compPose.scaleX * pTurn.scaleX, compPose.scaleY * pTurn.scaleY);
+          const gFlip = spinGhost ? (spinGhost.scaleX < 0) : pTurn.flipX;
+          const gAlpha = spinGhost ? spinGhost.alphaScale : Math.max(0.10, 0.34 - gi * 0.09);
+          if (hasAtk16) drawSpriteCell(pImg, aCol, aRow, 0, 0, 96, 96, gFlip, gAlpha);
+          else if (staticCol !== null) drawSpriteCell(pImg, staticCol, row, 0, 0, 88, 88, gFlip, gAlpha);
+          else drawSpriteCell(pImg, ((Math.floor(phase) % 4) + 4) % 4, row, 0, 0, 88, 88, gFlip, gAlpha);
+          ctx.restore();
+        }
+      }
+      ctx.save();
+      ctx.translate(p.x + compPose.offsetX, p.y - 6 + compPose.offsetY);
+      ctx.rotate(compPose.rot);
+      ctx.scale(compPose.scaleX * pTurn.scaleX, compPose.scaleY * pTurn.scaleY);
+      if (hasAtk16) {
+        drawSpriteCell(pImg, aCol, aRow, 0, 0, 96, 96, pTurn.flipX, p.hitAnimT > 0 ? 0.72 : 1);
+      } else if (staticCol !== null) drawSpriteCell(pImg, staticCol, row, 0, 0, 88, 88, pTurn.flipX, p.hitAnimT > 0 ? 0.72 : 1);
+      else if (row === 1) drawSpriteCell(pImg, ((Math.floor(phase) % 4) + 4) % 4, 1, 0, 0, 88, 88, pTurn.flipX, p.hitAnimT > 0 ? 0.72 : 1);
+      else drawSmoothSpriteCell(pImg, phase, row, 0, 0, 88, 88, pTurn.flipX, p.hitAnimT > 0 ? 0.72 : 1, 4, 0);
       ctx.restore();
+      renderCompanionActionFlourish(ctx, p.x + compPose.offsetX, p.y + compPose.offsetY, p.facing || 1, compPose, pTier, Boolean(_S && _S.calmMode));
     }
     // v8.36.0 Touchdown-Gated Painted Companion Signature VFX (CUSTOM_22 + Landing Impact Flash)
     const compVfx = IMGS.companionVfx;

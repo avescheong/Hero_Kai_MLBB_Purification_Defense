@@ -6,6 +6,7 @@ import type { CameraBounds } from "../types/game";
 import { clamp } from "./hudHelpers";
 import { renderNeutralBoss } from "./neutralBoss";
 import { evaluateChoreographyPose, renderChoreographyOverlay, renderChoreographyUnderlay, renderTieredS1Overlay, renderTieredUltOverlay } from "./heroChoreography";
+import { computeSpinGhostPose, stepDampedWalkTurn, syncWalkTurnFacing } from "./turnSmoothing";
 import { computeStereoPan, evaluateZJumpArc, renderAirborneFloorTelegraph, renderLandingImpactFlash, syncLeapAudioTriggers } from "./leapPhysics";
 import { drawAiTelemetryCanvasBadge } from "./aiTelemetry";
 import { getPreBattleSecondsLeft, isPreBattleActive } from "./preBattle";
@@ -1435,8 +1436,9 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         const rLunge = rv.attackAnimT > 0 ? Math.sin((rv.attackAnimT / 0.26) * Math.PI) * 18 * rv.facing : 0;
         const targetRTilt = rv.attackAnimT > 0 ? rv.facing * 0.20 : (rv.castAnimT > 0 ? -rv.facing * 0.13 : (rvMoving ? rv.facing * 0.06 : Math.sin(rv.animT * 2.8) * 0.03));
         rv.smoothTilt = (rv.smoothTilt || 0) * 0.8 + targetRTilt * 0.2;
-        const rSx = (rvJump ? rvJump.scaleX : 1) * (1 + (rv.castAnimT > 0 ? 0.09 : Math.sin(rv.animT * 4.2) * 0.024));
-        const rSy = (rvJump ? rvJump.scaleY : 1) * (1 - (rv.castAnimT > 0 ? 0.05 : Math.sin(rv.animT * 4.2) * 0.024));
+        const rvTurn = stepDampedWalkTurn(rvAny, rv.facing, rvDt);
+        const rSx = (rvJump ? rvJump.scaleX : 1) * (1 + (rv.castAnimT > 0 ? 0.09 : Math.sin(rv.animT * 4.2) * 0.024)) * rvTurn.scaleX;
+        const rSy = (rvJump ? rvJump.scaleY : 1) * (1 - (rv.castAnimT > 0 ? 0.05 : Math.sin(rv.animT * 4.2) * 0.024)) * rvTurn.scaleY;
         ctx.translate(rv.x + rLunge, rv.y - 8 + rHover);
         ctx.rotate(rv.smoothTilt);
         ctx.scale(rSx, rSy);
@@ -1444,10 +1446,10 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         const rvSz = rvTier === 3 ? 108 : (rvTier === 2 ? 103 : 98);
         const rvAtk16 = rv.recallTimer > 0 ? null : resolveBugKingAttack16("bugKing", rvTier, rvAny);
         if (rvAtk16) {
-          drawSpriteCell(rvAtk16.img, rvAtk16.col, rvAtk16.row, 0, 0, rvSz * 1.12, rvSz * 1.12, rv.facing < 0, rvAlpha);
-        } else if (rvStaticCol !== null) drawSpriteCell(rvSheetImg, rvStaticCol, rvRow, 0, 0, rvSz, rvSz, rv.facing > 0, rvAlpha);
-        else if (rvRow === 1) drawSpriteCell(rvSheetImg, ((Math.floor(rvPhase) % 4) + 4) % 4, 1, 0, 0, rvSz, rvSz, rv.facing > 0, rvAlpha);
-        else drawSmoothSpriteCell(rvSheetImg, rvPhase, rvRow, 0, 0, rvSz, rvSz, rv.facing > 0, rvAlpha, 4, 0);
+          drawSpriteCell(rvAtk16.img, rvAtk16.col, rvAtk16.row, 0, 0, rvSz * 1.12, rvSz * 1.12, rvTurn.flipX, rvAlpha);
+        } else if (rvStaticCol !== null) drawSpriteCell(rvSheetImg, rvStaticCol, rvRow, 0, 0, rvSz, rvSz, !rvTurn.flipX, rvAlpha);
+        else if (rvRow === 1) drawSpriteCell(rvSheetImg, ((Math.floor(rvPhase) % 4) + 4) % 4, 1, 0, 0, rvSz, rvSz, !rvTurn.flipX, rvAlpha);
+        else drawSmoothSpriteCell(rvSheetImg, rvPhase, rvRow, 0, 0, rvSz, rvSz, !rvTurn.flipX, rvAlpha, 4, 0);
         ctx.restore();
         drawBugKingSignatureVfx("original", rv.x, rv.y, rv.facing || -1, rvTier, rv.attackAnimT || 0, rv.castAnimT || 0, rv.ultAnimT || 0, deps.getState()!.time || 0);
         renderUnitStatuses(rv, rv.x, rv.y - 6, 84);
@@ -1537,15 +1539,16 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         const lunge = rv2.attackAnimT > 0 ? Math.sin((rv2.attackAnimT / 0.26) * Math.PI) * 16 * rv2.facing : 0;
         const tTilt = rv2.attackAnimT > 0 ? rv2.facing * 0.18 : (rv2Moving ? rv2.facing * 0.06 : 0);
         rv2.smoothTilt = (rv2.smoothTilt || 0) * 0.8 + tTilt * 0.2;
+        const rv2Turn = stepDampedWalkTurn(rv2Any, rv2.facing, rv2Dt);
         ctx.translate(rv2.x + lunge, rv2.y - 8 + hover);
         ctx.rotate(rv2.smoothTilt);
-        if (rv2Jump) ctx.scale(rv2Jump.scaleX, rv2Jump.scaleY);
+        ctx.scale((rv2Jump ? rv2Jump.scaleX : 1) * rv2Turn.scaleX, (rv2Jump ? rv2Jump.scaleY : 1) * rv2Turn.scaleY);
         const a2 = rv2.flashTimer > 0 ? 0.65 : 1;
-        const flipRv2 = (!rv2Upgraded && rv2.nativeFacing === -1) ? (rv2.facing > 0) : (rv2.facing < 0);
+        const flipRv2 = (!rv2Upgraded && rv2.nativeFacing === -1) ? !rv2Turn.flipX : rv2Turn.flipX;
         const rv2Sz = rv2Tier === 3 ? 106 : (rv2Tier === 2 ? 101 : 96);
         const rv2Atk16 = resolveBugKingAttack16(rv2.imgKey, rv2Tier, rv2Any);
         if (rv2Atk16) {
-          drawSpriteCell(rv2Atk16.img, rv2Atk16.col, rv2Atk16.row, 0, 0, rv2Sz * 1.12, rv2Sz * 1.12, rv2.facing < 0, a2);
+          drawSpriteCell(rv2Atk16.img, rv2Atk16.col, rv2Atk16.row, 0, 0, rv2Sz * 1.12, rv2Sz * 1.12, rv2Turn.flipX, a2);
         } else if (rv2Img && rv2Img.complete) {
           if (rv2StaticCol !== null) drawSpriteCell(rv2Img, rv2StaticCol, rv2Row, 0, 0, rv2Sz, rv2Sz, flipRv2, a2);
           else if (rv2Row === 1) drawSpriteCell(rv2Img, ((Math.floor(rv2Phase) % 4) + 4) % 4, 1, 0, 0, rv2Sz, rv2Sz, flipRv2, a2);
@@ -1604,10 +1607,16 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         const kaiZHeight = choreoPose?.zHeight || 0;
         const kaiLandP = choreoPose?.touchdownLandP || 0;
         const kaiIsUltChoreo = (k as any).choreo?.kind === "magic" && (k as any).choreo?.skillSlot === "ult";
+        const kaiIsCombo3Choreo = (k as any).choreo?.kind === "combo3";
         const kaiJumpView = (kaiZHeight > 1.5 || kaiLandP > 0)
           ? { z: kaiZHeight, airborne: kaiZHeight > 1.5, apexRatio: 0, shadowScale: 1, shadowAlpha: 1, landProgress: kaiLandP, touchdownBurstAlpha: 0, scaleX: 1, scaleY: 1 }
           : null;
-        syncLeapAudioTriggers(k as any, kaiJumpView, { heavy: kaiIsUltChoreo, pan: 0, calmMode: deps.getCalmMode() });
+        syncLeapAudioTriggers(k as any, kaiJumpView, {
+          heavy: kaiIsUltChoreo,
+          pan: 0,
+          calmMode: deps.getCalmMode(),
+          landSfxName: kaiIsCombo3Choreo ? "combo3_thunder" : undefined,
+        });
         if (choreoPose && (choreoPose.touchdownLandP || 0) > 0 && !(k as any)._leapShakeFired) {
           (k as any)._leapShakeFired = true;
           if (deps.getState()!.camera && !deps.getCalmMode()) {
@@ -1783,18 +1792,27 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         const _prevPixiHero = pixiGpuFrameActive;
         if (k.ultTimer > 0 || k.overdriveTimer > 0) pixiGpuFrameActive = false;
 
+        const kAny = k as any;
+        const kTurnDt = Math.min(0.05, Math.max(0, (k.animT || 0) - (kAny._prevTurnAnimT ?? (k.animT || 0))));
+        kAny._prevTurnAnimT = k.animT || 0;
         if (choreoPose && choreoPose.active) {
-          // Turning-pose afterimage echoes for cinematic momentum
+          syncWalkTurnFacing(kAny, choreoPose.scaleX);
+          // v8.48.0: Angular-phase lagged spin ghosts (Calm-Mode safe)
           if (choreoPose.ghostCount > 0 && !deps.getCalmMode()) {
+            const hasSpin = typeof choreoPose.spinTheta === "number";
             for (let gi = choreoPose.ghostCount; gi >= 1; gi--) {
-              const gFade = (0.24 / gi) * baseAlpha * choreoPose.alpha;
-              const gScaleX = choreoPose.scaleX * (1 - gi * 0.06);
+              const spinGhost = hasSpin
+                ? computeSpinGhostPose(choreoPose.spinTheta!, choreoPose.spinDir ?? 1, gi, choreoPose.ghostSpread, choreoPose.rot)
+                : null;
+              const gFade = (spinGhost ? spinGhost.alphaScale : (0.24 / gi)) * baseAlpha * choreoPose.alpha;
+              const gScaleX = spinGhost ? spinGhost.scaleX : choreoPose.scaleX * (1 - gi * 0.06);
+              const gRot = spinGhost ? spinGhost.rot : choreoPose.rot * (1 - gi * 0.25);
               ctx.save();
               ctx.translate(
-                k.x + choreoPose.offsetX * (1 - gi * 0.28),
+                k.x + choreoPose.offsetX * (1 - gi * 0.28) + (spinGhost ? spinGhost.offsetX : 0),
                 k.y - 6 + choreoPose.offsetY * (1 - gi * 0.22)
               );
-              ctx.rotate(choreoPose.rot * (1 - gi * 0.25));
+              ctx.rotate(gRot);
               ctx.scale(Math.abs(gScaleX), choreoPose.scaleY);
               const safeGhostCol = (!useHeroAtk16 && choreoPose.row === 3 && choreoPose.col === 2) ? 1 : choreoPose.col;
               drawSpriteCell(heroImg, safeGhostCol, choreoPose.row, 0, 0, heroDrawSz, heroDrawSz, gScaleX < 0, gFade);
@@ -1811,6 +1829,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
           renderChoreographyOverlay(ctx, k, tNow, IMGS);
         } else {
           ctx.save();
+          const kTurn = stepDampedWalkTurn(kAny, k.facing, kTurnDt);
           const stepArc = moving ? Math.abs(Math.sin(walkPhase * Math.PI * 0.5)) : 0;
           const kBob = moving ? (1.2 - stepArc * 2.4 * moveRatio) : Math.sin(k.animT * 3.4) * 1.2;
           const kLev = (k.ultTimer > 0) ? -4 + Math.sin(k.animT * 5) * 1.6 : 0;
@@ -1820,10 +1839,10 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
           const kSquashY = k.hitAnimT > 0 ? 0.89 : (1 + (moving ? (stepArc * 2 - 1) * 0.020 * moveRatio : -Math.sin(k.animT * 3.4) * 0.014));
           ctx.translate(k.x, k.y - 2 + kBob + kLev);
           ctx.rotate(k.smoothRot);
-          ctx.scale(kSquashX, kSquashY);
-          if (staticCol !== null) drawSpriteCell(heroImg, staticCol, row, 0, 0, 88, 88, k.facing < 0, baseAlpha);
-          else if (row === 1) drawSpriteCell(heroImg, ((Math.floor(phase) % 4) + 4) % 4, 1, 0, 0, 88, 88, k.facing < 0, baseAlpha);
-          else drawSmoothSpriteCell(heroImg, phase, row, 0, 0, 88, 88, k.facing < 0, baseAlpha, 4, 0);
+          ctx.scale(kSquashX * kTurn.scaleX, kSquashY * kTurn.scaleY);
+          if (staticCol !== null) drawSpriteCell(heroImg, staticCol, row, 0, 0, 88, 88, kTurn.flipX, baseAlpha);
+          else if (row === 1) drawSpriteCell(heroImg, ((Math.floor(phase) % 4) + 4) % 4, 1, 0, 0, 88, 88, kTurn.flipX, baseAlpha);
+          else drawSmoothSpriteCell(heroImg, phase, row, 0, 0, 88, 88, kTurn.flipX, baseAlpha, 4, 0);
           ctx.restore();
         }
         pixiGpuFrameActive = _prevPixiHero;

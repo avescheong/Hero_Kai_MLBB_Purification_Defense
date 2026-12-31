@@ -253,6 +253,7 @@ export function syncLeapAudioTriggers(
     pan?: number;
     haptic?: boolean;
     calmMode?: boolean;
+    landSfxName?: string;
     onSfx?: (name: string, sfxOpts?: { pan?: number }) => void;
   }
 ): "takeoff" | "land" | null {
@@ -276,7 +277,7 @@ export function syncLeapAudioTriggers(
   if (jump.landProgress > 0 && !unit._leapLandSfxFired) {
     unit._leapLandSfxFired = true;
     unit._leapTakeoffSfxFired = true;
-    emit(heavy ? "leap_land_heavy" : "leap_land");
+    emit(opts?.landSfxName || (heavy ? "leap_land_heavy" : "leap_land"));
     if (opts?.haptic !== false) {
       const isMuted = Boolean(audio && typeof audio.isMuted === "function" && audio.isMuted());
       triggerTouchdownHaptic(heavy, { calmMode: Boolean(opts?.calmMode), muted: isMuted });

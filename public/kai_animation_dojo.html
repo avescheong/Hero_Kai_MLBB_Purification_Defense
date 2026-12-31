@@ -1,0 +1,1957 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Hero Kai — Animation &amp; Combat Test Dojo (v8.48.0)</title>
+<style>
+  :root {
+    --bg-deep: #0b1614;
+    --glass: rgba(12, 24, 22, 0.84);
+    --glass-border: rgba(110, 231, 183, 0.24);
+    --gold: #f5d07a;
+    --gold-strong: #fbbf24;
+    --jade: #34d399;
+    --cyan: #38bdf8;
+    --text: #ecfdf5;
+    --muted: #94b8ad;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; background: var(--bg-deep); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    user-select: none; -webkit-user-select: none; touch-action: none;
+  }
+  #dojo-canvas {
+    position: fixed; inset: 0; width: 100%; height: 100%; display: block;
+    cursor: crosshair;
+  }
+
+  /* Top-left compact telemetry pill */
+  #hud-top-left {
+    position: fixed; top: 12px; left: 12px; z-index: 20;
+    display: flex; flex-direction: column; gap: 6px; pointer-events: none;
+    max-width: calc(100vw - 140px);
+  }
+  .pill {
+    display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    background: var(--glass); border: 1px solid var(--glass-border);
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    padding: 6px 11px; border-radius: 999px; font-size: 12px;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.35); pointer-events: auto;
+  }
+  .pill-title { font-weight: 700; color: var(--gold); letter-spacing: 0.02em; }
+  .pill-sep { opacity: 0.35; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
+  .tag {
+    padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 700;
+    background: rgba(52, 211, 153, 0.16); color: #6ee7b7; border: 1px solid rgba(52, 211, 153, 0.35);
+  }
+  .tag.gold { background: rgba(251, 191, 36, 0.16); color: var(--gold); border-color: rgba(251, 191, 36, 0.38); }
+  .tag.cyan { background: rgba(56, 189, 248, 0.16); color: #7dd3fc; border-color: rgba(56, 189, 248, 0.38); }
+
+  /* Quick tier + speed bar */
+  #quick-bar {
+    display: flex; align-items: center; gap: 5px; flex-wrap: wrap; pointer-events: auto;
+  }
+  .chip-btn {
+    background: var(--glass); color: var(--text); border: 1px solid var(--glass-border);
+    border-radius: 999px; padding: 5px 10px; font-size: 11px; font-weight: 600;
+    cursor: pointer; transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    backdrop-filter: blur(8px);
+  }
+  .chip-btn:hover { border-color: var(--gold); background: rgba(24, 48, 42, 0.92); }
+  .chip-btn:active { transform: scale(0.96); }
+  .chip-btn.active {
+    background: linear-gradient(135deg, rgba(245, 208, 122, 0.28), rgba(52, 211, 153, 0.24));
+    border-color: var(--gold); color: var(--gold);
+  }
+
+  /* Top-right controls + collapsible tuner */
+  #hud-top-right {
+    position: fixed; top: 12px; right: 12px; z-index: 25;
+    display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
+  }
+  .top-actions { display: flex; gap: 6px; }
+  .icon-btn {
+    background: var(--glass); color: var(--text); border: 1px solid var(--glass-border);
+    border-radius: 10px; padding: 6px 11px; font-size: 12px; font-weight: 600;
+    cursor: pointer; backdrop-filter: blur(8px);
+    display: inline-flex; align-items: center; gap: 5px;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .icon-btn:hover { border-color: var(--gold); background: rgba(24, 48, 42, 0.92); }
+  .icon-btn.active { border-color: var(--gold); color: var(--gold); }
+
+  #tuner-panel {
+    width: 268px; max-width: calc(100vw - 24px);
+    background: rgba(10, 21, 19, 0.92); border: 1px solid var(--glass-border);
+    border-radius: 14px; padding: 12px 13px; backdrop-filter: blur(12px);
+    box-shadow: 0 12px 32px rgba(0,0,0,0.5);
+    display: flex; flex-direction: column; gap: 10px;
+    transition: opacity 0.18s ease, transform 0.18s ease;
+  }
+  #tuner-panel.collapsed { display: none; }
+  .tuner-row { display: flex; flex-direction: column; gap: 4px; }
+  .tuner-head {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 11px; color: var(--muted); font-weight: 600;
+  }
+  .tuner-val { color: var(--gold); font-family: ui-monospace, monospace; }
+  input[type="range"] {
+    width: 100%; accent-color: var(--gold-strong); cursor: pointer; height: 5px;
+  }
+  .toggle-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+  }
+  .toggle-btn {
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.12);
+    color: var(--muted); border-radius: 8px; padding: 6px 8px; font-size: 11px; font-weight: 600;
+    cursor: pointer; text-align: center; transition: all 0.15s;
+  }
+  .toggle-btn.on {
+    background: rgba(52, 211, 153, 0.16); border-color: rgba(52, 211, 153, 0.45); color: #a7f3d0;
+  }
+  .tuner-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+
+  /* Bottom-left virtual joystick (mobile + optional mouse drag) */
+  #joy-zone {
+    position: fixed; left: 18px; bottom: 20px; z-index: 20;
+    width: 112px; height: 112px; border-radius: 50%;
+    background: rgba(12, 26, 23, 0.55); border: 1.5px solid rgba(110, 231, 183, 0.28);
+    display: flex; align-items: center; justify-content: center;
+    touch-action: none;
+  }
+  #joy-knob {
+    width: 46px; height: 46px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fef3c7, #34d399 65%, #065f46);
+    border: 2px solid rgba(255, 255, 255, 0.55);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+    transform: translate(0px, 0px); pointer-events: none;
+  }
+
+  /* Bottom-center compact key hint (desktop) */
+  #controls-hint {
+    position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+    z-index: 15; background: rgba(10, 21, 19, 0.72); border: 1px solid rgba(110, 231, 183, 0.18);
+    border-radius: 999px; padding: 5px 12px; font-size: 11px; color: var(--muted);
+    white-space: nowrap; pointer-events: none;
+  }
+  #controls-hint b { color: var(--gold); }
+
+  /* Bottom-right combat skill cluster */
+  #skill-cluster {
+    position: fixed; right: 16px; bottom: 18px; z-index: 20;
+    display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
+  }
+  .skill-row { display: flex; align-items: flex-end; gap: 8px; }
+  .act-btn {
+    position: relative; width: 56px; height: 56px; border-radius: 50%;
+    border: 2px solid rgba(245, 208, 122, 0.48);
+    background: radial-gradient(circle at 30% 25%, #1e4238, #0c1f1b);
+    color: var(--text); font-weight: 700; font-size: 11px; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.45); transition: transform 0.08s, border-color 0.15s;
+  }
+  .act-btn:hover { border-color: var(--gold-strong); }
+  .act-btn:active, .act-btn.pressed { transform: scale(0.92); border-color: #fff; }
+  .act-btn.atk {
+    width: 72px; height: 72px; font-size: 13px;
+    border-color: var(--gold-strong);
+    background: radial-gradient(circle at 30% 25%, #b45309, #451a03);
+    box-shadow: 0 0 20px rgba(251, 191, 36, 0.32);
+  }
+  .act-btn.ult {
+    width: 62px; height: 62px;
+    border-color: #38bdf8;
+    background: radial-gradient(circle at 30% 25%, #0369a1, #0c1f33);
+  }
+  .act-btn.recall {
+    width: 48px; height: 48px; font-size: 10px;
+    border-color: rgba(167, 243, 208, 0.45);
+  }
+  .key-cap {
+    position: absolute; top: -5px; left: -4px;
+    background: #0f172a; color: var(--gold); border: 1px solid rgba(245, 208, 122, 0.5);
+    border-radius: 6px; padding: 1px 5px; font-size: 9px; font-weight: 800;
+  }
+  .combo-pips {
+    display: flex; gap: 3px; margin-top: 2px;
+  }
+  .pip {
+    width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,0.22);
+  }
+  .pip.lit { background: #fde047; box-shadow: 0 0 6px #fde047; }
+
+  @media (max-width: 760px) {
+    #hud-top-left { max-width: calc(100vw - 168px); }
+    .pill { border-radius: 14px; padding: 5px 9px; font-size: 11px; gap: 5px; }
+    #controls-hint { display: none; }
+    #joy-zone { width: 98px; height: 98px; left: 12px; bottom: 14px; }
+    #skill-cluster { right: 12px; bottom: 14px; }
+    .act-btn { width: 50px; height: 50px; font-size: 10px; }
+    .act-btn.atk { width: 64px; height: 64px; }
+    .act-btn.ult { width: 54px; height: 54px; }
+    .key-cap { display: none; }
+  }
+</style>
+</head>
+<body>
+<canvas id="dojo-canvas" aria-label="Hero Kai Animation and Combat Test Dojo"></canvas>
+
+<div id="hud-top-left">
+  <div class="pill">
+    <span class="pill-title">Hero Kai Dojo</span>
+    <span class="pill-sep">|</span>
+    <span id="stat-state" class="tag">IDLE</span>
+    <span id="stat-cell" class="mono">R0 C0</span>
+    <span id="stat-sx" class="mono">sX +1.00</span>
+    <span id="stat-z" class="mono">Z 0</span>
+    <span id="stat-fps" class="tag cyan mono">60 FPS</span>
+  </div>
+  <div id="quick-bar">
+    <button class="chip-btn active" data-tier="1">T1 Jade</button>
+    <button class="chip-btn" data-tier="2">T2 Lotus</button>
+    <button class="chip-btn" data-tier="3">T3 Sovereign</button>
+    <button class="chip-btn active" data-speed="1">1.0x</button>
+    <button class="chip-btn" data-speed="0.5">0.5x</button>
+    <button class="chip-btn" data-speed="0.25">0.25x</button>
+    <button id="btn-hit1" class="chip-btn" type="button" title="Test Hit 1 Outward Slash (Key Z)">Hit 1</button>
+    <button id="btn-hit2" class="chip-btn" type="button" title="Test Hit 2 Paper-Turn (Key X)">Hit 2</button>
+    <button id="btn-hit3" class="chip-btn" type="button" title="Test Hit 3 Sky Lightning (Key V)">Hit 3</button>
+  </div>
+</div>
+
+<div id="hud-top-right">
+  <div class="top-actions">
+    <button id="btn-sfx" class="icon-btn active" type="button" title="Toggle Sound">SFX On</button>
+    <button id="btn-tune" class="icon-btn" type="button" title="Toggle Feel Tuner">Tune</button>
+  </div>
+  <div id="tuner-panel" class="collapsed">
+    <div class="tuner-row">
+      <div class="tuner-head">
+        <span>Walk Turn Smoothness</span>
+        <span id="val-turn-ms" class="tuner-val">80 ms</span>
+      </div>
+      <input id="rng-turn-ms" type="range" min="0" max="150" step="5" value="80">
+    </div>
+    <div class="tuner-row">
+      <div class="tuner-head">
+        <span>Spin Thin-Edge Floor</span>
+        <span id="val-edge-min" class="tuner-val">0.07</span>
+      </div>
+      <input id="rng-edge-min" type="range" min="0.04" max="0.28" step="0.01" value="0.07">
+    </div>
+    <div class="toggle-grid">
+      <button id="tog-ghosts" class="toggle-btn on" type="button">Spin Ghosts</button>
+      <button id="tog-dummies" class="toggle-btn on" type="button">Dummies</button>
+      <button id="tog-rings" class="toggle-btn on" type="button">Range Rings</button>
+      <button id="tog-hitbox" class="toggle-btn" type="button">Hitbox Arc</button>
+    </div>
+    <div class="tuner-actions">
+      <button id="btn-ascend" class="chip-btn" type="button">Ascend Spin</button>
+      <button id="btn-reset" class="chip-btn" type="button">Center Kai</button>
+    </div>
+  </div>
+</div>
+
+<div id="joy-zone" aria-label="Movement Joystick">
+  <div id="joy-knob"></div>
+</div>
+
+<div id="controls-hint">
+  <b>WASD / Right-Click</b> Move · <b>Space / Click</b> 3-Hit Combo · <b>Q</b> S1 · <b>E</b> S2 Dash · <b>R</b> Ult · <b>C</b> Recall · <b>T</b> Tier
+</div>
+
+<div id="skill-cluster">
+  <div class="skill-row">
+    <button id="btn-recall" class="act-btn recall" type="button"><span class="key-cap">C</span>Recall</button>
+    <button id="btn-s1" class="act-btn" type="button"><span class="key-cap">Q</span>S1<span>Ripple</span></button>
+    <button id="btn-s2" class="act-btn" type="button"><span class="key-cap">E</span>S2<span>Dash</span></button>
+  </div>
+  <div class="skill-row">
+    <button id="btn-ult" class="act-btn ult" type="button"><span class="key-cap">R</span>ULT<span>Sky-Drop</span></button>
+    <button id="btn-atk" class="act-btn atk" type="button">
+      <span class="key-cap">SPC</span>
+      <span>ATTACK</span>
+      <span class="combo-pips">
+        <span id="pip-1" class="pip"></span>
+        <span id="pip-2" class="pip"></span>
+        <span id="pip-3" class="pip"></span>
+      </span>
+    </button>
+  </div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  // Embedded compressed WebP sprite sheets (0 external network requests)
+  const ASSET_URIS = {"t1Walk": "./assets/webp/CUSTOM_19_Kai_Canonical_Walk_Action_4x4.webp", "t1Atk": "./assets/webp/CUSTOM_19_Kai_T1_Attack16_4x4.webp", "t2Walk": "./assets/webp/CUSTOM_19B_Kai_T2_4x4.webp", "t2Atk": "./assets/webp/CUSTOM_19B_Kai_T2_Attack16_4x4.webp", "t3Walk": "./assets/webp/CUSTOM_19C_Kai_T3_4x4.webp", "t3Atk": "./assets/webp/CUSTOM_19C_Kai_T3_Attack16_4x4.webp", "vfx": "./assets/webp/CUSTOM_06_Purification_VFX_Z7_4x4.webp", "slashes": "./assets/webp/CUSTOM_23_Kai_Painted_Slashes_2x2.webp", "t3Impact": "./assets/webp/CUSTOM_21_Kai_Tier3_ImpactVFX_2x2.webp"};
+
+  const IMGS = {};
+  let loadedCount = 0;
+  const assetKeys = Object.keys(ASSET_URIS);
+  for (const key of assetKeys) {
+    const img = new Image();
+    img.onload = () => { loadedCount++; };
+    img.src = ASSET_URIS[key];
+    IMGS[key] = img;
+  }
+
+  // ===== Procedural Web Audio SFX (unlocked on first user gesture) =====
+  let audioCtx = null;
+  const settings = {
+    tier: 1,
+    timeScale: 1.0,
+    walkTurnMs: 80,
+    turnEdgeMin: 0.07,
+    spinGhosts: true,
+    showDummies: true,
+    showRings: true,
+    showHitbox: false,
+    sfxOn: true
+  };
+
+  function ensureAudio() {
+    if (!settings.sfxOn) return null;
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === "suspended") {
+      audioCtx.resume().catch(() => {});
+    }
+    return audioCtx;
+  }
+
+  function playTone(freq, freqEnd, dur, type, vol, delay = 0) {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const now = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type || "triangle";
+    osc.frequency.setValueAtTime(freq, now);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(30, freqEnd), now + dur);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(vol, now + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + dur + 0.02);
+  }
+
+  function playNoise(dur, filterFreq, vol, delay = 0) {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const now = ctx.currentTime + delay;
+    const buf = ctx.createBuffer(1, Math.max(1, Math.floor(ctx.sampleRate * dur)), ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const filt = ctx.createBiquadFilter();
+    filt.type = "bandpass";
+    filt.frequency.setValueAtTime(filterFreq, now);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(vol, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    src.connect(filt);
+    filt.connect(gain);
+    gain.connect(ctx.destination);
+    src.start(now);
+  }
+
+  function sfx(name) {
+    if (!settings.sfxOn) return;
+    if (name === "slash1") { playNoise(0.11, 1400, 0.14); playTone(520, 220, 0.11, "triangle", 0.10); }
+    else if (name === "slash2") { playNoise(0.13, 1800, 0.16); playTone(640, 260, 0.13, "triangle", 0.11); }
+    else if (name === "combo3_jump") { playTone(260, 620, 0.18, "sine", 0.12); playNoise(0.15, 2200, 0.10); }
+    else if (name === "combo3_slam") {
+      // v8.47.0 Crackle-Thunder snap + earth thud
+      playTone(135, 42, 0.24, "sawtooth", 0.18);
+      playNoise(0.16, 3200, 0.20, 0.01);
+      playTone(980, 320, 0.10, "square", 0.08, 0.02);
+    } else if (name === "s1") { playTone(660, 1180, 0.18, "sine", 0.12); playTone(880, 1320, 0.20, "triangle", 0.08, 0.04); }
+    else if (name === "s2") { playNoise(0.18, 1600, 0.15); playTone(420, 860, 0.16, "sine", 0.11); }
+    else if (name === "ult_launch") { playTone(240, 740, 0.35, "sine", 0.14); playTone(480, 960, 0.30, "triangle", 0.09, 0.06); }
+    else if (name === "ult_slam") { playTone(110, 36, 0.36, "sawtooth", 0.22); playNoise(0.24, 900, 0.22); playTone(528, 792, 0.32, "sine", 0.11, 0.03); }
+    else if (name === "recall") { playTone(432, 648, 0.28, "sine", 0.09); }
+    else if (name === "ascend") { playTone(392, 784, 0.26, "triangle", 0.12); playTone(587, 1174, 0.32, "sine", 0.11, 0.08); }
+    else if (name === "hit") { playTone(190, 85, 0.08, "triangle", 0.11); }
+  }
+
+  // ===== Exact v8.48.0 Turn-Smoothing & Leap Physics Math =====
+  function thinEdgeTurnScaleX(theta, baseDir) {
+    const dir = baseDir < 0 ? -1 : 1;
+    const c = Math.cos(theta || 0);
+    const sign = c >= 0 ? 1 : -1;
+    const minEdge = settings.turnEdgeMin;
+    const mag = minEdge + (1 - minEdge) * Math.pow(Math.abs(c), 0.88);
+    return sign * mag * dir;
+  }
+
+  function computeSpinGhostPose(spinTheta, baseDir, ghostIndex, ghostSpread, baseRot) {
+    const gi = Math.max(1, ghostIndex);
+    const gTheta = spinTheta - gi * ghostSpread * 0.65;
+    const widthDecay = Math.max(0.75, 1 - gi * 0.04);
+    const scaleX = thinEdgeTurnScaleX(gTheta, baseDir) * widthDecay;
+    const offsetX = Math.sin(gTheta) * gi * 4.5;
+    const rot = (baseRot || 0) * (1 - gi * 0.22) + Math.sin(gTheta) * 0.06;
+    const alphaScale = 0.30 / (gi * 0.85 + 0.35);
+    return { scaleX, offsetX, rot, alphaScale, gTheta };
+  }
+
+  function evaluateZJumpArc(p, maxZ, opts = {}) {
+    const touchdownAt = opts.touchdownAt ?? 0.72;
+    const gravityExp = opts.gravityExp ?? 0.76;
+    const squashStrength = opts.squashStrength ?? 0.20;
+    if (p < touchdownAt) {
+      const u = Math.max(0, Math.min(1, p / touchdownAt));
+      const arc = Math.sin(Math.pow(u, gravityExp) * Math.PI);
+      const z = Math.max(0, arc * maxZ);
+      const apexRatio = maxZ > 0 ? z / maxZ : 0;
+      return {
+        z, apexRatio, airborne: z > 2, landProgress: 0,
+        scaleX: 1 - apexRatio * 0.07,
+        scaleY: 1 + apexRatio * 0.09,
+        shadowScale: Math.max(0.45, 1 - apexRatio * 0.44),
+        shadowAlpha: Math.max(0.24, 0.52 - apexRatio * 0.24)
+      };
+    }
+    const landP = Math.max(0, Math.min(1, (p - touchdownAt) / Math.max(0.01, 1 - touchdownAt)));
+    const sq = Math.sin(Math.min(1, landP / 0.55) * Math.PI);
+    return {
+      z: 0, apexRatio: 0, airborne: false, landProgress: landP,
+      scaleX: 1 + sq * squashStrength,
+      scaleY: 1 - sq * squashStrength * 0.82,
+      shadowScale: 1 + sq * 0.16,
+      shadowAlpha: 0.52
+    };
+  }
+
+  function syncWalkTurnFacing(unit, signedScaleX) {
+    const dir = signedScaleX < 0 ? -1 : 1;
+    unit._visualFacing = dir;
+    unit._turnStartFacing = dir;
+    unit._turnTarget = dir;
+    unit._turnElapsed = settings.walkTurnMs / 1000;
+  }
+
+  function stepDampedWalkTurn(unit, targetFacing, dt) {
+    const target = targetFacing < 0 ? -1 : 1;
+    const dur = settings.walkTurnMs / 1000;
+    if (dur <= 0.001) {
+      unit._visualFacing = target;
+      unit._turnTarget = target;
+      return { visualFacing: target, scaleX: 1, scaleY: 1, flipX: target < 0, turning: false };
+    }
+    if (typeof unit._visualFacing !== "number") {
+      unit._visualFacing = target;
+      unit._turnStartFacing = target;
+      unit._turnTarget = target;
+      unit._turnElapsed = dur;
+      return { visualFacing: target, scaleX: 1, scaleY: 1, flipX: target < 0, turning: false };
+    }
+    if (unit._turnTarget !== target) {
+      unit._turnStartFacing = unit._visualFacing;
+      unit._turnTarget = target;
+      unit._turnElapsed = 0;
+    }
+    const elapsed = Math.min(dur, (unit._turnElapsed ?? dur) + Math.min(0.05, dt));
+    unit._turnElapsed = elapsed;
+    const u = Math.max(0, Math.min(1, elapsed / dur));
+    if (u >= 1) {
+      unit._visualFacing = target;
+      return { visualFacing: target, scaleX: 1, scaleY: 1, flipX: target < 0, turning: false };
+    }
+    const eased = u * u * (3 - 2 * u);
+    const vf = unit._turnStartFacing + (target - unit._turnStartFacing) * eased;
+    unit._visualFacing = vf;
+    const mag = Math.max(settings.turnEdgeMin, Math.min(1, Math.abs(vf)));
+    return { visualFacing: vf, scaleX: mag, scaleY: 1 + (1 - mag) * 0.05, flipX: vf < 0, turning: true };
+  }
+
+  // ===== Dojo Simulation State =====
+  const canvas = document.getElementById("dojo-canvas");
+  const ctx = canvas.getContext("2d");
+  let viewW = window.innerWidth;
+  let viewH = window.innerHeight;
+  let dpr = Math.min(2, window.devicePixelRatio || 1);
+
+  const kai = {
+    x: 0, y: 0, vx: 0, vy: 0,
+    facing: 1, aimAng: 0,
+    speed: 245,
+    walkPhase: 0,
+    comboStep: 0,
+    comboWindow: 0,
+    atkCd: 0,
+    choreo: null,
+    recallTimer: 0,
+    dashTimer: 0,
+    dashVx: 0, dashVy: 0,
+    moveTarget: null,
+    _visualFacing: 1,
+    _turnStartFacing: 1,
+    _turnTarget: 1,
+    _turnElapsed: 0.08
+  };
+
+  const dummies = [
+    { id: 1, x: 170, y: -30, hp: 1000, maxHp: 1000, hitFlash: 0, knockX: 0, knockY: 0, label: "Melee Dummy" },
+    { id: 2, x: 340, y: 55, hp: 1000, maxHp: 1000, hitFlash: 0, knockX: 0, knockY: 0, label: "Range Dummy" }
+  ];
+
+  const projectiles = [];
+  const effects = [];
+  const particles = [];
+  const popups = [];
+  let shakeT = 0;
+  let shakeMag = 0;
+  let simTime = 0;
+
+  // Palette per Tier
+  const TIER_PALETTE = {
+    1: { primary: "#34d399", glow: "#6ee7b7", accent: "#fde047", name: "T1 Jade" },
+    2: { primary: "#fbbf24", glow: "#fde68a", accent: "#34d399", name: "T2 Golden Lotus" },
+    3: { primary: "#38bdf8", glow: "#fef08a", accent: "#f59e0b", name: "T3 Sovereign" }
+  };
+
+  function resize() {
+    viewW = window.innerWidth;
+    viewH = window.innerHeight;
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = Math.floor(viewW * dpr);
+    canvas.height = Math.floor(viewH * dpr);
+    canvas.style.width = viewW + "px";
+    canvas.style.height = viewH + "px";
+    if (viewW < 640) {
+      dummies[0].x = Math.round(viewW * 0.28); dummies[0].y = -48;
+      dummies[1].x = Math.round(-viewW * 0.28); dummies[1].y = -95;
+    } else {
+      dummies[0].x = 170; dummies[0].y = -30;
+      dummies[1].x = 340; dummies[1].y = 55;
+    }
+  }
+
+  function worldToScreen(wx, wy) {
+    return { x: viewW * 0.5 + wx, y: viewH * 0.5 + wy };
+  }
+  function screenToWorld(sx, sy) {
+    return { x: sx - viewW * 0.5, y: sy - viewH * 0.5 };
+  }
+
+  function addShake(mag, dur) {
+    shakeMag = Math.max(shakeMag, mag);
+    shakeT = Math.max(shakeT, dur);
+  }
+
+  function spawnParticles(x, y, count, color, speed, life = 0.5) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = speed * (0.4 + Math.random() * 0.8);
+      particles.push({
+        x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 20,
+        r: 2.2 + Math.random() * 3.5, color, life, maxLife: life
+      });
+    }
+    if (particles.length > 220) particles.splice(0, particles.length - 220);
+  }
+
+  function damageDummiesInArc(cx, cy, radius, arcRad, aimAng, dmg, label) {
+    if (!settings.showDummies) return;
+    for (const d of dummies) {
+      const dx = d.x - cx;
+      const dy = d.y - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > radius + 28) continue;
+      if (arcRad < Math.PI * 1.9) {
+        let diff = Math.atan2(dy, dx) - aimAng;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        if (Math.abs(diff) > arcRad * 0.5 + 0.35) continue;
+      }
+      d.hitFlash = 0.18;
+      d.hp = d.hp - dmg <= 0 ? d.maxHp : d.hp - dmg;
+      const nDist = Math.max(1, dist);
+      d.knockX = (dx / nDist) * 14;
+      d.knockY = (dy / nDist) * 14;
+      popups.push({ x: d.x + (Math.random() - 0.5) * 18, y: d.y - 44, text: `${dmg}${label ? " " + label : ""}`, color: "#fde047", life: 0.72, maxLife: 0.72 });
+      spawnParticles(d.x, d.y - 16, 10, TIER_PALETTE[settings.tier].primary, 130, 0.42);
+      sfx("hit");
+    }
+  }
+
+  function startChoreo(kind, dur, extra = {}) {
+    kai.recallTimer = 0;
+    kai.choreo = {
+      kind, t: 0, dur,
+      dir: kai.facing >= 0 ? 1 : -1,
+      ang: kai.aimAng,
+      tier: settings.tier,
+      landTriggered: false,
+      ...extra
+    };
+  }
+
+  // ===== Actions =====
+  function doAttack(forceStep) {
+    ensureAudio();
+    if (!forceStep && kai.atkCd > 0) return;
+    kai.moveTarget = null;
+    kai.comboStep = forceStep ? forceStep : ((kai.comboWindow > 0) ? ((kai.comboStep % 3) + 1) : 1);
+    kai.comboWindow = 1.65;
+    const pal = TIER_PALETTE[settings.tier];
+    updateComboPips();
+
+    if (kai.comboStep === 1) {
+      kai.atkCd = 0.32;
+      startChoreo("combo1", 0.36);
+      sfx("slash1");
+      damageDummiesInArc(kai.x, kai.y, 112, 1.4, kai.aimAng, 95 + settings.tier * 25, "");
+    } else if (kai.comboStep === 2) {
+      kai.atkCd = 0.40;
+      startChoreo("combo2", 0.44);
+      sfx("slash2");
+      damageDummiesInArc(kai.x, kai.y, 124, 1.9, kai.aimAng, 115 + settings.tier * 30, "");
+    } else {
+      kai.atkCd = 0.56;
+      startChoreo("combo3", 0.58);
+      sfx("combo3_jump");
+      spawnParticles(kai.x, kai.y, 12, pal.glow, 110, 0.35);
+    }
+  }
+
+  function doS1() {
+    ensureAudio();
+    kai.moveTarget = null;
+    startChoreo("magic", 0.42, { skillSlot: "s1" });
+    sfx("s1");
+    const ang = kai.aimAng;
+    projectiles.push({
+      x: kai.x + Math.cos(ang) * 26, y: kai.y + Math.sin(ang) * 20 - 12,
+      vx: Math.cos(ang) * 520, vy: Math.sin(ang) * 520,
+      ang, life: 1.05, maxLife: 1.05, tier: settings.tier, hitIds: new Set()
+    });
+  }
+
+  function doS2() {
+    ensureAudio();
+    kai.moveTarget = null;
+    startChoreo("magic", 0.44, { skillSlot: "s2" });
+    sfx("s2");
+    kai.dashTimer = 0.24;
+    kai.dashVx = Math.cos(kai.aimAng) * 680;
+    kai.dashVy = Math.sin(kai.aimAng) * 680;
+    spawnParticles(kai.x, kai.y - 10, 14, TIER_PALETTE[settings.tier].primary, 150, 0.4);
+  }
+
+  function doUlt() {
+    ensureAudio();
+    kai.moveTarget = null;
+    startChoreo("magic", 1.18, { skillSlot: "ult" });
+    sfx("ult_launch");
+    spawnParticles(kai.x, kai.y, 20, TIER_PALETTE[settings.tier].glow, 165, 0.55);
+  }
+
+  function doRecall() {
+    ensureAudio();
+    kai.moveTarget = null;
+    kai.choreo = null;
+    kai.recallTimer = 3.2;
+    sfx("recall");
+  }
+
+  function doAscend() {
+    ensureAudio();
+    startChoreo("ascend", 0.78);
+    sfx("ascend");
+    addShake(4.5, 0.22);
+    effects.push({ kind: "ring", x: kai.x, y: kai.y, maxR: 130, color: TIER_PALETTE[settings.tier].accent, life: 0.5, maxLife: 0.5 });
+    spawnParticles(kai.x, kai.y - 18, 24, TIER_PALETTE[settings.tier].accent, 190, 0.6);
+  }
+
+  function setTier(t) {
+    settings.tier = t;
+    document.querySelectorAll("[data-tier]").forEach(b => b.classList.toggle("active", Number(b.dataset.tier) === t));
+    doAscend();
+  }
+
+  function updateComboPips() {
+    for (let i = 1; i <= 3; i++) {
+      const el = document.getElementById("pip-" + i);
+      if (el) el.classList.toggle("lit", kai.comboWindow > 0 && i <= kai.comboStep);
+    }
+  }
+
+  // ===== Evaluate Hero Kai Pose (exact v8.48.0 logic, Row 3 Col 2 banned on walk sheet) =====
+  function evaluatePose(time) {
+    const baseDir = kai.facing >= 0 ? 1 : -1;
+    if (kai.recallTimer > 0) {
+      const pct = Math.max(0, Math.min(1, 1 - kai.recallTimer / 3.2));
+      const spinCycles = pct * 1.6 + Math.pow(pct, 2.8) * 3.8;
+      const theta = spinCycles * Math.PI * 2;
+      const sx = thinEdgeTurnScaleX(theta, baseDir);
+      const lift = -8 - pct * 16 - (pct > 0.78 ? Math.pow((pct - 0.78) / 0.22, 2) * 34 : 0);
+      const col = pct > 0.70 ? 0 : 3;
+      const stretchY = pct > 0.80 ? 1 + ((pct - 0.80) / 0.20) * 0.28 : 1 + Math.sin(time * 7) * 0.025;
+      return {
+        label: "RECALL", row: 3, col, useAttack16: false,
+        scaleX: sx * (pct > 0.82 ? (1 - (pct - 0.82) * 1.4) : 1),
+        scaleY: stretchY, offsetX: 0, offsetY: lift,
+        rot: Math.sin(theta) * 0.08 * baseDir,
+        alpha: pct > 0.90 ? Math.max(0.2, 1 - ((pct - 0.90) / 0.10) * 0.8) : 1,
+        ghostCount: pct > 0.55 ? 3 : 2, ghostSpread: 0.35 + pct * 0.45,
+        spinTheta: theta, spinDir: baseDir, zHeight: Math.max(0, -lift)
+      };
+    }
+
+    const ch = kai.choreo;
+    if (!ch) return null;
+    const p = Math.max(0, Math.min(1, ch.t / Math.max(0.01, ch.dur)));
+    const d = ch.dir >= 0 ? 1 : -1;
+
+    if (ch.kind === "combo1") {
+      const ease = Math.sin(p * Math.PI);
+      return {
+        label: "COMBO 1", row: 0, col: Math.min(3, Math.floor(p * 4)), useAttack16: true,
+        scaleX: d * (1 + ease * 0.07), scaleY: 1 - ease * 0.04,
+        offsetX: Math.cos(ch.ang) * ease * 15, offsetY: Math.sin(ch.ang) * ease * 15 - ease * 2,
+        rot: d * (0.10 - p * 0.18), alpha: 1, ghostCount: ch.tier >= 2 ? 1 : 0, ghostSpread: 0.22, zHeight: 0
+      };
+    }
+    if (ch.kind === "combo2") {
+      if (p < 0.14) {
+        const t1 = p / 0.14;
+        return {
+          label: "COMBO 2", row: 1, col: 0, useAttack16: true,
+          scaleX: d * (1 + t1 * 0.06), scaleY: 1 - t1 * 0.07,
+          offsetX: Math.cos(ch.ang) * t1 * 8, offsetY: Math.sin(ch.ang) * t1 * 6,
+          rot: -d * 0.08 * t1, alpha: 1, ghostCount: 0, ghostSpread: 0.24,
+          zHeight: 0, shadowScale: 1, shadowAlpha: 0.48
+        };
+      }
+      if (p < 0.86) {
+        const sp = (p - 0.14) / 0.72;
+        const theta = sp * Math.PI * 2;
+        const hopArc = Math.sin(sp * Math.PI);
+        const zH = hopArc * 34;
+        const edgePinch = Math.abs(Math.sin(theta));
+        const sx = thinEdgeTurnScaleX(theta, d) * (1 + hopArc * 0.04);
+        const sy = 1 + edgePinch * 0.07 - hopArc * 0.02;
+        const col = sp < 0.30 ? 1 : (sp < 0.72 ? 2 : 3);
+        return {
+          label: "COMBO 2", row: 1, col, useAttack16: true,
+          scaleX: sx, scaleY: sy,
+          offsetX: Math.cos(ch.ang) * (8 + hopArc * 12),
+          offsetY: Math.sin(ch.ang) * (6 + hopArc * 8) - zH,
+          rot: Math.sin(theta) * 0.10 * d, alpha: 1,
+          ghostCount: 2, ghostSpread: 0.34,
+          zHeight: zH, shadowScale: 1 - hopArc * 0.34, shadowAlpha: 0.48 - hopArc * 0.16,
+          spinTheta: theta, spinDir: d
+        };
+      }
+      const lp = (p - 0.86) / 0.14;
+      const landBounce = Math.sin(lp * Math.PI);
+      return {
+        label: "COMBO 2", row: 1, col: 3, useAttack16: true,
+        scaleX: d * (1 + landBounce * 0.08), scaleY: 1 - landBounce * 0.07,
+        offsetX: Math.cos(ch.ang) * (8 * (1 - lp)), offsetY: Math.sin(ch.ang) * (6 * (1 - lp)),
+        rot: d * 0.04 * (1 - lp), alpha: 1, ghostCount: 0, ghostSpread: 0.24,
+        zHeight: 0, shadowScale: 1, shadowAlpha: 0.48
+      };
+    }
+    if (ch.kind === "combo3") {
+      const jump = evaluateZJumpArc(p, 76, { touchdownAt: 0.70, gravityExp: 0.76, squashStrength: 0.20 });
+      return {
+        label: "COMBO 3", row: 2, col: Math.min(3, Math.floor(p * 4)), useAttack16: true,
+        scaleX: d * jump.scaleX, scaleY: jump.scaleY,
+        offsetX: Math.cos(ch.ang) * Math.sin(p * Math.PI) * 24,
+        offsetY: Math.sin(ch.ang) * Math.sin(p * Math.PI) * 22 - jump.z,
+        rot: d * (jump.airborne ? Math.sin(p * Math.PI * 2.4) * 0.18 : 0.16 * (1 - jump.landProgress)),
+        alpha: 1, ghostCount: ch.tier >= 2 ? 3 : 2, ghostSpread: 0.42,
+        zHeight: jump.z, shadowScale: jump.shadowScale, shadowAlpha: jump.shadowAlpha
+      };
+    }
+    if (ch.kind === "magic" && ch.skillSlot === "ult") {
+      const jump = evaluateZJumpArc(p, 112, { touchdownAt: 0.76, gravityExp: 0.72, squashStrength: 0.22 });
+      let row = 3, col = 1, sx = d * jump.scaleX, sy = jump.scaleY, rot = 0, spinTheta;
+      if (p < 0.18) {
+        const t1 = p / 0.18;
+        row = 3; col = t1 < 0.5 ? 0 : 1;
+        sx = d * (1 + t1 * 0.06); sy = 1 - t1 * 0.06; rot = -d * 0.05 * t1;
+      } else if (p < 0.76) {
+        const t2 = (p - 0.18) / 0.58;
+        if (t2 < 0.28) { row = 3; col = 1; }
+        else if (t2 < 0.56) { row = 3; col = 3; }
+        else if (t2 < 0.78) { row = 2; col = 0; }
+        else { row = 2; col = 1; }
+        const spinCycles = t2 * 1.15 + Math.pow(t2, 2.0) * 1.85;
+        spinTheta = spinCycles * Math.PI * 2;
+        sx = thinEdgeTurnScaleX(spinTheta, d) * (1.04 + jump.apexRatio * 0.12) * jump.scaleX;
+        sy = (1.02 + jump.apexRatio * 0.08) * jump.scaleY;
+        rot = Math.sin(spinTheta) * 0.09 * d - d * 0.05 * jump.apexRatio;
+      } else {
+        const t3 = (p - 0.76) / 0.24;
+        row = 2; col = t3 < 0.45 ? 2 : 3;
+        rot = d * 0.06 * (1 - jump.landProgress);
+      }
+      return {
+        label: "ULT SKY-DROP", row, col, useAttack16: true,
+        scaleX: sx, scaleY: sy, offsetX: 0, offsetY: -jump.z, rot, alpha: 1,
+        ghostCount: p >= 0.18 && p < 0.76 ? 3 : 0, ghostSpread: 0.36,
+        spinTheta, spinDir: d, zHeight: jump.z, shadowScale: jump.shadowScale, shadowAlpha: jump.shadowAlpha
+      };
+    }
+    if (ch.kind === "magic" && ch.skillSlot === "s1") {
+      const lift = -Math.sin(p * Math.PI) * 10;
+      return {
+        label: "S1 RIPPLE", row: 3, col: Math.min(3, Math.floor(p * 4)), useAttack16: true,
+        scaleX: d * (1 + Math.sin(p * Math.PI) * 0.07), scaleY: 1 + Math.sin(p * Math.PI) * 0.06,
+        offsetX: Math.cos(ch.ang) * Math.sin(p * Math.PI) * 10, offsetY: Math.sin(ch.ang) * Math.sin(p * Math.PI) * 10 + lift,
+        rot: d * Math.sin(p * Math.PI) * -0.06, alpha: 1, ghostCount: ch.tier >= 2 ? 2 : 1, ghostSpread: 0.28, zHeight: Math.max(0, -lift)
+      };
+    }
+    if (ch.kind === "magic" && ch.skillSlot === "s2") {
+      const theta = Math.pow(p, 0.82) * Math.PI * 2;
+      const lift = -Math.sin(p * Math.PI) * 12;
+      const row = p < 0.76 ? 3 : 2;
+      const col = p < 0.42 ? 0 : (p < 0.76 ? 1 : 2);
+      return {
+        label: "S2 DASH", row, col, useAttack16: false,
+        scaleX: thinEdgeTurnScaleX(theta, d) * (1 + Math.sin(p * Math.PI) * 0.08),
+        scaleY: 1 + Math.sin(p * Math.PI) * 0.06,
+        offsetX: 0, offsetY: lift, rot: d * Math.sin(theta) * 0.10, alpha: 1,
+        ghostCount: 3, ghostSpread: 0.30, spinTheta: theta, spinDir: d, zHeight: Math.max(0, -lift)
+      };
+    }
+    if (ch.kind === "ascend") {
+      const theta = Math.pow(p, 0.78) * Math.PI * 4;
+      const lift = -Math.sin(p * Math.PI) * 26;
+      // Strict Row 3 Col 2 ban preserved: uses Row 3 Col 1 -> Row 2 Col 2
+      const row = p < 0.72 ? 3 : 2;
+      const col = p < 0.72 ? 1 : 2;
+      return {
+        label: "ASCEND 720°", row, col, useAttack16: false,
+        scaleX: thinEdgeTurnScaleX(theta, d) * (1 + Math.sin(p * Math.PI) * 0.12),
+        scaleY: 1 + Math.sin(p * Math.PI) * 0.10,
+        offsetX: 0, offsetY: lift, rot: Math.sin(theta) * 0.08 * d, alpha: 1,
+        ghostCount: 3, ghostSpread: 0.34, spinTheta: theta, spinDir: d, zHeight: Math.max(0, -lift)
+      };
+    }
+    return null;
+  }
+
+  // ===== Input Handling =====
+  const keys = new Set();
+  const joy = { active: false, pointerId: null, dx: 0, dy: 0 };
+
+  window.addEventListener("keydown", (e) => {
+    const code = e.code;
+    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(code)) e.preventDefault();
+    keys.add(code);
+    if (code === "Space") doAttack();
+    else if (code === "KeyQ" || code === "Digit1") doS1();
+    else if (code === "KeyE" || code === "Digit2") doS2();
+    else if (code === "KeyR" || code === "Digit3") doUlt();
+    else if (code === "KeyZ") doAttack(1);
+    else if (code === "KeyX") doAttack(2);
+    else if (code === "KeyV") doAttack(3);
+    else if (code === "KeyC") doRecall();
+    else if (code === "KeyT") setTier((settings.tier % 3) + 1);
+    else if (code === "BracketLeft") cycleSpeed(-1);
+    else if (code === "BracketRight") cycleSpeed(1);
+  });
+  window.addEventListener("keyup", (e) => keys.delete(e.code));
+  window.addEventListener("blur", () => keys.clear());
+
+  canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+  canvas.addEventListener("pointerdown", (e) => {
+    ensureAudio();
+    const w = screenToWorld(e.clientX, e.clientY);
+    const dx = w.x - kai.x;
+    const dy = w.y - kai.y;
+    if (Math.hypot(dx, dy) > 4) {
+      kai.aimAng = Math.atan2(dy, dx);
+      if (Math.abs(dx) > 4) kai.facing = dx >= 0 ? 1 : -1;
+    }
+    if (e.button === 2) {
+      kai.moveTarget = { x: w.x, y: w.y, ringT: 0.45 };
+      kai.recallTimer = 0;
+    } else if (e.button === 0) {
+      doAttack();
+    }
+  });
+
+  // Virtual joystick
+  const joyZone = document.getElementById("joy-zone");
+  const joyKnob = document.getElementById("joy-knob");
+  function updateJoy(clientX, clientY) {
+    const rect = joyZone.getBoundingClientRect();
+    const cx = rect.left + rect.width * 0.5;
+    const cy = rect.top + rect.height * 0.5;
+    const maxR = rect.width * 0.36;
+    let dx = clientX - cx;
+    let dy = clientY - cy;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
+    joy.dx = dx / maxR;
+    joy.dy = dy / maxR;
+    joyKnob.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+  }
+  joyZone.addEventListener("pointerdown", (e) => {
+    e.stopPropagation();
+    ensureAudio();
+    joy.active = true;
+    joy.pointerId = e.pointerId;
+    joyZone.setPointerCapture(e.pointerId);
+    updateJoy(e.clientX, e.clientY);
+  });
+  joyZone.addEventListener("pointermove", (e) => {
+    if (!joy.active || e.pointerId !== joy.pointerId) return;
+    updateJoy(e.clientX, e.clientY);
+  });
+  function endJoy(e) {
+    if (!joy.active || e.pointerId !== joy.pointerId) return;
+    joy.active = false; joy.pointerId = null; joy.dx = 0; joy.dy = 0;
+    joyKnob.style.transform = "translate(0px, 0px)";
+  }
+  joyZone.addEventListener("pointerup", endJoy);
+  joyZone.addEventListener("pointercancel", endJoy);
+
+  // Action buttons
+  document.getElementById("btn-atk").addEventListener("pointerdown", (e) => { e.stopPropagation(); doAttack(); });
+  document.getElementById("btn-hit1").addEventListener("click", () => doAttack(1));
+  document.getElementById("btn-hit2").addEventListener("click", () => doAttack(2));
+  document.getElementById("btn-hit3").addEventListener("click", () => doAttack(3));
+  document.getElementById("btn-s1").addEventListener("pointerdown", (e) => { e.stopPropagation(); doS1(); });
+  document.getElementById("btn-s2").addEventListener("pointerdown", (e) => { e.stopPropagation(); doS2(); });
+  document.getElementById("btn-ult").addEventListener("pointerdown", (e) => { e.stopPropagation(); doUlt(); });
+  document.getElementById("btn-recall").addEventListener("pointerdown", (e) => { e.stopPropagation(); doRecall(); });
+
+  // Quick tier & speed buttons
+  document.querySelectorAll("[data-tier]").forEach(btn => {
+    btn.addEventListener("click", () => setTier(Number(btn.dataset.tier)));
+  });
+  const speeds = [1, 0.5, 0.25];
+  function setSpeed(s) {
+    settings.timeScale = s;
+    document.querySelectorAll("[data-speed]").forEach(b => b.classList.toggle("active", Number(b.dataset.speed) === s));
+  }
+  function cycleSpeed(dir) {
+    const idx = speeds.indexOf(settings.timeScale);
+    setSpeed(speeds[(idx + dir + speeds.length) % speeds.length]);
+  }
+  document.querySelectorAll("[data-speed]").forEach(btn => {
+    btn.addEventListener("click", () => setSpeed(Number(btn.dataset.speed)));
+  });
+
+  // Tuner panel controls
+  const tunerPanel = document.getElementById("tuner-panel");
+  const btnTune = document.getElementById("btn-tune");
+  btnTune.addEventListener("click", () => {
+    const open = tunerPanel.classList.toggle("collapsed");
+    btnTune.classList.toggle("active", !open);
+  });
+
+  const btnSfx = document.getElementById("btn-sfx");
+  btnSfx.addEventListener("click", () => {
+    settings.sfxOn = !settings.sfxOn;
+    btnSfx.textContent = settings.sfxOn ? "SFX On" : "SFX Off";
+    btnSfx.classList.toggle("active", settings.sfxOn);
+  });
+
+  const rngTurn = document.getElementById("rng-turn-ms");
+  const valTurn = document.getElementById("val-turn-ms");
+  rngTurn.addEventListener("input", () => {
+    settings.walkTurnMs = Number(rngTurn.value);
+    valTurn.textContent = settings.walkTurnMs === 0 ? "0 ms (Snap)" : `${settings.walkTurnMs} ms`;
+  });
+
+  const rngEdge = document.getElementById("rng-edge-min");
+  const valEdge = document.getElementById("val-edge-min");
+  rngEdge.addEventListener("input", () => {
+    settings.turnEdgeMin = Number(rngEdge.value);
+    valEdge.textContent = settings.turnEdgeMin.toFixed(2);
+  });
+
+  function bindToggle(id, key) {
+    const el = document.getElementById(id);
+    el.addEventListener("click", () => {
+      settings[key] = !settings[key];
+      el.classList.toggle("on", settings[key]);
+    });
+  }
+  bindToggle("tog-ghosts", "spinGhosts");
+  bindToggle("tog-dummies", "showDummies");
+  bindToggle("tog-rings", "showRings");
+  bindToggle("tog-hitbox", "showHitbox");
+
+  document.getElementById("btn-ascend").addEventListener("click", () => doAscend());
+  document.getElementById("btn-reset").addEventListener("click", () => {
+    kai.x = 0; kai.y = 0; kai.vx = 0; kai.vy = 0; kai.moveTarget = null; kai.choreo = null; kai.recallTimer = 0;
+    dummies[0].hp = dummies[0].maxHp; dummies[1].hp = dummies[1].maxHp;
+  });
+
+  // ===== Update Loop =====
+  function update(rawDt) {
+    const dt = Math.min(0.05, rawDt) * settings.timeScale;
+    simTime += dt;
+
+    if (kai.atkCd > 0) kai.atkCd = Math.max(0, kai.atkCd - dt);
+    if (kai.comboWindow > 0) {
+      kai.comboWindow = Math.max(0, kai.comboWindow - dt);
+      if (kai.comboWindow === 0) { kai.comboStep = 0; updateComboPips(); }
+    }
+    if (shakeT > 0) { shakeT = Math.max(0, shakeT - rawDt); if (shakeT === 0) shakeMag = 0; }
+
+    // Movement input
+    let mx = 0, my = 0;
+    if (keys.has("KeyW") || keys.has("ArrowUp")) my -= 1;
+    if (keys.has("KeyS") || keys.has("ArrowDown")) my += 1;
+    if (keys.has("KeyA") || keys.has("ArrowLeft")) mx -= 1;
+    if (keys.has("KeyD") || keys.has("ArrowRight")) mx += 1;
+    if (joy.active && (Math.abs(joy.dx) > 0.1 || Math.abs(joy.dy) > 0.1)) {
+      mx = joy.dx; my = joy.dy;
+    }
+
+    if (Math.hypot(mx, my) > 0.05) {
+      kai.moveTarget = null;
+      kai.recallTimer = 0;
+    } else if (kai.moveTarget) {
+      const dx = kai.moveTarget.x - kai.x;
+      const dy = kai.moveTarget.y - kai.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 8) {
+        mx = dx / dist; my = dy / dist;
+      } else {
+        kai.moveTarget = null;
+      }
+      if (kai.moveTarget && kai.moveTarget.ringT > 0) kai.moveTarget.ringT = Math.max(0, kai.moveTarget.ringT - rawDt);
+    }
+
+    if (kai.dashTimer > 0) {
+      kai.dashTimer = Math.max(0, kai.dashTimer - dt);
+      kai.x += kai.dashVx * dt;
+      kai.y += kai.dashVy * dt;
+      if (kai.dashTimer === 0) {
+        effects.push({ kind: "mandala", x: kai.x, y: kai.y, life: 0.42, maxLife: 0.42, scale: 1.15 });
+        damageDummiesInArc(kai.x, kai.y, 125, Math.PI * 2, 0, 145 + settings.tier * 30, "DASH");
+      }
+    } else if (Math.hypot(mx, my) > 0.05 && (!kai.choreo || kai.choreo.kind === "combo1" || kai.choreo.kind === "combo2")) {
+      const len = Math.hypot(mx, my);
+      const nx = mx / Math.max(1, len);
+      const ny = my / Math.max(1, len);
+      const moveMult = kai.choreo ? 0.35 : 1.0;
+      kai.vx = nx * kai.speed * moveMult;
+      kai.vy = ny * kai.speed * moveMult;
+      kai.x += kai.vx * dt;
+      kai.y += kai.vy * dt;
+      kai.walkPhase += dt * 9.2 * moveMult;
+      if (Math.abs(nx) > 0.08) kai.facing = nx >= 0 ? 1 : -1;
+      kai.aimAng = Math.atan2(ny, nx);
+    } else {
+      kai.vx = 0; kai.vy = 0;
+    }
+
+    // Clamp to visible arena
+    const boundX = Math.max(180, viewW * 0.44);
+    const boundY = Math.max(140, viewH * 0.40);
+    kai.x = Math.max(-boundX, Math.min(boundX, kai.x));
+    kai.y = Math.max(-boundY, Math.min(boundY, kai.y));
+
+    // Tick recall
+    if (kai.recallTimer > 0) {
+      kai.recallTimer = Math.max(0, kai.recallTimer - dt);
+      if (kai.recallTimer === 0) {
+        kai.x = 0; kai.y = 0;
+        doAscend();
+      }
+    }
+
+    // Tick choreography & touchdown events
+    if (kai.choreo) {
+      const ch = kai.choreo;
+      ch.t += dt;
+      const p = ch.t / Math.max(0.01, ch.dur);
+      if (ch.kind === "combo3" && !ch.landTriggered && p >= 0.70) {
+        ch.landTriggered = true;
+        sfx("combo3_slam");
+        addShake(7, 0.24);
+        const fpt = computeForwardStrikePoint(kai.x, kai.y, ch.ang, kai.facing);
+        effects.push({ kind: "ring", x: fpt.x, y: fpt.y, maxR: 118, color: "#38bdf8", life: 0.40, maxLife: 0.40 });
+        spawnParticles(fpt.x, fpt.y, 22, "#7dd3fc", 210, 0.48);
+        spawnParticles(fpt.x, fpt.y, 10, "#fde047", 170, 0.40);
+        damageDummiesInArc(fpt.x, fpt.y, 145, Math.PI * 2, ch.ang, 185 + settings.tier * 45, "THUNDER!");
+      }
+      if (ch.kind === "magic" && ch.skillSlot === "ult" && !ch.landTriggered && p >= 0.76) {
+        ch.landTriggered = true;
+        sfx("ult_slam");
+        addShake(11, 0.32);
+        effects.push({ kind: "sanctuary", x: kai.x, y: kai.y, life: 1.35, maxLife: 1.35, scale: 1.55 });
+        effects.push({ kind: "t3impact", x: kai.x, y: kai.y - 12, life: 0.55, maxLife: 0.55, scale: 1.6 });
+        spawnParticles(kai.x, kai.y, 32, TIER_PALETTE[settings.tier].glow, 250, 0.65);
+        damageDummiesInArc(kai.x, kai.y, 185, Math.PI * 2, 0, 320 + settings.tier * 70, "ULT!");
+      }
+      if (ch.t >= ch.dur) {
+        syncWalkTurnFacing(kai, ch.dir);
+        kai.choreo = null;
+      }
+    }
+
+    // Update projectiles
+    for (let i = projectiles.length - 1; i >= 0; i--) {
+      const pr = projectiles[i];
+      pr.x += pr.vx * dt;
+      pr.y += pr.vy * dt;
+      pr.life -= dt;
+      if (settings.showDummies) {
+        for (const d of dummies) {
+          if (pr.hitIds.has(d.id)) continue;
+          if (Math.hypot(d.x - pr.x, d.y - pr.y) < 34) {
+            pr.hitIds.add(d.id);
+            damageDummiesInArc(pr.x, pr.y, 44, Math.PI * 2, 0, 160 + pr.tier * 35, "S1");
+            effects.push({ kind: "starburst", x: pr.x, y: pr.y, life: 0.28, maxLife: 0.28, scale: 1.0 });
+          }
+        }
+      }
+      if (pr.life <= 0) projectiles.splice(i, 1);
+    }
+
+    // Update effects, particles, popups, dummies
+    for (let i = effects.length - 1; i >= 0; i--) {
+      effects[i].life -= dt;
+      if (effects[i].life <= 0) effects.splice(i, 1);
+    }
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const pt = particles[i];
+      pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.vy += 240 * dt;
+      pt.life -= dt;
+      if (pt.life <= 0) particles.splice(i, 1);
+    }
+    for (let i = popups.length - 1; i >= 0; i--) {
+      popups[i].y -= 36 * dt; popups[i].life -= dt;
+      if (popups[i].life <= 0) popups.splice(i, 1);
+    }
+    for (const d of dummies) {
+      if (d.hitFlash > 0) d.hitFlash = Math.max(0, d.hitFlash - rawDt);
+      d.knockX *= Math.pow(0.001, rawDt);
+      d.knockY *= Math.pow(0.001, rawDt);
+    }
+  }
+
+  // ===== Render Helpers =====
+  function drawGridCell(img, gridN, row, col, x, y, drawSize, scaleX, scaleY, rot, alpha) {
+    if (!img || !img.complete || img.naturalWidth === 0) return;
+    const cw = img.naturalWidth / gridN;
+    const ch = img.naturalHeight / gridN;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+    ctx.translate(x, y);
+    if (rot) ctx.rotate(rot);
+    ctx.scale(scaleX, scaleY);
+    ctx.drawImage(img, col * cw, row * ch, cw, ch, -drawSize * 0.5, -drawSize * 0.84, drawSize, drawSize);
+    ctx.restore();
+  }
+
+
+  // ===== v8.48.1 Combo 1/2/3 Exact Game-Engine VFX Helpers (0% hero overlap on Combo 1 & Combo 3) =====
+  function drawVfxQuad2x2(img, quad, x, y, w, h, rot, alpha, comp, scaleY) {
+    if (!img || !img.complete || img.naturalWidth === 0) return;
+    const col = quad % 2;
+    const row = Math.floor(quad / 2);
+    const qw = img.naturalWidth / 2;
+    const qh = img.naturalHeight / 2;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+    ctx.globalCompositeOperation = comp || "source-over";
+    ctx.translate(x, y);
+    ctx.scale(1, scaleY || 1);
+    if (rot) ctx.rotate(rot);
+    ctx.drawImage(img, col * qw, row * qh, qw, qh, -w / 2, -h / 2, w, h);
+    ctx.restore();
+  }
+
+  function computeForwardStrikePoint(kaiX, kaiY, ang, facing) {
+    const safeAng = Number.isFinite(ang) ? ang : (facing < 0 ? Math.PI : 0);
+    const ux = Math.cos(safeAng);
+    const uy = Math.sin(safeAng);
+    const dirSign = Math.abs(ux) >= 0.12 ? (ux >= 0 ? 1 : -1) : (facing < 0 ? -1 : 1);
+    let x = kaiX + ux * 124;
+    const y = kaiY + uy * 68 + 8;
+    if (Math.abs(x - kaiX) < 92 && y > kaiY - 46) {
+      x = kaiX + dirSign * 92;
+    }
+    return { x, y, fwdSign: x >= kaiX ? 1 : -1 };
+  }
+
+  function getCombo3ThunderProfile(tier) {
+    if (tier === 1) {
+      return {
+        tier: 1, trunkWidth: 3.2, boltCount: 2, forkCount: 4, needleCount: 14, mistCount: 16,
+        haloColor: "#d97706", outerColor: "#fbbf24", midColor: "#fef08a", coreColor: "#fffbeb",
+        accentColor: "#fde047", groundRimColor: "rgba(250, 204, 21, 0.34)",
+        hasBluePlasma: false, hasGoldBraid: false,
+      };
+    }
+    if (tier === 2) {
+      return {
+        tier: 2, trunkWidth: 6.0, boltCount: 3, forkCount: 6, needleCount: 20, mistCount: 26,
+        haloColor: "#ea580c", outerColor: "#f59e0b", midColor: "#fde047", coreColor: "#ffffff",
+        accentColor: "#fef08a", groundRimColor: "rgba(245, 158, 11, 0.44)",
+        hasBluePlasma: false, hasGoldBraid: true,
+      };
+    }
+    return {
+      tier: 3, trunkWidth: 8.4, boltCount: 5, forkCount: 9, needleCount: 28, mistCount: 44,
+      haloColor: "#1d4ed8", outerColor: "#38bdf8", midColor: "#bae6fd", coreColor: "#ffffff",
+      accentColor: "#fde047", groundRimColor: "rgba(56, 189, 248, 0.48)",
+      hasBluePlasma: true, hasGoldBraid: true,
+    };
+  }
+
+  function thunderHash01(n) {
+    const s = Math.sin(n * 127.1 + 311.7) * 43758.5453123;
+    return s - Math.floor(s);
+  }
+
+  function buildOrganicThunderPath(topX, topY, botX, botY, swayAmp, seed) {
+    let pts = [{ x: topX, y: topY }, { x: botX, y: botY }];
+    let amp = swayAmp;
+    for (let level = 0; level < 4; level++) {
+      const next = [pts[0]];
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i], b = pts[i + 1];
+        const mx = (a.x + b.x) * 0.5;
+        const my = (a.y + b.y) * 0.5;
+        const r = thunderHash01(seed * 53.7 + level * 19.3 + i * 7.13) * 2 - 1;
+        const tNorm = (i + 0.5) / (pts.length - 1);
+        const env = Math.sin(tNorm * Math.PI);
+        const dx = r * amp * (0.45 + env * 0.72);
+        const dy = (thunderHash01(seed * 29.1 + level * 11.7 + i * 13.3) - 0.5) * (amp * 0.14);
+        next.push({ x: mx + dx, y: my + dy });
+        next.push(b);
+      }
+      pts = next;
+      amp *= 0.54;
+    }
+    return pts;
+  }
+
+  function strokeTaperedPlasmaBolt(pts, revealStart, revealEnd, baseWidth, alpha, haloColor, outerColor, midColor, coreColor) {
+    if (pts.length < 2 || alpha <= 0.01 || revealEnd <= revealStart + 0.01) return;
+    const maxIdx = pts.length - 1;
+    const i0 = Math.floor(Math.max(0, Math.min(1, revealStart)) * maxIdx);
+    const i1 = Math.min(maxIdx, Math.ceil(Math.max(0, Math.min(1, revealEnd)) * maxIdx));
+    if (i1 <= i0) return;
+
+    const layers = [
+      { mult: 4.8, a: 0.20, col: haloColor },
+      { mult: 2.45, a: 0.54, col: outerColor },
+      { mult: 1.25, a: 0.88, col: midColor },
+      { mult: 0.52, a: 1.0, col: coreColor },
+    ];
+    const bandCount = 4;
+    const span = Math.max(1, i1 - i0);
+    for (const layer of layers) {
+      ctx.strokeStyle = layer.col;
+      ctx.globalAlpha = Math.max(0, Math.min(1, alpha * layer.a));
+      for (let b = 0; b < bandCount; b++) {
+        const b0 = i0 + Math.floor((b / bandCount) * span);
+        const b1 = Math.min(i1, i0 + Math.ceil(((b + 1) / bandCount) * span));
+        if (b1 <= b0) continue;
+        const tMid = (b0 + b1) * 0.5 / maxIdx;
+        const taper = 1.26 - tMid * 0.58 + (tMid > 0.85 ? 0.22 : 0);
+        ctx.lineWidth = Math.max(0.75, baseWidth * layer.mult * taper);
+        ctx.beginPath();
+        ctx.moveTo(pts[b0].x, pts[b0].y);
+        for (let k = b0 + 1; k <= b1; k++) ctx.lineTo(pts[k].x, pts[k].y);
+        ctx.stroke();
+      }
+    }
+  }
+
+  function renderCombo3FloorElectricity(sx, sy, fwdSign, eFade, ep, isPostLand, flickerSeed, tier) {
+    if (eFade <= 0.01) return;
+    const prof = getCombo3ThunderProfile(tier || 1);
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.scale(1, 0.50);
+    ctx.globalCompositeOperation = "lighter";
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+
+    const poolR = (tier === 3 ? 118 : (tier === 2 ? 92 : 68)) * (0.66 + ep * 0.44);
+    const gPool = ctx.createRadialGradient(fwdSign * 14, 0, 3, fwdSign * 14, 0, poolR);
+    gPool.addColorStop(0, "rgba(255, 255, 255, 0.90)");
+    gPool.addColorStop(0.26, prof.hasBluePlasma ? "rgba(186, 230, 253, 0.68)" : "rgba(254, 240, 138, 0.66)");
+    gPool.addColorStop(0.56, prof.hasBluePlasma ? "rgba(56, 189, 248, 0.38)" : prof.groundRimColor);
+    gPool.addColorStop(0.80, prof.hasBluePlasma ? "rgba(168, 85, 247, 0.18)" : "rgba(217, 119, 6, 0.14)");
+    gPool.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.globalAlpha = eFade;
+    ctx.fillStyle = gPool;
+    ctx.beginPath();
+    ctx.arc(fwdSign * 14, 0, poolR, 0, Math.PI * 2);
+    ctx.fill();
+
+    const ringR1 = (tier === 3 ? 52 : (tier === 2 ? 42 : 30)) + ep * (tier === 3 ? 72 : 48);
+    ctx.globalAlpha = eFade * 0.85;
+    ctx.strokeStyle = prof.outerColor;
+    ctx.lineWidth = tier === 3 ? 4.4 : (tier === 2 ? 3.2 : 2.1);
+    ctx.beginPath();
+    ctx.arc(fwdSign * 10, 0, ringR1, 0, Math.PI * 2);
+    ctx.stroke();
+
+    if (tier >= 2) {
+      ctx.globalAlpha = eFade * 0.72;
+      ctx.strokeStyle = prof.accentColor;
+      ctx.lineWidth = tier === 3 ? 2.6 : 1.8;
+      ctx.beginPath();
+      ctx.arc(fwdSign * 10, 0, ringR1 * 0.68, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    const arcCount = tier === 3 ? 14 : (tier === 2 ? 10 : 7);
+    for (let ai = 0; ai < arcCount; ai++) {
+      const baseAng = (ai / arcCount) * Math.PI * 2 + (flickerSeed % 5) * 0.22;
+      const towardKai = Math.cos(baseAng) * fwdSign < -0.15;
+      const rawLen = (tier === 3 ? 92 : (tier === 2 ? 72 : 52)) * (0.72 + thunderHash01(ai * 13 + flickerSeed * 7) * 0.45) * (isPostLand ? 1.12 : 0.82);
+      const maxLen = towardKai ? Math.min(rawLen, 36) : rawLen;
+      const pAng = baseAng + Math.PI * 0.5;
+      const x0 = fwdSign * 8 + Math.cos(baseAng) * 8;
+      const y0 = Math.sin(baseAng) * 8;
+      const j1 = (thunderHash01(ai * 19 + flickerSeed * 11) - 0.5) * 24;
+      const j2 = (thunderHash01(ai * 23 + flickerSeed * 17) - 0.5) * 28;
+      const x1 = fwdSign * 8 + Math.cos(baseAng) * maxLen * 0.36 + Math.cos(pAng) * j1;
+      const y1 = Math.sin(baseAng) * maxLen * 0.36 + Math.sin(pAng) * j1;
+      const x2 = fwdSign * 8 + Math.cos(baseAng) * maxLen * 0.72 + Math.cos(pAng) * j2;
+      const y2 = Math.sin(baseAng) * maxLen * 0.72 + Math.sin(pAng) * j2;
+      const x3 = fwdSign * 8 + Math.cos(baseAng) * maxLen;
+      const y3 = Math.sin(baseAng) * maxLen;
+
+      const useGold = prof.hasBluePlasma ? (ai % 3 === 0) : true;
+      ctx.globalAlpha = eFade * 0.70;
+      ctx.strokeStyle = useGold ? (tier === 3 ? "#facc15" : prof.outerColor) : "#38bdf8";
+      ctx.lineWidth = tier === 3 ? 4.4 : (tier === 2 ? 3.2 : 2.0);
+      ctx.beginPath();
+      ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineTo(x3, y3);
+      ctx.stroke();
+
+      ctx.globalAlpha = eFade;
+      ctx.strokeStyle = prof.coreColor;
+      ctx.lineWidth = tier === 3 ? 1.6 : (tier === 2 ? 1.3 : 0.95);
+      ctx.beginPath();
+      ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineTo(x3, y3);
+      ctx.stroke();
+    }
+
+    const moteCount = tier === 3 ? 28 : (tier === 2 ? 18 : 12);
+    for (let si = 0; si < moteCount; si++) {
+      const sAng = si * 2.39996 + flickerSeed * 0.42;
+      const towardKai = Math.cos(sAng) * fwdSign < -0.1;
+      const sDist = (14 + thunderHash01(si * 31 + flickerSeed * 13) * (towardKai ? 30 : (tier === 3 ? 96 : 68))) * (isPostLand ? 1.12 : 0.80);
+      const sxp = Math.cos(sAng) * sDist + fwdSign * 12;
+      const syp = Math.sin(sAng) * sDist;
+      const sr = (tier === 3 ? 2.8 : (tier === 2 ? 2.3 : 1.8)) + (si % 3) * 0.9;
+      ctx.globalAlpha = eFade * 0.95;
+      ctx.fillStyle = prof.hasBluePlasma
+        ? (si % 3 === 0 ? "#fde047" : (si % 2 === 0 ? "#7dd3fc" : "#ffffff"))
+        : (si % 2 === 0 ? "#fde047" : "#ffffff");
+      ctx.beginPath();
+      ctx.arc(sxp, syp, sr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function renderCombo3SkyLightning(strikeX, strikeY, fwdSign, p, seed, tier) {
+    if (p < 0.42) return;
+    const u = Math.max(0, Math.min(1, (p - 0.42) / 0.58));
+    const prof = getCombo3ThunderProfile(tier || 1);
+
+    let revealStart = 0, revealEnd = 1, alpha = 1, widthDecay = 1;
+    if (u < 0.24) {
+      const d = u / 0.24;
+      revealStart = 0;
+      revealEnd = 0.10 + d * 0.90;
+      alpha = 0.65 + d * 0.35;
+    } else if (u < 0.68) {
+      revealStart = 0;
+      revealEnd = 1.0;
+      alpha = 1.0;
+    } else {
+      const dp = (u - 0.68) / 0.32;
+      revealStart = dp * 0.78;
+      revealEnd = 1.0;
+      alpha = Math.max(0, 1 - dp * 0.92);
+      widthDecay = 1 - dp * 0.52;
+    }
+    if (alpha <= 0.01) return;
+
+    const skyTopY = strikeY - 470;
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+
+    if (revealStart < 0.45) {
+      const skyFade = alpha * Math.max(0, 1 - revealStart / 0.45);
+      const skyX = strikeX + fwdSign * (tier === 3 ? 22 : 10);
+      const skyY = strikeY - 335;
+      const skyR = (tier === 3 ? 132 : (tier === 2 ? 96 : 64)) * (0.90 + Math.sin(u * Math.PI) * 0.22);
+      const skyG = ctx.createRadialGradient(skyX, skyY, 4, skyX, skyY, skyR);
+      skyG.addColorStop(0, "rgba(255, 255, 255, 0.94)");
+      skyG.addColorStop(0.28, prof.hasBluePlasma ? "rgba(103, 232, 249, 0.66)" : "rgba(254, 240, 138, 0.62)");
+      skyG.addColorStop(0.62, prof.hasBluePlasma ? "rgba(37, 99, 235, 0.32)" : "rgba(245, 158, 11, 0.28)");
+      skyG.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.globalAlpha = skyFade;
+      ctx.fillStyle = skyG;
+      ctx.beginPath();
+      ctx.arc(skyX, skyY, skyR, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const drawDendriticForks = (pts, forkTotal, wScale, boltAlpha, fSeed, outerCol, midCol, coreCol) => {
+      const maxIdx = pts.length - 1;
+      for (let fi = 0; fi < forkTotal; fi++) {
+        const tPos = 0.14 + (fi / Math.max(1, forkTotal)) * 0.66;
+        if (tPos < revealStart || tPos > revealEnd) continue;
+        const idx = Math.max(1, Math.min(maxIdx - 2, Math.floor(tPos * maxIdx)));
+        const origin = pts[idx];
+        if (!origin) continue;
+        const preferFwd = thunderHash01(fSeed * 17 + fi * 11) > 0.28;
+        const dirX = preferFwd ? fwdSign : -fwdSign * 0.42;
+        const segLen = (tier === 3 ? 28 : (tier === 2 ? 22 : 16)) * (0.75 + thunderHash01(fSeed * 9 + fi * 23) * 0.55);
+        const fPts = [origin];
+        let cx = origin.x, cy = origin.y;
+        for (let s = 1; s <= 5; s++) {
+          const zig = (s % 2 === 0 ? 1 : -1) * (10 + thunderHash01(fSeed * 41 + fi * 13 + s * 7) * 16);
+          const drift = (0.42 + s * 0.12) * dirX * segLen * 0.48;
+          cx += drift + zig;
+          if ((cx - strikeX) * fwdSign < -32) cx = strikeX - fwdSign * 32;
+          cy += segLen * (0.44 + thunderHash01(fSeed * 19 + fi * 5 + s * 3) * 0.38);
+          fPts.push({ x: cx, y: cy });
+        }
+        ctx.globalAlpha = boltAlpha * 0.62;
+        ctx.strokeStyle = outerCol;
+        ctx.lineWidth = Math.max(1.2, 2.8 * wScale * widthDecay);
+        ctx.beginPath();
+        fPts.forEach((fp, k) => (k === 0 ? ctx.moveTo(fp.x, fp.y) : ctx.lineTo(fp.x, fp.y)));
+        ctx.stroke();
+
+        ctx.globalAlpha = boltAlpha * 0.92;
+        ctx.strokeStyle = midCol;
+        ctx.lineWidth = Math.max(0.75, 1.3 * wScale * widthDecay);
+        ctx.beginPath();
+        fPts.forEach((fp, k) => (k === 0 ? ctx.moveTo(fp.x, fp.y) : ctx.lineTo(fp.x, fp.y)));
+        ctx.stroke();
+
+        ctx.globalAlpha = boltAlpha;
+        ctx.strokeStyle = coreCol;
+        ctx.lineWidth = Math.max(0.55, 0.7 * wScale * widthDecay);
+        ctx.beginPath();
+        ctx.moveTo(fPts[0].x, fPts[0].y); ctx.lineTo(fPts[1].x, fPts[1].y); ctx.lineTo(fPts[2].x, fPts[2].y);
+        ctx.stroke();
+
+        if (tier >= 2 && fPts[2]) {
+          const twigX = fPts[2].x + dirX * segLen * 0.52;
+          const twigY = fPts[2].y + segLen * 0.58;
+          ctx.globalAlpha = boltAlpha * 0.58;
+          ctx.strokeStyle = midCol;
+          ctx.lineWidth = Math.max(0.6, 0.85 * wScale * widthDecay);
+          ctx.beginPath();
+          ctx.moveTo(fPts[2].x, fPts[2].y); ctx.lineTo(twigX, twigY);
+          ctx.stroke();
+        }
+      }
+    };
+
+    const primaryPts = buildOrganicThunderPath(strikeX + fwdSign * 4, skyTopY, strikeX, strikeY, tier === 3 ? 42 : (tier === 2 ? 34 : 26), seed);
+    strokeTaperedPlasmaBolt(primaryPts, revealStart, revealEnd, prof.trunkWidth * widthDecay, alpha, prof.haloColor, prof.outerColor, prof.midColor, prof.coreColor);
+    drawDendriticForks(primaryPts, prof.forkCount, prof.trunkWidth / 5.5, alpha * 0.92, seed + 5, prof.outerColor, prof.midColor, prof.coreColor);
+
+    if (tier === 1) {
+      const filPts = buildOrganicThunderPath(strikeX + fwdSign * 16, skyTopY + 18, strikeX + fwdSign * 10, strikeY, 22, seed + 7);
+      strokeTaperedPlasmaBolt(filPts, revealStart, revealEnd, 1.55 * widthDecay, alpha * 0.78, "#d97706", "#fbbf24", "#fef08a", "#fffbeb");
+    } else if (tier === 2) {
+      const twinPts = buildOrganicThunderPath(strikeX + fwdSign * 24, skyTopY + 10, strikeX + fwdSign * 18, strikeY, 36, seed + 9);
+      strokeTaperedPlasmaBolt(twinPts, revealStart, revealEnd, 4.1 * widthDecay, alpha * 0.90, "#ea580c", "#f59e0b", "#fde047", "#ffffff");
+      drawDendriticForks(twinPts, 4, 0.75, alpha * 0.78, seed + 13, "#f59e0b", "#fde047", "#ffffff");
+
+      const flankPts = buildOrganicThunderPath(strikeX + fwdSign * 48, skyTopY + 24, strikeX + fwdSign * 40, strikeY, 28, seed + 17);
+      strokeTaperedPlasmaBolt(flankPts, revealStart, Math.min(1, revealEnd * 1.04), 2.8 * widthDecay, alpha * 0.80, "#d97706", "#fbbf24", "#fef08a", "#ffffff");
+    } else {
+      const goldBraidPts = buildOrganicThunderPath(strikeX + fwdSign * 14, skyTopY + 6, strikeX + fwdSign * 6, strikeY, 46, seed + 11);
+      strokeTaperedPlasmaBolt(goldBraidPts, revealStart, revealEnd, 5.4 * widthDecay, alpha * 0.94, "#d97706", "#facc15", "#fef08a", "#ffffff");
+      drawDendriticForks(goldBraidPts, 5, 0.95, alpha * 0.86, seed + 19, "#facc15", "#fef08a", "#ffffff");
+
+      const blueBolt2 = buildOrganicThunderPath(strikeX + fwdSign * 44, skyTopY + 12, strikeX + fwdSign * 34, strikeY, 38, seed + 23);
+      strokeTaperedPlasmaBolt(blueBolt2, revealStart, revealEnd, 5.2 * widthDecay, alpha * 0.92, "#1d4ed8", "#38bdf8", "#bae6fd", "#ffffff");
+      drawDendriticForks(blueBolt2, 5, 0.90, alpha * 0.84, seed + 29, "#38bdf8", "#bae6fd", "#ffffff");
+
+      const blueBolt3 = buildOrganicThunderPath(strikeX + fwdSign * 74, skyTopY + 26, strikeX + fwdSign * 60, strikeY, 32, seed + 31);
+      strokeTaperedPlasmaBolt(blueBolt3, revealStart, revealEnd, 3.6 * widthDecay, alpha * 0.84, "#1e40af", "#60a5fa", "#e0f2fe", "#ffffff");
+
+      const goldWhip = buildOrganicThunderPath(strikeX + fwdSign * 56, skyTopY + 20, strikeX + fwdSign * 24, strikeY, 34, seed + 37);
+      strokeTaperedPlasmaBolt(goldWhip, revealStart, revealEnd, 3.1 * widthDecay, alpha * 0.82, "#f59e0b", "#fde047", "#fef9c3", "#ffffff");
+    }
+
+    for (let mi = 0; mi < prof.mistCount; mi++) {
+      const tPos = thunderHash01(mi * 17.3 + seed * 3.1);
+      if (tPos < revealStart || tPos > revealEnd) continue;
+      const idx = Math.min(primaryPts.length - 1, Math.floor(tPos * (primaryPts.length - 1)));
+      const anchor = primaryPts[idx];
+      if (!anchor) continue;
+      const spread = tier === 3 ? 54 : (tier === 2 ? 36 : 24);
+      let ox = (thunderHash01(mi * 29.7 + seed * 7.3) - 0.35) * spread * fwdSign;
+      if ((anchor.x + ox - strikeX) * fwdSign < -34) ox = -fwdSign * 20;
+      const oy = (thunderHash01(mi * 43.1 + seed * 11.9) - 0.5) * 32;
+      const r = (tier === 3 ? 2.4 : 1.7) * (0.45 + thunderHash01(mi * 13.7) * 0.85);
+      ctx.globalAlpha = alpha * (0.38 + thunderHash01(mi * 5.9 + seed) * 0.52);
+      ctx.fillStyle = prof.hasBluePlasma
+        ? (mi % 4 === 0 ? "#fde047" : (mi % 2 === 0 ? "#67e8f9" : "#ffffff"))
+        : (mi % 3 === 0 ? "#ffffff" : "#fde047");
+      ctx.beginPath();
+      ctx.arc(anchor.x + ox, anchor.y + oy, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    if (revealEnd >= 0.92) {
+      const impactFade = u < 0.68 ? Math.min(1, (u - 0.20) / 0.10) : alpha;
+      const burstR = (tier === 3 ? 98 : (tier === 2 ? 74 : 52)) * (0.85 + Math.sin(u * Math.PI) * 0.28);
+      ctx.save();
+      ctx.translate(strikeX + fwdSign * 10, strikeY);
+      ctx.scale(1.48, 0.56);
+      const impG = ctx.createRadialGradient(0, 0, 2, 0, 0, burstR);
+      impG.addColorStop(0, "rgba(255, 255, 255, 0.96)");
+      impG.addColorStop(0.26, prof.hasBluePlasma ? "rgba(186, 230, 253, 0.78)" : "rgba(254, 240, 138, 0.76)");
+      impG.addColorStop(0.56, prof.hasBluePlasma ? "rgba(56, 189, 248, 0.42)" : "rgba(250, 204, 21, 0.40)");
+      impG.addColorStop(0.82, prof.hasBluePlasma ? "rgba(192, 132, 252, 0.22)" : "rgba(245, 158, 11, 0.18)");
+      impG.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.globalAlpha = impactFade;
+      ctx.fillStyle = impG;
+      ctx.beginPath();
+      ctx.arc(0, 0, burstR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      for (let ni = 0; ni < prof.needleCount; ni++) {
+        const nAng = -Math.PI + (ni / Math.max(1, prof.needleCount - 1)) * Math.PI + ((seed % 3) - 1) * 0.06;
+        const towardKai = Math.cos(nAng) * fwdSign < -0.18;
+        const rawDist = (tier === 3 ? 88 : (tier === 2 ? 64 : 42)) * (0.65 + thunderHash01(ni * 19 + seed * 13) * 0.75) * (0.80 + u * 0.45);
+        const nDist = towardKai ? Math.min(rawDist, 34) : rawDist;
+        const ox = strikeX + fwdSign * 8 + Math.cos(nAng) * 8;
+        const oy = strikeY - 2;
+        const nx1 = ox + Math.cos(nAng) * nDist * 0.48;
+        const ny1 = oy + Math.sin(nAng) * nDist * 0.82 - 12;
+        const nx2 = ox + Math.cos(nAng) * nDist;
+        const ny2 = oy + Math.sin(nAng) * nDist * 1.05 - 8;
+
+        const needleCol = prof.hasBluePlasma
+          ? (ni % 3 === 0 ? "#fde047" : (ni % 3 === 1 ? "#38bdf8" : "#c084fc"))
+          : (ni % 2 === 0 ? "#fbbf24" : "#fde047");
+
+        ctx.globalAlpha = impactFade * 0.90;
+        ctx.strokeStyle = needleCol;
+        ctx.lineWidth = tier === 3 ? 3.2 : (tier === 2 ? 2.4 : 1.7);
+        ctx.beginPath();
+        ctx.moveTo(ox, oy); ctx.lineTo(nx1, ny1); ctx.lineTo(nx2, ny2);
+        ctx.stroke();
+
+        ctx.globalAlpha = impactFade;
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = tier === 3 ? 1.3 : 0.95;
+        ctx.beginPath();
+        ctx.moveTo(ox, oy); ctx.lineTo(nx1, ny1); ctx.lineTo(nx2, ny2);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+  function drawArena() {
+    // Rich dark emerald dojo backdrop
+    const grad = ctx.createRadialGradient(viewW * 0.5, viewH * 0.5, 40, viewW * 0.5, viewH * 0.5, Math.max(viewW, viewH) * 0.72);
+    grad.addColorStop(0, "#143028");
+    grad.addColorStop(0.55, "#0d201c");
+    grad.addColorStop(1, "#07110f");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, viewW, viewH);
+
+    // Subtle stone grid
+    const step = 64;
+    const ox = (viewW * 0.5) % step;
+    const oy = (viewH * 0.5) % step;
+    ctx.strokeStyle = "rgba(110, 231, 183, 0.06)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = ox; x < viewW; x += step) { ctx.moveTo(x, 0); ctx.lineTo(x, viewH); }
+    for (let y = oy; y < viewH; y += step) { ctx.moveTo(0, y); ctx.lineTo(viewW, y); }
+    ctx.stroke();
+
+    // Center lotus medallion
+    const c = worldToScreen(0, 0);
+    ctx.save();
+    ctx.strokeStyle = "rgba(245, 208, 122, 0.16)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, 82, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, 260, 0, Math.PI * 2);
+    ctx.setLineDash([6, 8]);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Telemetry DOM refs
+  const elState = document.getElementById("stat-state");
+  const elCell = document.getElementById("stat-cell");
+  const elSx = document.getElementById("stat-sx");
+  const elZ = document.getElementById("stat-z");
+  const elFps = document.getElementById("stat-fps");
+
+  let fpsFrames = 0;
+  let fpsTimer = 0;
+  let currentFps = 60;
+
+  function render(rawDt) {
+    ctx.save();
+    ctx.scale(dpr, dpr);
+
+    // Camera micro-shake on slams
+    if (shakeT > 0) {
+      const sx = (Math.random() - 0.5) * shakeMag * 2;
+      const sy = (Math.random() - 0.5) * shakeMag * 2;
+      ctx.translate(sx, sy);
+    }
+
+    drawArena();
+
+    const ks = worldToScreen(kai.x, kai.y);
+
+    // Optional range rings around Kai
+    if (settings.showRings) {
+      ctx.save();
+      ctx.setLineDash([4, 6]);
+      ctx.strokeStyle = "rgba(52, 211, 153, 0.22)";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(ks.x, ks.y, 112, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = "rgba(251, 191, 36, 0.22)";
+      ctx.beginPath(); ctx.arc(ks.x, ks.y, 138, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+
+    // Optional hitbox arc preview
+    if (settings.showHitbox) {
+      ctx.save();
+      ctx.fillStyle = "rgba(251, 191, 36, 0.14)";
+      ctx.strokeStyle = "rgba(251, 191, 36, 0.55)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(ks.x, ks.y);
+      ctx.arc(ks.x, ks.y, kai.comboStep === 2 ? 138 : 112, kai.aimAng - 0.7, kai.aimAng + 0.7);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Right-click move target indicator
+    if (kai.moveTarget) {
+      const mt = worldToScreen(kai.moveTarget.x, kai.moveTarget.y);
+      ctx.save();
+      ctx.strokeStyle = "rgba(52, 211, 153, 0.75)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(mt.x, mt.y, 8 + Math.sin(simTime * 10) * 2.5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Training dummies
+    if (settings.showDummies) {
+      for (const d of dummies) {
+        const ds = worldToScreen(d.x + d.knockX, d.y + d.knockY);
+        ctx.save();
+        ctx.fillStyle = "rgba(0,0,0,0.4)";
+        ctx.beginPath(); ctx.ellipse(ds.x, ds.y + 4, 24, 9, 0, 0, Math.PI * 2); ctx.fill();
+        // Dummy body
+        ctx.fillStyle = d.hitFlash > 0 ? "#fef08a" : "#26433a";
+        ctx.strokeStyle = d.hitFlash > 0 ? "#ffffff" : "#6ee7b7";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(ds.x - 16, ds.y - 46, 32, 46, 10);
+        ctx.fill(); ctx.stroke();
+        // Head
+        ctx.beginPath(); ctx.arc(ds.x, ds.y - 56, 13, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        // HP bar
+        ctx.fillStyle = "rgba(0,0,0,0.65)";
+        ctx.fillRect(ds.x - 24, ds.y - 80, 48, 6);
+        ctx.fillStyle = "#34d399";
+        ctx.fillRect(ds.x - 24, ds.y - 80, 48 * (d.hp / d.maxHp), 6);
+        ctx.fillStyle = "rgba(236, 253, 245, 0.78)";
+        ctx.font = "600 10px Inter, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(d.label, ds.x, ds.y + 20);
+        ctx.restore();
+      }
+    }
+
+    // Ground effects (rings, sanctuary aura, mandala)
+    for (const ef of effects) {
+      const es = worldToScreen(ef.x, ef.y);
+      const u = 1 - ef.life / ef.maxLife;
+      if (ef.kind === "ring") {
+        ctx.save();
+        ctx.globalAlpha = 1 - u;
+        ctx.strokeStyle = ef.color;
+        ctx.lineWidth = 4 * (1 - u * 0.6);
+        ctx.beginPath(); ctx.arc(es.x, es.y, 18 + ef.maxR * u, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      } else if (ef.kind === "sanctuary") {
+        const frame = Math.min(3, Math.floor(u * 8) % 4);
+        drawGridCell(IMGS.vfx, 4, 3, frame, es.x, es.y + 62, 240 * ef.scale, 1, 0.72, simTime * 1.4, (1 - u * 0.85) * 0.88);
+      } else if (ef.kind === "mandala") {
+        const frame = Math.min(3, Math.floor(u * 4));
+        drawGridCell(IMGS.vfx, 4, 2, frame, es.x, es.y + 38, 140 * ef.scale, 1, 0.75, 0, 1 - u);
+      }
+    }
+
+    // Evaluate Kai pose & v8.48.0 damped walk turn
+    const pose = evaluatePose(simTime);
+    const moving = Math.hypot(kai.vx, kai.vy) > 4;
+    let drawSheet = settings.tier === 3 ? IMGS.t3Walk : (settings.tier === 2 ? IMGS.t2Walk : IMGS.t1Walk);
+    let row = 0, col = 0, sx = kai.facing, sy = 1, ox = 0, oy = 0, rot = 0, alpha = 1;
+    let shadowScale = 1, shadowAlpha = 0.48, zHeight = 0, stateLabel = moving ? "WALK" : "IDLE";
+
+    if (pose) {
+      drawSheet = pose.useAttack16
+        ? (settings.tier === 3 ? IMGS.t3Atk : (settings.tier === 2 ? IMGS.t2Atk : IMGS.t1Atk))
+        : drawSheet;
+      row = pose.row;
+      col = pose.col;
+      sx = pose.scaleX;
+      sy = pose.scaleY;
+      ox = pose.offsetX;
+      oy = pose.offsetY;
+      rot = pose.rot;
+      alpha = pose.alpha;
+      shadowScale = pose.shadowScale ?? 1;
+      shadowAlpha = pose.shadowAlpha ?? 0.48;
+      zHeight = pose.zHeight ?? 0;
+      stateLabel = pose.label;
+    } else {
+      const turn = stepDampedWalkTurn(kai, kai.facing, rawDt * settings.timeScale);
+      sx = (turn.flipX ? -1 : 1) * turn.scaleX;
+      sy = turn.scaleY;
+      if (moving) {
+        row = 1;
+        col = Math.floor(kai.walkPhase) % 4;
+        rot = (kai.facing >= 0 ? 1 : -1) * 0.05;
+        oy = -Math.abs(Math.sin(kai.walkPhase * Math.PI * 0.5)) * 4;
+      } else {
+        row = 0;
+        col = Math.floor(simTime * 5.0) % 4;
+        sy *= 1 + Math.sin(simTime * 3.8) * 0.018;
+      }
+      if (turn.turning) stateLabel = "TURN";
+    }
+
+    const drawSize = 114;
+
+    // Combo 3 forward floor electricity sparks & earth cracks (strictly IN FRONT of Hero Kai, 0% overlap)
+    if (kai.choreo && kai.choreo.kind === "combo3") {
+      const ch = kai.choreo;
+      const p = Math.max(0, Math.min(1, ch.t / Math.max(0.01, ch.dur)));
+      const fpt = computeForwardStrikePoint(kai.x, kai.y, ch.ang, kai.facing);
+      const fs = worldToScreen(fpt.x, fpt.y);
+      if (p >= 0.48) {
+        const ep = Math.min(1, (p - 0.48) / 0.52);
+        const isPostLand = p >= 0.60;
+        const eFade = isPostLand ? Math.max(0, 1 - (p - 0.68) / 0.32) : Math.min(1, (p - 0.48) / 0.12);
+        renderCombo3FloorElectricity(fs.x, fs.y, fpt.fwdSign, eFade, ep, isPostLand, Math.floor(p * 26), settings.tier);
+      }
+      const c3Jump = evaluateZJumpArc(p, 76, { touchdownAt: 0.70, gravityExp: 0.76, squashStrength: 0.20 });
+      if (c3Jump.landProgress > 0 && IMGS.t3Impact) {
+        const hp = c3Jump.landProgress;
+        const smSz = (settings.tier === 3 ? 116 : 88) + hp * (settings.tier === 3 ? 115 : 82);
+        drawVfxQuad2x2(IMGS.t3Impact, 1, fs.x, fs.y + 2, smSz, smSz, hp * 0.38, (1 - hp) * 0.86, "source-over", 0.56);
+      }
+    }
+
+    // Ground shadow (shrinks with Z-height)
+    ctx.save();
+    ctx.fillStyle = `rgba(0, 0, 0, ${shadowAlpha.toFixed(2)})`;
+    ctx.beginPath();
+    ctx.ellipse(ks.x + ox * 0.35, ks.y + 6, 30 * shadowScale, 11 * shadowScale, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // v8.48.0 Angular-phase lagged spin ghosts
+    if (settings.spinGhosts && pose && pose.ghostCount > 0 && typeof pose.spinTheta === "number") {
+      for (let gi = pose.ghostCount; gi >= 1; gi--) {
+        const gp = computeSpinGhostPose(pose.spinTheta, pose.spinDir || kai.facing, gi, pose.ghostSpread || 0.34, rot);
+        drawGridCell(drawSheet, 4, row, col, ks.x + ox + gp.offsetX, ks.y + oy, drawSize, gp.scaleX, sy, gp.rot, alpha * gp.alphaScale);
+      }
+    }
+
+    // Main Hero Kai sprite
+    drawGridCell(drawSheet, 4, row, col, ks.x + ox, ks.y + oy, drawSize, sx, sy, rot, alpha);
+
+    // Live Combo 1/2/3 Choreography Overlays (1:1 synced with heroChoreography.ts)
+    if (kai.choreo) {
+      const ch = kai.choreo;
+      const p = Math.max(0, Math.min(1, ch.t / Math.max(0.01, ch.dur)));
+      const fade = Math.sin(p * Math.PI);
+      const tier = settings.tier;
+      if (ch.kind === "combo1") {
+        // v8.46.3 outward-rotated fire slash cleanly ahead of Kai (0% hero block)
+        const baseSz = tier === 1 ? 114 : (tier === 2 ? 138 : 162);
+        const sz = baseSz * (0.86 + p * 0.24);
+        const fwdDist = 78 + p * 16;
+        const sp = worldToScreen(kai.x + Math.cos(ch.ang) * fwdDist, kai.y + Math.sin(ch.ang) * 34 + (8 - p * 22));
+        const sRot = ch.ang - Math.PI * 0.44 - p * 0.24;
+        drawVfxQuad2x2(IMGS.slashes, 0, sp.x, sp.y - 24, sz, sz, sRot, fade * 0.96, "source-over", 1);
+        if (tier >= 2) {
+          drawVfxQuad2x2(IMGS.slashes, 0, sp.x, sp.y - 24, sz * 1.09, sz * 1.09, sRot + 0.08, fade * (tier === 3 ? 0.64 : 0.40), "lighter", 1);
+        }
+        if (tier === 3) {
+          drawVfxQuad2x2(IMGS.slashes, 0, sp.x - Math.cos(ch.ang) * 8, sp.y - 26, sz * 0.92, sz * 0.92, sRot - 0.18, fade * 0.48, "lighter", 1);
+        }
+      } else if (ch.kind === "combo2" && p >= 0.12 && p < 0.88) {
+        // v8.48.1 pure-code 360deg airborne paper-turn wrapping golden-emerald crescent
+        const sp = Math.max(0, Math.min(1, (p - 0.14) / 0.72));
+        const hopZ = Math.sin(sp * Math.PI) * 34;
+        const spinFade = Math.sin(sp * Math.PI);
+        const cy = ks.y - hopZ - 32;
+        const theta = sp * Math.PI * 2;
+        const edgeGlow = Math.abs(Math.sin(theta));
+        if (edgeGlow > 0.35) {
+          ctx.save();
+          ctx.globalCompositeOperation = "lighter";
+          const hg = ctx.createRadialGradient(ks.x, cy, 4, ks.x, cy, 62);
+          hg.addColorStop(0, "rgba(110, 231, 183, 0.36)");
+          hg.addColorStop(0.55, "rgba(253, 224, 71, 0.16)");
+          hg.addColorStop(1, "rgba(52, 211, 153, 0)");
+          ctx.globalAlpha = spinFade * edgeGlow * 0.85;
+          ctx.fillStyle = hg;
+          ctx.beginPath(); ctx.arc(ks.x, cy, 62, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
+        const wSz = (tier === 1 ? 124 : (tier === 2 ? 142 : 158)) * (0.90 + hopZ / 160);
+        const wRot = ch.ang + (sp * Math.PI * 1.45 - Math.PI * 0.65) * ch.dir;
+        drawVfxQuad2x2(IMGS.slashes, 1, ks.x + Math.cos(ch.ang) * 10, cy + 4, wSz, wSz, wRot, spinFade * 0.92, "lighter", 0.72);
+        if (tier >= 2) {
+          drawVfxQuad2x2(IMGS.slashes, 1, ks.x + Math.cos(ch.ang) * 14, cy + 4, wSz * 1.08, wSz * 1.08, wRot - 0.35 * ch.dir, spinFade * 0.45, "lighter", 0.66);
+        }
+        ctx.save();
+        ctx.translate(ks.x, cy + 6);
+        ctx.scale(1, 0.46);
+        ctx.globalCompositeOperation = "lighter";
+        ctx.lineCap = "round";
+        const arcStart = (sp * Math.PI * 2.2 - 0.9) * ch.dir;
+        ctx.globalAlpha = spinFade * 0.82;
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 7 + tier * 1.2;
+        ctx.beginPath(); ctx.arc(0, 0, 58 + tier * 5, arcStart, arcStart + Math.PI * 1.15); ctx.stroke();
+        ctx.globalAlpha = spinFade * 0.74;
+        ctx.strokeStyle = "#34d399";
+        ctx.lineWidth = 3.5;
+        ctx.beginPath(); ctx.arc(0, 0, 64 + tier * 5, arcStart + 0.3, arcStart + Math.PI * 1.35); ctx.stroke();
+        ctx.restore();
+      } else if (ch.kind === "combo3" && p >= 0.42) {
+        // v8.48.2 Cinema-Grade Grand Thunder (T1 thin yellow / T2 thick gold / T3 blue+white+yellow) strictly IN FRONT of Hero Kai
+        const fpt = computeForwardStrikePoint(kai.x, kai.y, ch.ang, kai.facing);
+        const fs = worldToScreen(fpt.x, fpt.y);
+        renderCombo3SkyLightning(fs.x, fs.y, fpt.fwdSign, p, Math.floor(p * 24), tier);
+      }
+    }
+
+    // Overhead effects (slashes, starbursts, T3 impacts)
+    for (const ef of effects) {
+      const es = worldToScreen(ef.x, ef.y);
+      const u = 1 - ef.life / ef.maxLife;
+      if (ef.kind === "slash") {
+        drawGridCell(IMGS.slashes, 2, ef.row, ef.col, es.x, es.y + 38, 136 * ef.scale, 1, 1, ef.ang, 1 - u * 0.75);
+      } else if (ef.kind === "starburst") {
+        const frame = Math.min(3, Math.floor(u * 4));
+        drawGridCell(IMGS.vfx, 4, 0, frame, es.x, es.y + 34, 96 * ef.scale, 1, 1, 0, 1 - u);
+      } else if (ef.kind === "t3impact") {
+        const idx = Math.min(3, Math.floor(u * 4));
+        drawGridCell(IMGS.t3Impact, 2, Math.floor(idx / 2), idx % 2, es.x, es.y + 52, 165 * ef.scale, 1, 1, 0, 1 - u * 0.65);
+      }
+    }
+
+    // Projectiles (S1 Lotus Comet)
+    for (const pr of projectiles) {
+      const ps = worldToScreen(pr.x, pr.y);
+      const frame = Math.floor(simTime * 14) % 4;
+      drawGridCell(IMGS.vfx, 4, 0, frame, ps.x, ps.y + 26, 74 + pr.tier * 6, 1, 1, pr.ang, 0.96);
+    }
+
+    // Particles
+    for (const pt of particles) {
+      const ps = worldToScreen(pt.x, pt.y);
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+      ctx.fillStyle = pt.color;
+      ctx.beginPath(); ctx.arc(ps.x, ps.y, pt.r, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    // Floating damage popups
+    ctx.save();
+    ctx.font = "800 14px Inter, sans-serif";
+    ctx.textAlign = "center";
+    for (const p of popups) {
+      const ps = worldToScreen(p.x, p.y);
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "rgba(8, 14, 24, 0.92)";
+      ctx.strokeText(p.text, ps.x, ps.y);
+      ctx.fillStyle = p.color;
+      ctx.fillText(p.text, ps.x, ps.y);
+    }
+    ctx.restore();
+
+    ctx.restore();
+
+    // Update telemetry pill (~15 Hz)
+    fpsFrames++;
+    fpsTimer += rawDt;
+    if (fpsTimer >= 0.25) {
+      currentFps = Math.round(fpsFrames / fpsTimer);
+      fpsFrames = 0; fpsTimer = 0;
+      elFps.textContent = `${currentFps} FPS`;
+    }
+    elState.textContent = stateLabel;
+    elCell.textContent = `R${row} C${col}`;
+    elSx.textContent = `sX ${sx >= 0 ? "+" : ""}${sx.toFixed(2)}`;
+    elZ.textContent = `Z ${Math.round(zHeight)}`;
+  }
+
+  let rafId = null;
+  let lastTs = 0;
+  function loop(ts) {
+    const rawDt = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 0.016;
+    lastTs = ts;
+    update(rawDt);
+    render(rawDt);
+    rafId = requestAnimationFrame(loop);
+  }
+
+  window.addEventListener("resize", () => { resize(); render(0.016); });
+  window.onload = () => {
+    resize();
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(loop);
+  };
+})();
+</script>
+</body>
+</html>
