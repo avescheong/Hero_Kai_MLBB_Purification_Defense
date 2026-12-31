@@ -44,3 +44,33 @@ jobs:
 
       - name: Verify SHA256SUMS manifest
         run: sha256sum -c SHA256SUMS
+
+  smoke-boot:
+    name: Playwright Production Boot Smoke (dist/index.html + Dojos)
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Production Vite build
+        run: npm run build
+
+      - name: Install Playwright runtime (no lockfile change)
+        run: |
+          npm install --no-save playwright-core
+          if [ ! -x /usr/bin/google-chrome ]; then
+            npx playwright-core install chromium
+          fi
+
+      - name: Boot dist/index.html & Dojos in headless Chromium
+        run: npm run smoke

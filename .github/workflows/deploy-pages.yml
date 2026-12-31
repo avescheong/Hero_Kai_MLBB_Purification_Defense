@@ -27,11 +27,18 @@ jobs:
           node-version: "20"
           cache: "npm"
       - run: npm ci
-      - run: npx tsc --noEmit
+      - run: npx tsc --noEmit && npm run typecheck:tests
       - run: npm test
       - run: npm run build
       - run: npm run verify
       - run: sha256sum -c SHA256SUMS --quiet
+      - name: Playwright Production Boot Smoke Gate (blocks broken Pages deploy)
+        run: |
+          npm install --no-save playwright-core
+          if [ ! -x /usr/bin/google-chrome ]; then
+            npx playwright-core install chromium
+          fi
+          npm run smoke
       - uses: actions/upload-pages-artifact@v3
         with:
           path: "./dist"

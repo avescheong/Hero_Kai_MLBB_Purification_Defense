@@ -1,6 +1,6 @@
 {
   "name": "hero-kai-sanctuary-of-the-kind-heart",
-  "version": "8.54.2",
+  "version": "8.54.3",
   "description": "",
   "main": "index.js",
   "scripts": {
@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "typecheck:tests": "tsc -p tsconfig.test.json --noEmit",
     "verify": "node scripts/verify_dist.mjs",
+    "smoke": "node scripts/smoke_boot_dist.mjs",
     "test": "node scripts/run_tests.mjs"
   },
   "keywords": [],

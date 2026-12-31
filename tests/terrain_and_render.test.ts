@@ -39,6 +39,17 @@ test("src/modules/mapProps.ts: modular MAP_PROP_LAYOUTS keys must be lazy getter
   }
 });
 
+test("CI & Pages workflows: wire Playwright production boot smoke gate before GitHub Pages upload", () => {
+  const ci = fs.readFileSync(path.resolve(".github/workflows/ci.yml"), "utf8");
+  const pages = fs.readFileSync(path.resolve(".github/workflows/deploy-pages.yml"), "utf8");
+  const smokeScript = fs.readFileSync(path.resolve("scripts/smoke_boot_dist.mjs"), "utf8");
+  assert.ok(ci.includes("smoke-boot:") && ci.includes("npm run smoke"), "ci.yml must run smoke-boot job");
+  const smokeIdx = pages.indexOf("npm run smoke");
+  const uploadIdx = pages.indexOf("actions/upload-pages-artifact");
+  assert.ok(smokeIdx > 0 && uploadIdx > smokeIdx, "deploy-pages.yml must run npm run smoke before upload-pages-artifact");
+  assert.ok(smokeScript.includes("kai_animation_dojo.html") && smokeScript.includes("companion_animation_dojo.html"));
+});
+
 test("leapPhysics: guards NaN/Infinity opts while preserving exact locked finite defaults", () => {
   const lockedMid = evaluateZJumpArc(0.36, 120);
   const lockedLand = evaluateZJumpArc(0.80, 120);
