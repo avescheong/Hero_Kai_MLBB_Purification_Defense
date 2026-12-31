@@ -252,24 +252,55 @@ export function createStatusSystem(deps: StatusSystemDeps) {
     }
     if (unit.statuses.freeze) {
       if (IMGS.elemVfx && IMGS.elemVfx.complete && IMGS.elemVfx.naturalWidth > 0) {
-        deps.drawSpriteCell(IMGS.elemVfx, 0, 0, x, y - 6, size * 1.05, size * 1.05, false, 0.85);
+        deps.drawSpriteCell(IMGS.elemVfx, 0, 0, x, y - 6, size * 1.05, size * 1.05, false, 0.78);
       }
       ctx.save();
       ctx.translate(x, y - 6);
+      const rx = size * 0.46;
+      const ry = size * 0.52;
+      const mistGrad = ctx.createRadialGradient(0, 6, rx * 0.25, 0, 6, rx * 1.55);
+      mistGrad.addColorStop(0, "rgba(224, 242, 254, 0.28)");
+      mistGrad.addColorStop(0.6, "rgba(125, 211, 252, 0.14)");
+      mistGrad.addColorStop(1, "rgba(56, 189, 248, 0)");
+      ctx.fillStyle = mistGrad;
+      ctx.beginPath();
+      ctx.arc(0, 6, rx * 1.55, 0, Math.PI * 2);
+      ctx.fill();
       ctx.beginPath();
       for (let i = 0; i < 6; i++) {
         const a = (i * Math.PI) / 3 - Math.PI / 6;
-        const px = Math.cos(a) * (size * 0.44);
-        const py = Math.sin(a) * (size * 0.48);
+        const px = Math.cos(a) * rx;
+        const py = Math.sin(a) * ry;
         if (i === 0) ctx.moveTo(px, py);
         else ctx.lineTo(px, py);
       }
       ctx.closePath();
-      ctx.fillStyle = "rgba(186, 230, 253, 0.24)";
+      const iceGrad = ctx.createLinearGradient(-rx, -ry, rx, ry);
+      iceGrad.addColorStop(0, "rgba(224, 242, 254, 0.44)");
+      iceGrad.addColorStop(0.5, "rgba(125, 211, 252, 0.28)");
+      iceGrad.addColorStop(1, "rgba(56, 189, 248, 0.42)");
+      ctx.fillStyle = iceGrad;
       ctx.fill();
-      ctx.strokeStyle = "#7dd3fc";
-      ctx.lineWidth = 2.6;
+      ctx.strokeStyle = "#bae6fd";
+      ctx.lineWidth = 2.4;
       ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-rx * 0.55, -ry * 0.35);
+      ctx.lineTo(rx * 0.15, -ry * 0.72);
+      ctx.lineTo(rx * 0.45, -ry * 0.1);
+      ctx.lineTo(-rx * 0.25, ry * 0.35);
+      ctx.closePath();
+      ctx.fillStyle = "rgba(255, 255, 255, 0.26)";
+      ctx.fill();
+      for (let w = 0; w < 3; w++) {
+        const phase = (S.time * 0.9 + w * 0.37) % 1;
+        const wx = Math.sin(S.time * 2.1 + w * 2.2) * (rx * 0.75);
+        const wy = ry * 0.4 - phase * (ry * 1.35);
+        ctx.fillStyle = `rgba(224, 242, 254, ${(1 - phase) * 0.34})`;
+        ctx.beginPath();
+        ctx.arc(wx, wy, 5 + phase * 6, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
     }
     const badgeMap: Record<string, [string, string]> = {

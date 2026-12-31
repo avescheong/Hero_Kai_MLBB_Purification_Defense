@@ -1,4 +1,5 @@
 import { computeChainLightningHops } from "../modules/chainLightning";
+import { S1_LOADOUT_SKILLS, S2_LOADOUT_SKILLS, getS1LoadoutMeta, getS2LoadoutMeta, getOverallHeroLevel, getMinionLevelHpMult } from "../modules/loadoutSkills";
 import { resetStatusCardTrayCache } from "../modules/statusCardHud";
 import { getTilemapTelemetry, evictTilemapCache } from "../modules/tilemapEngine";
 import { isMapExclusiveKey, loadMapExclusiveAssets, getLazyLoaderStats, getMapAssetLoadProgress } from "../modules/mapLoader";
@@ -205,6 +206,14 @@ window.KaiMLBB.ENGINE = (function () {
   try {
     const savedSt = localStorage.getItem("kai_mlbb_status_skill");
     if (savedSt && STATUS_SKILLS?.some((s: any) => s.id === savedSt)) selectedStatusSkillId = savedSt;
+  } catch (_) {}
+  let selectedS1SkillId = "default";
+  let selectedS2SkillId = "default";
+  try {
+    const savedS1 = localStorage.getItem("kai_mlbb_s1_loadout");
+    if (savedS1 && S1_LOADOUT_SKILLS.some((s) => s.id === savedS1)) selectedS1SkillId = savedS1;
+    const savedS2 = localStorage.getItem("kai_mlbb_s2_loadout");
+    if (savedS2 && S2_LOADOUT_SKILLS.some((s) => s.id === savedS2)) selectedS2SkillId = savedS2;
   } catch (_) {}
   let selectedSpellId = "flicker";
   let selectedDiffId = "balanced";
@@ -1347,6 +1356,8 @@ window.KaiMLBB.ENGINE = (function () {
     const enemyCap = 11 * lanes.length;
     const enemyTowerDown = Boolean(S.towers && S.towers.some((tw: any) => tw.team === "enemy" && tw.hp <= 0));
     const allyTowerDown = Boolean(S.towers && S.towers.some((tw: any) => tw.team === "ally" && tw.hp <= 0));
+    const overallHeroLv = getOverallHeroLevel(S);
+    const minionLvHpMult = getMinionLevelHpMult(overallHeroLv);
     if (enemyTowerDown && !S.t2AllyAnnounced) {
       S.t2AllyAnnounced = true;
       showAnnouncer(lang === "zh" ? "敵方首塔已破！進階近戰＋遠程聖殿守衛出擊！" : "1ST TOWER DOWN! TIER-2 MELEE & RANGED GUARDIANS DEPLOYED!");
@@ -1358,7 +1369,7 @@ window.KaiMLBB.ENGINE = (function () {
     lanes.forEach((laneY: any, laneIdx: any) => {
       const laneAllies = S.allies.filter((a: any) => a.laneIdx === laneIdx).length;
       if (laneAllies < perLaneAllyCap && S.allies.length < allyCap) {
-        const aHp = empoweredAllies ? (500 + S.kai.level * 32) : (328 + S.kai.level * 26);
+        const aHp = Math.round((empoweredAllies ? (500 + S.kai.level * 32) : (328 + S.kai.level * 26)) * minionLvHpMult);
         const allyApexWave = (S.kai.level >= 8 || S.waveCount >= 14 || (S.kai.relics && S.kai.relics.length >= 4));
         if (enemyTowerDown || allyApexWave) {
           // v8.21.0 Tier-3 Apex Allied Wave (HP-aligned within ±5% of enemy waves)
@@ -1442,7 +1453,7 @@ window.KaiMLBB.ENGINE = (function () {
           { kind: "mite",        isRanged: false, atkRange: 62, hp: 265 + S.rival.level * 24, atk: 17 + Math.floor(S.rival.level * 1.1), baseShards: 9, lastHitBonus: 12, r: 17 }
         ]));
         specs.forEach((sp, i) => {
-          const enemyMaxHp = Math.max(50, Math.round(sp.hp * getAiHpMult()));
+          const enemyMaxHp = Math.max(50, Math.round(sp.hp * minionLvHpMult * getAiHpMult()));
           S.enemies.push({
             id: S.nextId++,
             laneY,
@@ -1465,7 +1476,8 @@ window.KaiMLBB.ENGINE = (function () {
 
   function spawnColossus() {
     if (S.enemies.some((e: MinionUnit) => e.isColossus)) return;
-    const colMaxHp = Math.max(100, Math.round(1450 * getAiHpMult()));
+    const colLvMult = 1 + (getMinionLevelHpMult(getOverallHeroLevel(S)) - 1) * 0.55;
+    const colMaxHp = Math.max(100, Math.round(1450 * colLvMult * getAiHpMult()));
     S.enemies.push({
       id: S.nextId++,
       kind: "colossus",
@@ -1486,6 +1498,8 @@ window.KaiMLBB.ENGINE = (function () {
     getLang: () => lang as "en" | "zh",
     getSelectedSpellId: () => selectedSpellId,
     getSelectedStatusSkillId: () => selectedStatusSkillId,
+    getSelectedS1SkillId: () => selectedS1SkillId,
+    getSelectedS2SkillId: () => selectedS2SkillId,
     getDiff,
     t,
     AUDIO,
@@ -1689,6 +1703,9 @@ window.KaiMLBB.ENGINE = (function () {
     getWorld: () => WORLD,
     getSelectedMapId: () => selectedMapId,
     getSelectedSpellId: () => selectedSpellId,
+    getSelectedS1SkillId: () => selectedS1SkillId,
+    getSelectedS2SkillId: () => selectedS2SkillId,
+    BATTLE_SPELLS,
     getKeybinds: () => keybinds,
     getShowAiTelemetry,
     t,
@@ -2036,8 +2053,11 @@ window.KaiMLBB.ENGINE = (function () {
     renderHeroPartnerPickers();
     renderMapPicker();
     renderModePicker();
+    renderS1LoadoutPicker();
+    renderS2LoadoutPicker();
     renderStatusSkillPicker();
     renderSpellPicker();
+    updateLoadoutSkillIcons();
     updateStatusSkillIcon();
     updateZoomButtons();
     syncFullscreenUi();
@@ -2439,6 +2459,104 @@ window.KaiMLBB.ENGINE = (function () {
     }
   }
 
+  function atlas3x2BgPos(col: number, row: number): string {
+    const xPct = col === 0 ? "0%" : (col === 1 ? "50%" : "100%");
+    const yPct = row === 0 ? "0%" : "100%";
+    return `${xPct} ${yPct}`;
+  }
+
+  function renderS1LoadoutPicker() {
+    const grid = document.getElementById("s1-loadout-grid");
+    if (!grid) return;
+    grid.innerHTML = "";
+    S1_LOADOUT_SKILLS.forEach((sk) => {
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "spell-card";
+      card.setAttribute("aria-pressed", String(sk.id === selectedS1SkillId));
+      const iconHtml = typeof sk.atlasCol === "number" && typeof sk.atlasRow === "number"
+        ? `<span class="s-icon loadout-icon-3x2" style="background-image:url('${ASSETS.skillLabIconsAtlas}');background-position:${atlas3x2BgPos(sk.atlasCol, sk.atlasRow)}"></span>`
+        : `<span class="s-icon" style="background-image:url('${ASSETS.skills}');background-position:${iconBgPos(0, 0)}"></span>`;
+      card.innerHTML = `${iconHtml}<span><strong>${escapeHtml(sk.name[lang] || sk.name.en)}</strong><span>${escapeHtml(sk.desc[lang] || sk.desc.en)}</span></span>`;
+      card.addEventListener("click", () => {
+        selectedS1SkillId = sk.id;
+        try { localStorage.setItem("kai_mlbb_s1_loadout", sk.id); } catch (_) {}
+        renderS1LoadoutPicker();
+        updateLoadoutSkillIcons();
+      });
+      grid.appendChild(card);
+    });
+  }
+
+  function renderS2LoadoutPicker() {
+    const grid = document.getElementById("s2-loadout-grid");
+    if (!grid) return;
+    grid.innerHTML = "";
+    S2_LOADOUT_SKILLS.forEach((sk) => {
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "spell-card";
+      card.setAttribute("aria-pressed", String(sk.id === selectedS2SkillId));
+      const iconHtml = typeof sk.atlasCol === "number" && typeof sk.atlasRow === "number"
+        ? `<span class="s-icon loadout-icon-3x2" style="background-image:url('${ASSETS.skillLabIconsAtlas}');background-position:${atlas3x2BgPos(sk.atlasCol, sk.atlasRow)}"></span>`
+        : `<span class="s-icon" style="background-image:url('${ASSETS.skills}');background-position:${iconBgPos(1, 0)}"></span>`;
+      card.innerHTML = `${iconHtml}<span><strong>${escapeHtml(sk.name[lang] || sk.name.en)}</strong><span>${escapeHtml(sk.desc[lang] || sk.desc.en)}</span></span>`;
+      card.addEventListener("click", () => {
+        selectedS2SkillId = sk.id;
+        try { localStorage.setItem("kai_mlbb_s2_loadout", sk.id); } catch (_) {}
+        renderS2LoadoutPicker();
+        updateLoadoutSkillIcons();
+      });
+      grid.appendChild(card);
+    });
+  }
+
+  function updateLoadoutSkillIcons() {
+    const s1 = getS1LoadoutMeta(selectedS1SkillId);
+    const s1Icon = document.getElementById("icon-s1");
+    const s1Btn = document.getElementById("btn-s1");
+    if (s1Icon) {
+      if (s1.id !== "default" && typeof s1.atlasCol === "number" && typeof s1.atlasRow === "number") {
+        s1Icon.classList.add("loadout-icon-3x2");
+        s1Icon.style.backgroundImage = `url('${ASSETS.skillLabIconsAtlas}')`;
+        s1Icon.style.backgroundPosition = atlas3x2BgPos(s1.atlasCol, s1.atlasRow);
+      } else {
+        s1Icon.classList.remove("loadout-icon-3x2");
+        s1Icon.style.backgroundImage = `url('${ASSETS.skills}')`;
+        s1Icon.style.backgroundPosition = iconBgPos(0, 0);
+      }
+    }
+    if (s1Btn) {
+      const tag = s1Btn.querySelector(".btn-tag");
+      if (tag && s1.id !== "default") tag.textContent = s1.tag[lang] || s1.tag.en;
+      const mpEl = document.getElementById("mp-s1");
+      if (mpEl) mpEl.textContent = String(s1.mpCost);
+      s1Btn.setAttribute("aria-label", `${s1.name[lang] || s1.name.en} (${s1.mpCost} MP)`);
+    }
+
+    const s2 = getS2LoadoutMeta(selectedS2SkillId);
+    const s2Icon = document.getElementById("icon-s2");
+    const s2Btn = document.getElementById("btn-s2");
+    if (s2Icon) {
+      if (s2.id !== "default" && typeof s2.atlasCol === "number" && typeof s2.atlasRow === "number") {
+        s2Icon.classList.add("loadout-icon-3x2");
+        s2Icon.style.backgroundImage = `url('${ASSETS.skillLabIconsAtlas}')`;
+        s2Icon.style.backgroundPosition = atlas3x2BgPos(s2.atlasCol, s2.atlasRow);
+      } else {
+        s2Icon.classList.remove("loadout-icon-3x2");
+        s2Icon.style.backgroundImage = `url('${ASSETS.skills}')`;
+        s2Icon.style.backgroundPosition = iconBgPos(1, 0);
+      }
+    }
+    if (s2Btn) {
+      const tag = s2Btn.querySelector(".btn-tag");
+      if (tag && s2.id !== "default") tag.textContent = s2.tag[lang] || s2.tag.en;
+      const mpEl = document.getElementById("mp-s2");
+      if (mpEl) mpEl.textContent = String(s2.mpCost);
+      s2Btn.setAttribute("aria-label", `${s2.name[lang] || s2.name.en} (${s2.mpCost} MP)`);
+    }
+  }
+
   function renderSpellPicker() {
     const grid = document.getElementById("spell-grid");
     if (!grid) return;
@@ -2460,6 +2578,14 @@ window.KaiMLBB.ENGINE = (function () {
     if (el) {
       el.style.backgroundImage = `url('${ASSETS.skills}')`;
       el.style.backgroundPosition = iconBgPos(sp.col, sp.row);
+    }
+    const mpEl = document.getElementById("mp-spell");
+    if (mpEl) mpEl.textContent = String(typeof sp.mpCost === "number" ? sp.mpCost : 35);
+    const btn = document.getElementById("btn-spell");
+    if (btn) {
+      const tag = btn.querySelector(".btn-tag");
+      if (tag) tag.textContent = sp.id === "portal_recall" ? (lang === "zh" ? "傳送" : "Portal") : t("tagSpell");
+      btn.setAttribute("aria-label", `${sp.name[lang] || sp.name.en} (${sp.mpCost || 35} MP)`);
     }
   }
 
@@ -2494,7 +2620,7 @@ window.KaiMLBB.ENGINE = (function () {
     const endDlg = (document.getElementById("end-dialog") as HTMLDialogElement | null);
     if (S && S.running && !S.ended) {
       S.paused = true; clearInputs(); AUDIO.suspend();
-      _setupSnapshot = { mapId: selectedMapId, modeId: selectedMatchMode, diffId: selectedDiffId, spellId: selectedSpellId, statusSkillId: selectedStatusSkillId, heroKey: selectedHeroKey, partnerKey: selectedPartnerKey, zoom: baseZoom, userSetZoom } as any;
+      _setupSnapshot = { mapId: selectedMapId, modeId: selectedMatchMode, diffId: selectedDiffId, spellId: selectedSpellId, statusSkillId: selectedStatusSkillId, s1SkillId: selectedS1SkillId, s2SkillId: selectedS2SkillId, heroKey: selectedHeroKey, partnerKey: selectedPartnerKey, zoom: baseZoom, userSetZoom } as any;
     } else {
       _setupSnapshot = null;
     }
@@ -2504,6 +2630,8 @@ window.KaiMLBB.ENGINE = (function () {
     renderMapPicker();
     renderModePicker();
     renderDiffPicker();
+    renderS1LoadoutPicker();
+    renderS2LoadoutPicker();
     renderStatusSkillPicker();
     renderSpellPicker();
     if (startDlg && !startDlg.open) {
@@ -2524,6 +2652,8 @@ window.KaiMLBB.ENGINE = (function () {
     selectedDiffId = snap.diffId;
     selectedSpellId = snap.spellId;
     if (snap.statusSkillId) selectedStatusSkillId = snap.statusSkillId;
+    if (snap.s1SkillId) selectedS1SkillId = snap.s1SkillId;
+    if (snap.s2SkillId) selectedS2SkillId = snap.s2SkillId;
     const prevHeroKey = selectedHeroKey;
     if ((snap as any).heroKey) selectedHeroKey = (snap as any).heroKey;
     if ((snap as any).partnerKey) selectedPartnerKey = (snap as any).partnerKey;
@@ -2534,6 +2664,7 @@ window.KaiMLBB.ENGINE = (function () {
     if (typeof (snap as any).userSetZoom === "boolean") userSetZoom = (snap as any).userSetZoom;
     baseZoom = snap.zoom;
     updateZoomButtons();
+    updateLoadoutSkillIcons();
     updateStatusSkillIcon();
     updateBattleSpellIcon();
   }
@@ -2603,6 +2734,7 @@ window.KaiMLBB.ENGINE = (function () {
       if (d && d.open) d.close();
     });
     lastTs = performance.now();
+    updateLoadoutSkillIcons();
     updateStatusSkillIcon();
     updateBattleSpellIcon();
     updateShopUI();
@@ -2845,6 +2977,7 @@ window.KaiMLBB.ENGINE = (function () {
       if (btn) btn.addEventListener("click", () => toggleAphorismMute());
     });
     applyLanguage();
+    updateLoadoutSkillIcons();
     updateStatusSkillIcon();
     updateBattleSpellIcon();
     renderEquippedStrip();

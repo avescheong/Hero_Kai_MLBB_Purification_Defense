@@ -59,6 +59,8 @@ window.KaiMLBB.DATA = {
     relics: "assets/webp/CUSTOM_08_Plant_Relic_Icons_4x4.webp",
     statusVfx: "assets/webp/CUSTOM_14_Status_Effects_VFX_4x4.webp",
     statusCardsAtlas: "assets/webp/STATUS_EFFECT_CARDS_ATLAS.webp",
+    skillLabIconsAtlas: "assets/webp/SKILL_LAB_ICONS_ATLAS.webp",
+    skillLabVfxAtlas: "assets/webp/SKILL_LAB_VFX_ATLAS.webp",
     neutrals: "assets/webp/CUSTOM_17_Neutral_Jungle_Mobs_4x4.webp",
     secrets: "assets/webp/CUSTOM_18_Secret_Relic_Shrines_4x4.webp",
     voidVfx: "assets/webp/CUSTOM_20_BugKing_Void_VFX_4x4.webp",
@@ -1016,22 +1018,27 @@ window.KaiMLBB.DATA = {
     {
       id: "flicker", col: 0, row: 3, cd: 5, mpCost: 45,
       name: { en: "Petal Flicker", zh: "花瓣瞬移" },
-      desc: { en: "Instant non-damaging blink (45 MP · 0 DMG · 5s CD).", zh: "消耗45魔力瞬間無傷害位移（冷卻5秒）。" }
+      desc: { en: "45 MP · 5s CD: Instant non-damaging blink dash.", zh: "消耗45魔力・5秒冷卻：瞬間無傷害位移。" }
     },
     {
-      id: "aegis", col: 1, row: 3, cd: 18,
+      id: "aegis", col: 1, row: 3, cd: 18, mpCost: 35,
       name: { en: "Sanctuary Aegis", zh: "蓮華護盾" },
-      desc: { en: "Golden lotus shield for Kai + nearest Tower (18s CD).", zh: "為凱與最近蓮花塔施加金蓮護盾（冷卻18秒）。" }
+      desc: { en: "35 MP · 18s CD: Golden lotus shield for Kai + nearest Tower.", zh: "消耗35魔力・18秒冷卻：為凱與最近蓮花塔施加金蓮護盾。" }
     },
     {
-      id: "revitalize", col: 2, row: 3, cd: 20,
+      id: "revitalize", col: 2, row: 3, cd: 20, mpCost: 40,
       name: { en: "Dewdrop Revitalize", zh: "甘露回春" },
-      desc: { en: "Summons a 5s healing lotus spring (+30% HP, 20s CD).", zh: "召喚5秒療癒蓮泉，回復30%生命（冷卻20秒）。" }
+      desc: { en: "40 MP · 20s CD: 5s healing lotus spring (+30% HP).", zh: "消耗40魔力・20秒冷卻：召喚5秒療癒蓮泉（+30%血量）。" }
     },
     {
-      id: "push", col: 3, row: 3, cd: 14,
+      id: "push", col: 3, row: 3, cd: 14, mpCost: 35,
       name: { en: "Radiant Push", zh: "慈光震退" },
-      desc: { en: "Long-range sunbeam that knocks back rivals & bugs (14s CD).", zh: "釋放遠距慈光束擊退對手與蟲群（冷卻14秒）。" }
+      desc: { en: "35 MP · 14s CD: Long-range sunbeam knockback & damage.", zh: "消耗35魔力・14秒冷卻：遠距慈光束擊退並淨化敵軍。" }
+    },
+    {
+      id: "portal_recall", col: 1, row: 1, cd: 16, mpCost: 35,
+      name: { en: "Portal Recall", zh: "傳送回城" },
+      desc: { en: "35 MP · 16s CD: 2.2s Return Portal to Base Fountain (+30% HP / +25% MP).", zh: "消耗35魔力・16秒冷卻：2.2秒傳送門回基地並回復30%血量與25%魔力。" }
     }
   ],
 

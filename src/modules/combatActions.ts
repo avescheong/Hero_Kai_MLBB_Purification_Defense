@@ -8,6 +8,7 @@ import { getBossDamageMultiplier, onNeutralBossDefeated } from "./neutralBoss";
 import { KAI_ULT_ANIM_DUR, getHeroTier, getTierPalette, startChoreography } from "./heroChoreography";
 import { getCompanionActionTimings, heroKeyToCompanionRole } from "./companionChoreography";
 import { getHeroBasicEngageRange, isMouseTargetAlive, resetMouseControlState } from "./mouseControls";
+import { castCustomS1Skill, castCustomS2Skill, getS1LoadoutMeta, getS2LoadoutMeta } from "./loadoutSkills";
 
 export interface CombatActionsDeps {
   getState: () => GameState | null;
@@ -15,6 +16,8 @@ export interface CombatActionsDeps {
   getLang: () => LangCode;
   getSelectedSpellId: () => string;
   getSelectedStatusSkillId: () => string;
+  getSelectedS1SkillId?: () => string;
+  getSelectedS2SkillId?: () => string;
   getDiff: () => DifficultyDef;
   t: (key: string) => string;
   AUDIO: Record<string, any>;
@@ -638,6 +641,7 @@ export function createCombatActions(deps: CombatActionsDeps) {
     const st = deps.getState();
     if (!st || !st.kai || st.kai.respawnTimer > 0) return;
     const k = st.kai;
+    if (((k as any).invulnTimer || 0) > 0) return;
     const atkHero = attackerRef || (fromRival ? st.rival : null);
     if (fromRival && atkHero) {
       atkHero.stealthRevealT = 1.25;
@@ -989,8 +993,18 @@ export function createCombatActions(deps: CombatActionsDeps) {
 
     const hKey = (k as any).heroKey || "kai";
     if (slot === "s1" && k.cds.s1 <= 0) {
-      if (!spendMp(MANA_COST.s1)) return;
+      const s1LoadoutId = (deps.getSelectedS1SkillId ? deps.getSelectedS1SkillId() : "default") as any;
+      const s1Cost = s1LoadoutId !== "default" ? getS1LoadoutMeta(s1LoadoutId).mpCost : MANA_COST.s1;
+      if (!spendMp(s1Cost)) return;
       const rk = k.skillRanks.s1;
+      if (s1LoadoutId !== "default") {
+        const castOk = castCustomS1Skill(s1LoadoutId, k, ax, ay, rk, odCd, {
+          getState: deps.getState, getWorld: deps.getWorld, TERRAIN, AUDIO: AUDIO as any,
+          damageTarget, applyStatus, cleanseStatuses, getEnemyTargetsInRange,
+          addShockwave, spawnParticles, addPopup, startChoreography,
+        });
+        if (castOk) return;
+      }
       const kTier = getHeroTier(k);
       const kPal = getTierPalette(kTier);
       k.cds.s1 = 5.0 * k.cdMult * odCd;
@@ -1084,8 +1098,18 @@ export function createCombatActions(deps: CombatActionsDeps) {
         });
       }
     } else if (slot === "s2" && k.cds.s2 <= 0) {
-      if (!spendMp(MANA_COST.s2)) return;
+      const s2LoadoutId = (deps.getSelectedS2SkillId ? deps.getSelectedS2SkillId() : "default") as any;
+      const s2Cost = s2LoadoutId !== "default" ? getS2LoadoutMeta(s2LoadoutId).mpCost : MANA_COST.s2;
+      if (!spendMp(s2Cost)) return;
       const rk = k.skillRanks.s2;
+      if (s2LoadoutId !== "default") {
+        const castOk = castCustomS2Skill(s2LoadoutId, k, ax, ay, rk, odCd, {
+          getState: deps.getState, getWorld: deps.getWorld, TERRAIN, AUDIO: AUDIO as any,
+          damageTarget, applyStatus, cleanseStatuses, getEnemyTargetsInRange,
+          addShockwave, spawnParticles, addPopup, startChoreography,
+        });
+        if (castOk) return;
+      }
       const kTier = getHeroTier(k);
       k.cds.s2 = 6.8 * k.cdMult * odCd;
       const compRoleS2 = heroKeyToCompanionRole(hKey);
@@ -1277,10 +1301,10 @@ export function createCombatActions(deps: CombatActionsDeps) {
       }
     } else if (slot === "spell" && k.cds.spell <= 0) {
       const sp = BATTLE_SPELLS.find((s: any) => s.id === deps.getSelectedSpellId()) || BATTLE_SPELLS[0];
+      const spellMp = typeof sp.mpCost === "number" ? sp.mpCost : 35;
+      if (!spendMp(spellMp)) return;
+      k.cds.spell = (sp.cd || 14) * k.cdMult;
       if (sp.id === "flicker") {
-        const flickerMp = typeof sp.mpCost === "number" ? sp.mpCost : 45;
-        if (!spendMp(flickerMp)) return;
-        k.cds.spell = (sp.cd || 5) * k.cdMult;
         AUDIO.sfx("s1");
         k.dashTimer = 0; k.dashVx = 0; k.dashVy = 0; k.s2PendingBloom = null;
         addShockwave(k.x, k.y, 68, "#38bdf8");
@@ -1291,18 +1315,25 @@ export function createCombatActions(deps: CombatActionsDeps) {
         startChoreography(k, "teleport_arrive", { dur: 0.44, ang: Math.atan2(ay, ax) });
         addShockwave(k.x, k.y, 92, "#fde047");
         spawnParticles(k.x, k.y, "#fde047", 18);
-        addPopup(k.x, k.y - 36, `-${flickerMp} MP`, "#38bdf8");
-      } else {
-        k.cds.spell = sp.cd * k.cdMult;
+        addPopup(k.x, k.y - 36, `-${spellMp} MP`, "#38bdf8");
+      } else if (sp.id === "portal_recall") {
+        AUDIO.sfx("s2");
+        (k as any).portalRecallTimer = 2.2;
+        addShockwave(k.x, k.y, 96, "#38bdf8");
+        spawnParticles(k.x, k.y, "#7dd3fc", 16);
+        addPopup(k.x, k.y - 44, `🌀 Portal Recall (-${spellMp} MP)`, "#7dd3fc");
+      } else if (sp.id === "aegis") {
         AUDIO.sfx("s1");
-      if (sp.id === "aegis") {
-
         k.shield += 360;
         const near = deps.getState()!.towers.filter((tw: TowerUnit) => tw.team === "ally" && tw.hp > 0).sort((a, b) => Math.hypot(a.x - k.x, a.y - k.y) - Math.hypot(b.x - k.x, b.y - k.y))[0];
         if (near) near.shield += 300;
+        addPopup(k.x, k.y - 36, `-${spellMp} MP`, "#38bdf8");
       } else if (sp.id === "revitalize") {
+        AUDIO.sfx("s1");
         k.revitalizeTimer = 5.0; k.revX = k.x; k.revY = k.y;
+        addPopup(k.x, k.y - 36, `-${spellMp} MP`, "#38bdf8");
       } else if (sp.id === "push") {
+        AUDIO.sfx("s1");
         getEnemyTargetsInRange(k.x, k.y, 330).forEach(tObj => {
           if (tObj.type === "rival" || tObj.type === "enemy") {
             const dx = tObj.ref.x - k.x, dy = tObj.ref.y - k.y;
@@ -1314,7 +1345,7 @@ export function createCombatActions(deps: CombatActionsDeps) {
           damageTarget(tObj, k.atk * 1.4, true);
         });
         addShockwave(k.x, k.y, 240, "#fbbf24");
-      }
+        addPopup(k.x, k.y - 36, `-${spellMp} MP`, "#38bdf8");
       }
     } else if (slot === "regen" && k.cds.regen <= 0) {
       k.cds.regen = 24;

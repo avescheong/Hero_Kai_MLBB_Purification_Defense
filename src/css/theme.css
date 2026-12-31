@@ -5608,3 +5608,25 @@ html[data-control-mode="touch"] #joystick-zone,
   .status-card-pill .sc-name { font-size: 9px; }
   .status-card-pill .sc-time { font-size: 10px; }
 }
+
+/* v8.56.0 Selectable S1/S2 Loadout Medallion Icons (3x2 painted atlas) & Kindness Spell MP badge */
+.s-icon.loadout-icon-3x2,
+.sprite-icon.loadout-icon-3x2 {
+  background-size: 300% 200% !important;
+  border-radius: 9px;
+}
+.util-btn .mp-badge {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1;
+  padding: 1px 4px;
+  border-radius: 999px;
+  background: rgba(14, 116, 144, 0.92);
+  color: #e0f2fe;
+  border: 1px solid rgba(125, 211, 252, 0.55);
+  pointer-events: none;
+  z-index: 3;
+}

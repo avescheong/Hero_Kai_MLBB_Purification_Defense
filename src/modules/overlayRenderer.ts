@@ -1,5 +1,6 @@
 import { drawOverheadStatusPills } from "./statusCardHud";
 import { drawChainLightningArcs } from "./chainLightning";
+import { drawLoadoutSkillsVfx } from "./loadoutSkills";
 import { drawBakedTilemap2D, isModularTilemap } from "./tilemapEngine";
 import { pushMapPropsToDrawList } from "./mapProps";
 import { isPointInAllyVision, refreshAlliedVisionCircles, renderFogOfWarOverlay, renderSpyWardsWorld } from "./fogAndWards";
@@ -2284,8 +2285,11 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
 
     // Z=4.85: Chain Lightning Multi-Bounce Arcs (v8.55.0)
     const _clState: any = deps.getState();
-    if (_clState && Array.isArray(_clState.chainLightningArcs) && _clState.chainLightningArcs.length > 0) {
-      drawChainLightningArcs(ctx, _clState.chainLightningArcs, _clState.time);
+    if (_clState) {
+      drawLoadoutSkillsVfx(ctx, _clState, IMGS);
+      if (Array.isArray(_clState.chainLightningArcs) && _clState.chainLightningArcs.length > 0) {
+        drawChainLightningArcs(ctx, _clState.chainLightningArcs, _clState.time);
+      }
     }
 
     // Z=4.9: Bespoke Elemental Boss & Terrain VFX (CUSTOM_26_Elemental_Boss_VFX_4x4.webp)

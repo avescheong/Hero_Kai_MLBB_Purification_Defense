@@ -1,4 +1,5 @@
 import { renderPlayerStatusCardTray } from "./statusCardHud";
+import { getS1LoadoutMeta, getS2LoadoutMeta } from "./loadoutSkills";
 import { isPointInAllyVision, renderFogAndWardsMinimap } from "./fogAndWards";
 import { getOrBakeTilemapCanvas, isModularTilemap } from "./tilemapEngine";
 import { escapeHtml, getHeroSkillLabels } from "./hudHelpers";
@@ -13,6 +14,9 @@ export interface HudSyncDeps {
   getWorld: () => WorldDef;
   getSelectedMapId: () => string;
   getSelectedSpellId?: () => string;
+  getSelectedS1SkillId?: () => string;
+  getSelectedS2SkillId?: () => string;
+  BATTLE_SPELLS?: any[];
   getKeybinds: () => KeybindMap;
   getShowAiTelemetry?: () => boolean;
   t: (key: string) => string;
@@ -405,7 +409,15 @@ export function createHudSync(deps: HudSyncDeps) {
     const mpMult = k.overdriveTimer > 0 ? 0.5 : 1.0;
     [["s1", "btn-s1", 4], ["s2", "btn-s2", 4], ["ult", "btn-ult", 3]].forEach(([slot, id, maxRk]) => {
       const s = String(slot);
-      const needMp = Math.round(MANA_COST[s] * mpMult);
+      let baseMp = MANA_COST[s];
+      if (s === "s1" && deps.getSelectedS1SkillId) {
+        const s1Id = deps.getSelectedS1SkillId();
+        if (s1Id && s1Id !== "default") baseMp = getS1LoadoutMeta(s1Id).mpCost;
+      } else if (s === "s2" && deps.getSelectedS2SkillId) {
+        const s2Id = deps.getSelectedS2SkillId();
+        if (s2Id && s2Id !== "default") baseMp = getS2LoadoutMeta(s2Id).mpCost;
+      }
+      const needMp = Math.round(baseMp * mpMult);
       setHudClass(String(id), "no-mana", k.mp < needMp);
       setHudText(`mp-${s}`, String(needMp));
       const btnEl = getEl(String(id));
@@ -737,8 +749,14 @@ export function createHudSync(deps: HudSyncDeps) {
     });
     const spellBtnEl = document.getElementById("btn-spell");
     if (spellBtnEl) {
-      const isFlickerSel = deps.getSelectedSpellId?.() === "flicker";
-      spellBtnEl.classList.toggle("is-oom", Boolean(isFlickerSel && k.mp < 45));
+      const selSpId = deps.getSelectedSpellId?.() || "flicker";
+      const spList = deps.BATTLE_SPELLS || (window.KaiMLBB?.DATA?.BATTLE_SPELLS) || [];
+      const spObj = spList.find((x: any) => x.id === selSpId);
+      const spellMp = spObj && typeof spObj.mpCost === "number" ? spObj.mpCost : 35;
+      const effSpellMp = Math.round(spellMp * mpMult);
+      setHudText("mp-spell", String(effSpellMp));
+      spellBtnEl.classList.toggle("is-oom", k.mp < effSpellMp);
+      spellBtnEl.classList.toggle("no-mana", k.mp < effSpellMp);
     }
     const stTray = document.getElementById("kai-status-tray");
     if (stTray) {
