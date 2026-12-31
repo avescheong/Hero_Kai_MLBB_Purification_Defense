@@ -194,6 +194,27 @@ export function drawChainLightningArcs(
     ctx.arc(arc.toX, arc.toY, (16 - arc.hopIndex * 1.5) * alpha, 0, Math.PI * 2);
     ctx.fillStyle = arc.waterBoosted ? "rgba(56, 189, 248, 0.45)" : "rgba(253, 224, 71, 0.45)";
     ctx.fill();
+
+    // Residual crackling sparks flying outward from each bounce point
+    const sparkCount = arc.waterBoosted ? 7 : 5;
+    for (let sp = 0; sp < sparkCount; sp++) {
+      const spSeed = arc.seed * 3.1 + sp * 17.3;
+      const ang = (Math.sin(spSeed) * 43758.5453) % (Math.PI * 2);
+      const speed = 38 + (Math.abs(Math.cos(spSeed * 2.1)) * 68);
+      const distOut = age * speed;
+      const sx = arc.toX + Math.cos(ang) * distOut;
+      const sy = arc.toY + Math.sin(ang) * distOut;
+      const jx = Math.cos(ang + 1.4) * Math.sin(age * 42 + sp) * 5;
+      const jy = Math.sin(ang + 1.4) * Math.cos(age * 42 + sp) * 5;
+      ctx.globalAlpha = alpha * 0.92;
+      ctx.strokeStyle = sp % 2 === 0 ? (arc.waterBoosted ? "#7dd3fc" : "#fde047") : "#ffffff";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(sx - Math.cos(ang) * 7, sy - Math.sin(ang) * 7);
+      ctx.lineTo(sx + jx * 0.5, sy + jy * 0.5);
+      ctx.lineTo(sx + Math.cos(ang) * 5 + jx, sy + Math.sin(ang) * 5 + jy);
+      ctx.stroke();
+    }
   }
 
   ctx.restore();

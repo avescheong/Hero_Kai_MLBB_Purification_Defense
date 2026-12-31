@@ -3,16 +3,13 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Hero Kai — Cinema Skill Lab &amp; Painted Status Card Dojo (v8.55.1)</title>
+<title>Hero Kai — Cinema Skill Lab &amp; Painted Status Card Dojo (v8.55.2)</title>
 <style>
   :root {
     --bg: #050914;
     --surface: rgba(10, 16, 31, 0.88);
-    --surface-elevated: rgba(15, 24, 46, 0.94);
     --border: rgba(212, 175, 55, 0.24);
-    --border-bright: rgba(250, 204, 21, 0.58);
     --gold: #f5d061;
-    --gold-deep: #b8860b;
     --cyan: #38bdf8;
     --emerald: #34d399;
     --rose: #fb7185;
@@ -43,118 +40,67 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 10px 16px;
-    padding: 11px 20px;
+    gap: 8px 14px;
+    padding: 10px 18px;
     background: linear-gradient(180deg, rgba(8, 14, 28, 0.96) 0%, rgba(5, 9, 20, 0.88) 100%);
     border-bottom: 1px solid var(--border);
     box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
   }
-  .brand {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    min-width: 0;
-  }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .brand-eyebrow {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    white-space: nowrap;
-    flex-shrink: 0;
-    font-size: 10px;
-    font-weight: 800;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
+    display: inline-flex; align-items: center; white-space: nowrap; flex-shrink: 0;
+    font-size: 10px; font-weight: 800; letter-spacing: 0.11em; text-transform: uppercase;
     color: #09111f;
     background: linear-gradient(135deg, #fde68a 0%, #eab308 55%, #38bdf8 100%);
-    padding: 4px 10px;
-    border-radius: 6px;
+    padding: 4px 9px; border-radius: 6px;
     box-shadow: 0 2px 10px rgba(234, 179, 8, 0.28);
   }
   h1 {
-    margin: 0;
-    font-size: clamp(14px, 1.5vw, 17px);
-    font-weight: 750;
-    letter-spacing: 0.015em;
-    color: #f1f5f9;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    margin: 0; font-size: clamp(13.5px, 1.45vw, 17px); font-weight: 750;
+    letter-spacing: 0.015em; color: #f1f5f9;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
-  .header-actions {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
+  .header-actions { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
   .seg-group {
-    display: inline-flex;
-    padding: 2px;
-    border-radius: 8px;
-    background: rgba(15, 23, 42, 0.9);
-    border: 1px solid rgba(148, 163, 184, 0.22);
+    display: inline-flex; padding: 2px; border-radius: 8px;
+    background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(148, 163, 184, 0.22);
   }
   .seg-btn {
-    border: 0;
-    background: transparent;
-    color: var(--muted);
-    font-size: 11px;
-    font-weight: 700;
-    padding: 5px 10px;
-    border-radius: 6px;
-    cursor: pointer;
+    border: 0; background: transparent; color: var(--muted);
+    font-size: 11px; font-weight: 700; padding: 5px 9px; border-radius: 6px;
+    cursor: pointer; white-space: nowrap;
     transition: background-color 0.16s ease, color 0.16s ease;
-    white-space: nowrap;
   }
   .seg-btn.active {
     background: linear-gradient(180deg, rgba(245, 208, 97, 0.22), rgba(212, 175, 55, 0.12));
-    color: var(--gold);
-    box-shadow: inset 0 0 0 1px rgba(245, 208, 97, 0.45);
+    color: var(--gold); box-shadow: inset 0 0 0 1px rgba(245, 208, 97, 0.45);
   }
   .btn-top {
-    background: rgba(15, 23, 42, 0.85);
-    color: #e2e8f0;
-    border: 1px solid rgba(148, 163, 184, 0.26);
-    border-radius: 8px;
-    padding: 6px 11px;
-    font-size: 11.5px;
-    font-weight: 700;
-    cursor: pointer;
-    text-decoration: none;
-    white-space: nowrap;
+    background: rgba(15, 23, 42, 0.85); color: #e2e8f0;
+    border: 1px solid rgba(148, 163, 184, 0.26); border-radius: 8px;
+    padding: 5.5px 10px; font-size: 11px; font-weight: 700;
+    cursor: pointer; text-decoration: none; white-space: nowrap;
     transition: border-color 0.16s ease, color 0.16s ease, background-color 0.16s ease;
   }
-  .btn-top:hover {
-    border-color: var(--gold);
-    color: var(--gold);
-    background: rgba(245, 208, 97, 0.08);
-  }
-  .btn-top.primary-link {
-    border-color: rgba(245, 208, 97, 0.4);
-    color: var(--gold);
-  }
+  .btn-top:hover { border-color: var(--gold); color: var(--gold); background: rgba(245, 208, 97, 0.08); }
+  .btn-top.primary-link { border-color: rgba(245, 208, 97, 0.4); color: var(--gold); }
 
   /* Main Two-Column Arena Layout */
   main {
     flex: 1;
     display: grid;
     grid-template-columns: minmax(0, 1fr) 336px;
-    gap: 16px;
-    padding: 14px 20px 20px;
+    gap: 14px;
+    padding: 12px 18px 18px;
     max-width: 1500px;
     width: 100%;
     margin: 0 auto;
   }
   @media (max-width: 1080px) {
-    main { grid-template-columns: 1fr; padding: 12px 14px 18px; }
+    main { grid-template-columns: 1fr; padding: 10px 12px 18px; gap: 10px; }
   }
 
-  .stage-col {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    min-width: 0;
-  }
+  .stage-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 
   /* Cinema Arena Frame */
   .canvas-wrap {
@@ -163,353 +109,198 @@
     overflow: hidden;
     border: 1px solid rgba(245, 208, 97, 0.34);
     background: #070d19;
-    box-shadow:
-      0 22px 54px rgba(0, 0, 0, 0.65),
-      inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+    box-shadow: 0 22px 54px rgba(0, 0, 0, 0.65), inset 0 0 0 1px rgba(255, 255, 255, 0.05);
   }
   canvas {
-    display: block;
-    width: 100%;
-    height: auto;
-    aspect-ratio: 16 / 9;
-    cursor: crosshair;
+    display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; cursor: crosshair;
   }
-
-  /* Subtle top-left arena controls hint */
   .stage-hint {
-    position: absolute;
-    left: 12px;
-    top: 10px;
-    padding: 4px 10px;
-    border-radius: 6px;
-    background: rgba(5, 10, 22, 0.68);
-    border: 1px solid rgba(245, 208, 97, 0.22);
-    backdrop-filter: blur(6px);
-    font-size: 10.5px;
-    font-weight: 650;
-    color: rgba(226, 232, 240, 0.88);
-    pointer-events: none;
-    letter-spacing: 0.02em;
+    position: absolute; left: 10px; top: 9px;
+    padding: 3px 9px; border-radius: 6px;
+    background: rgba(5, 10, 22, 0.68); border: 1px solid rgba(245, 208, 97, 0.22);
+    backdrop-filter: blur(6px); font-size: 10px; font-weight: 650;
+    color: rgba(226, 232, 240, 0.88); pointer-events: none;
   }
-  @media (max-width: 680px) {
-    .stage-hint { display: none; }
-  }
+  @media (max-width: 680px) { .stage-hint { display: none; } }
 
-  /* Live Status Effect Card Tray */
-  .status-tray-demo {
-    position: absolute;
-    left: 50%;
-    bottom: 12px;
-    transform: translateX(-50%);
+  /* Compact Docked Status Card Strip — NEVER blocks the playable arena! */
+  .status-tray-dock {
     display: flex;
-    flex-wrap: wrap;
-    gap: 7px;
-    justify-content: center;
-    padding: 5px 10px;
-    border-radius: 11px;
-    background: rgba(5, 10, 22, 0.82);
-    border: 1px solid rgba(245, 208, 97, 0.3);
-    backdrop-filter: blur(10px);
-    max-width: 94%;
-    min-height: 44px;
     align-items: center;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
-    transition: opacity 0.18s ease;
+    gap: 6px;
+    padding: 5px 9px;
+    min-height: 36px;
+    border-radius: 10px;
+    background: linear-gradient(180deg, rgba(10, 17, 33, 0.94), rgba(6, 11, 23, 0.96));
+    border: 1px solid rgba(245, 208, 97, 0.24);
+    overflow-x: auto;
+    scrollbar-width: thin;
   }
-  .status-tray-demo.is-empty {
-    min-height: 28px;
-    padding: 4px 12px;
-    background: rgba(5, 10, 22, 0.6);
-    border-color: rgba(148, 163, 184, 0.2);
+  .status-tray-label {
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--gold);
+    white-space: nowrap;
+    padding-right: 6px;
+    border-right: 1px solid rgba(212, 175, 55, 0.22);
+    flex-shrink: 0;
   }
-  @media (max-width: 680px) {
-    .status-tray-demo.is-empty { display: none; }
+  .status-tray-items {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
   }
   .status-tray-empty {
     font-size: 10.5px;
     color: var(--muted);
-    letter-spacing: 0.02em;
+    white-space: nowrap;
   }
   .sc-pill {
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    gap: 6px;
-    padding: 3px 9px 3px 4px;
-    border-radius: 8px;
+    gap: 5px;
+    padding: 2px 7px 2px 3px;
+    border-radius: 7px;
     background: linear-gradient(180deg, rgba(16, 25, 46, 0.96), rgba(9, 14, 28, 0.98));
-    border: 1.5px solid var(--sc-border, #f5d061);
-    box-shadow: 0 0 14px var(--sc-glow, rgba(245, 208, 97, 0.28));
+    border: 1.25px solid var(--sc-border, #f5d061);
+    box-shadow: 0 0 8px var(--sc-glow, rgba(245, 208, 97, 0.25));
+    flex-shrink: 0;
   }
   .sc-art {
     position: relative;
-    width: 32px;
-    height: 32px;
-    border-radius: 6px;
+    width: 22px;
+    height: 22px;
+    border-radius: 5px;
     overflow: hidden;
     background-image: url("./assets/webp/STATUS_EFFECT_CARDS_ATLAS.webp");
     background-size: 400% 300%;
     background-repeat: no-repeat;
+    flex-shrink: 0;
   }
   .sc-sweep {
-    position: absolute;
-    left: 0; top: 0; right: 0;
+    position: absolute; left: 0; top: 0; right: 0;
     background: rgba(2, 6, 23, 0.62);
   }
-  .sc-meta { display: flex; flex-direction: column; line-height: 1.1; }
-  .sc-name { font-size: 10px; font-weight: 800; color: var(--sc-border); letter-spacing: 0.03em; }
-  .sc-time { font-size: 11px; font-weight: 700; color: #f1f5f9; font-variant-numeric: tabular-nums; }
+  .sc-meta { display: flex; align-items: baseline; gap: 4px; line-height: 1; }
+  .sc-name { font-size: 9.5px; font-weight: 800; color: var(--sc-border); letter-spacing: 0.02em; }
+  .sc-time { font-size: 10px; font-weight: 700; color: #f1f5f9; font-variant-numeric: tabular-nums; }
+  @media (max-width: 680px) {
+    .status-tray-dock { padding: 4px 7px; min-height: 30px; }
+    .sc-art { width: 18px; height: 18px; }
+    .sc-name { font-size: 8.5px; }
+    .sc-time { font-size: 9px; }
+  }
 
   /* 6 Painted MOBA Skill Cards */
   .skill-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 10px;
+    gap: 9px;
   }
   @media (max-width: 680px) {
-    .skill-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .skill-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
   }
   .skill-card {
-    display: flex;
-    align-items: center;
-    gap: 11px;
+    display: flex; align-items: center; gap: 10px;
     background: linear-gradient(160deg, rgba(16, 25, 48, 0.92) 0%, rgba(8, 13, 26, 0.96) 100%);
-    border: 1px solid rgba(212, 175, 55, 0.22);
-    border-radius: 12px;
-    padding: 9px 11px;
-    text-align: left;
-    color: var(--text);
-    cursor: pointer;
-    position: relative;
-    overflow: hidden;
+    border: 1px solid rgba(212, 175, 55, 0.22); border-radius: 11px;
+    padding: 8px 10px; text-align: left; color: var(--text); cursor: pointer;
+    position: relative; overflow: hidden;
     transition: transform 0.14s ease, border-color 0.18s ease, box-shadow 0.18s ease;
   }
   .skill-card::before {
-    content: "";
-    position: absolute;
-    inset: 0;
+    content: ""; position: absolute; inset: 0;
     background: radial-gradient(circle at 18% 50%, var(--sk-accent-soft, rgba(56, 189, 248, 0.12)), transparent 65%);
-    opacity: 0.7;
-    pointer-events: none;
+    opacity: 0.7; pointer-events: none;
   }
   .skill-card:hover {
-    transform: translateY(-2px);
-    border-color: var(--sk-accent, var(--gold));
+    transform: translateY(-2px); border-color: var(--sk-accent, var(--gold));
     box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45), 0 0 16px var(--sk-accent-soft, rgba(245, 208, 97, 0.22));
   }
   .skill-card.active-skill {
     border-color: var(--sk-accent, var(--cyan));
-    box-shadow:
-      0 8px 24px rgba(0, 0, 0, 0.5),
-      0 0 20px var(--sk-accent-soft, rgba(56, 189, 248, 0.34)),
-      inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5), 0 0 18px var(--sk-accent-soft, rgba(56, 189, 248, 0.34));
   }
   .sk-medallion {
-    position: relative;
-    width: 56px;
-    height: 56px;
-    flex-shrink: 0;
-    border-radius: 10px;
+    position: relative; width: 52px; height: 52px; flex-shrink: 0; border-radius: 9px;
     background-image: url("./assets/webp/SKILL_LAB_ICONS_ATLAS.webp");
-    background-size: 300% 200%;
-    background-repeat: no-repeat;
+    background-size: 300% 200%; background-repeat: no-repeat;
     filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.65));
   }
   @media (max-width: 680px) {
-    .skill-card { flex-direction: column; align-items: flex-start; gap: 7px; padding: 9px; }
-    .sk-medallion { width: 46px; height: 46px; }
+    .skill-card { gap: 8px; padding: 7px 8px; }
+    .sk-medallion { width: 40px; height: 40px; }
   }
-  .sk-body {
-    flex: 1;
-    min-width: 0;
-    position: relative;
-    z-index: 1;
-  }
-  .sk-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 6px;
-    margin-bottom: 2px;
-  }
-  .sk-title {
-    font-size: 13px;
-    font-weight: 800;
-    color: #f8fafc;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
+  .sk-body { flex: 1; min-width: 0; position: relative; z-index: 1; }
+  .sk-head { display: flex; justify-content: space-between; align-items: center; gap: 5px; margin-bottom: 2px; }
+  .sk-title { font-size: 12.5px; font-weight: 800; color: #f8fafc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sk-key {
-    flex-shrink: 0;
-    font-size: 10.5px;
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
-    background: rgba(245, 208, 97, 0.14);
-    color: var(--gold);
-    border: 1px solid rgba(245, 208, 97, 0.42);
-    padding: 1px 6px;
-    border-radius: 5px;
+    flex-shrink: 0; font-size: 10px; font-weight: 800; font-variant-numeric: tabular-nums;
+    background: rgba(245, 208, 97, 0.14); color: var(--gold);
+    border: 1px solid rgba(245, 208, 97, 0.42); padding: 1px 5px; border-radius: 5px;
   }
-  .sk-ref {
-    font-size: 10px;
-    color: var(--sk-accent, var(--cyan));
-    font-weight: 700;
-    letter-spacing: 0.02em;
-    margin-bottom: 3px;
-  }
-  .sk-desc {
-    font-size: 11px;
-    color: var(--muted);
-    line-height: 1.32;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
+  .sk-ref { font-size: 9.5px; color: var(--sk-accent, var(--cyan)); font-weight: 700; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sk-desc { font-size: 10.5px; color: var(--muted); line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
   /* Side Inspector Panel */
-  .side-panel {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    min-width: 0;
-  }
+  .side-panel { display: flex; flex-direction: column; gap: 11px; min-width: 0; }
   .panel-box {
     background: linear-gradient(180deg, rgba(13, 21, 40, 0.94) 0%, rgba(8, 13, 27, 0.96) 100%);
-    border: 1px solid var(--border);
-    border-radius: 13px;
-    padding: 13px 14px;
+    border: 1px solid var(--border); border-radius: 13px; padding: 12px 13px;
     box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
   }
   .panel-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 10px;
-    padding-bottom: 7px;
-    border-bottom: 1px solid rgba(212, 175, 55, 0.16);
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 9px; padding-bottom: 6px; border-bottom: 1px solid rgba(212, 175, 55, 0.16);
   }
-  .panel-box h2 {
-    margin: 0;
-    font-size: 11.5px;
-    font-weight: 800;
-    letter-spacing: 0.09em;
-    text-transform: uppercase;
-    color: var(--gold);
-  }
-  .panel-sub {
-    font-size: 10px;
-    color: var(--muted);
-    font-weight: 600;
-  }
+  .panel-box h2 { margin: 0; font-size: 11px; font-weight: 800; letter-spacing: 0.09em; text-transform: uppercase; color: var(--gold); }
+  .panel-sub { font-size: 10px; color: var(--muted); font-weight: 600; }
 
-  .slider-row {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    margin-bottom: 9px;
-    font-size: 11.5px;
-  }
-  .slider-row label {
-    display: flex;
-    justify-content: space-between;
-    color: #cbd5e1;
-    font-weight: 650;
-  }
-  .slider-row strong {
-    color: var(--gold);
-    font-variant-numeric: tabular-nums;
-  }
-  .slider-row input[type="range"] {
-    width: 100%;
-    height: 5px;
-    accent-color: #f5d061;
-    cursor: pointer;
-  }
-  .check-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 11.5px;
-    color: #bae6fd;
-    margin-top: 6px;
-    cursor: pointer;
-    font-weight: 600;
-  }
+  .slider-row { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; font-size: 11.5px; }
+  .slider-row label { display: flex; justify-content: space-between; color: #cbd5e1; font-weight: 650; }
+  .slider-row strong { color: var(--gold); font-variant-numeric: tabular-nums; }
+  .slider-row input[type="range"] { width: 100%; height: 5px; accent-color: #f5d061; cursor: pointer; }
+  .check-row { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: #bae6fd; margin-top: 5px; cursor: pointer; font-weight: 600; }
   .check-row input { accent-color: #38bdf8; }
 
   .target-toggle {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    padding: 2px;
-    border-radius: 8px;
-    background: rgba(5, 10, 22, 0.85);
-    border: 1px solid rgba(148, 163, 184, 0.22);
-    margin-bottom: 10px;
+    display: grid; grid-template-columns: 1fr 1fr; padding: 2px; border-radius: 8px;
+    background: rgba(5, 10, 22, 0.85); border: 1px solid rgba(148, 163, 184, 0.22); margin-bottom: 9px;
   }
   .tg-btn {
-    padding: 6px 8px;
-    border-radius: 6px;
-    border: 0;
-    background: transparent;
-    color: var(--muted);
-    font-size: 11px;
-    font-weight: 700;
-    cursor: pointer;
+    padding: 5.5px 7px; border-radius: 6px; border: 0; background: transparent;
+    color: var(--muted); font-size: 11px; font-weight: 700; cursor: pointer;
     transition: background-color 0.16s ease, color 0.16s ease;
   }
   .tg-btn.active {
-    background: rgba(56, 189, 248, 0.2);
-    color: #e0f2fe;
+    background: rgba(56, 189, 248, 0.2); color: #e0f2fe;
     box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.45);
   }
 
-  .status-gallery {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 6px;
-  }
+  .status-gallery { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
   .sg-btn {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 3px;
-    padding: 5px 2px 4px;
-    border-radius: 9px;
-    background: rgba(9, 15, 30, 0.92);
-    border: 1px solid rgba(148, 163, 184, 0.22);
-    color: #e2e8f0;
-    cursor: pointer;
-    font-size: 9px;
-    font-weight: 800;
-    letter-spacing: 0.03em;
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    padding: 5px 2px 4px; border-radius: 8px; background: rgba(9, 15, 30, 0.92);
+    border: 1px solid rgba(148, 163, 184, 0.22); color: #e2e8f0; cursor: pointer;
+    font-size: 9px; font-weight: 800; letter-spacing: 0.03em;
     transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
   }
-  .sg-btn:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);
-  }
+  .sg-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45); }
   .sg-icon {
-    width: 44px;
-    height: 44px;
-    border-radius: 7px;
+    width: 40px; height: 40px; border-radius: 6px;
     background-image: url("./assets/webp/STATUS_EFFECT_CARDS_ATLAS.webp");
-    background-size: 400% 300%;
-    background-repeat: no-repeat;
+    background-size: 400% 300%; background-repeat: no-repeat;
   }
 
   .log-box {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 10.5px;
-    color: #cbd5e1;
-    background: rgba(4, 8, 18, 0.86);
-    border: 1px solid rgba(148, 163, 184, 0.14);
-    border-radius: 8px;
-    padding: 8px 9px;
-    max-height: 112px;
-    overflow-y: auto;
-    line-height: 1.48;
-    font-variant-numeric: tabular-nums;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10.5px; color: #cbd5e1;
+    background: rgba(4, 8, 18, 0.86); border: 1px solid rgba(148, 163, 184, 0.14);
+    border-radius: 8px; padding: 8px 9px; max-height: 110px; overflow-y: auto;
+    line-height: 1.46; font-variant-numeric: tabular-nums;
   }
   .log-box div { margin-bottom: 2px; }
 
@@ -522,8 +313,8 @@
 <body>
 <header>
   <div class="brand">
-    <span class="brand-eyebrow">SKILL LAB DOJO · v8.55.1</span>
-    <h1>Hero Kai — MLBB / WC3 Skill &amp; Status Card Arena</h1>
+    <span class="brand-eyebrow">SKILL LAB DOJO · v8.55.2</span>
+    <h1>Hero Kai — Painted MOBA Skill VFX &amp; Status Arena</h1>
   </div>
   <div class="header-actions">
     <div class="seg-group" role="group" aria-label="Skill 6 Mode">
@@ -541,8 +332,13 @@
     <div class="canvas-wrap">
       <canvas id="lab-canvas" width="960" height="540"></canvas>
       <div class="stage-hint">WASD / Click to Move · Hover to Aim · Press 1–6 to Cast</div>
-      <div id="tray-demo" class="status-tray-demo is-empty">
-        <span class="status-tray-empty">Hero Status Tray — click any card on the right or cast Skill 2 / 6</span>
+    </div>
+
+    <!-- Compact Single-Row Status Tray docked cleanly BELOW the arena (0% screen blocking!) -->
+    <div class="status-tray-dock" aria-label="Hero Active Status Effects">
+      <span class="status-tray-label">HERO STATUS</span>
+      <div id="tray-demo" class="status-tray-items">
+        <span class="status-tray-empty">Click any Status Card or cast Skill 2 / 6 to preview active buff &amp; debuff pills</span>
       </div>
     </div>
 
@@ -551,8 +347,8 @@
         <span class="sk-medallion" style="background-position:0% 0%"></span>
         <span class="sk-body">
           <span class="sk-head"><span class="sk-title">Chain Lightning</span><span class="sk-key">1</span></span>
-          <span class="sk-ref">WC3 Far Seer · MLBB Eudora</span>
-          <span class="sk-desc">5 diminishing bounces (100%→45%). +1 jump &amp; +15% dmg in River Water.</span>
+          <span class="sk-ref">CONFIRMED · WC3 Far Seer</span>
+          <span class="sk-desc">5 diminishing arcs + residual flying electric sparks. +1 jump in River!</span>
         </span>
       </button>
 
@@ -560,8 +356,8 @@
         <span class="sk-medallion" style="background-position:50% 0%"></span>
         <span class="sk-body">
           <span class="sk-head"><span class="sk-title">Bladestorm</span><span class="sk-key">2</span></span>
-          <span class="sk-ref">WC3 Blademaster · MLBB Balmond</span>
-          <span class="sk-desc">3.0s mobile jade-gold cyclone. CC-Immune while spinning + Armor Shred.</span>
+          <span class="sk-ref">PAINTED VFX · 360° Paper-Spin</span>
+          <span class="sk-desc">Hand-painted jade-gold blade cyclone + CC-Immune spin &amp; Shred.</span>
         </span>
       </button>
 
@@ -569,8 +365,8 @@
         <span class="sk-medallion" style="background-position:100% 0%"></span>
         <span class="sk-body">
           <span class="sk-head"><span class="sk-title">Impale Spikes</span><span class="sk-key">3</span></span>
-          <span class="sk-ref">WC3 Crypt Lord · MLBB Tigreal</span>
-          <span class="sk-desc">Molten obsidian spires erupt toward cursor—Z-axis knock-up + Stun.</span>
+          <span class="sk-ref">PAINTED VFX · WC3 Crypt Lord</span>
+          <span class="sk-desc">Painted molten obsidian spires erupt along cursor—knock-up + Stun.</span>
         </span>
       </button>
 
@@ -578,8 +374,8 @@
         <span class="sk-medallion" style="background-position:0% 100%"></span>
         <span class="sk-body">
           <span class="sk-head"><span class="sk-title">Shadow Zigzag</span><span class="sk-key">4</span></span>
-          <span class="sk-ref">WC3 Warden · MLBB Hayabusa</span>
-          <span class="sk-desc">Untargetable phantom dash across 4 targets with X-slashes + Bleed.</span>
+          <span class="sk-ref">CONFIRMED · Teleport + Paper-Spin</span>
+          <span class="sk-desc">Hero teleport blink + 360° paper-spin ghosts &amp; painted X-slashes!</span>
         </span>
       </button>
 
@@ -587,8 +383,8 @@
         <span class="sk-medallion" style="background-position:50% 100%"></span>
         <span class="sk-body">
           <span class="sk-head"><span class="sk-title">Crystal Fissure</span><span class="sk-key">5</span></span>
-          <span class="sk-ref">WC3 Earthshaker · MLBB Grock</span>
-          <span class="sk-desc">Slams a glacial crystal wall along cursor line—stuns &amp; blocks for 3.5s.</span>
+          <span class="sk-ref">PAINTED VFX · WC3 Earthshaker</span>
+          <span class="sk-desc">Painted glacial sapphire crystal clusters stun &amp; block for 3.5s.</span>
         </span>
       </button>
 
@@ -596,8 +392,8 @@
         <span class="sk-medallion" style="background-position:100% 100%"></span>
         <span class="sk-body">
           <span class="sk-head"><span class="sk-title">Tranquility / Meteor</span><span class="sk-key">6</span></span>
-          <span class="sk-ref">WC3 Keeper &amp; PotM · MLBB Estes</span>
-          <span class="sk-desc">Sacred Lotus Heal Dome (+Shield &amp; Cleanse) or Void Meteor Barrage.</span>
+          <span class="sk-ref">PAINTED VFX · Lotus &amp; Comet</span>
+          <span class="sk-desc">Painted Sacred Lotus Mandala Heal or blazing Void Meteor Barrage.</span>
         </span>
       </button>
     </div>
@@ -644,7 +440,7 @@
         <h2>Combat &amp; Bounce Log</h2>
         <span class="panel-sub">Live Feed</span>
       </div>
-      <div id="combat-log" class="log-box">Ready · Press 1–6 to test polished skills · Dummies C &amp; D stand in the Sanctuary River!</div>
+      <div id="combat-log" class="log-box">Ready · Press 1–6 to test Painted VFX · 1 &amp; 4 upgraded with Residual Sparks &amp; Teleport Paper-Spin!</div>
     </div>
   </aside>
 </main>
@@ -657,16 +453,16 @@
   const H = 540;
   const prefersReduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  // Crisp DPR scaling
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   canvas.width = W * dpr;
   canvas.height = H * dpr;
   ctx.scale(dpr, dpr);
 
-  // Load real painted Sanctuary & Void WebP assets
+  // Load painted Sanctuary, Void, Status & Brand-New 3x2 Painted Spell VFX Atlas
   const loadImg = (src) => { const im = new Image(); im.src = src; return im; };
   const ASSETS = {
     statusAtlas: loadImg("./assets/webp/STATUS_EFFECT_CARDS_ATLAS.webp"),
+    vfxAtlas:    loadImg("./assets/webp/SKILL_LAB_VFX_ATLAS.webp"),
     kaiWalk:     loadImg("./assets/webp/CUSTOM_19C_Kai_T3_4x4.webp"),
     bugDummy:    loadImg("./assets/webp/CUSTOM_04_Chibi_Bug_King_6Limb_4x4.webp"),
     floorTile:   loadImg("./assets/webp/TILE_VALLEY_MOSS_FLAGSTONE.webp"),
@@ -675,7 +471,25 @@
   let floorPattern = null;
   ASSETS.floorTile.onload = () => { floorPattern = ctx.createPattern(ASSETS.floorTile, "repeat"); };
 
-  // Procedural Web Audio SFX (zero external files)
+  // Helper to draw a cell from the 3x2 Painted Spell VFX Atlas (col 0..2, row 0..1)
+  function drawVfxCell(col, row, x, y, drawW, drawH, opts = {}) {
+    const im = ASSETS.vfxAtlas;
+    if (!im.complete || !im.naturalWidth) return false;
+    const cw = im.naturalWidth / 3;
+    const ch = im.naturalHeight / 2;
+    ctx.save();
+    ctx.translate(x, y);
+    if (opts.scaleY) ctx.scale(1, opts.scaleY);
+    if (opts.rot) ctx.rotate(opts.rot);
+    if (opts.scaleX) ctx.scale(opts.scaleX, 1);
+    if (opts.additive) ctx.globalCompositeOperation = "lighter";
+    if (opts.alpha !== undefined) ctx.globalAlpha = opts.alpha;
+    ctx.drawImage(im, col * cw, row * ch, cw, ch, -drawW / 2, -drawH / 2, drawW, drawH);
+    ctx.restore();
+    return true;
+  }
+
+  // Procedural Web Audio SFX
   let sfxEnabled = true;
   let audioCtx = null;
   function ensureAudio() {
@@ -714,17 +528,18 @@
       osc.start(now + delay); osc.stop(now + delay + dur);
     };
     if (type === "lightning") {
-      mkNoise(0.28, 2200, 1.4, 0.14);
-      mkTone(1180, 190, 0.24, "sawtooth", 0.08);
-      mkTone(1640, 420, 0.16, "triangle", 0.06, 0.05);
+      mkNoise(0.32, 2400, 1.5, 0.14);
+      mkTone(1240, 180, 0.26, "sawtooth", 0.08);
+      mkTone(1780, 520, 0.18, "triangle", 0.06, 0.05);
     } else if (type === "bladestorm") {
-      mkNoise(0.42, 950, 2.2, 0.12);
-      mkTone(320, 560, 0.35, "triangle", 0.07);
+      mkNoise(0.45, 980, 2.2, 0.12);
+      mkTone(320, 580, 0.36, "triangle", 0.07);
     } else if (type === "impale") {
-      mkNoise(0.32, 340, 1.1, 0.18);
-      mkTone(145, 42, 0.32, "sawtooth", 0.12);
+      mkNoise(0.34, 340, 1.1, 0.18);
+      mkTone(145, 42, 0.34, "sawtooth", 0.12);
     } else if (type === "shadow") {
-      for (let i = 0; i < 3; i++) mkTone(920 + i * 240, 320, 0.11, "sine", 0.07, i * 0.07);
+      mkTone(1080, 360, 0.10, "sine", 0.08);
+      mkNoise(0.09, 3200, 2.0, 0.08);
     } else if (type === "fissure") {
       mkNoise(0.36, 2900, 3.0, 0.12);
       mkTone(760, 160, 0.34, "triangle", 0.09);
@@ -753,20 +568,15 @@
   ];
   const STATUS_BY_KEY = Object.fromEntries(STATUS_CARDS.map((s) => [s.key, s]));
 
-  // Curved Organic Sanctuary River helper
+  // Curved Organic Sanctuary River
   const riverCenterX = (y) => 638 + Math.sin(y * 0.011 - 0.6) * 26;
   const RIVER_HALF_W = 86;
   const inWater = (x, y) => Math.abs(x - riverCenterX(y)) <= RIVER_HALF_W;
 
-  // Ambient floating sanctuary petals
-  const petals = Array.from({ length: 18 }, () => ({
-    x: Math.random() * W,
-    y: Math.random() * H,
-    vx: 10 + Math.random() * 14,
-    vy: 6 + Math.random() * 10,
-    sz: 2.2 + Math.random() * 2.4,
-    phase: Math.random() * Math.PI * 2,
-    gold: Math.random() > 0.55,
+  const petals = Array.from({ length: 16 }, () => ({
+    x: Math.random() * W, y: Math.random() * H,
+    vx: 10 + Math.random() * 14, vy: 6 + Math.random() * 10,
+    sz: 2.2 + Math.random() * 2.2, phase: Math.random() * Math.PI * 2, gold: Math.random() > 0.55,
   }));
 
   const state = {
@@ -782,8 +592,12 @@
     shadowFlash: 0,
     hero: {
       x: 205, y: 270, facingRow: 2, walkPhase: 0, castPulse: 0,
+      paperSpinT: 0, paperSpinDur: 0.35, teleportBlinkT: 0,
       hp: 1000, maxHp: 1000, spinT: 0, channelT: 0, untargetableT: 0, statuses: {},
     },
+    zigzagQueue: [], // Choreographed hero teleport + paper-spin hops
+    kaiGhosts: [],   // Translucent paper-spinning Hero Kai afterimages
+    shockResidues: [], // Residual crackling electric sparks around struck targets
     dummies: [],
     arcs: [],
     popups: [],
@@ -808,6 +622,7 @@
     ];
     state.fissures = [];
     state.craters = [];
+    state.shockResidues = [];
     logLine("Reset 6 Void Sentinels (River Guards C & D stand in the Sanctuary River).");
   }
 
@@ -828,7 +643,7 @@
     const {
       color = "#fde047", color2 = "#ffffff", speedMin = 45, speedMax = 175,
       sizeMin = 2, sizeMax = 5, lifeMin = 0.25, lifeMax = 0.6,
-      gravity = 0, additive = true, spreadAngle = Math.PI * 2, baseAngle = 0,
+      gravity = 0, additive = true, spreadAngle = Math.PI * 2, baseAngle = 0, spark = false,
     } = opts;
     for (let i = 0; i < count; i++) {
       const ang = baseAngle + (Math.random() - 0.5) * spreadAngle;
@@ -836,15 +651,14 @@
       const life = lifeMin + Math.random() * (lifeMax - lifeMin);
       state.particles.push({
         x, y,
-        vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd,
+        vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
         size: sizeMin + Math.random() * (sizeMax - sizeMin),
         life, maxLife: life,
         color: Math.random() > 0.4 ? color : color2,
-        gravity, additive,
+        gravity, additive, spark,
       });
     }
-    if (state.particles.length > 360) state.particles.splice(0, state.particles.length - 360);
+    if (state.particles.length > 420) state.particles.splice(0, state.particles.length - 420);
   }
 
   function applyStatus(unit, key, dur) {
@@ -852,17 +666,15 @@
     if (!spec) return;
     const prev = unit.statuses[key];
     unit.statuses[key] = {
-      t: dur || spec.dur,
-      maxT: dur || spec.dur,
+      t: dur || spec.dur, maxT: dur || spec.dur,
       stacks: prev ? Math.min(5, prev.stacks + 1) : 1,
     };
   }
 
-  // Smart non-overlapping floating combat text
   function addPopup(x, y, text, color = "#fde047", scale = 1) {
     let py = y;
     for (const p of state.popups) {
-      if (Math.abs(p.x - x) < 70 && Math.abs(p.y - py) < 18) py -= 19;
+      if (Math.abs(p.x - x) < 72 && Math.abs(p.y - py) < 18) py -= 19;
     }
     state.popups.push({ x, y: py, text, color, scale, life: 1.05, maxLife: 1.05 });
   }
@@ -876,7 +688,7 @@
     d.hitFlash = 0.14;
   }
 
-  // --- SKILL 1: CHAIN LIGHTNING ---
+  // --- SKILL 1: CHAIN LIGHTNING (with Residual Crackling Electric Sparks!) ---
   function castChainLightning() {
     const maxBase = Number(document.getElementById("sl-jumps").value) || 5;
     const decay = (Number(document.getElementById("sl-decay").value) || 82) / 100;
@@ -910,64 +722,66 @@
       applyStatus(best, "chill", 2.4);
       state.arcs.push({
         fromX: cx, fromY: cy - 10, toX: best.x, toY: best.y - 10,
-        hop, createdAt: state.t, dur: 0.62, water: waterBoost, seed: Math.random() * 1000,
+        hop, createdAt: state.t, dur: 0.65, water: waterBoost, seed: Math.random() * 1000,
       });
-      addShockwave(best.x, best.y, targetWet ? 64 : 42, waterBoost ? "#38bdf8" : "#fde047", 3.5, 0.42);
-      spawnParticles(best.x, best.y - 8, targetWet ? 18 : 11, {
+      // Residual crackling electric aura that keeps throwing flying sparks for 1.5s!
+      state.shockResidues.push({
+        target: best, life: 1.55, maxLife: 1.55, water: waterBoost || targetWet, seed: Math.random() * 1000,
+      });
+      addShockwave(best.x, best.y, targetWet ? 68 : 44, waterBoost ? "#38bdf8" : "#fde047", 3.5, 0.44);
+      spawnParticles(best.x, best.y - 8, targetWet ? 24 : 16, {
         color: waterBoost ? "#38bdf8" : "#fde047", color2: "#ffffff",
-        speedMin: 60, speedMax: 210, sizeMin: 1.8, sizeMax: 4.2, lifeMin: 0.2, lifeMax: 0.48,
+        speedMin: 80, speedMax: 250, sizeMin: 2, sizeMax: 4.4, lifeMin: 0.22, lifeMax: 0.56, spark: true,
       });
       addPopup(best.x, best.y - 68, `-${dmg} (${Math.round(mult * 100)}%)${waterBoost ? " 💧" : ""}`, waterBoost ? "#7dd3fc" : "#fde047", hop === 0 ? 1.12 : 0.96);
       hits.push(`${best.name}:${dmg}`);
       cx = best.x; cy = best.y;
     }
     state.hero.castPulse = 0.28;
-    addShake(waterBoost ? 6.5 : 4.5);
+    addShake(waterBoost ? 6.5 : 4.8);
     playSfx("lightning");
-    logLine(`Chain Lightning (${hits.length} jumps${waterBoost ? " +WATER" : ""}): ${hits.join(" → ") || "No targets in range"}`);
+    logLine(`Chain Lightning (${hits.length} jumps${waterBoost ? " +WATER" : ""} + residual sparks): ${hits.join(" → ") || "No targets"}`);
   }
 
-  // --- SKILL 2: BLADESTORM ---
+  // --- SKILL 2: BLADESTORM (Painted Jade-Gold Cyclone + 360° Paper-Spin) ---
   function castBladestorm() {
     state.hero.spinT = 3.0;
     applyStatus(state.hero, "haste", 3.0);
     applyStatus(state.hero, "shield", 3.0);
-    addShockwave(state.hero.x, state.hero.y, 138, "#34d399", 5, 0.52);
+    addShockwave(state.hero.x, state.hero.y, 145, "#34d399", 5, 0.52);
     spawnParticles(state.hero.x, state.hero.y, 26, {
-      color: "#34d399", color2: "#fde047", speedMin: 70, speedMax: 210, sizeMin: 2, sizeMax: 5,
+      color: "#34d399", color2: "#fde047", speedMin: 70, speedMax: 210, sizeMin: 2, sizeMax: 5, spark: true,
     });
     addShake(4);
     playSfx("bladestorm");
-    logLine("Bladestorm active (3.0s, CC-Immune jade-gold cyclone + Armor Shred). Move into sentinels!");
+    logLine("Bladestorm active (3.0s Painted Jade-Gold Blade Cyclone + 360° Hero Paper-Spin + Shred).");
   }
 
-  // --- SKILL 3: IMPALE SPIKES ---
+  // --- SKILL 3: IMPALE SPIKES (Painted Molten Obsidian Spires) ---
   function castImpale() {
     const dx = state.aimX - state.hero.x;
     const dy = state.aimY - state.hero.y;
     const len = Math.hypot(dx, dy) || 1;
     const ux = dx / len, uy = dy / len;
-    const ang = Math.atan2(uy, ux);
     let count = 0;
-    for (let i = 1; i <= 7; i++) {
-      const sx = state.hero.x + ux * i * 64;
-      const sy = state.hero.y + uy * i * 64;
+    for (let i = 1; i <= 6; i++) {
+      const sx = state.hero.x + ux * (20 + i * 70);
+      const sy = state.hero.y + uy * (20 + i * 70);
       state.spikes.push({
-        x: sx, y: sy, createdAt: state.t + i * 0.042, life: 0.78,
-        scale: 0.85 + Math.sin((i / 7) * Math.PI) * 0.45,
-        tilt: (Math.random() - 0.5) * 0.22,
+        x: sx, y: sy, createdAt: state.t + i * 0.048, life: 0.92,
+        scale: 0.85 + Math.sin((i / 6) * Math.PI) * 0.38,
       });
-      spawnParticles(sx, sy, 8, {
+      spawnParticles(sx, sy, 9, {
         color: "#f59e0b", color2: "#78350f", speedMin: 55, speedMax: 165,
         sizeMin: 2.5, sizeMax: 5.5, lifeMin: 0.3, lifeMax: 0.65, gravity: 280,
         additive: false, baseAngle: -Math.PI / 2, spreadAngle: 1.5,
       });
       for (const d of state.dummies) {
-        if (Math.hypot(d.x - sx, d.y - sy) < 62 && d.z <= 2) {
-          d.vz = 360;
+        if (Math.hypot(d.x - sx, d.y - sy) < 64 && d.z <= 2) {
+          d.vz = 365;
           damageDummy(d, 185);
           applyStatus(d, "stun", 2.0);
-          addShockwave(d.x, d.y, 58, "#f59e0b", 4, 0.42);
+          addShockwave(d.x, d.y, 62, "#f59e0b", 4, 0.44);
           addPopup(d.x, d.y - 72, "KNOCK-UP -185", "#fbbf24", 1.08);
           count++;
         }
@@ -976,41 +790,39 @@
     state.hero.castPulse = 0.28;
     addShake(7.5);
     playSfx("impale");
-    logLine(`Impale Spikes erupted at ${Math.round((ang * 180) / Math.PI)}° (${count} sentinels launched & stunned).`);
+    logLine(`Impale Spikes erupted with painted obsidian spires (${count} sentinels launched & stunned).`);
   }
 
-  // --- SKILL 4: SHADOW ZIGZAG ---
+  // --- SKILL 4: SHADOW ZIGZAG (Choreographed Hero Teleport + 360° Paper-Spin!) ---
   function castShadowZigzag() {
     const sorted = [...state.dummies]
       .sort((a, b) => Math.hypot(a.x - state.hero.x, a.y - state.hero.y) - Math.hypot(b.x - state.hero.x, b.y - state.hero.y))
       .slice(0, 4);
     if (!sorted.length) return;
-    state.hero.untargetableT = 0.8;
-    state.shadowFlash = 0.55;
-    let prevX = state.hero.x, prevY = state.hero.y;
-    sorted.forEach((d, idx) => {
-      const delay = idx * 0.095;
-      state.ghosts.push({
-        fromX: prevX, fromY: prevY, toX: d.x, toY: d.y,
-        createdAt: state.t + delay, life: 0.65,
-      });
-      state.slashes.push({ x: d.x, y: d.y - 10, createdAt: state.t + delay, life: 0.52, angle: Math.random() * Math.PI });
-      damageDummy(d, 165);
-      applyStatus(d, "bleed", 4.5);
-      spawnParticles(d.x, d.y - 10, 14, {
-        color: "#c084fc", color2: "#fb7185", speedMin: 75, speedMax: 210, sizeMin: 2, sizeMax: 4.5,
-      });
-      addPopup(d.x, d.y - 68, "-165 BLEED", "#fb7185", 1.05);
-      prevX = d.x; prevY = d.y;
+    state.hero.untargetableT = 0.88;
+    state.hero.paperSpinDur = 0.22;
+    state.hero.paperSpinT = 0.22;
+    state.hero.teleportBlinkT = 0.14;
+    state.shadowFlash = 0.65;
+
+    // Leave an initial teleport takeoff ghost at Kai's starting position
+    state.kaiGhosts.push({
+      x: state.hero.x, y: state.hero.y, facingRow: state.hero.facingRow,
+      spinPhase: 0.4, life: 0.62, maxLife: 0.62, tint: "#c084fc",
     });
-    state.hero.x = Math.min(W - 44, prevX + 42);
-    state.hero.y = prevY;
-    addShake(5.5);
+    addShockwave(state.hero.x, state.hero.y, 58, "#c084fc", 3.5, 0.34);
+
+    // Queue 4 timed teleport + 360° paper-spin strike hops!
+    state.zigzagQueue = sorted.map((d, idx) => ({
+      target: d,
+      triggerAt: state.t + 0.08 + idx * 0.125,
+      isLast: idx === sorted.length - 1,
+    }));
     playSfx("shadow");
-    logLine(`Shadow Zigzag dashed through ${sorted.length} targets (Untargetable + Phantom X-Slash + Bleed).`);
+    logLine(`Shadow Zigzag initiated — Hero Kai teleporting + 360° paper-spinning through ${sorted.length} targets!`);
   }
 
-  // --- SKILL 5: CRYSTAL FISSURE ---
+  // --- SKILL 5: CRYSTAL FISSURE (Painted Glacial Crystal Clusters) ---
   function castFissure() {
     const dx = state.aimX - state.hero.x;
     const dy = state.aimY - state.hero.y;
@@ -1018,33 +830,33 @@
     const ux = dx / len, uy = dy / len;
     const pillars = [];
     let stunned = 0;
-    for (let i = 1; i <= 7; i++) {
-      const px = state.hero.x + ux * (58 + i * 54);
-      const py = state.hero.y + uy * (58 + i * 54);
-      pillars.push({ x: px, y: py, h: 30 + (i % 3) * 8, seed: i * 1.7 });
-      spawnParticles(px, py, 9, {
+    for (let i = 1; i <= 6; i++) {
+      const px = state.hero.x + ux * (40 + i * 64);
+      const py = state.hero.y + uy * (40 + i * 64);
+      pillars.push({ x: px, y: py, scale: 0.88 + (i % 2) * 0.18, flip: i % 2 === 0 ? 1 : -1 });
+      spawnParticles(px, py, 10, {
         color: "#7dd3fc", color2: "#e0f2fe", speedMin: 50, speedMax: 155,
-        sizeMin: 2, sizeMax: 4.8, gravity: 180,
+        sizeMin: 2, sizeMax: 4.8, gravity: 180, spark: true,
       });
       for (const d of state.dummies) {
-        if (Math.hypot(d.x - px, d.y - py) < 54) {
+        if (Math.hypot(d.x - px, d.y - py) < 58) {
           applyStatus(d, "stun", 2.2);
           applyStatus(d, "freeze", 1.6);
           damageDummy(d, 150);
-          addShockwave(d.x, d.y, 52, "#7dd3fc", 3.5, 0.42);
+          addShockwave(d.x, d.y, 56, "#7dd3fc", 3.5, 0.42);
           addPopup(d.x, d.y - 70, "FISSURE -150", "#7dd3fc", 1.04);
           stunned++;
         }
       }
     }
-    state.fissures.push({ pillars, life: 3.5, maxLife: 3.5 });
+    state.fissures.push({ pillars, life: 3.5, maxLife: 3.5, createdAt: state.t });
     state.hero.castPulse = 0.28;
     addShake(8);
     playSfx("fissure");
-    logLine(`Crystal Fissure raised 7 glacial pillars for 3.5s (${stunned} sentinels stunned & chilled).`);
+    logLine(`Crystal Fissure raised 6 painted glacial crystal walls for 3.5s (${stunned} sentinels stunned).`);
   }
 
-  // --- SKILL 6: TRANQUILITY / METEOR ---
+  // --- SKILL 6: TRANQUILITY (Painted Lotus Mandala) / VOID METEOR (Painted Comet) ---
   function castChannelUlt() {
     state.hero.channelT = 3.0;
     if (state.channelMode === "sanctuary") {
@@ -1055,13 +867,13 @@
       applyStatus(state.hero, "haste", 3.5);
       addShockwave(state.hero.x, state.hero.y, 195, "#34d399", 5, 0.72);
       addShockwave(state.hero.x, state.hero.y, 140, "#fde047", 3.5, 0.56);
-      spawnParticles(state.hero.x, state.hero.y, 30, {
+      spawnParticles(state.hero.x, state.hero.y, 32, {
         color: "#34d399", color2: "#fde047", speedMin: 30, speedMax: 120,
         sizeMin: 2.2, sizeMax: 5, lifeMin: 0.5, lifeMax: 1.1, gravity: -60,
       });
       addPopup(state.hero.x, state.hero.y - 72, "TRANQUILITY + CLEANSE", "#34d399", 1.12);
       playSfx("heal");
-      logLine("Tranquility Sanctuary Mandala channeling (3.0s AoE heal + Shield + Debuff Cleanse).");
+      logLine("Tranquility Sacred Lotus Mandala channeling (3.0s Painted Heal Dome + Shield + Cleanse).");
     } else {
       for (let i = 0; i < 8; i++) {
         const d = state.dummies[i % state.dummies.length];
@@ -1074,7 +886,7 @@
         });
       }
       playSfx("meteor");
-      logLine("Void Meteor Barrage locked on (8 blazing meteors descending with burn craters!).");
+      logLine("Void Meteor Barrage locked on (8 painted blazing comets incoming!).");
     }
   }
 
@@ -1101,7 +913,7 @@
       if (state.statusTarget === "hero") {
         applyStatus(state.hero, sc.key, sc.dur);
         addPopup(state.hero.x, state.hero.y - 68, sc.label, sc.border);
-        logLine(`Applied ${sc.label} (${sc.kind.toUpperCase()}) to Hero HUD Tray.`);
+        logLine(`Applied ${sc.label} (${sc.kind.toUpperCase()}) to Hero Status Bar.`);
       } else {
         state.dummies.forEach((d) => applyStatus(d, sc.key, sc.dur));
         logLine(`Applied ${sc.label} to all 6 Sentinels → check Overhead Status Pills.`);
@@ -1181,11 +993,9 @@
     if (sig === lastTrayKey) return;
     lastTrayKey = sig;
     if (!entries.length) {
-      tray.classList.add("is-empty");
-      tray.innerHTML = `<span class="status-tray-empty">Hero Status Tray — click any card on the right or cast Skill 2 / 6</span>`;
+      tray.innerHTML = `<span class="status-tray-empty">Click any Status Card or cast Skill 2 / 6 to preview active buff &amp; debuff pills</span>`;
       return;
     }
-    tray.classList.remove("is-empty");
     tray.innerHTML = entries.map(([k, v]) => {
       const sc = STATUS_BY_KEY[k];
       const pct = Math.max(0, Math.min(100, Math.round((v.t / v.maxT) * 100)));
@@ -1204,7 +1014,7 @@
   function drawOverheadPills(unit, x, y) {
     const entries = Object.entries(unit.statuses).filter(([, v]) => v && v.t > 0.04).slice(0, 4);
     if (!entries.length) return;
-    const sz = 23, gap = 5;
+    const sz = 21, gap = 4;
     const total = entries.length * sz + (entries.length - 1) * gap;
     const sx = x - total / 2;
     const ready = ASSETS.statusAtlas.complete && ASSETS.statusAtlas.naturalWidth > 0;
@@ -1216,7 +1026,7 @@
       const r = sz / 2;
       ctx.save();
       ctx.beginPath();
-      ctx.arc(cx, y, r + 2, 0, Math.PI * 2);
+      ctx.arc(cx, y, r + 1.8, 0, Math.PI * 2);
       ctx.fillStyle = "rgba(5, 10, 22, 0.94)";
       ctx.fill();
       if (ready) {
@@ -1228,9 +1038,9 @@
         ctx.restore();
       }
       ctx.beginPath();
-      ctx.arc(cx, y, r + 1.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (v.t / v.maxT));
+      ctx.arc(cx, y, r + 1.4, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (v.t / v.maxT));
       ctx.strokeStyle = sc.border;
-      ctx.lineWidth = 2.4;
+      ctx.lineWidth = 2.2;
       ctx.stroke();
       ctx.restore();
     });
@@ -1244,10 +1054,65 @@
     lastTs = ts;
     state.t += dt;
     state.shakeMag = Math.max(0, state.shakeMag - dt * 26);
-    state.shadowFlash = Math.max(0, state.shadowFlash - dt * 1.8);
+    state.shadowFlash = Math.max(0, state.shadowFlash - dt * 1.7);
     state.hero.castPulse = Math.max(0, state.hero.castPulse - dt);
+    state.hero.paperSpinT = Math.max(0, state.hero.paperSpinT - dt);
+    state.hero.teleportBlinkT = Math.max(0, state.hero.teleportBlinkT - dt);
 
-    // Hero movement
+    // Process choreographed Shadow Zigzag Teleport + 360° Paper-Spin hops!
+    while (state.zigzagQueue.length && state.t >= state.zigzagQueue[0].triggerAt) {
+      const hop = state.zigzagQueue.shift();
+      const d = hop.target;
+      const fromX = state.hero.x, fromY = state.hero.y;
+      const landX = Math.max(46, Math.min(W - 46, d.x + (hop.isLast ? 38 : (d.x > fromX ? -24 : 24))));
+      const landY = d.y;
+
+      // Shadow ribbon connecting teleport jump
+      state.ghosts.push({ fromX, fromY, toX: d.x, toY: d.y, createdAt: state.t, life: 0.62 });
+      // Spawn translucent paper-spinning Hero Kai afterimage at strike point
+      state.kaiGhosts.push({
+        x: landX, y: landY, facingRow: d.x >= fromX ? 2 : 1,
+        spinPhase: Math.random() * Math.PI, life: 0.68, maxLife: 0.68, tint: "#e879f9",
+      });
+      // Teleport Hero Kai + trigger 360° paper-spin & blink warp!
+      state.hero.x = landX;
+      state.hero.y = landY;
+      state.hero.facingRow = d.x >= fromX ? 2 : 1;
+      state.hero.paperSpinDur = 0.28;
+      state.hero.paperSpinT = 0.28;
+      state.hero.teleportBlinkT = 0.12;
+
+      // Painted Shadow X-Slash impact + Bleed + Shockwave
+      state.slashes.push({ x: d.x, y: d.y - 10, createdAt: state.t, life: 0.56, angle: (Math.random() - 0.5) * 0.5 });
+      damageDummy(d, 165);
+      applyStatus(d, "bleed", 4.5);
+      addShockwave(d.x, d.y, 54, "#c084fc", 3.5, 0.34);
+      spawnParticles(d.x, d.y - 10, 16, {
+        color: "#c084fc", color2: "#fb7185", speedMin: 80, speedMax: 230, sizeMin: 2, sizeMax: 4.4, spark: true,
+      });
+      addPopup(d.x, d.y - 68, "-165 BLEED", "#fb7185", 1.06);
+      addShake(5);
+      playSfx("shadow");
+    }
+
+    // Residual crackling electric sparks flying off Chain Lightning targets!
+    for (const res of state.shockResidues) {
+      res.life -= dt;
+      if (res.life > 0 && Math.random() < 0.58) {
+        const d = res.target;
+        const ox = (Math.random() - 0.5) * 38;
+        const oy = (Math.random() - 0.5) * 42 - 10;
+        spawnParticles(d.x + ox, d.y + oy, 2, {
+          color: res.water ? "#7dd3fc" : "#fde047", color2: "#ffffff",
+          speedMin: 65, speedMax: 195, sizeMin: 1.5, sizeMax: 3.2, lifeMin: 0.15, lifeMax: 0.36, spark: true,
+        });
+      }
+    }
+    state.shockResidues = state.shockResidues.filter((r) => r.life > 0);
+    state.kaiGhosts.forEach((g) => { g.life -= dt; g.spinPhase += dt * 16; });
+    state.kaiGhosts = state.kaiGhosts.filter((g) => g.life > 0);
+
+    // Hero movement (paused briefly while teleport-hopping)
     let mx = 0, my = 0;
     if (keys.has("KeyW") || keys.has("ArrowUp")) my -= 1;
     if (keys.has("KeyS") || keys.has("ArrowDown")) my += 1;
@@ -1255,23 +1120,25 @@
     if (keys.has("KeyD") || keys.has("ArrowRight")) mx += 1;
     const speed = state.hero.statuses.haste ? 335 : 245;
     let moved = false;
-    if (mx || my) {
-      state.moveTarget = null;
-      const l = Math.hypot(mx, my);
-      state.hero.x = Math.max(46, Math.min(W - 46, state.hero.x + (mx / l) * speed * dt));
-      state.hero.y = Math.max(56, Math.min(H - 64, state.hero.y + (my / l) * speed * dt));
-      state.hero.facingRow = Math.abs(mx) > Math.abs(my) ? (mx > 0 ? 2 : 1) : (my > 0 ? 0 : 3);
-      moved = true;
-    } else if (state.moveTarget) {
-      const dx = state.moveTarget.x - state.hero.x;
-      const dy = state.moveTarget.y - state.hero.y;
-      const d = Math.hypot(dx, dy);
-      if (d < 8) state.moveTarget = null;
-      else {
-        state.hero.x += (dx / d) * speed * dt;
-        state.hero.y += (dy / d) * speed * dt;
-        state.hero.facingRow = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 2 : 1) : (dy > 0 ? 0 : 3);
+    if (state.zigzagQueue.length === 0) {
+      if (mx || my) {
+        state.moveTarget = null;
+        const l = Math.hypot(mx, my);
+        state.hero.x = Math.max(46, Math.min(W - 46, state.hero.x + (mx / l) * speed * dt));
+        state.hero.y = Math.max(56, Math.min(H - 64, state.hero.y + (my / l) * speed * dt));
+        state.hero.facingRow = Math.abs(mx) > Math.abs(my) ? (mx > 0 ? 2 : 1) : (my > 0 ? 0 : 3);
         moved = true;
+      } else if (state.moveTarget) {
+        const dx = state.moveTarget.x - state.hero.x;
+        const dy = state.moveTarget.y - state.hero.y;
+        const d = Math.hypot(dx, dy);
+        if (d < 8) state.moveTarget = null;
+        else {
+          state.hero.x += (dx / d) * speed * dt;
+          state.hero.y += (dy / d) * speed * dt;
+          state.hero.facingRow = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 2 : 1) : (dy > 0 ? 0 : 3);
+          moved = true;
+        }
       }
     }
     state.hero.walkPhase = moved ? state.hero.walkPhase + dt * 9.5 : 0;
@@ -1279,30 +1146,30 @@
     // Bladestorm ticks & swirling sparks
     if (state.hero.spinT > 0) {
       state.hero.spinT = Math.max(0, state.hero.spinT - dt);
-      if (Math.random() < 0.65) {
+      if (Math.random() < 0.72) {
         const a = state.t * 16 + Math.random() * Math.PI * 2;
-        spawnParticles(state.hero.x + Math.cos(a) * 68, state.hero.y + Math.sin(a) * 44, 1, {
-          color: "#34d399", color2: "#fde047", speedMin: 35, speedMax: 95, sizeMin: 1.6, sizeMax: 3.4, lifeMin: 0.16, lifeMax: 0.34,
+        spawnParticles(state.hero.x + Math.cos(a) * 76, state.hero.y + Math.sin(a) * 52, 1, {
+          color: "#34d399", color2: "#fde047", speedMin: 40, speedMax: 110, sizeMin: 1.6, sizeMax: 3.4, lifeMin: 0.16, lifeMax: 0.34, spark: true,
         });
       }
       spinTick -= dt;
       if (spinTick <= 0) {
         spinTick = 0.25;
         for (const d of state.dummies) {
-          if (Math.hypot(d.x - state.hero.x, d.y - state.hero.y) < 130) {
+          if (Math.hypot(d.x - state.hero.x, d.y - state.hero.y) < 135) {
             damageDummy(d, 62);
             applyStatus(d, "shred", 4.0);
-            spawnParticles(d.x, d.y - 10, 7, { color: "#34d399", color2: "#fde047", speedMin: 60, speedMax: 160 });
+            spawnParticles(d.x, d.y - 10, 8, { color: "#34d399", color2: "#fde047", speedMin: 60, speedMax: 165, spark: true });
             addPopup(d.x, d.y - 64, "-62 SHRED", "#34d399", 0.94);
           }
         }
       }
     }
-    if (state.hero.channelT > 0 && state.channelMode === "sanctuary" && Math.random() < 0.45) {
+    if (state.hero.channelT > 0 && state.channelMode === "sanctuary" && Math.random() < 0.5) {
       const a = Math.random() * Math.PI * 2;
       const rad = Math.random() * 145;
       spawnParticles(state.hero.x + Math.cos(a) * rad, state.hero.y + Math.sin(a) * rad * 0.72, 1, {
-        color: "#34d399", color2: "#fde047", speedMin: 15, speedMax: 45, sizeMin: 2, sizeMax: 4, lifeMin: 0.5, lifeMax: 1.0, gravity: -55,
+        color: "#34d399", color2: "#fde047", speedMin: 15, speedMax: 45, sizeMin: 2, sizeMax: 4.2, lifeMin: 0.5, lifeMax: 1.0, gravity: -58,
       });
     }
     state.hero.channelT = Math.max(0, state.hero.channelT - dt);
@@ -1323,7 +1190,7 @@
       if (d.z > 0 || d.vz > 0) {
         d.z += d.vz * dt;
         d.vz -= 1040 * dt;
-        if (d.z <= 0) { d.z = 0; d.vz = 0; addShockwave(d.x, d.y, 34, "rgba(251,191,36,0.55)", 2.5, 0.25); }
+        if (d.z <= 0) { d.z = 0; d.vz = 0; addShockwave(d.x, d.y, 36, "rgba(251,191,36,0.55)", 2.5, 0.25); }
       }
     }
 
@@ -1333,11 +1200,11 @@
         m.impacted = true;
         addShake(7.5);
         playSfx("meteor");
-        state.craters.push({ x: m.x, y: m.y, life: 2.2, maxLife: 2.2 });
-        addShockwave(m.x, m.y, 102, "#fb923c", 5.5, 0.55);
-        addShockwave(m.x, m.y, 68, "#fde047", 3.5, 0.36);
-        spawnParticles(m.x, m.y, 24, {
-          color: "#fb923c", color2: "#fde047", speedMin: 70, speedMax: 240, sizeMin: 2.4, sizeMax: 6, lifeMin: 0.25, lifeMax: 0.65,
+        state.craters.push({ x: m.x, y: m.y, life: 2.3, maxLife: 2.3 });
+        addShockwave(m.x, m.y, 108, "#fb923c", 5.5, 0.55);
+        addShockwave(m.x, m.y, 70, "#fde047", 3.5, 0.36);
+        spawnParticles(m.x, m.y, 26, {
+          color: "#fb923c", color2: "#fde047", speedMin: 75, speedMax: 245, sizeMin: 2.4, sizeMax: 6, lifeMin: 0.25, lifeMax: 0.65, spark: true,
         });
         for (const d of state.dummies) {
           if (Math.hypot(d.x - m.x, d.y - m.y) < 92) {
@@ -1366,12 +1233,11 @@
       pt.x += pt.vx * dt;
       pt.y += pt.vy * dt;
       pt.vy += pt.gravity * dt;
-      pt.vx *= 0.96;
-      pt.vy *= 0.96;
+      pt.vx *= 0.95;
+      pt.vy *= 0.95;
     }
     state.particles = state.particles.filter((p) => p.life > 0);
 
-    // Ambient floating petals
     if (!prefersReduced) {
       for (const p of petals) {
         p.x = (p.x + p.vx * dt) % (W + 20);
@@ -1392,12 +1258,10 @@
       if (y === 0) ctx.moveTo(lx, y); else ctx.lineTo(lx, y);
     }
     for (let y = H; y >= 0; y -= 18) {
-      const rx = riverCenterX(y) + RIVER_HALF_W;
-      ctx.lineTo(rx, y);
+      ctx.lineTo(riverCenterX(y) + RIVER_HALF_W, y);
     }
     ctx.closePath();
 
-    // Deep sapphire water gradient
     const wg = ctx.createLinearGradient(540, 0, 740, 0);
     wg.addColorStop(0, "rgba(8, 47, 73, 0.78)");
     wg.addColorStop(0.28, "rgba(14, 116, 144, 0.72)");
@@ -1407,7 +1271,6 @@
     ctx.fillStyle = wg;
     ctx.fill();
 
-    // Clip animated caustics & flowing current ribbons inside river
     ctx.save();
     ctx.clip();
     ctx.globalCompositeOperation = "lighter";
@@ -1422,7 +1285,6 @@
       ctx.ellipse(rx, offset, 24, 52, 0.12, 0, Math.PI * 2);
       ctx.fill();
     }
-    // Flowing specular threads
     ctx.strokeStyle = "rgba(186, 230, 253, 0.22)";
     ctx.lineWidth = 1.6;
     for (let lane = -2; lane <= 2; lane++) {
@@ -1435,12 +1297,10 @@
     }
     ctx.restore();
 
-    // Luminous shoreline rim
     ctx.strokeStyle = "rgba(125, 211, 252, 0.42)";
     ctx.lineWidth = 2.5;
     ctx.stroke();
 
-    // Clean top-center river label pill
     const lblX = riverCenterX(24);
     ctx.fillStyle = "rgba(5, 16, 32, 0.78)";
     ctx.strokeStyle = "rgba(56, 189, 248, 0.42)";
@@ -1457,10 +1317,7 @@
   }
 
   function drawLanterns() {
-    const spots = [
-      { x: 54, y: 66 }, { x: 906, y: 66 },
-      { x: 54, y: 472 }, { x: 906, y: 472 },
-    ];
+    const spots = [{ x: 54, y: 66 }, { x: 906, y: 66 }, { x: 54, y: 472 }, { x: 906, y: 472 }];
     const ready = ASSETS.lantern.complete && ASSETS.lantern.naturalWidth > 0;
     const flick = 0.92 + Math.sin(state.t * 6.5) * 0.08;
     for (const s of spots) {
@@ -1475,10 +1332,7 @@
       ctx.arc(s.x, s.y - 10, 86 * flick, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
-
-      if (ready) {
-        ctx.drawImage(ASSETS.lantern, s.x - 19, s.y - 44, 38, 60);
-      }
+      if (ready) ctx.drawImage(ASSETS.lantern, s.x - 19, s.y - 44, 38, 60);
     }
   }
 
@@ -1486,7 +1340,6 @@
     const h = state.hero;
     const sk = state.hoverSkill || state.activeSkill;
     ctx.save();
-    // Chain Lightning hop radius preview
     if (sk === 1) {
       const r = Number(document.getElementById("sl-radius").value) || 340;
       ctx.setLineDash([6, 6]);
@@ -1497,12 +1350,11 @@
       ctx.stroke();
       ctx.setLineDash([]);
     }
-    // Directional skill vector (Impale / Crystal Fissure)
     if (sk === 3 || sk === 5) {
       const dx = state.aimX - h.x, dy = state.aimY - h.y;
       const len = Math.hypot(dx, dy) || 1;
       const ux = dx / len, uy = dy / len;
-      const ex = h.x + ux * 410, ey = h.y + uy * 410;
+      const ex = h.x + ux * 420, ey = h.y + uy * 420;
       const grad = ctx.createLinearGradient(h.x, h.y, ex, ey);
       const col = sk === 3 ? "245, 158, 11" : "125, 211, 252";
       grad.addColorStop(0, `rgba(${col}, 0.28)`);
@@ -1515,7 +1367,6 @@
       ctx.lineTo(ex, ey);
       ctx.stroke();
     }
-    // Subtle cursor ground reticle
     ctx.strokeStyle = "rgba(245, 208, 97, 0.36)";
     ctx.lineWidth = 1.2;
     ctx.beginPath();
@@ -1530,7 +1381,7 @@
       ctx.translate((Math.random() - 0.5) * state.shakeMag * 1.6, (Math.random() - 0.5) * state.shakeMag * 1.6);
     }
 
-    // 1. Painted Sanctuary Flagstone Floor + Twilight Tint
+    // 1. Painted Sanctuary Flagstone Floor
     if (floorPattern) {
       ctx.fillStyle = floorPattern;
       ctx.fillRect(0, 0, W, H);
@@ -1541,16 +1392,12 @@
       ctx.fillRect(0, 0, W, H);
     }
 
-    // Subtle Runic Sparring Circle on left half
+    // Subtle Runic Sparring Circle
     ctx.save();
     ctx.strokeStyle = "rgba(245, 208, 97, 0.14)";
     ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.ellipse(220, 270, 128, 86, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.ellipse(220, 270, 114, 75, 0, 0, Math.PI * 2);
-    ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(220, 270, 128, 86, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(220, 270, 114, 75, 0, 0, Math.PI * 2); ctx.stroke();
     ctx.restore();
 
     // 2. Organic Sanctuary River
@@ -1563,134 +1410,44 @@
     for (const c of state.craters) {
       const a = Math.min(1, c.life / c.maxLife);
       ctx.save();
-      const cg = ctx.createRadialGradient(c.x, c.y, 4, c.x, c.y, 46);
-      cg.addColorStop(0, `rgba(251, 146, 60, ${0.42 * a})`);
-      cg.addColorStop(0.55, `rgba(124, 45, 18, ${0.32 * a})`);
+      const cg = ctx.createRadialGradient(c.x, c.y, 4, c.x, c.y, 52);
+      cg.addColorStop(0, `rgba(251, 146, 60, ${0.48 * a})`);
+      cg.addColorStop(0.55, `rgba(124, 45, 18, ${0.36 * a})`);
       cg.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = cg;
-      ctx.beginPath();
-      ctx.ellipse(c.x, c.y, 46, 30, 0, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.ellipse(c.x, c.y, 52, 34, 0, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
     }
 
-    // Tranquility Sacred Lotus Mandala Dome
+    // Skill 6A: Painted Sacred Lotus Mandala Dome (col=0, row=1)
     if (state.hero.channelT > 0 && state.channelMode === "sanctuary") {
       const hx = state.hero.x, hy = state.hero.y;
-      ctx.save();
-      const dome = ctx.createRadialGradient(hx, hy, 18, hx, hy, 178);
-      dome.addColorStop(0, "rgba(52, 211, 153, 0.28)");
-      dome.addColorStop(0.68, "rgba(16, 185, 129, 0.14)");
-      dome.addColorStop(1, "rgba(52, 211, 153, 0.0)");
-      ctx.fillStyle = dome;
-      ctx.beginPath();
-      ctx.ellipse(hx, hy, 178, 126, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Rotating 8-petal lotus mandala
-      ctx.translate(hx, hy);
-      ctx.scale(1, 0.72);
-      ctx.rotate(state.t * 0.9);
-      ctx.strokeStyle = "rgba(253, 224, 71, 0.55)";
-      ctx.lineWidth = 2;
-      for (let i = 0; i < 8; i++) {
-        ctx.rotate(Math.PI / 4);
-        ctx.beginPath();
-        ctx.ellipse(68, 0, 42, 16, 0, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-      ctx.strokeStyle = "#34d399";
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(0, 0, 174, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
+      const pulse = 1 + Math.sin(state.t * 5) * 0.04;
+      const a = Math.min(1, state.hero.channelT * 1.4);
+      drawVfxCell(0, 1, hx, hy + 8, 360 * pulse, 360 * pulse, {
+        scaleY: 0.72, rot: state.t * 0.55, additive: true, alpha: 0.92 * a,
+      });
     }
 
-    // Crystal Fissure Glacial Pillars (3D-faceted translucent shards)
+    // Skill 5: Painted Crystal Fissure Clusters (col=2, row=0)
     for (const f of state.fissures) {
+      const age = state.t - f.createdAt;
+      const pop = Math.min(1, age * 8.5);
       const a = Math.min(1, f.life * 2);
       for (const p of f.pillars) {
-        ctx.save();
-        ctx.globalAlpha = a;
-        // Frost ground mist
-        const fg = ctx.createRadialGradient(p.x, p.y + 8, 4, p.x, p.y + 8, 36);
-        fg.addColorStop(0, "rgba(56, 189, 248, 0.35)");
-        fg.addColorStop(1, "rgba(56, 189, 248, 0)");
-        ctx.fillStyle = fg;
-        ctx.beginPath();
-        ctx.ellipse(p.x, p.y + 8, 36, 18, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Main faceted crystal spire
-        const ph = p.h;
-        ctx.beginPath();
-        ctx.moveTo(p.x, p.y - ph);
-        ctx.lineTo(p.x + 17, p.y - 6);
-        ctx.lineTo(p.x + 11, p.y + 12);
-        ctx.lineTo(p.x - 11, p.y + 12);
-        ctx.lineTo(p.x - 17, p.y - 6);
-        ctx.closePath();
-        const cg = ctx.createLinearGradient(p.x - 16, p.y - ph, p.x + 16, p.y + 12);
-        cg.addColorStop(0, "#e0f2fe");
-        cg.addColorStop(0.42, "#38bdf8");
-        cg.addColorStop(1, "#0c4a6e");
-        ctx.fillStyle = cg;
-        ctx.fill();
-        // Specular right bevel facet
-        ctx.beginPath();
-        ctx.moveTo(p.x, p.y - ph);
-        ctx.lineTo(p.x + 17, p.y - 6);
-        ctx.lineTo(p.x + 11, p.y + 12);
-        ctx.lineTo(p.x, p.y + 6);
-        ctx.closePath();
-        ctx.fillStyle = "rgba(12, 74, 110, 0.45)";
-        ctx.fill();
-        ctx.strokeStyle = "rgba(224, 242, 254, 0.85)";
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-        ctx.restore();
+        const sz = 92 * p.scale * (0.35 + 0.65 * pop);
+        drawVfxCell(2, 0, p.x, p.y - 12 * pop, sz, sz, { scaleX: p.flip, alpha: a });
       }
     }
 
-    // Impale Molten Obsidian Spires
+    // Skill 3: Painted Impale Molten Obsidian Spires (col=1, row=0)
     for (const s of state.spikes) {
       const age = state.t - s.createdAt;
       if (age < 0) continue;
       const pop = Math.min(1, age * 10);
-      const a = Math.max(0, 1 - age / s.life);
-      ctx.save();
-      ctx.globalAlpha = a;
-      ctx.translate(s.x, s.y);
-      ctx.rotate(s.tilt);
-      // Cracked molten base glow
-      const mg = ctx.createRadialGradient(0, 6, 2, 0, 6, 28);
-      mg.addColorStop(0, "rgba(251, 146, 60, 0.65)");
-      mg.addColorStop(1, "rgba(251, 146, 60, 0)");
-      ctx.fillStyle = mg;
-      ctx.beginPath();
-      ctx.ellipse(0, 6, 28, 12, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Shaded 2-facet obsidian spire
-      const hgt = 44 * s.scale * pop;
-      ctx.beginPath();
-      ctx.moveTo(0, -hgt);
-      ctx.lineTo(13 * s.scale, 8);
-      ctx.lineTo(0, 12);
-      ctx.lineTo(-13 * s.scale, 8);
-      ctx.closePath();
-      const sg = ctx.createLinearGradient(-10, -hgt, 12, 10);
-      sg.addColorStop(0, "#fde68a");
-      sg.addColorStop(0.35, "#f59e0b");
-      sg.addColorStop(0.75, "#451a03");
-      sg.addColorStop(1, "#1c1917");
-      ctx.fillStyle = sg;
-      ctx.fill();
-      ctx.strokeStyle = "#fbbf24";
-      ctx.lineWidth = 1.4;
-      ctx.stroke();
-      ctx.restore();
+      const a = Math.max(0, 1 - Math.max(0, age - 0.35) / (s.life - 0.35));
+      const sz = 104 * s.scale * (0.3 + 0.7 * pop);
+      drawVfxCell(1, 0, s.x, s.y - 16 * pop, sz, sz, { alpha: a });
     }
 
     // Shockwaves
@@ -1707,14 +1464,30 @@
       ctx.restore();
     }
 
-    // 4. Painted Animated Dummies (sorted by Y for clean 2.5D depth)
+    // 4. Shadow Zigzag Paper-Spinning Hero Kai Afterimages
+    const kaiReady = ASSETS.kaiWalk.complete && ASSETS.kaiWalk.naturalWidth > 0;
+    const bugReady = ASSETS.bugDummy.complete && ASSETS.bugDummy.naturalWidth > 0;
+    if (kaiReady) {
+      const fw = ASSETS.kaiWalk.naturalWidth / 4;
+      const fh = ASSETS.kaiWalk.naturalHeight / 4;
+      for (const g of state.kaiGhosts) {
+        const a = Math.max(0, (g.life / g.maxLife) * 0.68);
+        const sx = Math.max(0.16, Math.abs(Math.cos(g.spinPhase)));
+        ctx.save();
+        ctx.translate(g.x, g.y - 10);
+        ctx.scale(sx, 1);
+        ctx.globalAlpha = a;
+        ctx.filter = "hue-rotate(195deg) saturate(2.1) brightness(1.35)";
+        ctx.drawImage(ASSETS.kaiWalk, 0, g.facingRow * fh, fw, fh, -42, -42, 84, 84);
+        ctx.restore();
+      }
+    }
+
+    // 5. Depth-Sorted Units (Dummies + Hero Kai)
     const drawUnits = [
       ...state.dummies.map((d) => ({ kind: "dummy", y: d.y, ref: d })),
       { kind: "hero", y: state.hero.y, ref: state.hero },
     ].sort((a, b) => a.y - b.y);
-
-    const kaiReady = ASSETS.kaiWalk.complete && ASSETS.kaiWalk.naturalWidth > 0;
-    const bugReady = ASSETS.bugDummy.complete && ASSETS.bugDummy.naturalWidth > 0;
 
     for (const item of drawUnits) {
       if (item.kind === "dummy") {
@@ -1722,33 +1495,25 @@
         const wet = inWater(d.x, d.y);
         const dy = d.y - d.z;
 
-        // Water ripples if standing in river
         if (wet) {
           ctx.save();
           const rr = 22 + ((state.t * 14 + d.id * 7) % 16);
           ctx.strokeStyle = `rgba(125, 211, 252, ${0.42 * (1 - (rr - 22) / 16)})`;
           ctx.lineWidth = 1.6;
-          ctx.beginPath();
-          ctx.ellipse(d.x, d.y + 16, rr, rr * 0.45, 0, 0, Math.PI * 2);
-          ctx.stroke();
+          ctx.beginPath(); ctx.ellipse(d.x, d.y + 16, rr, rr * 0.45, 0, 0, Math.PI * 2); ctx.stroke();
           ctx.restore();
         }
 
-        // Ground shadow
         ctx.beginPath();
         ctx.ellipse(d.x, d.y + 18, 26 * Math.max(0.5, 1 - d.z / 240), 10, 0, 0, Math.PI * 2);
         ctx.fillStyle = "rgba(0, 0, 0, 0.52)";
         ctx.fill();
 
-        // Status ring under feet
         const ringCol = d.statuses.freeze ? "#38bdf8" : d.statuses.stun ? "#facc15" : wet ? "#38bdf8" : "rgba(248, 113, 113, 0.55)";
         ctx.strokeStyle = ringCol;
         ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.ellipse(d.x, d.y + 16, 25, 10, 0, 0, Math.PI * 2);
-        ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(d.x, d.y + 16, 25, 10, 0, 0, Math.PI * 2); ctx.stroke();
 
-        // Painted Bug Sentinel Sprite
         const bob = Math.sin(state.t * 3.8 + d.id) * 2.2;
         if (bugReady) {
           const fw = ASSETS.bugDummy.naturalWidth / 4;
@@ -1758,82 +1523,60 @@
           if (d.hitFlash > 0) ctx.filter = "brightness(2.3) saturate(0.4)";
           ctx.drawImage(ASSETS.bugDummy, col * fw, 0, fw, fh, d.x - 36, dy - 42 + bob, 72, 72);
           ctx.restore();
-        } else {
-          ctx.beginPath();
-          ctx.arc(d.x, dy, 21, 0, Math.PI * 2);
-          ctx.fillStyle = "#3b1d2e";
-          ctx.fill();
         }
 
-        // Sculpted Beveled HP Bar with damage-lag white trail
         const bw = 58, bh = 7, bx = d.x - bw / 2, by = dy - 44;
         ctx.fillStyle = "rgba(3, 7, 18, 0.9)";
-        ctx.beginPath();
-        ctx.roundRect(bx - 1, by - 1, bw + 2, bh + 2, 3);
-        ctx.fill();
+        ctx.beginPath(); ctx.roundRect(bx - 1, by - 1, bw + 2, bh + 2, 3); ctx.fill();
         ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
         ctx.fillRect(bx, by, bw * (d.displayHp / d.maxHp), bh);
         const hpg = ctx.createLinearGradient(bx, by, bx, by + bh);
-        hpg.addColorStop(0, "#fb7185");
-        hpg.addColorStop(1, "#be123c");
+        hpg.addColorStop(0, "#fb7185"); hpg.addColorStop(1, "#be123c");
         ctx.fillStyle = hpg;
         ctx.fillRect(bx, by, bw * (d.hp / d.maxHp), bh);
 
-        // Clean Name Tag
         ctx.fillStyle = "rgba(226, 232, 240, 0.9)";
         ctx.font = "700 10px system-ui";
         ctx.textAlign = "center";
         ctx.fillText(d.name, d.x, dy + 35);
 
-        drawOverheadPills(d, d.x, dy - 62);
+        drawOverheadPills(d, d.x, dy - 60);
       } else {
-        // HERO KAI
+        // HERO KAI (with Zero-Code 360° Paper-Spin & Teleport Blink!)
         const h = state.hero;
         ctx.save();
-        if (h.untargetableT > 0) ctx.globalAlpha = 0.42;
+        if (h.untargetableT > 0) ctx.globalAlpha = 0.72;
 
-        // Ground shadow + golden selection ring
         ctx.beginPath();
         ctx.ellipse(h.x, h.y + 20, 28, 11, 0, 0, Math.PI * 2);
         ctx.fillStyle = "rgba(0, 0, 0, 0.56)";
         ctx.fill();
-        ctx.strokeStyle = "#f5d061";
+        ctx.strokeStyle = h.untargetableT > 0 ? "#e879f9" : "#f5d061";
         ctx.lineWidth = 2.2;
-        ctx.beginPath();
-        ctx.ellipse(h.x, h.y + 18, 28, 11, 0, 0, Math.PI * 2);
-        ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(h.x, h.y + 18, 28, 11, 0, 0, Math.PI * 2); ctx.stroke();
 
-        // Bladestorm Volumetric Jade-Gold Cyclone
+        // Skill 2: Painted Jade-Gold Bladestorm Cyclone (col=0, row=0)
         if (h.spinT > 0) {
-          ctx.save();
-          ctx.globalCompositeOperation = "lighter";
-          const vg = ctx.createRadialGradient(h.x, h.y, 14, h.x, h.y, 118);
-          vg.addColorStop(0, "rgba(253, 224, 71, 0.25)");
-          vg.addColorStop(0.55, "rgba(52, 211, 153, 0.22)");
-          vg.addColorStop(1, "rgba(52, 211, 153, 0)");
-          ctx.fillStyle = vg;
-          ctx.beginPath();
-          ctx.ellipse(h.x, h.y, 118, 84, 0, 0, Math.PI * 2);
-          ctx.fill();
-
-          for (let b = 0; b < 4; b++) {
-            const ang = state.t * 15 + (b * Math.PI) / 2;
-            ctx.save();
-            ctx.translate(h.x, h.y);
-            ctx.scale(1, 0.72);
-            ctx.rotate(ang);
-            ctx.strokeStyle = b % 2 === 0 ? "#34d399" : "#fde047";
-            ctx.lineWidth = b % 2 === 0 ? 7 : 4.5;
-            ctx.lineCap = "round";
-            ctx.beginPath();
-            ctx.arc(0, 0, 62 + b * 12, 0, Math.PI * 0.92);
-            ctx.stroke();
-            ctx.restore();
-          }
-          ctx.restore();
+          drawVfxCell(0, 0, h.x, h.y + 4, 248, 248, {
+            scaleY: 0.72, rot: state.t * 11, additive: true, alpha: 0.94,
+          });
         }
 
-        // Painted Hero Kai Tier-3 Sprite
+        // Compute pure-code 360° Paper-Spin scaleX (thinEdgeTurnScaleX!)
+        let paperScaleX = 1;
+        let stretchY = 1;
+        if (h.spinT > 0) {
+          paperScaleX = Math.max(0.16, Math.abs(Math.cos(state.t * 20)));
+        } else if (h.paperSpinT > 0) {
+          const p = 1 - h.paperSpinT / Math.max(0.01, h.paperSpinDur);
+          paperScaleX = Math.max(0.14, Math.abs(Math.cos(p * Math.PI * 2)));
+        }
+        if (h.teleportBlinkT > 0) {
+          const b = h.teleportBlinkT / 0.14;
+          paperScaleX *= Math.max(0.22, 1 - b * 0.72);
+          stretchY = 1 + b * 0.35;
+        }
+
         if (kaiReady) {
           const fw = ASSETS.kaiWalk.naturalWidth / 4;
           const fh = ASSETS.kaiWalk.naturalHeight / 4;
@@ -1841,111 +1584,91 @@
           const row = h.spinT > 0 ? Math.floor(state.t * 18) % 4 : h.facingRow;
           const pulseScale = 1 + h.castPulse * 0.14;
           const drawSz = 84 * pulseScale;
-          ctx.drawImage(ASSETS.kaiWalk, col * fw, row * fh, fw, fh, h.x - drawSz / 2, h.y - drawSz * 0.62, drawSz, drawSz);
-        } else {
-          ctx.beginPath();
-          ctx.arc(h.x, h.y, 24, 0, Math.PI * 2);
-          ctx.fillStyle = "#065f46";
-          ctx.fill();
+          ctx.save();
+          ctx.translate(h.x, h.y - 10);
+          ctx.scale(paperScaleX, stretchY);
+          if (h.teleportBlinkT > 0) ctx.filter = "brightness(1.85) drop-shadow(0 0 12px #e879f9)";
+          ctx.drawImage(ASSETS.kaiWalk, col * fw, row * fh, fw, fh, -drawSz / 2, -drawSz * 0.5, drawSz, drawSz);
+          ctx.restore();
         }
         ctx.restore();
-        drawOverheadPills(h, h.x, h.y - 60);
+        drawOverheadPills(h, h.x, h.y - 58);
       }
     }
 
-    // 5. Shadow Zigzag Phantom Trails & X-Slashes
+    // 6. Residual Crackling Micro-Arcs around Chain Lightning Targets!
+    for (const res of state.shockResidues) {
+      const a = Math.max(0, res.life / res.maxLife);
+      const d = res.target;
+      const fl = Math.floor(state.t * 26);
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.globalAlpha = a * 0.92;
+      for (let k = 0; k < 3; k++) {
+        const ang1 = (res.seed + k * 2.1 + fl * 0.9) % (Math.PI * 2);
+        const ang2 = ang1 + 1.15;
+        const r1 = 22 + ((fl + k * 7) % 14);
+        const r2 = 28 + ((fl * 3 + k * 5) % 18);
+        const mx = d.x + Math.cos((ang1 + ang2) / 2) * (r1 + 14);
+        const my = d.y - 10 + Math.sin((ang1 + ang2) / 2) * (r2 + 12);
+        ctx.strokeStyle = k === 0 ? "#ffffff" : (res.water ? "#7dd3fc" : "#fde047");
+        ctx.lineWidth = k === 0 ? 1.8 : 2.6;
+        ctx.beginPath();
+        ctx.moveTo(d.x + Math.cos(ang1) * r1, d.y - 10 + Math.sin(ang1) * r1 * 0.8);
+        ctx.lineTo(mx, my);
+        ctx.lineTo(d.x + Math.cos(ang2) * r2, d.y - 10 + Math.sin(ang2) * r2 * 0.8);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 7. Shadow Zigzag Ribbon Trails + Painted Twin-Katana X-Slashes (col=2, row=1)
     for (const g of state.ghosts) {
       const age = state.t - g.createdAt;
       if (age < 0) continue;
       const a = Math.max(0, 1 - age / g.life);
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
-      ctx.globalAlpha = a * 0.85;
+      ctx.globalAlpha = a * 0.9;
       const lg = ctx.createLinearGradient(g.fromX, g.fromY, g.toX, g.toY);
       lg.addColorStop(0, "rgba(192, 132, 252, 0)");
-      lg.addColorStop(0.5, "rgba(192, 132, 252, 0.85)");
-      lg.addColorStop(1, "rgba(253, 224, 71, 0.95)");
+      lg.addColorStop(0.5, "rgba(192, 132, 252, 0.9)");
+      lg.addColorStop(1, "rgba(253, 224, 71, 0.98)");
       ctx.strokeStyle = lg;
-      ctx.lineWidth = 10 * a;
+      ctx.lineWidth = 11 * a;
       ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(g.fromX, g.fromY);
-      ctx.lineTo(g.toX, g.toY);
-      ctx.stroke();
-
-      // Phantom silhouette glow at vertex
-      const pg = ctx.createRadialGradient(g.toX, g.toY - 8, 2, g.toX, g.toY - 8, 28);
-      pg.addColorStop(0, `rgba(192, 132, 252, ${0.55 * a})`);
-      pg.addColorStop(1, "rgba(192, 132, 252, 0)");
-      ctx.fillStyle = pg;
-      ctx.beginPath();
-      ctx.arc(g.toX, g.toY - 8, 28, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.moveTo(g.fromX, g.fromY); ctx.lineTo(g.toX, g.toY); ctx.stroke();
       ctx.restore();
     }
     for (const sl of state.slashes) {
       const age = state.t - sl.createdAt;
       if (age < 0) continue;
-      const a = Math.max(0, 1 - age / sl.life);
-      ctx.save();
-      ctx.globalCompositeOperation = "lighter";
-      ctx.translate(sl.x, sl.y);
-      ctx.rotate(sl.angle);
-      ctx.globalAlpha = a;
-      for (let k = 0; k < 2; k++) {
-        ctx.rotate(Math.PI / 2.2);
-        ctx.strokeStyle = "#e879f9";
-        ctx.lineWidth = 5 * a;
-        ctx.beginPath(); ctx.moveTo(-28, 0); ctx.lineTo(28, 0); ctx.stroke();
-        ctx.strokeStyle = "#ffffff";
-        ctx.lineWidth = 2 * a;
-        ctx.beginPath(); ctx.moveTo(-24, 0); ctx.lineTo(24, 0); ctx.stroke();
-      }
-      ctx.restore();
+      const prog = age / sl.life;
+      const a = Math.max(0, 1 - prog);
+      const sz = 118 * (0.78 + prog * 0.36);
+      drawVfxCell(2, 1, sl.x, sl.y, sz, sz, { rot: sl.angle, additive: true, alpha: a });
     }
 
-    // 6. Falling Blazing Void Meteors (Target Rune + Sky Streak)
+    // 8. Skill 6B: Painted Blazing Void Meteors (col=1, row=1)
     for (const m of state.meteors) {
       if (state.t < m.spawnAt) continue;
       const prog = Math.min(1, (state.t - m.spawnAt) / (m.dropAt - m.spawnAt));
       if (!m.impacted) {
-        // Ground crimson warning rune
         ctx.save();
-        ctx.strokeStyle = `rgba(251, 113, 133, ${0.4 + prog * 0.55})`;
+        ctx.strokeStyle = `rgba(251, 113, 133, ${0.42 + prog * 0.55})`;
         ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.ellipse(m.x, m.y, 44, 28, 0, 0, Math.PI * 2);
-        ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(m.x, m.y, 44, 28, 0, 0, Math.PI * 2); ctx.stroke();
         ctx.fillStyle = `rgba(251, 146, 60, ${0.18 * prog})`;
-        ctx.beginPath();
-        ctx.ellipse(m.x, m.y, 44 * prog, 28 * prog, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Blazing descending meteor rock + tail
-        const mx = m.x + (1 - prog) * 190;
-        const my = m.y - (1 - prog) * 340;
-        ctx.globalCompositeOperation = "lighter";
-        const tail = ctx.createLinearGradient(mx, my, mx + 68, my - 122);
-        tail.addColorStop(0, "rgba(253, 224, 71, 0.95)");
-        tail.addColorStop(0.4, "rgba(251, 146, 60, 0.65)");
-        tail.addColorStop(1, "rgba(239, 68, 68, 0)");
-        ctx.strokeStyle = tail;
-        ctx.lineWidth = 18;
-        ctx.lineCap = "round";
-        ctx.beginPath();
-        ctx.moveTo(mx, my);
-        ctx.lineTo(mx + 68, my - 122);
-        ctx.stroke();
-
-        ctx.fillStyle = "#fef08a";
-        ctx.beginPath();
-        ctx.arc(mx, my, 12, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.beginPath(); ctx.ellipse(m.x, m.y, 44 * prog, 28 * prog, 0, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
+
+        const mx = m.x + (1 - prog) * 210;
+        const my = m.y - (1 - prog) * 330;
+        drawVfxCell(1, 1, mx + 26, my - 30, 132, 132, { additive: true, alpha: 0.98 });
       }
     }
 
-    // 7. Chain Lightning Optical Arcs + Forked Sub-Branches
+    // 9. Chain Lightning Optical Arcs + Forked Sub-Branches
     for (const arc of state.arcs) {
       const age = state.t - (arc.createdAt + arc.hop * 0.065);
       if (age < 0 || age > arc.dur) continue;
@@ -1982,49 +1705,53 @@
       drawPoly(arc.water ? "#7dd3fc" : "#fde047", Math.max(2.6, 5.5 - arc.hop * 0.45), 0.92);
       drawPoly("#ffffff", 2.1, 1);
 
-      // Forked micro sub-branch from midpoint
       const mid = pts[Math.floor(segs / 2)];
       const branch = [mid, { x: mid.x + nx * 24 + dx * 0.08, y: mid.y + ny * 24 + dy * 0.08 }, { x: mid.x + nx * 42 + dx * 0.14, y: mid.y + ny * 42 + dy * 0.14 }];
-      drawPoly(arc.water ? "#7dd3fc" : "#fde047", 1.8, 0.7, branch);
+      drawPoly(arc.water ? "#7dd3fc" : "#fde047", 1.8, 0.72, branch);
 
-      // Impact plasma bloom
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
-      const bg = ctx.createRadialGradient(arc.toX, arc.toY, 2, arc.toX, arc.toY, 34);
-      bg.addColorStop(0, `rgba(255,255,255,${0.8 * a})`);
-      bg.addColorStop(0.45, arc.water ? `rgba(56,189,248,${0.55 * a})` : `rgba(253,224,71,${0.5 * a})`);
+      const bg = ctx.createRadialGradient(arc.toX, arc.toY, 2, arc.toX, arc.toY, 36);
+      bg.addColorStop(0, `rgba(255,255,255,${0.85 * a})`);
+      bg.addColorStop(0.45, arc.water ? `rgba(56,189,248,${0.58 * a})` : `rgba(253,224,71,${0.55 * a})`);
       bg.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = bg;
-      ctx.beginPath();
-      ctx.arc(arc.toX, arc.toY, 34, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.arc(arc.toX, arc.toY, 36, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
     }
 
-    // 8. Corner Stone Lanterns & Warm Glow
+    // 10. Corner Stone Lanterns & Warm Glow
     drawLanterns();
 
-    // 9. Particle System
+    // 11. Particle & Flying Electric Spark Streaks
     for (const pt of state.particles) {
       const a = Math.max(0, pt.life / pt.maxLife);
       ctx.save();
       if (pt.additive) ctx.globalCompositeOperation = "lighter";
       ctx.globalAlpha = a;
-      ctx.fillStyle = pt.color;
-      ctx.beginPath();
-      ctx.arc(pt.x, pt.y, pt.size * (0.4 + 0.6 * a), 0, Math.PI * 2);
-      ctx.fill();
+      if (pt.spark) {
+        ctx.strokeStyle = pt.color;
+        ctx.lineWidth = Math.max(1.2, pt.size * 0.55);
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(pt.x, pt.y);
+        ctx.lineTo(pt.x - pt.vx * 0.045, pt.y - pt.vy * 0.045);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.size * (0.4 + 0.6 * a), 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
     }
 
     // Ambient floating sanctuary petals
     for (const p of petals) {
       ctx.save();
-      ctx.globalAlpha = 0.42;
+      ctx.globalAlpha = 0.4;
       ctx.fillStyle = p.gold ? "#fde68a" : "#bae6fd";
-      ctx.beginPath();
-      ctx.ellipse(p.x, p.y, p.sz, p.sz * 0.55, state.t + p.phase, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.ellipse(p.x, p.y, p.sz, p.sz * 0.55, state.t + p.phase, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
     }
 
@@ -2037,14 +1764,14 @@
       ctx.fillRect(0, 0, W, H);
     }
 
-    // Subtle Cinema Arena Vignette
+    // Subtle Cinema Vignette
     const vig = ctx.createRadialGradient(W / 2, H / 2, 260, W / 2, H / 2, 580);
     vig.addColorStop(0, "rgba(0,0,0,0)");
-    vig.addColorStop(1, "rgba(3, 7, 18, 0.52)");
+    vig.addColorStop(1, "rgba(3, 7, 18, 0.50)");
     ctx.fillStyle = vig;
     ctx.fillRect(0, 0, W, H);
 
-    // 10. Crisp Outlined Combat Popups
+    // 12. Crisp Outlined Combat Popups
     for (const p of state.popups) {
       const a = Math.max(0, Math.min(1, (p.life / p.maxLife) * 1.4));
       ctx.save();
