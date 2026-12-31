@@ -800,7 +800,7 @@ export function createAtelierShop(deps: AtelierShopDeps) {
         const iconStyle = cImgKey && ASSETS[cImgKey]
           ? `background-image:url('${ASSETS[cImgKey]}');background-size:contain;background-position:center;background-repeat:no-repeat;`
           : `background-image:url('${ASSETS.consumables}');background-position:${iconBgPos(c.col, c.row)}`;
-        card.innerHTML = `<span class="shop-icon" style="${iconStyle}"></span><div class="card-info"><strong>${c.name[deps.getLang()]}</strong><small>${c.stat[deps.getLang()]}</small></div><button type="button" class="buy-mini-btn" ${!canBuy ? "disabled" : ""}>${label}</button>`;
+        card.innerHTML = `<span class="shop-icon" style="${iconStyle}"></span><div class="card-info"><strong>${escapeHtml(c.name[deps.getLang()])}</strong><small>${escapeHtml(c.stat[deps.getLang()])}</small></div><button type="button" class="buy-mini-btn" ${!canBuy ? "disabled" : ""}>${escapeHtml(label)}</button>`;
         card.querySelector("button")?.addEventListener("click", () => buyConsumable(c.id));
         grid.appendChild(card);
       });
@@ -815,8 +815,8 @@ export function createAtelierShop(deps: AtelierShopDeps) {
         const card = document.createElement("div");
         card.className = `shop-card mythic-card${owned ? " owned" : ""}`;
         const label = owned ? t("owned") : (!atBase ? t("shopAtBaseLock") : (!(hasA && hasB) ? t("needMats") : `${t("craftBtn")} ${m.forgeFee}✨`));
-        const recHtml = `<div class="recipe-row"><span class="recipe-chip${hasA ? " has" : ""}">${hasA ? "✓" : "○"} ${rA ? rA.name[deps.getLang()] : ""}</span><span class="recipe-chip${hasB ? " has" : ""}">${hasB ? "✓" : "○"} ${rB ? rB.name[deps.getLang()] : ""}</span></div>`;
-        card.innerHTML = `<span class="shop-icon" style="background-image:url('${ASSETS.relics}');background-position:${iconBgPos(m.col, m.row)}"></span><div class="card-info"><strong>${m.name[deps.getLang()]}</strong><small>${m.stat[deps.getLang()]}</small>${recHtml}</div><button type="button" class="buy-mini-btn${owned ? " owned-btn" : ""}" ${owned || !canCraft ? "disabled" : ""}>${label}</button>`;
+        const recHtml = `<div class="recipe-row"><span class="recipe-chip${hasA ? " has" : ""}">${hasA ? "✓" : "○"} ${escapeHtml(rA ? rA.name[deps.getLang()] : "")}</span><span class="recipe-chip${hasB ? " has" : ""}">${hasB ? "✓" : "○"} ${escapeHtml(rB ? rB.name[deps.getLang()] : "")}</span></div>`;
+        card.innerHTML = `<span class="shop-icon" style="background-image:url('${ASSETS.relics}');background-position:${iconBgPos(m.col, m.row)}"></span><div class="card-info"><strong>${escapeHtml(m.name[deps.getLang()])}</strong><small>${escapeHtml(m.stat[deps.getLang()])}</small>${recHtml}</div><button type="button" class="buy-mini-btn${owned ? " owned-btn" : ""}" ${owned || !canCraft ? "disabled" : ""}>${escapeHtml(label)}</button>`;
         if (!owned) card.querySelector("button")?.addEventListener("click", () => craftMythicRelic(m.id));
         grid.appendChild(card);
       });
@@ -829,7 +829,7 @@ export function createAtelierShop(deps: AtelierShopDeps) {
         const card = document.createElement("div");
         card.className = `shop-card${maxed ? " owned" : ""}`;
         const label = maxed ? t("maxed") : (!atBase ? t("shopAtBaseLock") : `${price}✨`);
-        card.innerHTML = `<span class="shop-icon" style="background-image:url('${ASSETS.skills}');background-position:${iconBgPos(u.col, u.row)}"></span><div class="card-info"><strong>${u.name[deps.getLang()]} (Lv.${rank}/${u.maxRank})</strong><small>${u.stat[deps.getLang()]}</small></div><button type="button" class="buy-mini-btn${maxed ? " owned-btn" : ""}" ${maxed || !canBuy ? "disabled" : ""}>${label}</button>`;
+        card.innerHTML = `<span class="shop-icon" style="background-image:url('${ASSETS.skills}');background-position:${iconBgPos(u.col, u.row)}"></span><div class="card-info"><strong>${escapeHtml(u.name[deps.getLang()])} (Lv.${rank}/${u.maxRank})</strong><small>${escapeHtml(u.stat[deps.getLang()])}</small></div><button type="button" class="buy-mini-btn${maxed ? " owned-btn" : ""}" ${maxed || !canBuy ? "disabled" : ""}>${escapeHtml(label)}</button>`;
         if (!maxed) card.querySelector("button")?.addEventListener("click", () => buySkillUpgrade(u.id));
         grid.appendChild(card);
       });
@@ -843,7 +843,7 @@ export function createAtelierShop(deps: AtelierShopDeps) {
           ? t("shopAtBaseLock")
           : (!avail.ok ? (deps.getLang() === "zh" ? "已滿" : "Full") : `${b.cost}✨`);
         const extraMeta = avail.metaText ? ` · ${avail.metaText}` : "";
-        card.innerHTML = `<span class="shop-icon" style="background-image:url('${ASSETS.relics}');background-position:${iconBgPos(b.col, b.row)}"></span><div class="card-info"><strong>${b.name[deps.getLang()]}</strong><small>${b.stat[deps.getLang()]}${extraMeta}</small></div><button type="button" class="buy-mini-btn${!avail.ok ? " owned-btn" : ""}" ${!canBuy ? "disabled" : ""}>${label}</button>`;
+        card.innerHTML = `<span class="shop-icon" style="background-image:url('${ASSETS.relics}');background-position:${iconBgPos(b.col, b.row)}"></span><div class="card-info"><strong>${escapeHtml(b.name[deps.getLang()])}</strong><small>${escapeHtml(b.stat[deps.getLang()])}${escapeHtml(extraMeta)}</small></div><button type="button" class="buy-mini-btn${!avail.ok ? " owned-btn" : ""}" ${!canBuy ? "disabled" : ""}>${escapeHtml(label)}</button>`;
         if (avail.ok) card.querySelector("button")?.addEventListener("click", () => buyKingdomBoost(b.id));
         grid.appendChild(card);
       });
@@ -908,9 +908,6 @@ export function createAtelierShop(deps: AtelierShopDeps) {
         if (isKaiAtBaseShop()) buyRelic(r.id);
         else if (deps.castSkill) {
           deps.castSkill("recall", 0, 0);
-        } else {
-          const recBtn = document.getElementById("btn-recall");
-          if (recBtn) recBtn.click();
         }
       });
       rail.appendChild(btn);

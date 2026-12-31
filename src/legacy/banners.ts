@@ -138,8 +138,18 @@ window.KaiMLBB.BANNERS = (function () {
     void: "portraitVoid",
     phantom: "portraitPhantom",
     venom: "portraitVenom",
-    storm: "portraitStorm"
+    storm: "portraitStorm",
+    kai: "portraitKai",
+    sage: "portraitSage",
+    ironwood: "portraitIronwood",
+    sunpetal: "portraitSunpetal"
   };
+
+  function getEffectiveBannerSide(prof: UltComicProfile, ctx: any): "left" | "right" {
+    const isVoidPlayer = Boolean(ctx && ctx.S && ctx.S.playerFaction === "void");
+    if (!isVoidPlayer) return prof.side;
+    return prof.side === "left" ? "right" : "left";
+  }
 
   const bossBannerQueue: string[] = [];
   let bossBannerActive = false;
@@ -226,7 +236,8 @@ window.KaiMLBB.BANNERS = (function () {
     const vsEl = document.getElementById("ult-vs-badge");
     if (!prof || !clashEl) return false;
     const isCoop = mode === "coop";
-    const sideClass = isCoop ? "from-right" : (prof.side === "left" ? "from-left" : "from-right");
+    const effSide = getEffectiveBannerSide(prof, ctx);
+    const sideClass = isCoop ? "from-right" : (effSide === "left" ? "from-left" : "from-right");
     applyProfileToBanner(
       clashEl,
       document.getElementById("ult-clash-portrait"),
@@ -277,8 +288,9 @@ window.KaiMLBB.BANNERS = (function () {
     const key = ultBannerQueue.shift() || "";
     const prof = ULT_COMIC_PROFILES[key];
     if (!prof) { flushUltComicBanner(ctx); return; }
+    const effSide = getEffectiveBannerSide(prof, ctx);
     ultBannerActive = true;
-    ultActiveSide = prof.side;
+    ultActiveSide = effSide;
     ultActiveKey = key;
     ultBannerStartMs = Date.now();
     applyProfileToBanner(
@@ -288,7 +300,7 @@ window.KaiMLBB.BANNERS = (function () {
       document.getElementById("ult-comic-title"),
       document.getElementById("ult-comic-actor"),
       prof,
-      prof.side === "left" ? "from-left" : "from-right",
+      effSide === "left" ? "from-left" : "from-right",
       ctx.ASSETS,
       ctx.lang
     );
@@ -298,14 +310,27 @@ window.KaiMLBB.BANNERS = (function () {
     ultBannerTimer = setTimeout(() => { flushUltComicBanner(ctx); }, 2000);
   }
 
+  const PLAYABLE_ULT_ALIAS: Record<string, string> = {
+    bug_king: "void",
+    frost_king: "frost",
+    clockwork_king: "clockwork",
+    solar_king: "solar",
+    phantom_king: "phantom",
+    venom_king: "venom",
+    storm_king: "storm"
+  };
+
   function showUltComicBanner(profileKey: string, ctx: any) {
-    const prof = ULT_COMIC_PROFILES[profileKey];
+    const resolvedKey = PLAYABLE_ULT_ALIAS[profileKey] || profileKey;
+    const prof = ULT_COMIC_PROFILES[resolvedKey];
     if (!prof) return;
+    profileKey = resolvedKey;
+    const effSide = getEffectiveBannerSide(prof, ctx);
     const elapsed = Date.now() - ultBannerStartMs;
     if (ultBannerActive && ultActiveSide && !clashBannerActive && elapsed < 1750) {
-      if (prof.side !== ultActiveSide) {
+      if (effSide !== ultActiveSide) {
         if (triggerClashVisual(profileKey, ctx, "vs")) return;
-      } else if (prof.side === "left" && ultActiveSide === "left" && profileKey !== ultActiveKey) {
+      } else if (effSide === "left" && ultActiveSide === "left" && profileKey !== ultActiveKey) {
         if (triggerClashVisual(profileKey, ctx, "coop")) return;
       }
     }
@@ -324,12 +349,20 @@ window.KaiMLBB.BANNERS = (function () {
     const badge = document.getElementById("multikill-badge");
     const title = document.getElementById("multikill-title");
     const sub = document.getElementById("multikill-sub");
-    const labels: Record<number, { badge: string; en: string; zh: string; subEn: string; subZh: string; col: string }> = {
-      2: { badge: "2×", en: "DOUBLE PURIFICATION!", zh: "雙重淨化！", subEn: "Kind Heart Chain Surge", subZh: "善心連擊共鳴", col: "#34d399" },
-      3: { badge: "3×", en: "TRIPLE PURIFICATION!", zh: "三重淨化！", subEn: "Sanctuary Lotus Tempest", subZh: "淨土蓮華風暴", col: "#fbbf24" },
-      4: { badge: "4×", en: "QUADRA PURIFICATION!", zh: "四重淨化！", subEn: "Radiant Fourfold Bloom", subZh: "四方蓮華綻放", col: "#f472b6" },
-      5: { badge: `${count}×`, en: "PENTA SANCTUARY LEGEND!", zh: "五連淨土傳奇！", subEn: "Unstoppable Compassionate Radiance", subZh: "無雙慈悲光輝", col: "#fde047" }
-    };
+    const isVoidMk = Boolean(S && S.playerFaction === "void");
+    const labels: Record<number, { badge: string; en: string; zh: string; subEn: string; subZh: string; col: string }> = isVoidMk
+      ? {
+          2: { badge: "2×", en: "DOUBLE CONQUEST!", zh: "雙重吞噬！", subEn: "Abyssal Swarm Surge", subZh: "深淵蟲潮連擊", col: "#c084fc" },
+          3: { badge: "3×", en: "TRIPLE CONQUEST!", zh: "三重吞噬！", subEn: "Void Sovereign Tempest", subZh: "虛空霸主風暴", col: "#f43f5e" },
+          4: { badge: "4×", en: "QUADRA CONQUEST!", zh: "四重吞噬！", subEn: "Eclipse Dominion Strike", subZh: "蝕月主宰降臨", col: "#e879f9" },
+          5: { badge: `${count}×`, en: "PENTA VOID SOVEREIGN!", zh: "五連虛空皇者！", subEn: "Unstoppable Abyssal Reign", subZh: "無雙深淵統治", col: "#fbbf24" }
+        }
+      : {
+          2: { badge: "2×", en: "DOUBLE PURIFICATION!", zh: "雙重淨化！", subEn: "Kind Heart Chain Surge", subZh: "善心連擊共鳴", col: "#34d399" },
+          3: { badge: "3×", en: "TRIPLE PURIFICATION!", zh: "三重淨化！", subEn: "Sanctuary Lotus Tempest", subZh: "淨土蓮華風暴", col: "#fbbf24" },
+          4: { badge: "4×", en: "QUADRA PURIFICATION!", zh: "四重淨化！", subEn: "Radiant Fourfold Bloom", subZh: "四方蓮華綻放", col: "#f472b6" },
+          5: { badge: `${count}×`, en: "PENTA SANCTUARY LEGEND!", zh: "五連淨土傳奇！", subEn: "Unstoppable Compassionate Radiance", subZh: "無雙慈悲光輝", col: "#fde047" }
+        };
     const meta = labels[tier];
     if (el) {
       el.classList.remove("tier-2", "tier-3", "tier-4", "tier-5");

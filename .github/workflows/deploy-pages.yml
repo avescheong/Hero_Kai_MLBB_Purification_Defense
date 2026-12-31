@@ -28,8 +28,10 @@ jobs:
           cache: "npm"
       - run: npm ci
       - run: npx tsc --noEmit
+      - run: npm test
       - run: npm run build
       - run: npm run verify
+      - run: sha256sum -c SHA256SUMS --quiet
       - uses: actions/upload-pages-artifact@v3
         with:
           path: "./dist"

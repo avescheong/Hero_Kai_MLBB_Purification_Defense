@@ -1,6 +1,6 @@
 {
   "name": "hero-kai-sanctuary-of-the-kind-heart",
-  "version": "8.51.0",
+  "version": "8.54.1",
   "description": "",
   "main": "index.js",
   "scripts": {
@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
+    "typecheck:tests": "tsc -p tsconfig.test.json --noEmit",
     "verify": "node scripts/verify_dist.mjs",
     "test": "node scripts/run_tests.mjs"
   },

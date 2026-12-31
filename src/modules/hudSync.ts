@@ -344,13 +344,18 @@ export function createHudSync(deps: HudSyncDeps) {
   function syncHud() {
     if (!deps.getState()) return;
     const k = deps.getState()!.kai;
+    const isVoidHud = deps.getState()!.playerFaction === "void";
     const activeHeroShort = (k.heroName && (k.heroName[deps.getLang()] || k.heroName.en)) || (deps.getLang() === "zh" ? "小凱" : "Kai");
-    const scorePrefix = deps.getLang() === "zh" ? `${activeHeroShort} vs 蟲王` : `${activeHeroShort} vs Bug King`;
+    const rivalTeamShort = isVoidHud
+      ? (deps.getLang() === "zh" ? "小凱英雄" : "Hero Kai")
+      : (deps.getLang() === "zh" ? "蟲王" : "Bug King");
+    const scorePrefix = `${activeHeroShort} vs ${rivalTeamShort}`;
     setHudText("hud-wave", `${scorePrefix} ${deps.getState()!.kaiKills}-${deps.getState()!.rivalKills}`);
     setHudText("hud-purified", `${t("purified")} ${deps.getState()!.purifiedTotal}`);
     setHudText("hud-lasthits", `${t("lastHitsLabel")} ${deps.getState()!.lastHits}`);
     setHudText("hud-shards", `${k.shards}✨`);
-    setHudText("hud-heart", `${t("rift")} ${Math.round((deps.getState()!.rift.hp / deps.getState()!.rift.maxHp) * 100)}%`);
+    const enemyBaseLbl = isVoidHud ? (deps.getLang() === "zh" ? "聖殿之心" : "Heart") : t("rift");
+    setHudText("hud-heart", `${enemyBaseLbl} ${Math.round((deps.getState()!.rift.hp / deps.getState()!.rift.maxHp) * 100)}%`);
 
     const kaiTitle = (k.heroName && (k.heroName[deps.getLang()] || k.heroName.en)) || (deps.getLang() === "zh" ? "小凱英雄" : "Hero Kai");
     setHudText("vital-level-label", `${kaiTitle} · Lv.${k.level}${k.blessingTimer > 0 ? " ★" : ""}`);
@@ -371,13 +376,17 @@ export function createHudSync(deps: HudSyncDeps) {
     setHudWidth("bar-resonance", `${Math.round((k.overdriveTimer > 0 ? (k.overdriveTimer / 10) * 100 : k.resonance) * 10) / 10}%`);
     setHudText("vital-hp-text", k.respawnTimer > 0 ? `${t("respawning")} ${Math.ceil(k.respawnTimer)}s` : `${Math.ceil(k.hp)} · ${Math.floor(k.mp)}MP`);
 
-    // Show floating Enter Atelier FAB whenever Kai is inside Base Atelier zone
+    // Show floating Enter Atelier FAB & sync #btn-shop .at-base live whenever hero enters/leaves base shop
+    const st0 = deps.getState()!;
+    const atBaseLive = Boolean(st0.running && !st0.paused && !st0.ended && isKaiAtBaseShop());
+    setHudClass("btn-shop", "at-base", atBaseLive);
     const fab = getEl("btn-enter-atelier");
     if (fab) {
-      const st0 = deps.getState()!;
-      const showFab = Boolean(st0.running && !st0.paused && !st0.ended && isKaiAtBaseShop());
-      fab.hidden = !showFab;
-      setHudText("btn-enter-atelier", `${t("enterAtelierBtn")} (${k.shards}✨)`);
+      fab.hidden = !atBaseLive;
+      const fabLabel = st0.playerFaction === "void"
+        ? (deps.getLang() === "zh" ? "⚡ 進入虛空鍛爐" : "⚡ Enter Void Forge")
+        : t("enterAtelierBtn");
+      setHudText("btn-enter-atelier", `${fabLabel} (${k.shards}✨)`);
     }
 
     // Dim skill buttons when Mana is insufficient & sync Tier Bezel + Rank Pips
@@ -452,7 +461,7 @@ export function createHudSync(deps: HudSyncDeps) {
       const rBadge = deps.getState()!.rival.relics.length ? ` · ◆${deps.getState()!.rival.relics.length}` : "";
       const rRec = deps.getState()!.rival.recallTimer > 0 ? " ↺" : "";
       const showAiTel = deps.getShowAiTelemetry ? deps.getShowAiTelemetry() : true;
-      const b1Base = `${t("bugKingName")} (Lv.${deps.getState()!.rival.level}${rBadge}${rRec})`;
+      const _rv1Name = ((deps.getState()!.rival as any).name && ((deps.getState()!.rival as any).name[deps.getLang()] || (deps.getState()!.rival as any).name.en)) || t("bugKingName"); const b1Base = `${_rv1Name} (Lv.${deps.getState()!.rival.level}${rBadge}${rRec})`;
       const b1El = getEl("boss-bar-name");
       if (b1El) {
         const b1Spec = getAiTelemetryBadge(deps.getState()!.rival.aiState);
@@ -481,7 +490,7 @@ export function createHudSync(deps: HudSyncDeps) {
         wrap2.classList.add("active");
         wrap2.style.borderColor = deps.getState()!.rival2.color;
         const showAiTel2 = deps.getShowAiTelemetry ? deps.getShowAiTelemetry() : true;
-        const b2Base = `${pk.name[deps.getLang()]} (Lv.${deps.getState()!.rival2.level})`;
+        const _rv2Name = ((deps.getState()!.rival2 as any).name && ((deps.getState()!.rival2 as any).name[deps.getLang()] || (deps.getState()!.rival2 as any).name.en)) || pk.name[deps.getLang()]; const b2Base = `${_rv2Name} (Lv.${deps.getState()!.rival2.level})`;
         const b2El = getEl("boss2-bar-name");
         if (b2El) {
           const b2Spec = getAiTelemetryBadge(deps.getState()!.rival2.aiState);
@@ -512,7 +521,7 @@ export function createHudSync(deps: HudSyncDeps) {
         wrap3.classList.add("active");
         wrap3.style.borderColor = deps.getState()!.rival3.color;
         const showAiTel3 = deps.getShowAiTelemetry ? deps.getShowAiTelemetry() : true;
-        const b3Base = `${pk3.name[deps.getLang()]} (Lv.${deps.getState()!.rival3.level})`;
+        const _rv3Name = ((deps.getState()!.rival3 as any).name && ((deps.getState()!.rival3 as any).name[deps.getLang()] || (deps.getState()!.rival3 as any).name.en)) || pk3.name[deps.getLang()]; const b3Base = `${_rv3Name} (Lv.${deps.getState()!.rival3.level})`;
         const b3El = getEl("boss3-bar-name");
         if (b3El) {
           const b3Spec = getAiTelemetryBadge(deps.getState()!.rival3.aiState);
@@ -545,7 +554,7 @@ export function createHudSync(deps: HudSyncDeps) {
           _hudCache._squadStripSig = squadSig;
           stripEl.innerHTML = eHeroesAll.map((rv: any) => {
             const vk = rv.variantKey || "void";
-            const pKey = (BANNERS && BANNERS.BOSS_PORTRAIT_MAP && BANNERS.BOSS_PORTRAIT_MAP[vk]) || "portraitVoid";
+            const pKey = rv.portraitKey || (BANNERS && BANNERS.BOSS_PORTRAIT_MAP && BANNERS.BOSS_PORTRAIT_MAP[vk]) || "portraitVoid";
             const col = rv.color || "#ec4899";
             const imgUrl = ASSETS[pKey] || ASSETS.portraitVoid || "";
             return `<div class="squad-chip" style="border-color:${col}"><div class="squad-chip-portrait" style="background-image:url('${imgUrl}')"></div><span class="squad-ai-tag" hidden></span><div class="squad-chip-meta"><span class="sq-lvl">L1</span><span class="sq-pct">100%</span></div><div class="squad-chip-bar"><div class="squad-chip-fill" style="width:100%;background:${col}"></div></div><span class="squad-ko-tag" hidden></span></div>`;

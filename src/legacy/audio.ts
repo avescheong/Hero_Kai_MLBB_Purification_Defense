@@ -641,6 +641,23 @@ window.KaiMLBB.AUDIO = (function () {
         playTone(1175, 587, 0.18, "square", 0.05, 0.07);
         playTone(220, 92, 0.42, "sawtooth", 0.07, 0.14);
         break;
+      case "kai_arrive":
+        playTone(440, 659.25, 0.22, "triangle", 0.065);
+        playTone(659.25, 880, 0.26, "sine", 0.06, 0.08);
+        playTone(880, 1046.5, 0.34, "sine", 0.055, 0.16);
+        break;
+      case "sage_arrive":
+        playTone(523.25, 659.25, 0.24, "sine", 0.06);
+        playTone(783.99, 1046.5, 0.32, "sine", 0.055, 0.09);
+        break;
+      case "ironwood_arrive":
+        playTone(146.83, 110.0, 0.32, "triangle", 0.075);
+        playTone(220.0, 293.66, 0.30, "sine", 0.065, 0.10);
+        break;
+      case "sunpetal_arrive":
+        playTone(587.33, 880.0, 0.18, "triangle", 0.06);
+        playTone(880.0, 1174.66, 0.26, "sine", 0.055, 0.08);
+        break;
       case "storm_ult":
         playTone(1760, 440, 0.18, "sawtooth", 0.075);
         playTone(1318, 294, 0.24, "square", 0.06, 0.06);

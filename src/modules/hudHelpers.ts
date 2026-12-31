@@ -151,6 +151,150 @@ export function getHeroSkillLabels(
       },
     };
   }
+  if (key === "frost_king") {
+    return {
+      attack: {
+        tag: zh ? "冰刃" : "Frost",
+        name: zh ? "極冰螳刃三連斬" : "Glacial Scythe 3-Hit",
+        desc: zh ? "寒冰鐮刃連擊，第三擊附帶減速與冰晶破甲。" : "Chilling mantis scythe strikes; Hit 3 inflicts heavy Frost Slow.",
+      },
+      s1: {
+        tag: zh ? "冰錐" : "Shard",
+        name: zh ? "極冰三連錐" : "Cryo Shard Fan",
+        desc: zh ? "扇形齊射三枚冰晶長矛，穿透中線並凍結敵速。" : "Fires a 3-shard glacial lance spread that slows and pierces.",
+      },
+      s2: {
+        tag: zh ? "寒步" : "Glide",
+        name: zh ? "冰鏡滑步" : "Glacial Phase Glide",
+        desc: zh ? "霜霧衝刺並獲得冰甲護盾，落點引爆寒霜衝擊波。" : "Frost-mist dash with cryo shield & chilling arrival nova.",
+      },
+      ult: {
+        tag: zh ? "冰碎" : "Shatter",
+        name: zh ? "冰晶碎裂斬" : "Cryo-Crystal Shatter",
+        desc: zh ? "展開極冰鏡界領域，持續震盪並凍結周圍敵軍。" : "Unleashes the Glacial Mirror domain, shattering and slowing foes.",
+      },
+    };
+  }
+  if (key === "clockwork_king") {
+    return {
+      attack: {
+        tag: zh ? "重齒" : "Gear",
+        name: zh ? "青銅重錘三連擊" : "Brass Piston 3-Hit",
+        desc: zh ? "沉重發條橫掃，第三擊震碎敵甲並減緩移動。" : "Heavy brass-armored strikes; Hit 3 crushes armor and slows.",
+      },
+      s1: {
+        tag: zh ? "齒輪" : "Cog",
+        name: zh ? "發條鋸齒齊射" : "Chrono-Cog Volley",
+        desc: zh ? "發射三枚高速旋轉青銅齒輪，中軸貫穿敵陣。" : "Launches 3 spinning brass cogs with a piercing center gear.",
+      },
+      s2: {
+        tag: zh ? "蒸汽" : "Steam",
+        name: zh ? "蒸汽裝甲衝鋒" : "Steam-Plate Charge",
+        desc: zh ? "高壓推進衝鋒並張開厚重青銅護盾，落點震盪敵人。" : "Pressurized dash with heavy brass barrier & shockwave slam.",
+      },
+      ult: {
+        tag: zh ? "時鐘" : "Chrono",
+        name: zh ? "黃銅時鐘齊射" : "Chrono-Barrage Volley",
+        desc: zh ? "開啟蒸汽齒輪領域，強化重盾並持續轟擊周圍敵人。" : "Deploys the Steampunk Realm array, pulsing heavy brass blasts.",
+      },
+    };
+  }
+  if (key === "solar_king") {
+    return {
+      attack: {
+        tag: zh ? "熾角" : "Ember",
+        name: zh ? "熾日獨角連斬" : "Solar Horn 3-Hit",
+        desc: zh ? "烈焰獨角劈砍，第三擊引爆灼燒火花。" : "Blazing beetle horn cleaves; Hit 3 ignites foes with Ember Burn.",
+      },
+      s1: {
+        tag: zh ? "日珥" : "Flare",
+        name: zh ? "熾陽三連焰彈" : "Solar Flare Spread",
+        desc: zh ? "射出三道灼熱日珥火球，引燃路徑敵軍。" : "Fires 3 incandescent solar bolts that scorch and burn enemies.",
+      },
+      s2: {
+        tag: zh ? "焰衝" : "Blaze",
+        name: zh ? "火山日蝕突進" : "Eclipse Ember Surge",
+        desc: zh ? "烈焰衝刺並覆蓋赤陽護盾，落點引爆火環。" : "Fiery dash with solar carapace & blazing arrival ring.",
+      },
+      ult: {
+        tag: zh ? "日爆" : "Nova",
+        name: zh ? "熾焰日珥爆" : "Solar Flare Nova",
+        desc: zh ? "召喚赤焰日蝕領域，持續灼燒並轟擊大範圍敵陣。" : "Triggers a Volcanic Eclipse nova, searing all nearby enemies.",
+      },
+    };
+  }
+  if (key === "phantom_king") {
+    return {
+      attack: {
+        tag: zh ? "幻爪" : "Blink",
+        name: zh ? "紫晶幻影三連刺" : "Amethyst Phantom 3-Hit",
+        desc: zh ? "疾速幻影爪擊，第三擊附加紫晶劇毒。" : "Swift phantom-cloak slashes; Hit 3 inflicts Amethyst Poison.",
+      },
+      s1: {
+        tag: zh ? "影刃" : "Hex",
+        name: zh ? "紫晶幻影三飛刃" : "Phantom Rift Blades",
+        desc: zh ? "擲出三道高速紫晶影刃，穿透敵陣並施加劇毒。" : "Hurls 3 high-velocity amethyst rift blades with toxic hex.",
+      },
+      s2: {
+        tag: zh ? "瞬影" : "Phase",
+        name: zh ? "虛界幻影閃步" : "Amethyst Phase Blink",
+        desc: zh ? "極速幻影閃移並獲得暗影護盾，落點綻放裂隙衝擊。" : "High-speed phase blink with shadow barrier & rift detonation.",
+      },
+      ult: {
+        tag: zh ? "幻星" : "Mire",
+        name: zh ? "紫晶幻境新星" : "Amethyst Mire Nova",
+        desc: zh ? "張開紫晶虛界領域，持續侵蝕並重創周圍敵人。" : "Unleashes the Amethyst Rift domain, pulsing phantom shockwaves.",
+      },
+    };
+  }
+  if (key === "venom_king") {
+    return {
+      attack: {
+        tag: zh ? "毒顎" : "Sting",
+        name: zh ? "毒荊鍬顎三連咬" : "Venomthorn 3-Hit",
+        desc: zh ? "毒藤大顎劈咬，第三擊疊加深度劇毒。" : "Thorned stag pincer strikes; Hit 3 injects potent Venom DoT.",
+      },
+      s1: {
+        tag: zh ? "毒孢" : "Spore",
+        name: zh ? "毒荊三連孢彈" : "Blightspore Volley",
+        desc: zh ? "噴射三枚腐蝕毒孢彈，命中後持續造成劇毒傷害。" : "Launches 3 corrosive spore bolts that inflict lingering Poison.",
+      },
+      s2: {
+        tag: zh ? "藤躍" : "Lunge",
+        name: zh ? "毒藤突刺" : "Blighted Canopy Lunge",
+        desc: zh ? "毒霧突進並張開荊棘護盾，落點爆散腐蝕毒環。" : "Toxic dash with thorn carapace & corrosive arrival burst.",
+      },
+      ult: {
+        tag: zh ? "毒暴" : "Blight",
+        name: zh ? "毒荊孢子風暴" : "Blightspore Maelstrom",
+        desc: zh ? "喚起毒藤秘界領域，持續釋放劇毒孢子風暴。" : "Summons the Blighted Canopy maelstrom, saturating foes in venom.",
+      },
+    };
+  }
+  if (key === "storm_king") {
+    return {
+      attack: {
+        tag: zh ? "雷擊" : "Volt",
+        name: zh ? "雷翼電弧三連斬" : "Tempest Arc 3-Hit",
+        desc: zh ? "超高速雷翼斬擊，第三擊觸發電弧麻痺減速。" : "High-speed thunderwing strikes; Hit 3 shocks and slows foes.",
+      },
+      s1: {
+        tag: zh ? "雷箭" : "Bolt",
+        name: zh ? "天雷三連電矢" : "Skybolt Triple Arc",
+        desc: zh ? "疾射三道連鎖雷電矢，高速穿透並電擊敵陣。" : "Fires 3 blazing lightning bolts that pierce and shock targets.",
+      },
+      s2: {
+        tag: zh ? "雷閃" : "Surge",
+        name: zh ? "雷雲疾閃" : "Tempest Volt Dash",
+        desc: zh ? "化作雷光閃衝並覆蓋電場護盾，落點引爆落雷。" : "Lightning-fast surge with static shield & thunderclap landing.",
+      },
+      ult: {
+        tag: zh ? "天雷" : "Storm",
+        name: zh ? "雷翼天雷裁決" : "Tempest Volt Judgement",
+        desc: zh ? "降下雷雲天城領域，持續劈落金色天雷轟擊敵軍。" : "Calls down Skybolt Citadel judgement, pulsing golden thunder.",
+      },
+    };
+  }
   return {
     attack: {
       tag: zh ? "普攻" : "Hit",

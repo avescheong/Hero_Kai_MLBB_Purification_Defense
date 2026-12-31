@@ -394,6 +394,7 @@ window.KaiMLBB.DATA = {
   PLAYABLE_HEROES: [
     {
       key: "kai",
+      faction: "hero",
       imgKey: "kai",
       portraitKey: "portraitKai",
       color: "#34d399",
@@ -404,6 +405,7 @@ window.KaiMLBB.DATA = {
     },
     {
       key: "sage",
+      faction: "hero",
       imgKey: "lotusSage",
       portraitKey: "portraitSage",
       color: "#2dd4bf",
@@ -414,6 +416,7 @@ window.KaiMLBB.DATA = {
     },
     {
       key: "ironwood",
+      faction: "hero",
       imgKey: "ironwoodTank",
       portraitKey: "portraitIronwood",
       color: "#f59e0b",
@@ -424,6 +427,7 @@ window.KaiMLBB.DATA = {
     },
     {
       key: "sunpetal",
+      faction: "hero",
       imgKey: "sunpetalArcher",
       portraitKey: "portraitSunpetal",
       color: "#fb7185",
@@ -434,6 +438,8 @@ window.KaiMLBB.DATA = {
     },
     {
       key: "bug_king",
+      faction: "void",
+      variantKey: "void",
       imgKey: "bugKing",
       portraitKey: "portraitVoid",
       color: "#a855f7",
@@ -441,6 +447,78 @@ window.KaiMLBB.DATA = {
       role: { en: "Void Sovereign", zh: "六肢裂隙霸主" },
       tag: { en: "Poison & Rift", zh: "劇毒裂隙" },
       hp: 1380, mp: 290, atk: 58, speed: 212, atkRange: 122, mpRegen: 8.6
+    },
+    {
+      key: "frost_king",
+      faction: "void",
+      variantKey: "frost",
+      imgKey: "frostKing",
+      portraitKey: "portraitFrost",
+      color: "#38bdf8",
+      name: { en: "Frost King", zh: "冰晶王" },
+      role: { en: "Cryo Mantis", zh: "極冰螳螂" },
+      tag: { en: "Chill & Freeze", zh: "冰結控場" },
+      hp: 1260, mp: 310, atk: 55, speed: 218, atkRange: 150, mpRegen: 9.4
+    },
+    {
+      key: "clockwork_king",
+      faction: "void",
+      variantKey: "clockwork",
+      imgKey: "clockworkKing",
+      portraitKey: "portraitClockwork",
+      color: "#f59e0b",
+      name: { en: "Brass Emperor", zh: "青銅帝" },
+      role: { en: "Chrono Tank", zh: "齒輪重裝" },
+      tag: { en: "Armor & Siege", zh: "鋼甲衝擊" },
+      hp: 1580, mp: 260, atk: 53, speed: 202, atkRange: 118, mpRegen: 8.0
+    },
+    {
+      key: "solar_king",
+      faction: "void",
+      variantKey: "solar",
+      imgKey: "solarKing",
+      portraitKey: "portraitSolar",
+      color: "#f97316",
+      name: { en: "Solar Sovereign", zh: "熾日皇" },
+      role: { en: "Ember Striker", zh: "赤焰強攻" },
+      tag: { en: "Burn & Burst", zh: "烈焰爆發" },
+      hp: 1300, mp: 280, atk: 62, speed: 216, atkRange: 145, mpRegen: 8.6
+    },
+    {
+      key: "phantom_king",
+      faction: "void",
+      variantKey: "phantom",
+      imgKey: "bugKingCaped",
+      portraitKey: "portraitPhantom",
+      color: "#d946ef",
+      name: { en: "Phantom Lord", zh: "幻影王" },
+      role: { en: "Rift Assassin", zh: "紫晶刺客" },
+      tag: { en: "Blink & Hex", zh: "幻影閃襲" },
+      hp: 1180, mp: 300, atk: 61, speed: 228, atkRange: 155, mpRegen: 9.2
+    },
+    {
+      key: "venom_king",
+      faction: "void",
+      variantKey: "venom",
+      imgKey: "venomKing",
+      portraitKey: "portraitVenom",
+      color: "#84cc16",
+      name: { en: "Venom Lord", zh: "毒荊王" },
+      role: { en: "Blight Bruiser", zh: "毒藤鬥士" },
+      tag: { en: "Venom DoT", zh: "劇毒腐蝕" },
+      hp: 1340, mp: 295, atk: 56, speed: 215, atkRange: 138, mpRegen: 8.8
+    },
+    {
+      key: "storm_king",
+      faction: "void",
+      variantKey: "storm",
+      imgKey: "stormKing",
+      portraitKey: "portraitStorm",
+      color: "#eab308",
+      name: { en: "Storm King", zh: "雷翼皇" },
+      role: { en: "Tempest Flyer", zh: "雷翼突襲" },
+      tag: { en: "Bolt & Haste", zh: "疾雷連鎖" },
+      hp: 1240, mp: 300, atk: 60, speed: 230, atkRange: 160, mpRegen: 9.0
     }
   ],
 
@@ -465,6 +543,55 @@ window.KaiMLBB.DATA = {
       accent: "#fb7185",
       title: { en: "GOLDEN DAWN PETAL VOLLEY!", zh: "金晨花雨連射！" },
       sub: { en: "9-Arrow Solar Barrage · Haste Surge", zh: "九連晨光箭雨 · 疾風加速" }
+    },
+    bug_king: {
+      key: "bug_king",
+      imgKey: "portraitVoid",
+      accent: "#c084fc",
+      title: { en: "ABYSSAL SWARM CONVERGENCE!", zh: "深淵蟲潮合擊！" },
+      sub: { en: "Void Shockwave · Venom Payload · +280 Shield", zh: "虛空衝擊波 · 劇毒侵蝕 · +280護盾" }
+    },
+    frost_king: {
+      key: "frost_king",
+      imgKey: "portraitFrost",
+      accent: "#38bdf8",
+      title: { en: "GLACIAL VOID SHATTER!", zh: "冰晶虛空碎裂！" },
+      sub: { en: "Cryo Nova · Chill Lock · +280 Shield", zh: "冰霜新星 · 寒冰遲緩 · +280護盾" }
+    },
+    clockwork_king: {
+      key: "clockwork_king",
+      imgKey: "portraitClockwork",
+      accent: "#fbbf24",
+      title: { en: "CHRONO GEAR OVERLOAD!", zh: "齒輪時空超載！" },
+      sub: { en: "Brass Shockwave · Rend Bleed · +280 Shield", zh: "黃銅震盪 · 撕裂流血 · +280護盾" }
+    },
+    solar_king: {
+      key: "solar_king",
+      imgKey: "portraitSolar",
+      accent: "#fb923c",
+      title: { en: "ECLIPSE FLARE CATACLYSM!", zh: "蝕日焚天裂變！" },
+      sub: { en: "Solar Nova · Ignition Burn · +280 Shield", zh: "烈陽新星 · 灼燒爆發 · +280護盾" }
+    },
+    phantom_king: {
+      key: "phantom_king",
+      imgKey: "portraitPhantom",
+      accent: "#e879f9",
+      title: { en: "PHANTOM RIFT AMBUSH!", zh: "幻影裂隙突襲！" },
+      sub: { en: "Amethyst Surge · Venom Strike · Haste", zh: "紫晶突襲 · 劇毒打擊 · 疾行加速" }
+    },
+    venom_king: {
+      key: "venom_king",
+      imgKey: "portraitVenom",
+      accent: "#a3e635",
+      title: { en: "VENOMOUS MIASMA ERUPTION!", zh: "劇毒瘴氣爆發！" },
+      sub: { en: "Blight Wave · Toxic Corrosion · +280 Shield", zh: "毒荊衝擊 · 劇毒腐蝕 · +280護盾" }
+    },
+    storm_king: {
+      key: "storm_king",
+      imgKey: "portraitStorm",
+      accent: "#facc15",
+      title: { en: "TEMPEST LIGHTNING BARRAGE!", zh: "疾雷風暴齊射！" },
+      sub: { en: "Volt Surge · Chill Lock · Haste Boost", zh: "雷翼齊射 · 電流遲緩 · 疾雷加速" }
     }
   },
 

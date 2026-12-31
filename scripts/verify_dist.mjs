@@ -1,11 +1,15 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
 const distDir = path.resolve("dist");
+const publicDir = path.resolve("public");
 const indexPath = path.join(distDir, "index.html");
 if (!fs.existsSync(indexPath)) throw new Error("dist/index.html missing");
 
 const cdnRe = /(https?:\/\/(cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com|fonts\.googleapis\.com|fonts\.gstatic\.com|esm\.sh|ajax\.googleapis\.com))/i;
+const externalAttrRe = /(?:src|href)\s*=\s*["'](?:https?:)?\/\//i;
+
 function scanDir(dir) {
   for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, ent.name);
@@ -13,6 +17,11 @@ function scanDir(dir) {
     else if (/\.(html|js|css)$/i.test(ent.name)) {
       const txt = fs.readFileSync(full, "utf8");
       if (cdnRe.test(txt)) throw new Error(`External CDN link found in ${full}`);
+      if (ent.name.endsWith(".html") && externalAttrRe.test(txt)) {
+        throw new Error(`External or protocol-relative src/href found in ${full}`);
+      }
+      if (/desynchronized\s*:\s*true/i.test(txt)) throw new Error(`Forbidden desynchronized: true found in ${full}`);
+      if (/["']\/(assets|bundle)\//.test(txt)) throw new Error(`Root-relative /assets/ or /bundle/ path found in ${full}`);
     }
   }
 }
@@ -22,10 +31,24 @@ const html = fs.readFileSync(indexPath, "utf8");
 if (!html.includes("./bundle/") || !html.includes("./assets/")) {
   throw new Error("Expected relative ./bundle/ and ./assets/ paths in dist/index.html");
 }
+
+// Verify every ./assets/... and ./bundle/... reference in dist/index.html resolves on disk
+const relRefRe = /["'](\.\/(?:assets|bundle)\/[^"'?#)]+)["']/g;
+let m;
+let checkedRefs = 0;
+while ((m = relRefRe.exec(html)) !== null) {
+  const target = path.resolve(distDir, m[1]);
+  if (!fs.existsSync(target)) {
+    throw new Error(`Broken relative reference in dist/index.html: ${m[1]}`);
+  }
+  checkedRefs++;
+}
+if (checkedRefs === 0) throw new Error("No ./assets/ or ./bundle/ references found in dist/index.html");
+
 const webpDir = path.join(distDir, "assets", "webp");
 const audioDir = path.join(distDir, "assets", "audio");
-const webps = fs.readdirSync(webpDir).filter(f => f.endsWith(".webp"));
-const mp3s = fs.readdirSync(audioDir).filter(f => f.endsWith(".mp3"));
+const webps = fs.readdirSync(webpDir).filter((f) => f.endsWith(".webp"));
+const mp3s = fs.readdirSync(audioDir).filter((f) => f.endsWith(".mp3"));
 if (webps.length < 351 || mp3s.length < 2) {
   throw new Error(`Unexpected asset count: ${webps.length} WebP, ${mp3s.length} MP3`);
 }
@@ -54,6 +77,12 @@ function readWebpDims(filePath) {
     return { w: buf.readUInt16LE(26) & 0x3fff, h: buf.readUInt16LE(28) & 0x3fff };
   }
   throw new Error(`Unsupported WebP chunk ${chunk} in ${filePath}`);
+}
+
+// Validate header integrity for ALL WebPs in dist/assets/webp
+for (const fn of webps) {
+  const { w, h } = readWebpDims(path.join(webpDir, fn));
+  if (w <= 0 || h <= 0) throw new Error(`Zero-dimension WebP: ${fn}`);
 }
 
 const expectedStrips = [
@@ -109,9 +138,14 @@ for (const gFn of guardianSheets) {
   if (w !== 1024 || h !== 1024) throw new Error(`${gFn} must be 1024x1024, got ${w}x${h}`);
 }
 
-// v8.50.1 Standing Lock Guards: zero desynchronized: true, zero root-relative /assets/ or /bundle/, both Dojos present
+function sha256File(fp) {
+  return crypto.createHash("sha256").update(fs.readFileSync(fp)).digest("hex");
+}
+
+// Standing Lock Guards: zero desynchronized: true, zero external URLs, both Dojos present & byte-identical to public/
 for (const dojoFile of ["kai_animation_dojo.html", "companion_animation_dojo.html"]) {
   const dp = path.join(distDir, dojoFile);
+  const pp = path.join(publicDir, dojoFile);
   if (!fs.existsSync(dp)) {
     console.error(`FAIL: Missing standalone Dojo in dist/: ${dojoFile}`);
     process.exit(1);
@@ -121,10 +155,10 @@ for (const dojoFile of ["kai_animation_dojo.html", "companion_animation_dojo.htm
     console.error(`FAIL: Forbidden pattern in dist/${dojoFile}`);
     process.exit(1);
   }
+  if (fs.existsSync(pp) && sha256File(dp) !== sha256File(pp)) {
+    console.error(`FAIL: dist/${dojoFile} drifted from public/${dojoFile}`);
+    process.exit(1);
+  }
 }
-const _idxHtmlCheck = fs.readFileSync(path.join(distDir, "index.html"), "utf8");
-if (/desynchronized\s*:\s*true/i.test(_idxHtmlCheck) || /["']\/(assets|bundle)\//i.test(_idxHtmlCheck)) {
-  console.error("FAIL: Forbidden desynchronized:true or root-relative /assets|/bundle path in dist/index.html");
-  process.exit(1);
-}
-console.log(`DIST VERIFY PASS: ${webps.length} WebP + ${mp3s.length} MP3, relative ./ paths confirmed, 0 CDN links across HTML/JS/CSS.`);
+
+console.log(`DIST VERIFY PASS: ${webps.length} WebP (all headers valid) + ${mp3s.length} MP3, ${checkedRefs} dist/index.html refs resolved, Dojo SHA-256 parity confirmed, 0 CDN links.`);

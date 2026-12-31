@@ -181,12 +181,13 @@ export function createRivalAi(deps: RivalAiDeps) {
       const d = Math.hypot(nb.x - rv.x, nb.y - rv.y);
       if (d < 1150) return { kind: "neutral_boss", ref: nb, x: nb.x, y: nb.y, dist: d, priority: 1.10 };
     }
-    const midContestX = world.W * 0.36;
-    const contestSecret = (st.secrets || []).find((sc: any) => !sc.claimed && Math.hypot(sc.x - rv.x, sc.y - rv.y) < 760 && sc.x >= midContestX);
+    const objAdv = world.ADV_DIR ?? (world.HEART.x < world.RIFT.x ? 1 : -1);
+    const inContestZone = (ox: number) => objAdv > 0 ? ox >= world.W * 0.36 : ox <= world.W * 0.64;
+    const contestSecret = (st.secrets || []).find((sc: any) => !sc.claimed && Math.hypot(sc.x - rv.x, sc.y - rv.y) < 760 && inContestZone(sc.x));
     if (contestSecret && rv.hp > rv.maxHp * 0.50) {
       return { kind: "secret", ref: contestSecret, x: contestSecret.x, y: contestSecret.y, dist: Math.hypot(contestSecret.x - rv.x, contestSecret.y - rv.y), priority: 0.95 };
     }
-    const contestNeutral = (st.neutrals || []).find((n: any) => n.respawnTimer <= 0 && n.hp > 0 && Math.hypot(n.x - rv.x, n.y - rv.y) < 680 && n.x >= midContestX);
+    const contestNeutral = (st.neutrals || []).find((n: any) => n.respawnTimer <= 0 && n.hp > 0 && Math.hypot(n.x - rv.x, n.y - rv.y) < 680 && inContestZone(n.x));
     if (contestNeutral && rv.hp > rv.maxHp * 0.50) {
       return { kind: "neutral", ref: contestNeutral, x: contestNeutral.x, y: contestNeutral.y, dist: Math.hypot(contestNeutral.x - rv.x, contestNeutral.y - rv.y), priority: 0.82 };
     }
@@ -320,24 +321,34 @@ export function createRivalAi(deps: RivalAiDeps) {
     if (rv.respawnTimer > 0) {
       rv.respawnTimer -= dt;
       if (rv.respawnTimer <= 0) {
+        const isSanctuaryRv = Boolean((rv as any).isSanctuaryHero);
         const nextKey = rv.nextVariantKey || rv.variantKey;
-        const pk = PARALLEL_KINGS[nextKey] || PARALLEL_KINGS.frost;
-        rv.variantKey = pk.key;
-        rv.imgKey = pk.imgKey;
-        rv.color = pk.color;
-        rv.aura = pk.aura;
+        const pk = isSanctuaryRv ? null : (PARALLEL_KINGS[nextKey] || PARALLEL_KINGS.frost);
         const hpScale = rv.hpScale || 1.0;
         const laneSign = rv.laneSign || 1;
-        rv.laneOffsetY = pk.laneOffsetY * laneSign;
-        rv.speed = pk.speed;
-        rv.nextVariantKey = null;
         const lvlScale = Math.max(0, rv.level - 1);
         const _rAdv = (deps.getWorld() as any).aiAdvantage;
         const _hpAdv = (_rAdv && _rAdv.enabled) ? (_rAdv.hpMult || 1.0) : 1.0;
         const _atkAdv = (_rAdv && _rAdv.enabled) ? (_rAdv.atkMult || 1.0) : 1.0;
-        rv.baseMaxHp = Math.round((1320 * pk.hpMult + lvlScale * 125) * diff.multHp * hpScale * _hpAdv);
-        rv.maxHp = Math.max(100, Math.round(rv.baseMaxHp * deps.getAiHpMult()));
-        rv.atk = Math.round((44 * pk.atkMult + lvlScale * 8) * diff.multAtk * (hpScale < 1 ? 0.90 : 1.0) * _atkAdv);
+        if (isSanctuaryRv) {
+          rv.nextVariantKey = null;
+          const sHpMult = rv.variantKey === "ironwood" ? 1.24 : rv.variantKey === "sunpetal" ? 0.92 : 1.0;
+          const sAtkMult = rv.variantKey === "sunpetal" ? 1.14 : rv.variantKey === "ironwood" ? 0.94 : 1.04;
+          rv.baseMaxHp = Math.round((1320 * sHpMult + lvlScale * 125) * diff.multHp * hpScale * _hpAdv);
+          rv.maxHp = Math.max(100, Math.round(rv.baseMaxHp * deps.getAiHpMult()));
+          rv.atk = Math.round((44 * sAtkMult + lvlScale * 8) * diff.multAtk * (hpScale < 1 ? 0.90 : 1.0) * _atkAdv);
+        } else if (pk) {
+          rv.variantKey = pk.key;
+          rv.imgKey = pk.imgKey;
+          rv.color = pk.color;
+          rv.aura = pk.aura;
+          rv.laneOffsetY = pk.laneOffsetY * laneSign;
+          rv.speed = pk.speed;
+          rv.nextVariantKey = null;
+          rv.baseMaxHp = Math.round((1320 * pk.hpMult + lvlScale * 125) * diff.multHp * hpScale * _hpAdv);
+          rv.maxHp = Math.max(100, Math.round(rv.baseMaxHp * deps.getAiHpMult()));
+          rv.atk = Math.round((44 * pk.atkMult + lvlScale * 8) * diff.multAtk * (hpScale < 1 ? 0.90 : 1.0) * _atkAdv);
+        }
         // v8.38.1 (H2): Re-apply owned counter-relics and Heart of Sanctuary after base respawn recalculation
         const counterRelicCatalog = (window as any).KaiMLBB?.RIVAL_COUNTER_RELICS || [];
         if (Array.isArray(rv.relics) && rv.relics.length && counterRelicCatalog.length) {
@@ -359,16 +370,20 @@ export function createRivalAi(deps: RivalAiDeps) {
         }
         rv.hp = rv.maxHp;
         rv.mp = rv.maxMp;
-        rv.x = deps.getWorld().RIFT.x - 280;
+        rv.x = deps.getWorld().RIFT.x - 280 * (deps.getWorld().ADV_DIR ?? (deps.getWorld().HEART.x < deps.getWorld().RIFT.x ? 1 : -1));
         rv.y = clamp(deps.getWorld().LANE_Y + rv.laneOffsetY, 260, deps.getWorld().H - 220);
         rv.statuses = {};
         rv.slowTimer = 0; rv.stunTimer = 0; rv.dashTimer = 0; rv.recallTimer = 0; rv.retreating = false;
         rv.aiState = "PUSH"; rv.aiStateTimer = 0;
         rivalBuyCounterRelic(rv);
         addShockwave(rv.x, rv.y, 150, rv.color);
-        showAnnouncer(`${t("annParallelArrive")} ${pk.name[deps.getLang()]}`);
-        AUDIO.sfx(`${pk.key}_arrive`);
-        showBossIntroBanner(pk.key);
+        const arriveName = isSanctuaryRv
+          ? (((rv as any).name && ((rv as any).name[deps.getLang()] || (rv as any).name.en)) || rv.variantKey)
+          : (pk ? pk.name[deps.getLang()] : rv.variantKey);
+        const arriveKey = isSanctuaryRv ? rv.variantKey : (pk ? pk.key : rv.variantKey);
+        showAnnouncer(`${t("annParallelArrive")} ${arriveName}`);
+        AUDIO.sfx(`${arriveKey}_arrive`);
+        showBossIntroBanner(arriveKey);
       }
       return;
     }
@@ -424,7 +439,7 @@ export function createRivalAi(deps: RivalAiDeps) {
           rv.vx = 0; rv.vy = 0;
           rv.recallTimer -= dt;
           if (rv.recallTimer <= 0) {
-            rv.x = deps.getWorld().RIFT.x - 140;
+            rv.x = deps.getWorld().RIFT.x - 140 * (deps.getWorld().ADV_DIR ?? (deps.getWorld().HEART.x < deps.getWorld().RIFT.x ? 1 : -1));
             rv.y = deps.getWorld().LANE_Y + (rv.laneOffsetY || 0) * 0.4;
             rv.hp = rv.maxHp; rv.mp = rv.maxMp; rv.retreating = false;
             addShockwave(rv.x, rv.y, 95, "#a855f7");
@@ -437,7 +452,7 @@ export function createRivalAi(deps: RivalAiDeps) {
         rv.vx = 0; rv.vy = 0;
         return;
       }
-      const tx = deps.getWorld().RIFT.x - 180, ty = deps.getWorld().LANE_Y + rv.laneOffsetY * 0.5;
+      const tx = deps.getWorld().RIFT.x - 180 * (deps.getWorld().ADV_DIR ?? (deps.getWorld().HEART.x < deps.getWorld().RIFT.x ? 1 : -1)), ty = deps.getWorld().LANE_Y + rv.laneOffsetY * 0.5;
       const steerR = TERRAIN ? TERRAIN.steerAroundObstacles(rv, tx, ty) : { x: tx, y: ty };
       const d = Math.hypot(steerR.x - rv.x, steerR.y - rv.y) || 1;
       const rvChillMult = (rv.statuses && rv.statuses.chill) ? Math.max(0.4, 1 - 0.20 * (rv.statuses.chill.stacks || 1)) : 1.0;
@@ -471,7 +486,8 @@ export function createRivalAi(deps: RivalAiDeps) {
       objective: objTargetP,
     });
 
-    let tx = deps.getWorld().HEART.x + 260, ty = deps.getWorld().LANE_Y + rv.laneOffsetY;
+    const _pAdv = deps.getWorld().ADV_DIR ?? (deps.getWorld().HEART.x < deps.getWorld().RIFT.x ? 1 : -1);
+    let tx = deps.getWorld().HEART.x + 260 * _pAdv, ty = deps.getWorld().LANE_Y + rv.laneOffsetY;
     let targetUnit: any = null;
     if (parState === "DEFEND" && invaderP) {
       const inv = invaderP.ref;
@@ -480,7 +496,7 @@ export function createRivalAi(deps: RivalAiDeps) {
       targetUnit = inv;
       rv.aiTargetKind = invaderP.type;
     } else if (parState === "OBJECTIVE" && objTargetP) {
-      tx = objTargetP.x + (objTargetP.kind === "altar" ? 0 : 65);
+      tx = objTargetP.x + (objTargetP.kind === "altar" ? 0 : 65 * _pAdv);
       ty = clamp(objTargetP.y, 240, deps.getWorld().H - 200);
       if (objTargetP.kind !== "altar") targetUnit = objTargetP.ref;
       rv.aiTargetKind = objTargetP.kind;
@@ -504,20 +520,20 @@ export function createRivalAi(deps: RivalAiDeps) {
         if (dSq < bestAllySq) { bestAllySq = dSq; nearAlly = al; }
       }
       if (nearAlly) {
-        tx = nearAlly.x + 85; ty = nearAlly.y + rv.laneOffsetY * 0.45;
+        tx = nearAlly.x + 85 * _pAdv; ty = nearAlly.y + rv.laneOffsetY * 0.45;
         targetUnit = nearAlly;
       } else if (!allyTowersAliveP && stP.heart && stP.heart.hp > 0) {
-        tx = stP.heart.x + 125; ty = stP.heart.y + rv.laneOffsetY * 0.25;
+        tx = stP.heart.x + 125 * _pAdv; ty = stP.heart.y + rv.laneOffsetY * 0.25;
         targetUnit = stP.heart;
         rv.aiTargetKind = "heart";
       } else {
         const openAllyTower = stP.towers.find((tw) => tw.team === "ally" && tw.hp > 0 && (!tw.requires || !stP.towers.some((ot) => ot.id === tw.requires && ot.hp > 0)));
         if (openAllyTower) {
-          tx = openAllyTower.x + 160; ty = clamp(openAllyTower.y + rv.laneOffsetY * 0.25, 250, deps.getWorld().H - 210);
+          tx = openAllyTower.x + 160 * _pAdv; ty = clamp(openAllyTower.y + rv.laneOffsetY * 0.25, 250, deps.getWorld().H - 210);
           targetUnit = openAllyTower;
           rv.aiTargetKind = "tower";
         } else if (stP.rival && stP.rival.respawnTimer <= 0) {
-          tx = clamp(stP.rival.x + (isArtillery ? 110 : -40), 420, deps.getWorld().W - 260);
+          tx = clamp(stP.rival.x + (isArtillery ? 110 : -40) * _pAdv, 260, deps.getWorld().W - 260);
           ty = clamp(stP.rival.y + rv.laneOffsetY, 250, deps.getWorld().H - 210);
         }
       }
@@ -526,9 +542,11 @@ export function createRivalAi(deps: RivalAiDeps) {
     const dangerTower = deps.getState()!.towers.find((tw) => tw.team === "ally" && tw.hp > 0 && Math.hypot(rv.x - tw.x, rv.y - tw.y) < tw.range + 40);
     const hasWaveCover = deps.getState()!.enemies.some((e) => !e.isColossus && dangerTower && Math.hypot(e.x - dangerTower.x, e.y - dangerTower.y) < dangerTower.range);
     if (dangerTower && !hasWaveCover) {
-      const stageX = dangerTower.x + dangerTower.range + 92;
-      const incomingWave = deps.getState()!.enemies.find((e) => !e.isColossus && e.x > dangerTower.x + dangerTower.range && e.x < stageX + 420);
-      tx = Math.max(tx, incomingWave ? Math.max(stageX, incomingWave.x + 28) : stageX);
+      const stageX = dangerTower.x + (dangerTower.range + 92) * _pAdv;
+      const incomingWave = deps.getState()!.enemies.find((e) => !e.isColossus && ((e.x - dangerTower.x) * _pAdv) > dangerTower.range && ((e.x - stageX) * _pAdv) < 420);
+      tx = _pAdv > 0
+        ? Math.max(tx, incomingWave ? Math.max(stageX, incomingWave.x + 28) : stageX)
+        : Math.min(tx, incomingWave ? Math.min(stageX, incomingWave.x - 28) : stageX);
       const tPatrol = (deps.getState()!.time || 0) * 1.9 + (rv.id || 1) * 1.3;
       ty = clamp(dangerTower.y + Math.sin(tPatrol) * 115, 250, deps.getWorld().H - 210);
     }
@@ -868,7 +886,7 @@ export function createRivalAi(deps: RivalAiDeps) {
       if (rv.respawnTimer <= 0) {
         rv.hp = rv.maxHp;
         rv.mp = rv.maxMp;
-        rv.x = deps.getWorld().RIFT.x - 180; rv.y = deps.getWorld().LANE_Y;
+        rv.x = deps.getWorld().RIFT.x - 180 * (deps.getWorld().ADV_DIR ?? (deps.getWorld().HEART.x < deps.getWorld().RIFT.x ? 1 : -1)); rv.y = deps.getWorld().LANE_Y;
         rv.retreating = false;
         rv.statuses = {};
         rv.dashTimer = 0;
@@ -904,7 +922,7 @@ export function createRivalAi(deps: RivalAiDeps) {
       } else {
         rv.recallTimer -= dt;
       if (rv.recallTimer <= 0) {
-        rv.x = deps.getWorld().RIFT.x - 165; rv.y = deps.getWorld().LANE_Y;
+        rv.x = deps.getWorld().RIFT.x - 165 * (deps.getWorld().ADV_DIR ?? (deps.getWorld().HEART.x < deps.getWorld().RIFT.x ? 1 : -1)); rv.y = deps.getWorld().LANE_Y;
         rv.hp = rv.maxHp; rv.mp = rv.maxMp;
         rv.retreating = false;
         addShockwave(rv.x, rv.y, 120, "#c084fc");
@@ -953,7 +971,7 @@ export function createRivalAi(deps: RivalAiDeps) {
         deps.getState()!.voidBursts.push({ x: rv.x, y: rv.y, row: 3, rot: 0, size: 140, life: 0.5, maxLife: 0.5 });
         return;
       }
-      const steerR = TERRAIN ? TERRAIN.steerAroundObstacles(rv, deps.getWorld().RIFT.x - 120, deps.getWorld().LANE_Y) : { x: deps.getWorld().RIFT.x - 120, y: deps.getWorld().LANE_Y };
+      const _rAdv = deps.getWorld().ADV_DIR ?? (deps.getWorld().HEART.x < deps.getWorld().RIFT.x ? 1 : -1); const steerR = TERRAIN ? TERRAIN.steerAroundObstacles(rv, deps.getWorld().RIFT.x - 120 * _rAdv, deps.getWorld().LANE_Y) : { x: deps.getWorld().RIFT.x - 120 * _rAdv, y: deps.getWorld().LANE_Y };
       const dx = steerR.x - rv.x, dy = steerR.y - rv.y, d = Math.hypot(dx, dy) || 1;
       rv.x += ((dx / d) * spd + (rv.terrainCurrVx || 0)) * dt;
       rv.y += ((dy / d) * spd + (rv.terrainCurrVy || 0)) * dt;
@@ -1042,8 +1060,9 @@ export function createRivalAi(deps: RivalAiDeps) {
         // Opportunistically attack nearby hero contesting the altar
         if (huntTargetM && huntTargetM.dist < 380) combatTarget = { type: huntTargetM.type, ref: huntTargetM.ref };
       } else {
+        const _mAdv = deps.getWorld().ADV_DIR ?? (deps.getWorld().HEART.x < deps.getWorld().RIFT.x ? 1 : -1);
         combatTarget = { type: objTargetM.kind, ref: objTargetM.ref };
-        goalX = objTargetM.x + 70;
+        goalX = objTargetM.x + 70 * _mAdv;
         goalY = objTargetM.y;
       }
     } else if (mainState === "HUNT" && huntTargetM) {
@@ -1055,10 +1074,12 @@ export function createRivalAi(deps: RivalAiDeps) {
       goalX = ht.x + Math.cos(ang) * prefDist;
       goalY = clamp(ht.y + Math.sin(ang + 0.35) * 155, 240, deps.getWorld().H - 180);
     } else if (kaiNearRiver) {
-      goalX = k.x + 120; goalY = k.y;
+      const _mAdv = deps.getWorld().ADV_DIR ?? (deps.getWorld().HEART.x < deps.getWorld().RIFT.x ? 1 : -1);
+      goalX = k.x + 120 * _mAdv; goalY = k.y;
       rv.aiTargetKind = "kai";
       if (distKai < 380) combatTarget = { type: "kai", ref: k };
     } else {
+      const _mAdv = deps.getWorld().ADV_DIR ?? (deps.getWorld().HEART.x < deps.getWorld().RIFT.x ? 1 : -1);
       rv.aiTargetKind = "lane";
       const nearAlly = stM.allies.find((a) => Math.hypot(a.x - rv.x, a.y - rv.y) < 380);
       const allyTowersAlive = stM.towers.some((tw) => tw.team === "ally" && tw.hp > 0);
@@ -1067,27 +1088,27 @@ export function createRivalAi(deps: RivalAiDeps) {
         .sort((a, b) => Math.hypot(a.x - rv.x, a.y - rv.y) - Math.hypot(b.x - rv.x, b.y - rv.y))[0];
       if (nearAlly) {
         combatTarget = { type: "ally", ref: nearAlly };
-        goalX = nearAlly.x + 145;
+        goalX = nearAlly.x + 145 * _mAdv;
         goalY = nearAlly.y;
       } else if (!allyTowersAlive && stM.heart && stM.heart.hp > 0) {
         combatTarget = { type: "heart", ref: stM.heart };
-        goalX = stM.heart.x + 115;
+        goalX = stM.heart.x + 115 * _mAdv;
         goalY = stM.heart.y;
         rv.aiTargetKind = "heart";
       } else if (openAllyTower && (enemyMinionsNear || Math.hypot(openAllyTower.x - rv.x, openAllyTower.y - rv.y) < 480)) {
         combatTarget = { type: "tower", ref: openAllyTower };
         const mainHasWave = hasEnemyMinionCover(openAllyTower.x, openAllyTower.y, openAllyTower.range + 20);
         if (mainHasWave) {
-          goalX = openAllyTower.x + 175;
+          goalX = openAllyTower.x + 175 * _mAdv;
           goalY = openAllyTower.y;
         } else {
-          goalX = openAllyTower.x + openAllyTower.range + 86;
+          goalX = openAllyTower.x + (openAllyTower.range + 86) * _mAdv;
           goalY = clamp(openAllyTower.y + Math.sin((stM.time || 0) * 1.8) * 110, 240, deps.getWorld().H - 200);
         }
         rv.aiTargetKind = "tower";
       } else {
         const frontEnemy = stM.enemies.find((e) => !e.isColossus);
-        goalX = frontEnemy ? Math.min(deps.getWorld().RIFT.x - 210, frontEnemy.x + 115) : (openAllyTower ? openAllyTower.x + 260 : deps.getWorld().W * 0.52);
+        const _gAdv = deps.getWorld().ADV_DIR ?? (deps.getWorld().HEART.x < deps.getWorld().RIFT.x ? 1 : -1); goalX = frontEnemy ? (_gAdv > 0 ? Math.min(deps.getWorld().RIFT.x - 210, frontEnemy.x + 115) : Math.max(deps.getWorld().RIFT.x + 210, frontEnemy.x - 115)) : (openAllyTower ? openAllyTower.x + 260 * _gAdv : deps.getWorld().W * 0.52);
         goalY = frontEnemy ? (frontEnemy.y + Math.sin(stM.time * 0.9) * 28) : (deps.getWorld().LANE_Y + Math.sin(stM.time * 0.9) * 55);
       }
     }

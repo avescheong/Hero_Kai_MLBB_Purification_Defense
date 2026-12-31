@@ -529,6 +529,14 @@ window.KaiMLBB.TERRAIN = (function () {
     rapids_s: { vx: 30, vy: 28 }
   };
 
+  let activeFaction: "hero" | "void" = "hero";
+  let activeAdvDir = 1;
+
+  function setActiveFaction(faction: "hero" | "void", advDir?: number) {
+    activeFaction = faction === "void" ? "void" : "hero";
+    activeAdvDir = typeof advDir === "number" ? (advDir < 0 ? -1 : 1) : (activeFaction === "void" ? -1 : 1);
+  }
+
   function setActiveMap(mapId: string) {
     const MODULAR_BASE_MAP: Record<string, string> = {
       sakura_shrine_modular: "sakura_lotus_shrine",
@@ -629,8 +637,13 @@ window.KaiMLBB.TERRAIN = (function () {
     for (let i = 0; i < active.roads.length; i++) {
       if (pointInRect(x, y, active.roads[i])) return "road";
     }
-    if (pointInRect(x, y, active.voidBastion) && x > (sunlitFrontX || active.W * 0.48) + 90) return "void";
-    if (pointInRect(x, y, active.fountainPlaza)) return "sanctuary";
+    if (activeFaction === "void") {
+      if (pointInRect(x, y, active.voidBastion)) return "sanctuary";
+      if (pointInRect(x, y, active.fountainPlaza) && x < (sunlitFrontX ?? active.W * 0.52) - 90) return "void";
+    } else {
+      if (pointInRect(x, y, active.voidBastion) && x > (sunlitFrontX || active.W * 0.48) + 90) return "void";
+      if (pointInRect(x, y, active.fountainPlaza)) return "sanctuary";
+    }
     if (pointInRect(x, y, active.woodlandZone)) return "woodland";
     return "meadow";
   }
@@ -645,11 +658,11 @@ window.KaiMLBB.TERRAIN = (function () {
     }
     // 2. West Lantern-Root Sanctuary Platform & Wooden Marsh Piers
     if (x <= 1020 && y >= 760 && y <= 1600) {
-      return { onPlatform: true, kind: "sanctuary" };
+      return { onPlatform: true, kind: activeFaction === "void" ? "road" : "sanctuary" };
     }
     // 3. East Sunken Obsidian-Root Bog Fortress Platform
     if (x >= 3180 && y >= 740 && y <= 1620) {
-      return { onPlatform: true, kind: "road" };
+      return { onPlatform: true, kind: activeFaction === "void" ? "sanctuary" : "road" };
     }
     // 4. Central Sunken Mangrove-Temple Island
     if (Math.hypot(x - 2100, y - 1205) <= 265) {
@@ -874,6 +887,10 @@ window.KaiMLBB.TERRAIN = (function () {
     const fw = active.fountainWall;
     if (fw && unit.y > fw.y1 && unit.y < fw.y2 && unit.x < fw.minX) {
       unit.x = fw.minX;
+    }
+    if (fw && activeFaction === "void" && unit.y > fw.y1 && unit.y < fw.y2) {
+      const eastMaxX = worldW - fw.minX;
+      if (unit.x > eastMaxX) unit.x = eastMaxX;
     }
   }
 
@@ -1210,10 +1227,13 @@ window.KaiMLBB.TERRAIN = (function () {
       }
     }
 
-    // Void Fissure Vents (cleanse as sunlitFrontX advances!)
+    // Void Fissure Vents (cleanse as sunlitFrontX advances; Void Team draws MP instead of taking home-vent damage!)
     for (let i = 0; i < tr.voidVents.length; i++) {
       const vent = tr.voidVents[i];
-      if (!vent.purified && (S.sunlitFrontX || 0) >= vent.x - 40) {
+      const frontReached = activeAdvDir > 0
+        ? ((S.sunlitFrontX || 0) >= vent.x - 40)
+        : ((S.sunlitFrontX ?? active.W) <= vent.x + 40);
+      if (activeFaction !== "void" && !vent.purified && frontReached) {
         vent.purified = true;
         vent.phase = "idle";
         addShockwave(vent.x, vent.y, 90, "#34d399");
@@ -1226,6 +1246,10 @@ window.KaiMLBB.TERRAIN = (function () {
           if (Math.random() < 0.08) spawnParticles(vent.x, vent.y, "#6ee7b7", 1);
         }
       } else {
+        if (activeFaction === "void" && S.kai && S.kai.respawnTimer <= 0 && Math.hypot(S.kai.x - vent.x, S.kai.y - vent.y) <= vent.r + 24) {
+          S.kai.mp = Math.min(S.kai.maxMp, S.kai.mp + 10 * dt);
+          if (Math.random() < 0.08) spawnParticles(vent.x, vent.y, "#c084fc", 1);
+        }
         vent.timer -= dt;
         if (vent.phase === "idle" && vent.timer <= 0) {
           vent.phase = "warn";
@@ -1233,7 +1257,7 @@ window.KaiMLBB.TERRAIN = (function () {
         } else if (vent.phase === "warn" && vent.timer <= 0) {
           vent.phase = "idle";
           vent.timer = 3.2;
-          if (S.kai && S.kai.respawnTimer <= 0 && Math.hypot(S.kai.x - vent.x, S.kai.y - vent.y) <= vent.r) {
+          if (activeFaction !== "void" && S.kai && S.kai.respawnTimer <= 0 && Math.hypot(S.kai.x - vent.x, S.kai.y - vent.y) <= vent.r) {
             applyDamageToKai(65 + S.kai.level * 4, false);
           }
           addShockwave(vent.x, vent.y, vent.r * 1.2, "#a855f7");
@@ -1881,6 +1905,7 @@ window.KaiMLBB.TERRAIN = (function () {
   return {
     TERRAIN_PROFILES,
     setActiveMap,
+    setActiveFaction,
     getActiveMapId,
     getZone,
     isWaterZone,

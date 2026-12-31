@@ -314,7 +314,7 @@ export function createSimTick(deps: SimTickDeps) {
     if (k.respawnTimer > 0) {
       k.respawnTimer -= dt;
       if (k.respawnTimer <= 0) {
-        k.hp = k.maxHp; k.mp = k.maxMp; k.shield = 0; k.statuses = {}; k.stunTimer = 0; k.hasteTimer = 0; k.wardTimer = 0; k.slowTimer = 0; k.dashTimer = 0; k.s2PendingBloom = null; (k as any)._pendingCompUlt = null; (k as any).ultAnimT = 0; k.ultTimer = 0; k.recallTimer = 0; k.revitalizeTimer = 0; k.bufferedAction = null; k.bufferTimer = 0; k.parryWindow = 0; k._parriedThisDash = false; k.ambushReady = 0; k.breezeTimer = 0; k.combatTimer = 0; k.x = deps.getWorld().HEART.x + 180; k.y = deps.getWorld().LANE_Y;
+        k.hp = k.maxHp; k.mp = k.maxMp; k.shield = 0; k.statuses = {}; k.stunTimer = 0; k.hasteTimer = 0; k.wardTimer = 0; k.slowTimer = 0; k.dashTimer = 0; k.s2PendingBloom = null; (k as any)._pendingCompUlt = null; (k as any).ultAnimT = 0; k.ultTimer = 0; k.recallTimer = 0; k.revitalizeTimer = 0; k.bufferedAction = null; k.bufferTimer = 0; k.parryWindow = 0; k._parriedThisDash = false; k.ambushReady = 0; k.breezeTimer = 0; k.combatTimer = 0; k.x = deps.getWorld().HEART.x + 180 * (deps.getWorld().ADV_DIR ?? (deps.getWorld().HEART.x < deps.getWorld().RIFT.x ? 1 : -1)); k.y = deps.getWorld().LANE_Y;
         resetMouseControlState(deps.getState());
         spawnParticles(k.x, k.y, "#6ee7b7", 18);
       }
@@ -457,6 +457,24 @@ export function createSimTick(deps: SimTickDeps) {
                 damageTarget(tObj, k.atk * (1.22 + (rk - 1) * 0.35), true, "s2");
                 if (tObj.type === "rival" || tObj.ref.isColossus) tryDetonateLotusMark(tObj.ref);
               });
+            } else if (s2Hero === "bug_king" || s2Hero.endsWith("_king")) {
+              const vkColMap: Record<string, string> = {
+                bug_king: "#c084fc", frost_king: "#38bdf8", clockwork_king: "#fbbf24",
+                solar_king: "#fb923c", phantom_king: "#e879f9", venom_king: "#a3e635", storm_king: "#facc15"
+              };
+              const vkCol = vkColMap[s2Hero] || "#c084fc";
+              addShockwave(k.x, k.y, 134 + (kTier - 1) * 18, vkCol);
+              deps.getState()!.voidBursts.push({ x: k.x, y: k.y, row: 2, rot: 0, size: 220 + (kTier - 1) * 30, life: 0.34, maxLife: 0.34 });
+              spawnParticles(k.x, k.y, vkCol, 16 + (kTier - 1) * 6);
+              getEnemyTargetsInRange(k.x, k.y, 135).forEach(tObj => {
+                if (tObj.ref && typeof tObj.ref.slowTimer === "number") tObj.ref.slowTimer = Math.max(tObj.ref.slowTimer, s2Hero === "frost_king" ? 2.4 : 1.6);
+                damageTarget(tObj, k.atk * (1.24 + (rk - 1) * 0.35), true, "s2");
+                if (tObj.type === "rival" || tObj.type === "enemy") {
+                  if (s2Hero === "solar_king") applyStatus(tObj.ref, "burn", 3.5, k.atk * 0.35, true);
+                  else if (s2Hero === "frost_king" || s2Hero === "storm_king") applyStatus(tObj.ref, "chill", 3.0, 0, true);
+                  else applyStatus(tObj.ref, "poison", 4.0, k.atk * 0.32, true);
+                }
+              });
             } else {
               addShockwave(k.x, k.y, 115 + (kTier - 1) * 18, kTier === 1 ? "#fb7185" : kPal.primary);
               if (kTier >= 2) addShockwave(k.x, k.y, 84 + (kTier - 1) * 16, kPal.secondary);
@@ -501,11 +519,13 @@ export function createSimTick(deps: SimTickDeps) {
       if (k.recallTimer > 0) {
         k.recallTimer -= dt;
         if (k.recallTimer <= 0) {
-          k.x = deps.getWorld().SHOP_ZONE.x - 20; k.y = deps.getWorld().SHOP_ZONE.y + 110; k.hp = k.maxHp; k.mp = k.maxMp;
+          const _recAdv = deps.getWorld().ADV_DIR ?? 1;
+          const _isVoidRec = deps.getState()!.playerFaction === "void";
+          k.x = deps.getWorld().SHOP_ZONE.x - 20 * _recAdv; k.y = deps.getWorld().SHOP_ZONE.y + 110; k.hp = k.maxHp; k.mp = k.maxMp;
           startChoreography(k, "teleport_arrive", { dur: 0.48 });
-          addShockwave(k.x, k.y, 130, "#fde047");
-          addShockwave(k.x, k.y, 85, "#6ee7b7");
-          spawnParticles(k.x, k.y, "#fde047", 28);
+          addShockwave(k.x, k.y, 130, _isVoidRec ? "#c084fc" : "#fde047");
+          addShockwave(k.x, k.y, 85, _isVoidRec ? "#a855f7" : "#6ee7b7");
+          spawnParticles(k.x, k.y, _isVoidRec ? "#c084fc" : "#fde047", 28);
           AUDIO.sfx("buy");
           updateShopUI();
         }
@@ -614,6 +634,22 @@ export function createSimTick(deps: SimTickDeps) {
           } else if (hKeyUlt === "ironwood") {
             getEnemyTargetsInRange(k.x, k.y, 190).forEach(tObj => damageTarget(tObj, pulseDmg * 0.95, true, "ult"));
             addShockwave(k.x, k.y, 165, "#f59e0b");
+          } else if (hKeyUlt === "bug_king" || hKeyUlt.endsWith("_king")) {
+            const vkUltCols: Record<string, string> = {
+              bug_king: "#c084fc", frost_king: "#38bdf8", clockwork_king: "#fbbf24",
+              solar_king: "#fb923c", phantom_king: "#e879f9", venom_king: "#a3e635", storm_king: "#facc15"
+            };
+            const vkCol = vkUltCols[hKeyUlt] || "#c084fc";
+            const vkStatus = hKeyUlt === "solar_king" ? "burn" : (hKeyUlt === "frost_king" || hKeyUlt === "storm_king") ? "chill" : hKeyUlt === "clockwork_king" ? "bleed" : "poison";
+            getEnemyTargetsInRange(k.x, k.y, 185).forEach(tObj => {
+              damageTarget(tObj, pulseDmg, true, "ult");
+              if (tObj.type === "rival" || tObj.type === "enemy") {
+                applyStatus(tObj.ref, vkStatus, 3.0, vkStatus === "chill" ? 0 : k.atk * 0.28, true);
+              }
+            });
+            addShockwave(k.x, k.y, 172, vkCol);
+            deps.getState()!.voidBursts.push({ x: k.x, y: k.y, row: 2, rot: deps.getState()!.time * 1.4, size: 320, life: 0.36, maxLife: 0.36 });
+            spawnParticles(k.x, k.y, vkCol, 8);
           } else {
             getEnemyTargetsInRange(k.x, k.y, 170).forEach(tObj => damageTarget(tObj, pulseDmg, true, "ult"));
             // Act 2: Heal Allied Minions inside Sanctuary!
@@ -641,6 +677,30 @@ export function createSimTick(deps: SimTickDeps) {
             getEnemyTargetsInRange(k.x, k.y, 205).forEach(tObj => damageTarget(tObj, k.atk * 1.15, true, "ult"));
             addShockwave(k.x, k.y, 210, finCol);
             spawnParticles(k.x, k.y, finCol, 16);
+          } else if (hKeyUlt === "bug_king" || hKeyUlt.endsWith("_king")) {
+            const vkFinCols: Record<string, string> = {
+              bug_king: "#c084fc", frost_king: "#38bdf8", clockwork_king: "#fbbf24",
+              solar_king: "#fb923c", phantom_king: "#e879f9", venom_king: "#a3e635", storm_king: "#facc15"
+            };
+            const finCol = vkFinCols[hKeyUlt] || "#c084fc";
+            const vkStatus = hKeyUlt === "solar_king" ? "burn" : (hKeyUlt === "frost_king" || hKeyUlt === "storm_king") ? "chill" : hKeyUlt === "clockwork_king" ? "bleed" : "poison";
+            getEnemyTargetsInRange(k.x, k.y, 215).forEach(tObj => {
+              damageTarget(tObj, k.atk * 1.35, true, "ult");
+              if (tObj.type === "rival" || tObj.type === "enemy") {
+                applyStatus(tObj.ref, vkStatus, 4.0, vkStatus === "chill" ? 0 : k.atk * 0.35, true);
+                const dx = tObj.ref.x - k.x, dy = tObj.ref.y - k.y;
+                const d = Math.hypot(dx, dy) || 1;
+                tObj.ref.x += (dx / d) * 65;
+                tObj.ref.y += (dy / d) * 65;
+                if (TERRAIN) TERRAIN.resolveObstacles(tObj.ref, false, deps.getWorld().W, deps.getWorld().H);
+              }
+            });
+            addShockwave(k.x, k.y, 225, finCol);
+            addShockwave(k.x, k.y, 160, "#a855f7");
+            deps.getState()!.voidBursts.push({ x: k.x, y: k.y, row: 3, rot: 0, size: 370, life: 0.52, maxLife: 0.52 });
+            spawnParticles(k.x, k.y, finCol, 22);
+            addPopup(k.x, k.y - 58, deps.getLang() === "zh" ? "虛空裂爆!" : "VOID CATACLYSM!", finCol);
+            AUDIO.sfx("void_ult");
           } else {
             getEnemyTargetsInRange(k.x, k.y, 205).forEach(tObj => {
               damageTarget(tObj, k.atk * 1.35, true, "ult");
@@ -920,7 +980,7 @@ export function createSimTick(deps: SimTickDeps) {
       } else {
         const converge = Math.abs(deps.getWorld().RIFT.x - a.x) < 920;
         const baseLaneY = converge ? deps.getWorld().LANE_Y : (a.laneY || deps.getWorld().LANE_Y);
-        const lookX = Math.min(deps.getWorld().RIFT.x, a.x + 72);
+        const _aAdv = deps.getWorld().ADV_DIR ?? (deps.getWorld().HEART.x < deps.getWorld().RIFT.x ? 1 : -1); const lookX = _aAdv > 0 ? Math.min(deps.getWorld().RIFT.x, a.x + 72) : Math.max(deps.getWorld().RIFT.x, a.x - 72);
         const bridgeY = (!converge && TERRAIN && typeof TERRAIN.getBridgeDeckTargetY === "function")
           ? TERRAIN.getBridgeDeckTargetY(lookX, baseLaneY)
           : null;
@@ -931,20 +991,37 @@ export function createSimTick(deps: SimTickDeps) {
       }
     }
 
-    // v8.20.0 Lightweight pairwise minion separation (prevents clumping around tower bases)
+    // v8.54.0 Spatial-bucketed minion separation (uncapped — prevents clumping on 36-54 minion multi-lane waves)
     const allyList = deps.getState()!.allies;
-    const allyCap = Math.min(allyList.length, 32);
-    for (let i = 0; i < allyCap; i++) {
+    const allyBuckets = new Map<number, MinionUnit[]>();
+    for (let i = 0; i < allyList.length; i++) {
+      const m = allyList[i];
+      const bKey = (Math.floor(m.x / 64) << 12) ^ Math.floor(m.y / 64);
+      let b = allyBuckets.get(bKey);
+      if (!b) { b = []; allyBuckets.set(bKey, b); }
+      b.push(m);
+    }
+    for (let i = 0; i < allyList.length; i++) {
       const m1 = allyList[i];
-      for (let j = i + 1; j < allyCap; j++) {
-        const m2 = allyList[j];
-        const sdx = m2.x - m1.x, sdy = m2.y - m1.y;
-        const sd = Math.hypot(sdx, sdy);
-        if (sd > 0.01 && sd < 28) {
-          const push = (28 - sd) * 0.25;
-          const nx = sdx / sd, ny = sdy / sd;
-          m1.x -= nx * push; m1.y -= ny * push;
-          m2.x += nx * push; m2.y += ny * push;
+      const bx = Math.floor(m1.x / 64), by = Math.floor(m1.y / 64);
+      for (let ox = 0; ox <= 1; ox++) {
+        for (let oy = (ox === 0 ? 0 : -1); oy <= 1; oy++) {
+          const bucket = allyBuckets.get(((bx + ox) << 12) ^ (by + oy));
+          if (!bucket) continue;
+          for (let j = 0; j < bucket.length; j++) {
+            const m2 = bucket[j];
+            if (m2 === m1) continue;
+            if (ox === 0 && oy === 0 && m2.x < m1.x) continue;
+            const sdx = m2.x - m1.x, sdy = m2.y - m1.y;
+            const sdSq = sdx * sdx + sdy * sdy;
+            if (sdSq > 0.0001 && sdSq < 784) {
+              const sd = Math.sqrt(sdSq);
+              const push = (28 - sd) * 0.25;
+              const nx = sdx / sd, ny = sdy / sd;
+              m1.x -= nx * push; m1.y -= ny * push;
+              m2.x += nx * push; m2.y += ny * push;
+            }
+          }
         }
       }
     }
@@ -1068,7 +1145,7 @@ export function createSimTick(deps: SimTickDeps) {
       } else {
         const converge = Math.abs(e.x - deps.getWorld().HEART.x) < 920;
         const baseLaneY = converge ? deps.getWorld().LANE_Y : (e.laneY || deps.getWorld().LANE_Y);
-        const lookX = Math.max(deps.getWorld().HEART.x, e.x - 72);
+        const _eAdv = deps.getWorld().ADV_DIR ?? (deps.getWorld().HEART.x < deps.getWorld().RIFT.x ? 1 : -1); const lookX = _eAdv > 0 ? Math.max(deps.getWorld().HEART.x, e.x - 72) : Math.min(deps.getWorld().HEART.x, e.x + 72);
         const bridgeY = (!target && !converge && TERRAIN && typeof TERRAIN.getBridgeDeckTargetY === "function")
           ? TERRAIN.getBridgeDeckTargetY(lookX, baseLaneY)
           : null;
@@ -1080,22 +1157,39 @@ export function createSimTick(deps: SimTickDeps) {
       }
     }
 
-    // v8.21.0 Lightweight pairwise enemy minion separation (matches allied minions)
+    // v8.54.0 Spatial-bucketed enemy minion separation (uncapped — prevents clumping on 36-54 minion waves)
     const enemyList = deps.getState()!.enemies;
-    const enemyCap = Math.min(enemyList.length, 32);
-    for (let i = 0; i < enemyCap; i++) {
+    const enemyBuckets = new Map<number, MinionUnit[]>();
+    for (let i = 0; i < enemyList.length; i++) {
+      const m = enemyList[i];
+      if (!m || m.isColossus) continue;
+      const bKey = (Math.floor(m.x / 64) << 12) ^ Math.floor(m.y / 64);
+      let b = enemyBuckets.get(bKey);
+      if (!b) { b = []; enemyBuckets.set(bKey, b); }
+      b.push(m);
+    }
+    for (let i = 0; i < enemyList.length; i++) {
       const m1 = enemyList[i];
       if (!m1 || m1.isColossus) continue;
-      for (let j = i + 1; j < enemyCap; j++) {
-        const m2 = enemyList[j];
-        if (!m2 || m2.isColossus) continue;
-        const sdx = m2.x - m1.x, sdy = m2.y - m1.y;
-        const sd = Math.hypot(sdx, sdy);
-        if (sd > 0.01 && sd < 28) {
-          const push = (28 - sd) * 0.25;
-          const nx = sdx / sd, ny = sdy / sd;
-          m1.x -= nx * push; m1.y -= ny * push;
-          m2.x += nx * push; m2.y += ny * push;
+      const bx = Math.floor(m1.x / 64), by = Math.floor(m1.y / 64);
+      for (let ox = 0; ox <= 1; ox++) {
+        for (let oy = (ox === 0 ? 0 : -1); oy <= 1; oy++) {
+          const bucket = enemyBuckets.get(((bx + ox) << 12) ^ (by + oy));
+          if (!bucket) continue;
+          for (let j = 0; j < bucket.length; j++) {
+            const m2 = bucket[j];
+            if (m2 === m1) continue;
+            if (ox === 0 && oy === 0 && m2.x < m1.x) continue;
+            const sdx = m2.x - m1.x, sdy = m2.y - m1.y;
+            const sdSq = sdx * sdx + sdy * sdy;
+            if (sdSq > 0.0001 && sdSq < 784) {
+              const sd = Math.sqrt(sdSq);
+              const push = (28 - sd) * 0.25;
+              const nx = sdx / sd, ny = sdy / sd;
+              m1.x -= nx * push; m1.y -= ny * push;
+              m2.x += nx * push; m2.y += ny * push;
+            }
+          }
         }
       }
     }

@@ -39,6 +39,62 @@ window.KaiMLBB.SQUAD = (function () {
       role: "marksman", lanePref: 1, range: 390,
       hp: 1200, mp: 260, atk: 54, speed: 226,
       spawnOffX: 155, spawnOffY: -96
+    },
+    bug_king: {
+      key: "bug_king", imgKey: "bugKing", portraitKey: "portraitVoid",
+      color: "#a855f7", ringColor: "rgba(168, 85, 247, 0.78)",
+      name: { en: "Bug King", zh: "虛空蟲王" },
+      role: "striker", lanePref: 0, range: 138, isVoidKing: true, nativeFacing: -1,
+      hp: 1520, mp: 290, atk: 54, speed: 214,
+      spawnOffX: 185, spawnOffY: 64
+    },
+    frost: {
+      key: "frost", imgKey: "frostKing", portraitKey: "portraitFrost",
+      color: "#38bdf8", ringColor: "rgba(56, 189, 248, 0.78)",
+      name: { en: "Frost Sovereign", zh: "霜晶蟲王" },
+      role: "support", lanePref: 0, range: 265, isVoidKing: true, nativeFacing: -1,
+      hp: 1420, mp: 280, atk: 46, speed: 210,
+      spawnOffX: 165, spawnOffY: 70
+    },
+    clockwork: {
+      key: "clockwork", imgKey: "clockworkKing", portraitKey: "portraitClockwork",
+      color: "#f59e0b", ringColor: "rgba(245, 158, 11, 0.78)",
+      name: { en: "Clockwork Monarch", zh: "齒輪君王" },
+      role: "tank", lanePref: 0, range: 118, isVoidKing: true, nativeFacing: -1,
+      hp: 1780, mp: 240, atk: 42, speed: 202,
+      spawnOffX: 235, spawnOffY: -78
+    },
+    solar: {
+      key: "solar", imgKey: "solarKing", portraitKey: "portraitSolar",
+      color: "#fb923c", ringColor: "rgba(251, 146, 60, 0.78)",
+      name: { en: "Solar Beetle", zh: "赤陽甲蟲王" },
+      role: "marksman", lanePref: 1, range: 380, isVoidKing: true, nativeFacing: -1,
+      hp: 1260, mp: 260, atk: 54, speed: 222,
+      spawnOffX: 155, spawnOffY: -96
+    },
+    phantom: {
+      key: "phantom", imgKey: "bugKingCaped", portraitKey: "portraitPhantom",
+      color: "#a855f7", ringColor: "rgba(168, 85, 247, 0.78)",
+      name: { en: "Phantom Moth", zh: "幻影幽蛾王" },
+      role: "marksman", lanePref: 1, range: 365, isVoidKing: true, nativeFacing: -1,
+      hp: 1240, mp: 260, atk: 55, speed: 226,
+      spawnOffX: 160, spawnOffY: 96
+    },
+    venom: {
+      key: "venom", imgKey: "venomKing", portraitKey: "portraitVenom",
+      color: "#22c55e", ringColor: "rgba(34, 197, 94, 0.78)",
+      name: { en: "Venom Mantis", zh: "劇毒螳螂王" },
+      role: "support", lanePref: 0, range: 260, isVoidKing: true, nativeFacing: -1,
+      hp: 1380, mp: 280, atk: 46, speed: 214,
+      spawnOffX: 170, spawnOffY: -64
+    },
+    storm: {
+      key: "storm", imgKey: "stormKing", portraitKey: "portraitStorm",
+      color: "#60a5fa", ringColor: "rgba(96, 165, 250, 0.78)",
+      name: { en: "Storm Scarab", zh: "雷暴聖甲王" },
+      role: "tank", lanePref: 0, range: 122, isVoidKing: true, nativeFacing: -1,
+      hp: 1720, mp: 240, atk: 44, speed: 206,
+      spawnOffX: 225, spawnOffY: 74
     }
   };
 
@@ -49,7 +105,8 @@ window.KaiMLBB.SQUAD = (function () {
 
   function createAllyHero(archetypeKey: string, WORLD: any, diff: any, slotIndex = 0): any {
     const arch = getArch(archetypeKey);
-    const startX = clamp(WORLD.HEART.x + arch.spawnOffX, 180, WORLD.W - 220);
+    const advDir = WORLD.ADV_DIR ?? (WORLD.HEART.x < WORLD.RIFT.x ? 1 : -1);
+    const startX = clamp(WORLD.HEART.x + arch.spawnOffX * advDir, 180, WORLD.W - 220);
     const startY = clamp(WORLD.LANE_Y + arch.spawnOffY, 180, WORLD.H - 180);
     const scaleMult = diff && diff.id === "master" ? 1.12 : 1.0;
     return {
@@ -65,13 +122,15 @@ window.KaiMLBB.SQUAD = (function () {
       name: arch.name,
       team: "ally",
       isPartner: true,
+      isVoidKing: Boolean(arch.isVoidKing),
+      nativeFacing: arch.nativeFacing || 1,
       spawnX: startX,
       spawnY: startY,
       x: startX,
       y: startY,
       vx: 0,
       vy: 0,
-      facing: 1,
+      facing: advDir,
       r: arch.role === "tank" ? 26 : 23,
       level: 1,
       hp: arch.hp,
@@ -116,11 +175,23 @@ window.KaiMLBB.SQUAD = (function () {
     return createAllyHero("sage", WORLD, diff, 0);
   }
 
+  function voidHeroToArchKey(key?: string): string {
+    if (!key) return "";
+    if (key === "bug_king") return "bug_king";
+    return key.endsWith("_king") ? key.slice(0, -5) : key;
+  }
+
   function createAllySquad(modeId: string, WORLD: any, diff: any, preferredPartnerKey?: string, excludedHeroKey?: string): any[] {
-    const baseOrder = ["sage", "ironwood", "sunpetal", "kai"].filter((k) => k !== (excludedHeroKey || "kai"));
+    const isVoidTeam = excludedHeroKey === "bug_king" || (WORLD && WORLD.PLAYER_FACTION === "void");
+    const isVoidTeamAny = isVoidTeam || (typeof excludedHeroKey === "string" && excludedHeroKey.endsWith("_king"));
+    const excludedArch = isVoidTeamAny ? voidHeroToArchKey(excludedHeroKey) : (excludedHeroKey || "kai");
+    const prefArch = isVoidTeamAny ? voidHeroToArchKey(preferredPartnerKey) : preferredPartnerKey;
+    const baseOrder = isVoidTeamAny
+      ? ["bug_king", "frost", "clockwork", "solar", "phantom", "venom", "storm"].filter((k) => k !== excludedArch)
+      : ["sage", "ironwood", "sunpetal", "kai"].filter((k) => k !== excludedArch);
     const ordered: string[] = [];
-    if (preferredPartnerKey && preferredPartnerKey !== excludedHeroKey && baseOrder.includes(preferredPartnerKey)) {
-      ordered.push(preferredPartnerKey);
+    if (prefArch && prefArch !== excludedArch && baseOrder.includes(prefArch)) {
+      ordered.push(prefArch);
     }
     for (const k of baseOrder) {
       if (!ordered.includes(k)) ordered.push(k);
@@ -226,7 +297,7 @@ window.KaiMLBB.SQUAD = (function () {
         p.shield = 0;
         p.statuses = {};
         p.retreating = false;
-        p.x = p.spawnX || (WORLD.HEART.x + 150);
+        p.x = p.spawnX || (WORLD.HEART.x + 150 * (WORLD.ADV_DIR ?? (WORLD.HEART.x < WORLD.RIFT.x ? 1 : -1)));
         p.y = p.spawnY || (WORLD.LANE_Y + 60);
         spawnParticles(p.x, p.y, p.color || "#14b8a6", 16);
       }
@@ -260,7 +331,7 @@ window.KaiMLBB.SQUAD = (function () {
         p.vx = 0; p.vy = 0;
         p.recallTimer -= dt;
         if (p.recallTimer <= 0) {
-          p.x = WORLD.HEART.x + 115;
+          p.x = WORLD.HEART.x + 115 * (WORLD.ADV_DIR ?? (WORLD.HEART.x < WORLD.RIFT.x ? 1 : -1));
           p.y = WORLD.HEART.y;
           p.hp = p.maxHp;
           p.mp = p.maxMp;
@@ -327,9 +398,9 @@ window.KaiMLBB.SQUAD = (function () {
         p.ultTouchdownAt = _sU.touchdownAt;
         p.ultAnimT = _sU.ultDur;
         p._pendingUltPayload = { role: "support" };
-        if (showUltComicBanner) showUltComicBanner("sage");
+        if (showUltComicBanner) showUltComicBanner(p.isVoidKing ? (p.variantKey && p.variantKey !== "void" ? p.variantKey : "bug_king") : "sage");
         if (showAnnouncer) showAnnouncer(t("annPartnerUlt"));
-        AUDIO.sfx("sage_ult");
+        AUDIO.sfx(p.isVoidKing ? "void_ult" : "sage_ult");
       }
     } else if (!pSilenced && p.role === "tank") {
       // Ironwood S2 — Living Bark Bulwark (self + nearby ally shield)
@@ -358,9 +429,9 @@ window.KaiMLBB.SQUAD = (function () {
         p.ultTouchdownAt = _iU.touchdownAt;
         p.ultAnimT = _iU.ultDur;
         p._pendingUltPayload = { role: "tank" };
-        if (showUltComicBanner) showUltComicBanner("ironwood");
+        if (showUltComicBanner) showUltComicBanner(p.isVoidKing ? (p.variantKey && p.variantKey !== "void" ? p.variantKey : "bug_king") : "ironwood");
         if (showAnnouncer) showAnnouncer(t("annIronwoodUlt"));
-        AUDIO.sfx("ironwood_ult");
+        AUDIO.sfx(p.isVoidKing ? "void_ult" : "ironwood_ult");
       }
     } else if (!pSilenced && p.role === "marksman") {
       // Sunpetal S2 — Sunbeam Backflip Escape when a boss dives close!
@@ -391,9 +462,49 @@ window.KaiMLBB.SQUAD = (function () {
         p.ultTouchdownAt = _aU.touchdownAt;
         p.ultAnimT = _aU.ultDur;
         p._pendingUltPayload = { role: "marksman", tx: tgt.x, ty: tgt.y };
-        if (showUltComicBanner) showUltComicBanner("sunpetal");
+        if (showUltComicBanner) showUltComicBanner(p.isVoidKing ? (p.variantKey && p.variantKey !== "void" ? p.variantKey : "bug_king") : "sunpetal");
         if (showAnnouncer) showAnnouncer(t("annSunpetalUlt"));
-        AUDIO.sfx("sunpetal_ult");
+        AUDIO.sfx(p.isVoidKing ? "void_ult" : "sunpetal_ult");
+      }
+    } else if (!pSilenced && p.role === "striker") {
+      // Allied Striker Partner (Bug King in Void mode or Hero Kai when player plays a Sanctuary companion)
+      const strikerTgt = nearEnemyHeroes[0] || null;
+      const strikerCol = p.isVoidKing ? (p.color || "#c084fc") : "#fde047";
+      if (p.cds.s2 <= 0 && p.mp >= 40 && (strikerTgt || p.hp < p.maxHp * 0.72)) {
+        p.cds.s2 = 7.5;
+        p.mp -= 40;
+        p.castAnimDur = 0.32;
+        p.castAnimT = 0.32;
+        const sh = 185 + p.level * 18;
+        p.shield = Math.max(p.shield || 0, sh);
+        if (strikerTgt) {
+          const dashAng = Math.atan2(strikerTgt.y - p.y, strikerTgt.x - p.x);
+          const stepD = Math.min(135, Math.max(0, Math.hypot(strikerTgt.x - p.x, strikerTgt.y - p.y) - 65));
+          p.x = clamp(p.x + Math.cos(dashAng) * stepD, 140, WORLD.W - 140);
+          p.y = clamp(p.y + Math.sin(dashAng) * stepD, 140, WORLD.H - 140);
+          if (TERRAIN) TERRAIN.resolveObstacles(p, true, WORLD.W, WORLD.H);
+        }
+        getEnemyTargetsInRange(p.x, p.y, 145).forEach((eObj: any) => {
+          damageTarget(eObj, Math.round(p.atk * 1.35), false, "skill");
+          if ((eObj.type === "rival" || eObj.type === "enemy") && typeof applyStatus === "function") {
+            applyStatus(eObj.ref, p.isVoidKing ? "poison" : "bleed", 3.6, p.atk * 0.30, true);
+          }
+        });
+        addShockwave(p.x, p.y, 125, strikerCol);
+        if (p.isVoidKing && S.voidBursts) S.voidBursts.push({ x: p.x, y: p.y, row: 2, rot: 0, size: 175, life: 0.32, maxLife: 0.32 });
+        spawnParticles(p.x, p.y, strikerCol, 14);
+        AUDIO.sfx("s2");
+      }
+      if (p.cds.ult <= 0 && p.mp >= 80 && nearEnemyHeroes.length >= 1) {
+        p.cds.ult = 22.0;
+        p.mp -= 80;
+        p.ultAnimDur = 0.62;
+        p.ultTouchdownAt = 0.70;
+        p.ultAnimT = 0.62;
+        p._pendingUltPayload = { role: "striker", isVoid: Boolean(p.isVoidKing), col: strikerCol };
+        if (showUltComicBanner) showUltComicBanner(p.isVoidKing ? (p.variantKey && p.variantKey !== "void" ? p.variantKey : "bug_king") : "kai");
+        if (showAnnouncer) showAnnouncer(t("annPartnerUlt"));
+        AUDIO.sfx(p.isVoidKing ? "void_ult" : "ult");
       }
     }
 
@@ -445,6 +556,22 @@ window.KaiMLBB.SQUAD = (function () {
               applyStatus(tObj.ref, "burn", 4.0, p.atk * 0.3, true);
             }
           });
+        } else if (payload.role === "striker") {
+          const stCol = payload.col || (payload.isVoid ? "#c084fc" : "#fde047");
+          p.shield = Math.min(p.maxHp, (p.shield || 0) + 320 + p.level * 20);
+          getEnemyTargetsInRange(p.x, p.y, 240).forEach((tObj: any) => {
+            if (tObj.type === "rival" || tObj.type === "enemy") {
+              tObj.ref.slowTimer = Math.max(tObj.ref.slowTimer || 0, 2.0);
+              if (typeof applyStatus === "function") {
+                applyStatus(tObj.ref, payload.isVoid ? "poison" : "burn", 4.0, p.atk * 0.34, true);
+              }
+            }
+            damageTarget(tObj, Math.round(p.atk * 2.05), false, "skill");
+          });
+          addShockwave(p.x, p.y, 240, stCol);
+          addShockwave(p.x, p.y, 160, payload.isVoid ? "#a855f7" : "#6ee7b7");
+          if (payload.isVoid && S.voidBursts) S.voidBursts.push({ x: p.x, y: p.y, row: 3, rot: 0, size: 300, life: 0.45, maxLife: 0.45 });
+          spawnParticles(p.x, p.y, stCol, 24);
         }
       }
     }
@@ -455,7 +582,7 @@ window.KaiMLBB.SQUAD = (function () {
       ? allyPlan.laneAssignments[p.id]
       : (p.lanePref % lanes.length);
     const assignedLaneY = lanes.length > 1 ? lanes[coordLaneIdx % lanes.length] : WORLD.LANE_Y;
-    let goalX = WORLD.HEART.x + 260;
+    const _sqAdv = WORLD.ADV_DIR ?? (WORLD.HEART.x < WORLD.RIFT.x ? 1 : -1); let goalX = WORLD.HEART.x + 260 * _sqAdv;
     let goalY = assignedLaneY;
     let targetObj = null;
 
@@ -467,7 +594,7 @@ window.KaiMLBB.SQUAD = (function () {
     let wardSweepTarget: any = null;
 
     if (p.retreating) {
-      goalX = WORLD.HEART.x + 90;
+      goalX = WORLD.HEART.x + 90 * _sqAdv;
       goalY = WORLD.LANE_Y + (pIdx - 1) * 44;
     } else if (p.stance === "sweep") {
       if (nearestExposedWard) {
@@ -496,27 +623,27 @@ window.KaiMLBB.SQUAD = (function () {
       if (sh && sh.active) {
         goalX = sh.x + (pIdx - 1) * 35; goalY = sh.y;
       } else if (aliveNeutral) {
-        goalX = aliveNeutral.x - (p.role === "marksman" ? 185 : 75); goalY = aliveNeutral.y;
+        goalX = aliveNeutral.x - (p.role === "marksman" ? 185 : 75) * _sqAdv; goalY = aliveNeutral.y;
         targetObj = { type: "neutral", ref: aliveNeutral };
       } else if (readyBud) {
         goalX = readyBud.x; goalY = readyBud.y;
       } else if (k.respawnTimer <= 0) {
-        goalX = k.x - 105 + pIdx * 20; goalY = k.y + (pIdx - 1) * 62;
+        goalX = k.x - (105 - pIdx * 20) * _sqAdv; goalY = k.y + (pIdx - 1) * 62;
       }
     } else if (p.stance === "push") {
       const laneAllies = (S.allies || []).filter((a: any) => Math.abs((a.laneY || a.y) - assignedLaneY) < 420);
-      const frontAlly = (laneAllies.length ? laneAllies : (S.allies || [])).slice().sort((a: any, b: any) => b.x - a.x)[0];
+      const frontAlly = (laneAllies.length ? laneAllies : (S.allies || [])).slice().sort((a: any, b: any) => (b.x - a.x) * _sqAdv)[0];
       const nearEnemies = getEnemyTargetsInRange(p.x, p.y, p.role === "marksman" ? 500 : 420);
       const focusHitPush = (allyPlan && allyPlan.focusTarget && allyPlan.focusTarget.hp > 0 && allyPlan.focusTarget.respawnTimer <= 0 && Math.hypot(allyPlan.focusTarget.x - p.x, allyPlan.focusTarget.y - p.y) <= (p.role === "marksman" ? 520 : 420))
         ? { type: "rival", ref: allyPlan.focusTarget }
         : null;
       targetObj = focusHitPush || nearEnemies[0] || null;
-      const standOff = p.role === "tank" ? 68 : (p.role === "marksman" ? 285 : 175);
+      const standOff = (p.role === "tank" || p.role === "striker") ? 68 : (p.role === "marksman" ? 285 : 175);
       if (targetObj) {
-        goalX = targetObj.ref.x - standOff;
+        goalX = targetObj.ref.x - standOff * _sqAdv;
         goalY = targetObj.ref.y + (pIdx - 1) * 24;
       } else if (frontAlly) {
-        goalX = clamp(frontAlly.x + (p.role === "tank" ? 30 : -60), 220, WORLD.RIFT.x - 240);
+        goalX = clamp(frontAlly.x + (p.role === "tank" ? 30 : -60) * _sqAdv, Math.min(WORLD.HEART.x, WORLD.RIFT.x) + 220, Math.max(WORLD.HEART.x, WORLD.RIFT.x) - 240);
         goalY = assignedLaneY;
       } else {
         goalX = WORLD.W * 0.50;
@@ -561,7 +688,9 @@ window.KaiMLBB.SQUAD = (function () {
     const dangerTower = (S.towers || []).find((tw: any) => tw.team === "enemy" && tw.hp > 0 && Math.hypot(p.x - tw.x, p.y - tw.y) < tw.range + 35);
     const hasWave = (S.allies || []).some((a: any) => dangerTower && Math.hypot(a.x - dangerTower.x, a.y - dangerTower.y) < dangerTower.range);
     if (dangerTower && !hasWave && !p.retreating) {
-      goalX = Math.min(goalX, dangerTower.x - dangerTower.range - 95);
+      goalX = _sqAdv > 0
+        ? Math.min(goalX, dangerTower.x - dangerTower.range - 95)
+        : Math.max(goalX, dangerTower.x + dangerTower.range + 95);
     }
 
     if (!p.retreating && !wardSweepTarget && nearestExposedWard && Math.hypot(nearestExposedWard.x - p.x, nearestExposedWard.y - p.y) <= 340) {
@@ -743,6 +872,43 @@ window.KaiMLBB.SQUAD = (function () {
             heroStyle: "sunpetal", heroTier: _aTier, isBasic: true
           });
         }
+      } else if (p.role === "striker") {
+        // Striker Partner S1 + Basic Melee Cleave
+        const stCol = p.isVoidKing ? (p.color || "#c084fc") : "#fde047";
+        if (!pSilenced && p.cds.s1 <= 0 && p.mp >= 38 && dT < 390) {
+          p.cds.s1 = 6.2;
+          p.mp -= 38;
+          p.castAnimDur = 0.30;
+          p.castAnimT = 0.30;
+          if (p.isVoidKing) {
+            const vkStyle = p.variantKey && p.variantKey !== "void" ? p.variantKey : "void_s1";
+            [-0.16, 0, 0.16].forEach(off => {
+              if (S.projectiles.length < 250) S.projectiles.push({
+                x: p.x, y: p.y, vx: Math.cos(ang + off) * 560, vy: Math.sin(ang + off) * 560,
+                r: 12, dmg: Math.round(p.atk * 1.05), pierce: off === 0, hitIds: new Set(),
+                life: 0.85, color: stCol, statusType: "poison", team: "ally", fromKai: false, fromPartner: true,
+                kingProjStyle: vkStyle, skillSlot: "s1"
+              });
+            });
+          } else {
+            if (S.projectiles.length < 250) S.projectiles.push({
+              x: p.x, y: p.y, vx: Math.cos(ang) * 520, vy: Math.sin(ang) * 520,
+              r: 18, dmg: Math.round(p.atk * 1.65), pierce: true, hitIds: new Set(),
+              life: 0.92, color: "#fb923c", statusType: "burn", team: "ally", fromKai: false, fromPartner: true,
+              heroStyle: "kai", skillSlot: "s1"
+            });
+          }
+          AUDIO.sfx("s1");
+        } else if (p.cds.atk <= 0 && dT < Math.max(p.atkRange || 115, 115) + 20) {
+          p._atkRow = ((p._atkRow ?? -1) + 1) % 3;
+          p.cds.atk = 0.78;
+          p.attackAnimDur = 0.28;
+          p.attackAnimT = 0.28;
+          const empowered = p._atkRow === 2;
+          damageTarget(targetObj, Math.round(p.atk * (empowered ? 1.32 : 1.0)), false, "melee");
+          S.slashes.push({ x: p.x, y: p.y, ang, reach: 108, halfArc: 0.52, color: stCol, empowered, comboStep: (p._atkRow || 0) + 1, life: 0.22, maxLife: 0.22 });
+          spawnParticles(tr.x, tr.y, stCol, empowered ? 9 : 5);
+        }
       }
     }
   }
@@ -916,11 +1082,12 @@ window.KaiMLBB.SQUAD = (function () {
       ctx.translate(p.x + compPose.offsetX, p.y - 6 + compPose.offsetY);
       ctx.rotate(compPose.rot);
       ctx.scale(compPose.scaleX * pTurn.scaleX, compPose.scaleY * pTurn.scaleY);
+      const pFlip = (!hasAtk16 && p.isVoidKing && p.nativeFacing === -1 && pTier < 2) ? !pTurn.flipX : pTurn.flipX;
       if (hasAtk16) {
         drawSpriteCell(pImg, aCol, aRow, 0, 0, 96, 96, pTurn.flipX, p.hitAnimT > 0 ? 0.72 : 1);
-      } else if (staticCol !== null) drawSpriteCell(pImg, staticCol, row, 0, 0, 88, 88, pTurn.flipX, p.hitAnimT > 0 ? 0.72 : 1);
-      else if (row === 1) drawSpriteCell(pImg, ((Math.floor(phase) % 4) + 4) % 4, 1, 0, 0, 88, 88, pTurn.flipX, p.hitAnimT > 0 ? 0.72 : 1);
-      else drawSmoothSpriteCell(pImg, phase, row, 0, 0, 88, 88, pTurn.flipX, p.hitAnimT > 0 ? 0.72 : 1, 4, 0);
+      } else if (staticCol !== null) drawSpriteCell(pImg, staticCol, row, 0, 0, 88, 88, pFlip, p.hitAnimT > 0 ? 0.72 : 1);
+      else if (row === 1) drawSpriteCell(pImg, ((Math.floor(phase) % 4) + 4) % 4, 1, 0, 0, 88, 88, pFlip, p.hitAnimT > 0 ? 0.72 : 1);
+      else drawSmoothSpriteCell(pImg, phase, row, 0, 0, 88, 88, pFlip, p.hitAnimT > 0 ? 0.72 : 1, 4, 0);
       ctx.restore();
       renderCompanionActionFlourish(ctx, p.x + compPose.offsetX, p.y + compPose.offsetY, p.facing || 1, compPose, pTier, Boolean(_S && _S.calmMode));
     }

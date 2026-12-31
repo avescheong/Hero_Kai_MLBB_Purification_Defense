@@ -251,7 +251,8 @@ export function createCombatActions(deps: CombatActionsDeps) {
           addResonance(40);
           updateShopUI();
         } else {
-          awardNearbyRivalsXp(nbRef.x, nbRef.y, 180);
+          if (attackerRef && attackerRef.respawnTimer <= 0 && attackerRef.hp > 0) attackerRef.shards = (attackerRef.shards || 0) + 180;
+          awardNearbyRivalsXp(nbRef.x, nbRef.y, 180, attackerRef);
         }
         onNeutralBossDefeated(nbRef, { AUDIO, addShockwave, spawnParticles, showAnnouncer, lang: deps.getLang() });
       }
@@ -271,7 +272,8 @@ export function createCombatActions(deps: CombatActionsDeps) {
           if (isKaiNear(ref.x, ref.y)) gainKaiXp(45);
           updateShopUI();
         } else {
-          awardNearbyRivalsXp(ref.x, ref.y, 45);
+          if (attackerRef && attackerRef.respawnTimer <= 0 && attackerRef.hp > 0) attackerRef.shards = (attackerRef.shards || 0) + 45;
+          awardNearbyRivalsXp(ref.x, ref.y, 45, attackerRef);
         }
         spawnParticles(ref.x, ref.y, "#c084fc", 12);
       }
@@ -476,7 +478,8 @@ export function createCombatActions(deps: CombatActionsDeps) {
           }
           ref.nextVariantKey = candidate || PARALLEL_ROTATION[deps.getState()!.parallelRotIdx];
           const pkNext = PARALLEL_KINGS[ref.nextVariantKey];
-          showAnnouncer(`${t("annParallelKo")} → ${pkNext.short[deps.getLang()]}`);
+          const nextName = (pkNext && pkNext.short && (pkNext.short[deps.getLang()] || pkNext.short.en)) || "";
+          showAnnouncer(nextName ? `${t("annParallelKo")} → ${nextName}` : t("annParallelKo"));
         } else if (ref.isParallel) {
           showAnnouncer(t("annParallelKo"));
         } else {
@@ -528,21 +531,33 @@ export function createCombatActions(deps: CombatActionsDeps) {
         updateShopUI();
       } else if (tObj.type === "tower") {
         ref.hp = 0;
-        k.shards += 140;
-        if (isKaiNear(ref.x, ref.y)) {
-          gainKaiXp(165);
-          addPopup(ref.x, ref.y - 72, "+165 XP", "#a7f3d0");
+        const advDir = deps.getWorld().ADV_DIR ?? 1;
+        const isVoidPlayer = deps.getState()!.playerFaction === "void";
+        if (!fromEnemyTeam) {
+          k.shards += 140;
+          if (isKaiNear(ref.x, ref.y)) {
+            gainKaiXp(165);
+            addPopup(ref.x, ref.y - 72, "+165 XP", "#a7f3d0");
+          }
+          addResonance(35);
+          deps.getState()!.sunlitFrontX = advDir > 0
+            ? Math.max(deps.getState()!.sunlitFrontX, ref.x + 260)
+            : Math.min(deps.getState()!.sunlitFrontX, ref.x - 260);
+          triggerHitStop(deps.getState(), 0.04, deps.getCalmMode());
+          AUDIO.sfx("colossus");
+          addShockwave(ref.x, ref.y, 210, isVoidPlayer ? "#c084fc" : "#fde047");
+          spawnParticles(ref.x, ref.y, isVoidPlayer ? "#c084fc" : "#fde047", 34);
+          if (!isVoidPlayer) { for (let i = 0; i < 6; i++) spawnButterfly(ref.x, ref.y); }
+          showAnnouncer(t("annTower"));
+          showAphorismToast("tower_down");
+          updateShopUI();
+        } else {
+          if (attackerRef && attackerRef.respawnTimer <= 0 && attackerRef.hp > 0) attackerRef.shards = (attackerRef.shards || 0) + 140;
+          awardNearbyRivalsXp(ref.x, ref.y, 165, attackerRef);
+          AUDIO.sfx("colossus");
+          addShockwave(ref.x, ref.y, 190, "#f43f5e");
+          spawnParticles(ref.x, ref.y, "#f43f5e", 24);
         }
-        addResonance(35);
-        deps.getState()!.sunlitFrontX = Math.max(deps.getState()!.sunlitFrontX, ref.x + 260);
-        triggerHitStop(deps.getState(), 0.04, deps.getCalmMode());
-        AUDIO.sfx("colossus");
-        addShockwave(ref.x, ref.y, 210, "#fde047");
-        spawnParticles(ref.x, ref.y, "#fde047", 34);
-        for (let i = 0; i < 6; i++) spawnButterfly(ref.x, ref.y);
-        showAnnouncer(t("annTower"));
-        showAphorismToast("tower_down");
-        updateShopUI();
       } else if (tObj.type === "neutral") {
         ref.hp = 0;
         ref.respawnTimer = 45;
@@ -837,23 +852,34 @@ export function createCombatActions(deps: CombatActionsDeps) {
       return;
     }
 
-    const reach = hKeyAtk === "bug_king" ? (empowered ? 152 : 122) : (hKeyAtk === "ironwood" ? (empowered ? 148 : 118) : (empowered ? 138 : 112));
-    const coneHalf = hKeyAtk === "bug_king" ? (empowered ? Math.PI * 0.35 : Math.PI * 0.25) : (hKeyAtk === "ironwood" ? (empowered ? Math.PI * 0.34 : Math.PI * 0.24) : (empowered ? Math.PI * 0.29 : Math.PI * 0.19));
+    const isVoidAtk = hKeyAtk === "bug_king" || hKeyAtk.endsWith("_king");
+    const reach = isVoidAtk ? (empowered ? 156 : 126) : (hKeyAtk === "ironwood" ? (empowered ? 148 : 118) : (empowered ? 138 : 112));
+    const coneHalf = isVoidAtk ? (empowered ? Math.PI * 0.35 : Math.PI * 0.25) : (hKeyAtk === "ironwood" ? (empowered ? Math.PI * 0.34 : Math.PI * 0.24) : (empowered ? Math.PI * 0.29 : Math.PI * 0.19));
 
-    // Visual 3-Hit Tier-Scaled Crescent Purification Slash (Hero Kai only; Ironwood renders bespoke locked bastion VFX)
+    // Visual 3-Hit Tier-Scaled Crescent Slash (Hero Kai gold/jade; Void Bug Kings amethyst/elemental; Ironwood uses locked bastion VFX)
+    const voidSlashColMap: Record<string, string> = {
+      bug_king: "#c084fc", frost_king: "#38bdf8", clockwork_king: "#fbbf24",
+      solar_king: "#fb923c", phantom_king: "#e879f9", venom_king: "#a3e635", storm_king: "#facc15"
+    };
+    const voidAtkCol = voidSlashColMap[hKeyAtk] || "#c084fc";
     if (!compRoleAtk) {
       deps.getState()!.slashes.push({
         x: k.x, y: k.y, ang, reach, halfArc: coneHalf, comboStep: empowered ? 3 : comboStep,
         tier: kTier,
-        color: empowered ? kPal.primary : (comboStep === 2 ? kPal.primary : kPal.secondary),
+        color: isVoidAtk ? voidAtkCol : (empowered ? kPal.primary : (comboStep === 2 ? kPal.primary : kPal.secondary)),
         empowered, life: empowered ? 0.34 : 0.22, maxLife: empowered ? 0.34 : 0.22
       });
     }
     if (empowered) {
       const sx = k.x + Math.cos(ang) * 44;
       const sy = k.y + Math.sin(ang) * 24 + 6;
-      spawnParticles(sx, sy, "#7dd3fc", kTier >= 3 ? 12 : 8);
-      spawnParticles(sx, sy, "#fde047", kTier >= 3 ? 8 : 5);
+      if (isVoidAtk) {
+        spawnParticles(sx, sy, voidAtkCol, kTier >= 3 ? 12 : 8);
+        spawnParticles(sx, sy, "#a855f7", kTier >= 3 ? 8 : 5);
+      } else {
+        spawnParticles(sx, sy, "#7dd3fc", kTier >= 3 ? 12 : 8);
+        spawnParticles(sx, sy, "#fde047", kTier >= 3 ? 8 : 5);
+      }
     }
 
     // Hit Dew Fruit Buds inside melee arc
@@ -899,8 +925,12 @@ export function createCombatActions(deps: CombatActionsDeps) {
       addResonance(empowered ? 6 : 3);
       if (empowered) {
         if (hitHeavy) triggerHitStop(deps.getState(), 0.04, deps.getCalmMode());
-        addShockwave(k.x + Math.cos(ang) * 70, k.y + Math.sin(ang) * 70, 90, "#fde047");
-        deps.getState()!.vfxBursts.push({ x: k.x + Math.cos(ang) * 84, y: k.y + Math.sin(ang) * 84, row: 1, rot: ang, size: 148, life: 0.26, maxLife: 0.26 });
+        addShockwave(k.x + Math.cos(ang) * 70, k.y + Math.sin(ang) * 70, 90, isVoidAtk ? voidAtkCol : "#fde047");
+        if (isVoidAtk) {
+          deps.getState()!.voidBursts.push({ x: k.x + Math.cos(ang) * 84, y: k.y + Math.sin(ang) * 84, row: 1, rot: ang, size: 148, life: 0.26, maxLife: 0.26 });
+        } else {
+          deps.getState()!.vfxBursts.push({ x: k.x + Math.cos(ang) * 84, y: k.y + Math.sin(ang) * 84, row: 1, rot: ang, size: 148, life: 0.26, maxLife: 0.26 });
+        }
         addPopup(k.x, k.y - 46, `+${mpGain} MP`, "#38bdf8");
       }
     }
@@ -975,7 +1005,17 @@ export function createCombatActions(deps: CombatActionsDeps) {
         startChoreography(k, "magic", { dur: 0.36, ang: s1Ang, skillSlot: "s1" });
       }
       AUDIO.sfx("s1");
-      const s1Col = hKey === "bug_king" ? "#c084fc" : hKey === "sage" ? "#2dd4bf" : hKey === "ironwood" ? "#f59e0b" : hKey === "sunpetal" ? "#fb7185" : (kTier === 3 ? kPal.secondary : (kTier === 2 ? kPal.primary : "#fb923c"));
+      const VOID_KING_KIT: Record<string, { color: string; s1Col: string; projStyle: string; statusType: "poison" | "chill" | "bleed" | "burn"; speed: number; dashSpeed: number; shieldBase: number; ultShield: number }> = {
+        bug_king:       { color: "#a855f7", s1Col: "#c084fc", projStyle: "void_s1",   statusType: "poison", speed: 580, dashSpeed: 660, shieldBase: 160, ultShield: 400 },
+        frost_king:     { color: "#38bdf8", s1Col: "#38bdf8", projStyle: "frost",     statusType: "chill",  speed: 610, dashSpeed: 670, shieldBase: 170, ultShield: 410 },
+        clockwork_king: { color: "#f59e0b", s1Col: "#fbbf24", projStyle: "clockwork", statusType: "bleed",  speed: 550, dashSpeed: 620, shieldBase: 210, ultShield: 460 },
+        solar_king:     { color: "#f97316", s1Col: "#fb923c", projStyle: "solar",     statusType: "burn",   speed: 620, dashSpeed: 680, shieldBase: 155, ultShield: 390 },
+        phantom_king:   { color: "#d946ef", s1Col: "#e879f9", projStyle: "phantom",   statusType: "poison", speed: 650, dashSpeed: 730, shieldBase: 145, ultShield: 380 },
+        venom_king:     { color: "#84cc16", s1Col: "#a3e635", projStyle: "venom",     statusType: "poison", speed: 590, dashSpeed: 660, shieldBase: 165, ultShield: 405 },
+        storm_king:     { color: "#eab308", s1Col: "#facc15", projStyle: "storm",     statusType: "chill",  speed: 680, dashSpeed: 720, shieldBase: 155, ultShield: 395 },
+      };
+      const vkS1 = VOID_KING_KIT[hKey];
+      const s1Col = vkS1 ? vkS1.s1Col : hKey === "sage" ? "#2dd4bf" : hKey === "ironwood" ? "#f59e0b" : hKey === "sunpetal" ? "#fb7185" : (kTier === 3 ? kPal.secondary : (kTier === 2 ? kPal.primary : "#fb923c"));
       addShockwave(k.x, k.y, (hKey === "ironwood" ? 72 : 54) + (kTier - 1) * 14, s1Col);
       deps.getState()!.vfxBursts.push({ x: k.x + ax * 64, y: k.y + ay * 64, row: 1, rot: s1Ang, size: 112 + (kTier - 1) * 24, life: 0.24, maxLife: 0.24 });
       if (hKey === "sunpetal") {
@@ -1005,22 +1045,22 @@ export function createCombatActions(deps: CombatActionsDeps) {
           life: 1.14, maxLife: 1.14, color: "#2dd4bf", team: "ally", fromKai: true, slow: 1.8
         });
         spawnParticles(k.x, k.y, "#5eead4", 8);
-      } else if (hKey === "bug_king") {
-        // Bug King S1: Void Nova — 3-spread painted Void Bolts with Venom Poison
+      } else if (vkS1) {
+        // Void Bug King / Parallel Bug King S1: 3-spread painted Signature Bolts
         const spread = [-0.18, 0, 0.18];
         spread.forEach((off, idx) => {
           const ang = s1Ang + off;
           if (deps.getState()!.projectiles.length >= 250) { deps.getState()!.projectiles.shift(); if (window.KaiMLBB.ANTI_HANG) window.KaiMLBB.ANTI_HANG.perf.cappedProjectilesTotal++; }
           deps.getState()!.projectiles.push({
-            x: k.x, y: k.y, vx: Math.cos(ang) * 580, vy: Math.sin(ang) * 580,
+            x: k.x, y: k.y, vx: Math.cos(ang) * vkS1.speed, vy: Math.sin(ang) * vkS1.speed,
             r: idx === 1 ? 18 + (rk - 1) * 3 : 14 + (rk - 1) * 2.2,
             dmg: k.atk * (idx === 1 ? 1.25 : 0.80) * (1 + (rk - 1) * 0.22),
-            pierce: idx === 1, hitIds: new Set(), skillSlot: "s1", heroStyle: "bug_king", kingProjStyle: "void_s1", heroTier: kTier,
-            life: 0.96, maxLife: 0.96, color: "#c084fc", team: "ally", fromKai: true, slow: 1.4, statusType: "poison"
+            pierce: idx === 1, hitIds: new Set(), skillSlot: "s1", heroStyle: hKey, kingProjStyle: vkS1.projStyle, heroTier: kTier,
+            life: 0.96, maxLife: 0.96, color: vkS1.s1Col, team: "ally", fromKai: true, slow: vkS1.statusType === "chill" ? 2.2 : 1.4, statusType: vkS1.statusType
           });
         });
         deps.getState()!.voidBursts.push({ x: k.x + ax * 48, y: k.y + ay * 48, row: 1, rot: s1Ang, size: 135, life: 0.28, maxLife: 0.28 });
-        spawnParticles(k.x + ax * 22, k.y + ay * 22, "#c084fc", 10);
+        spawnParticles(k.x + ax * 22, k.y + ay * 22, vkS1.s1Col, 10);
       } else if (hKey === "ironwood") {
         // Ironwood S1: Wide Bamboo Fortress Crescent Shockwave
         if (deps.getState()!.projectiles.length >= 250) { deps.getState()!.projectiles.shift(); if (window.KaiMLBB.ANTI_HANG) window.KaiMLBB.ANTI_HANG.perf.cappedProjectilesTotal++; }
@@ -1135,17 +1175,27 @@ export function createCombatActions(deps: CombatActionsDeps) {
         addShockwave(k.x, k.y, 92, "#fda4af");
         spawnParticles(k.x, k.y, "#fda4af", 14);
         AUDIO.sfx("s2");
-      } else if (hKey === "bug_king") {
-        // Bug King S2: Rift Dash — violet phase-dash + Void Carapace shield + toxic arrival shockwave
-        k.dashTimer = 0.24; k.dashVx = ax * 660; k.dashVy = ay * 660;
+      } else if (hKey === "bug_king" || hKey.endsWith("_king")) {
+        // Void Bug King / Parallel Bug King S2: Phase Dash + Carapace Shield + Elemental Arrival Shockwave
+        const s2Meta: Record<string, { col: string; spd: number; sh: number }> = {
+          bug_king:       { col: "#c084fc", spd: 660, sh: 160 },
+          frost_king:     { col: "#38bdf8", spd: 670, sh: 170 },
+          clockwork_king: { col: "#fbbf24", spd: 620, sh: 210 },
+          solar_king:     { col: "#fb923c", spd: 680, sh: 155 },
+          phantom_king:   { col: "#e879f9", spd: 730, sh: 145 },
+          venom_king:     { col: "#a3e635", spd: 660, sh: 165 },
+          storm_king:     { col: "#facc15", spd: 720, sh: 155 },
+        };
+        const m2 = s2Meta[hKey] || s2Meta.bug_king;
+        k.dashTimer = 0.24; k.dashVx = ax * m2.spd; k.dashVy = ay * m2.spd;
         k.parryWindow = 0.16;
         k._parriedThisDash = false;
-        k.s2PendingBloom = { rk, ang: s2Ang, heroKey: "bug_king" } as any;
-        k.shield = Math.max(k.shield, 160 * rk);
+        k.s2PendingBloom = { rk, ang: s2Ang, heroKey: hKey } as any;
+        k.shield = Math.max(k.shield, m2.sh * rk);
         AUDIO.sfx("s2");
-        addShockwave(k.x, k.y, 96, "#c084fc");
+        addShockwave(k.x, k.y, 96, m2.col);
         deps.getState()!.voidBursts.push({ x: k.x, y: k.y, row: 2, rot: s2Ang, size: 148, life: 0.30, maxLife: 0.30 });
-        spawnParticles(k.x, k.y, "#c084fc", 14);
+        spawnParticles(k.x, k.y, m2.col, 14);
       } else {
         k.dashTimer = 0.26; k.dashVx = ax * 640; k.dashVy = ay * 640;
         k.parryWindow = 0.16;
@@ -1181,9 +1231,19 @@ export function createCombatActions(deps: CombatActionsDeps) {
       }
       k.ultTimer = 3.8 + (rk - 1) * 0.9;
       k.ultTickCd = compRoleUlt ? 0.55 : 0; // companions detonate their signature touchdown payload first, then pulse cleanly
-      k.shield = Math.max(k.shield, (hKey === "ironwood" ? 440 : hKey === "bug_king" ? 400 : 340) + (rk - 1) * 90);
+      const ultVoidCols: Record<string, { col: string; sh: number }> = {
+        bug_king:       { col: "#a855f7", sh: 400 },
+        frost_king:     { col: "#38bdf8", sh: 410 },
+        clockwork_king: { col: "#f59e0b", sh: 460 },
+        solar_king:     { col: "#f97316", sh: 390 },
+        phantom_king:   { col: "#d946ef", sh: 380 },
+        venom_king:     { col: "#84cc16", sh: 405 },
+        storm_king:     { col: "#eab308", sh: 395 },
+      };
+      const uv = ultVoidCols[hKey];
+      k.shield = Math.max(k.shield, (hKey === "ironwood" ? 440 : uv ? uv.sh : 340) + (rk - 1) * 90);
       AUDIO.sfx(hKey === "sage" ? "sage_ult" : (hKey === "ironwood" ? "ironwood_ult" : (hKey === "sunpetal" ? "sunpetal_ult" : "ult")));
-      const ultCol = hKey === "bug_king" ? "#a855f7" : hKey === "sage" ? "#2dd4bf" : hKey === "ironwood" ? "#f59e0b" : hKey === "sunpetal" ? "#fb7185" : "#fde047";
+      const ultCol = uv ? uv.col : hKey === "sage" ? "#2dd4bf" : hKey === "ironwood" ? "#f59e0b" : hKey === "sunpetal" ? "#fb7185" : "#fde047";
       triggerComicEdge(ultCol, 0.36);
       showUltComicBanner(hKey);
       // Schedule Reactive Boss Counter-Ult (VS Clash) or Sage Lin Co-Op Twin-Ult!
@@ -1206,7 +1266,7 @@ export function createCombatActions(deps: CombatActionsDeps) {
         );
         if (readyAlly) deps.getState()!.pendingPartnerUlt = { partner: readyAlly, timer: 0.34 };
       }
-      const ultFxCol = hKey === "bug_king" ? "#a855f7" : hKey === "sage" ? "#2dd4bf" : hKey === "ironwood" ? "#f59e0b" : hKey === "sunpetal" ? "#fb7185" : "#fde047";
+      const ultFxCol = ultCol;
       addShockwave(k.x, k.y + 8, 178, ultFxCol);
       addShockwave(k.x, k.y + 8, 112, "#fef9c3");
       // Spawn activation petals on a hollow ring outside Kai's silhouette so the hero pose is never blocked

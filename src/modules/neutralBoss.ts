@@ -402,10 +402,11 @@ export function onNeutralBossDefeated(
   deps.AUDIO.sfx("colossus");
   deps.addShockwave(nb.pitX, nb.pitY, 170, "#fbbf24");
   deps.spawnParticles(nb.pitX, nb.pitY, "#fde047", 30);
+  const bossLabel = (nb.name && (nb.name[deps.lang as "en" | "zh"] || nb.name.en)) || (deps.lang === "zh" ? "聖殿巨獸" : "BIOME GUARDIAN");
   deps.showAnnouncer(
     deps.lang === "zh"
-      ? "聖殿巨獸已淨化！站立聖壇 10 秒奪取「聖殿之心」！"
-      : "OBS. WARDEN PURIFIED! STAND 10s ON ALTAR FOR SPECIAL RELIC!"
+      ? `${bossLabel} 已被擊敗！站立聖壇 10 秒奪取「聖殿之心」！`
+      : `${bossLabel.toUpperCase()} DEFEATED! STAND 10s ON ALTAR FOR SPECIAL RELIC!`
   );
 }
 
@@ -525,10 +526,16 @@ export function updateNeutralBoss(
           deps.AUDIO.sfx("craft");
           deps.addShockwave(eligible.x, eligible.y, 165, "#fde047");
           deps.spawnParticles(eligible.x, eligible.y, "#fde047", 32);
+          const isVoidPlayer = S.playerFaction === "void";
+          const heroLabel = (k && k.name && (k.name[deps.lang] || k.name.en))
+            || (isVoidPlayer ? (deps.lang === "zh" ? "虛空蟲王" : "Bug King") : (deps.lang === "zh" ? "凱" : "Hero Kai"));
+          const enemyFallback = eligible.isSanctuaryHero
+            ? (deps.lang === "zh" ? "敵方聖殿英雄" : "Enemy Sanctuary Hero")
+            : (deps.lang === "zh" ? "敵方蟲王" : "Enemy Bug King");
           const who =
             eligible === k
-              ? (deps.lang === "zh" ? "凱" : "Hero Kai")
-              : (eligible.name ? (eligible.name[deps.lang] || eligible.name.en) : (team === "enemy" ? (deps.lang === "zh" ? "敵方蟲王" : "Enemy Bug King") : (deps.lang === "zh" ? "我方英雄" : "Ally Hero")));
+              ? heroLabel
+              : (eligible.name ? (eligible.name[deps.lang] || eligible.name.en) : (team === "enemy" ? enemyFallback : (deps.lang === "zh" ? "我方英雄" : "Ally Hero")));
           deps.showAnnouncer(
             deps.lang === "zh"
               ? `${who} 奪得「聖殿之心」聖物！`
@@ -948,12 +955,13 @@ export function renderNeutralBoss(
         ctx.restore();
       }
 
-      const bossVisible = isPointInAllyVision(nb.x, nb.y, S);
+      const worldForVis = (S as any).world || (typeof window !== "undefined" ? (window as any).KaiMLBB?.ENGINE?.getWorld?.() : undefined);
+      const bossVisible = isPointInAllyVision(nb.x, nb.y, S, worldForVis);
       // Draw 4 Guard Lackies (custom polished Obsidian Guard Lackey sprite)
       for (let i = 0; i < nb.lackies.length; i++) {
         const lk = nb.lackies[i];
         if (lk.hp <= 0 || !inView(lk.x, lk.y, 90)) continue;
-        if (!bossVisible && !isPointInAllyVision(lk.x, lk.y, S)) continue;
+        if (!bossVisible && !isPointInAllyVision(lk.x, lk.y, S, worldForVis)) continue;
         const lkMoving = Boolean((lk as any).isMoving);
         const lkFace = (lk as any).facing || (lk.x > nb.x ? -1 : 1);
         const lkAtk = (lk as any).atkAnimT || 0;

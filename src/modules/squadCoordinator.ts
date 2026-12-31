@@ -255,8 +255,8 @@ export function computeEnemySquadPlan(state: any, world: any, diffId?: string): 
   }
 
   // 5. Artillery Peel (nearest healthy bruiser peels for low-HP clockwork/phantom under melee pressure)
-  const artilleryKeys = new Set(["clockwork", "phantom"]);
-  const bruiserKeys = new Set(["void", "frost", "solar"]);
+  const artilleryKeys = new Set(["clockwork", "phantom", "sunpetal", "sage"]);
+  const bruiserKeys = new Set(["void", "frost", "solar", "kai", "ironwood"]);
   for (let i = 0; i < aliveRivals.length; i++) {
     const art = aliveRivals[i];
     if (!artilleryKeys.has(art.variantKey || "")) continue;

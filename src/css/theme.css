@@ -4200,65 +4200,213 @@ dialog.kai-dialog * {
   margin-top: 0 !important;
 }
 
-/* Pre-Game Hero & Partner Roster Picker inside #start-dialog */
+/* Pre-Game Two-Faction Switcher + Hero & Partner Roster Picker inside #start-dialog (v8.53.0) */
+.faction-switcher {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.faction-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 10px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(148, 163, 184, 0.28);
+  background: linear-gradient(145deg, rgba(16, 26, 42, 0.88), rgba(10, 16, 28, 0.94));
+  color: #f8fafc;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+  min-width: 0;
+}
+.faction-card:hover {
+  transform: translateY(-1px);
+  border-color: rgba(253, 224, 71, 0.56);
+}
+.faction-card--hero[aria-pressed="true"] {
+  border-color: #34d399;
+  background: linear-gradient(135deg, rgba(14, 74, 58, 0.94), rgba(9, 34, 30, 0.96));
+  box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.55), 0 10px 24px rgba(4, 24, 18, 0.52);
+}
+.faction-card--void[aria-pressed="true"] {
+  border-color: #c084fc;
+  background: linear-gradient(135deg, rgba(76, 29, 149, 0.92), rgba(24, 12, 48, 0.97));
+  box-shadow: 0 0 0 1px rgba(192, 132, 252, 0.58), 0 10px 24px rgba(24, 8, 46, 0.58);
+}
+.faction-emblem {
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  background-size: cover;
+  background-position: center 20%;
+  border: 2px solid rgba(255, 255, 255, 0.42);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.42);
+}
+.faction-card--hero[aria-pressed="true"] .faction-emblem {
+  border-color: #fde047;
+}
+.faction-card--void[aria-pressed="true"] .faction-emblem {
+  border-color: #e9d5ff;
+}
+.faction-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.faction-title {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  color: #ffffff;
+  line-height: 1.2;
+}
+.faction-meta {
+  font-size: 11px;
+  color: #cbd5e1;
+  line-height: 1.2;
+}
+.faction-badge {
+  flex: 0 0 auto;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.16);
+  color: #cbd5e1;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+}
+.faction-card--hero[aria-pressed="true"] .faction-badge {
+  background: rgba(253, 224, 71, 0.18);
+  color: #fde68a;
+  border-color: rgba(253, 224, 71, 0.55);
+}
+.faction-card--void[aria-pressed="true"] .faction-badge {
+  background: rgba(216, 180, 254, 0.20);
+  color: #f3e8ff;
+  border-color: rgba(216, 180, 254, 0.58);
+}
+
+.faction-matchup-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  border-radius: 12px;
+  background: rgba(9, 26, 24, 0.78);
+  border: 1px solid rgba(52, 211, 153, 0.30);
+  font-size: 12px;
+  color: #e2e8f0;
+}
+.matchup-duo {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.matchup-mini-thumb {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background-size: cover;
+  background-position: center 20%;
+  border: 1.5px solid #34d399;
+  flex: 0 0 auto;
+}
+.matchup-plus {
+  color: #fde047;
+  font-weight: 800;
+}
+.matchup-side-note {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #a7f3d0;
+}
+
 .hero-partner-setup {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 8px;
+  gap: 10px;
 }
 .hp-col {
-  background: rgba(15, 36, 32, 0.65);
+  background: rgba(12, 31, 28, 0.72);
   border: 1px solid rgba(52, 211, 153, 0.28);
-  border-radius: 12px;
-  padding: 8px;
+  border-radius: 14px;
+  padding: 10px;
+  transition: border-color 0.2s ease, background 0.2s ease;
 }
 .hp-sub-label {
   font-size: 11px;
   font-weight: 800;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   color: #fde68a;
-  margin-bottom: 6px;
+  margin-bottom: 8px;
 }
 .roster-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
 }
+.roster-grid--partners {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
 .roster-card {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 8px;
+  gap: 7px;
   padding: 8px;
   border-radius: 12px;
-  border: 2px solid rgba(148, 163, 184, 0.28);
-  background: linear-gradient(180deg, rgba(22, 33, 56, 0.88), rgba(13, 20, 36, 0.94));
+  border: 1.5px solid rgba(148, 163, 184, 0.26);
+  background: linear-gradient(180deg, rgba(20, 31, 52, 0.88), rgba(11, 18, 32, 0.95));
   color: #f8fafc;
   text-align: center;
   cursor: pointer;
   transition: transform 0.14s ease, border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+  min-width: 0;
 }
 .roster-card:hover {
   transform: translateY(-2px);
   border-color: rgba(250, 204, 21, 0.72);
-  background: linear-gradient(180deg, rgba(22, 58, 50, 0.92), rgba(14, 34, 32, 0.95));
+  background: linear-gradient(180deg, rgba(20, 54, 46, 0.92), rgba(12, 30, 28, 0.96));
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.38);
 }
 .roster-card[aria-pressed="true"] {
   border-color: #fde047;
-  background: linear-gradient(160deg, rgba(16, 102, 78, 0.94), rgba(12, 42, 38, 0.96));
-  box-shadow: 0 0 0 1.5px rgba(253, 224, 71, 0.55), 0 8px 20px rgba(0, 0, 0, 0.45);
+  background: linear-gradient(160deg, rgba(16, 102, 78, 0.94), rgba(10, 38, 34, 0.97));
+  box-shadow: 0 0 0 1.5px rgba(253, 224, 71, 0.52), 0 8px 20px rgba(0, 0, 0, 0.45);
+}
+.roster-card--partner {
+  flex-direction: row;
+  align-items: center;
+  text-align: left;
+  gap: 10px;
+  padding: 8px 10px;
 }
 .roster-thumb {
   flex: 0 0 auto;
   width: 100%;
-  height: 92px;
-  border-radius: 8px;
+  height: 86px;
+  border-radius: 9px;
   border: 2px solid rgba(255, 255, 255, 0.38);
   background-size: cover;
   background-position: center 20%;
   box-shadow: inset 0 -10px 18px rgba(0, 0, 0, 0.32);
+}
+.roster-thumb--partner {
+  width: 52px;
+  height: 52px;
+  border-radius: 10px;
 }
 .roster-meta {
   min-width: 0;
@@ -4268,8 +4416,12 @@ dialog.kai-dialog * {
   gap: 2px;
   padding: 0 2px 2px;
 }
+.roster-card--partner .roster-meta {
+  align-items: flex-start;
+  padding: 0;
+}
 .roster-name {
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 800;
   line-height: 1.2;
   letter-spacing: 0.01em;
@@ -4281,9 +4433,89 @@ dialog.kai-dialog * {
   color: #cbd5e1;
   white-space: normal;
 }
+.roster-tag {
+  margin-top: 2px;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid var(--tag-accent, rgba(253, 224, 71, 0.45));
+  color: #f8fafc;
+}
 .roster-card[aria-pressed="true"] .roster-role {
   color: #a7f3d0;
   font-weight: 600;
+}
+
+/* Dynamic Obsidian-Amethyst Void Faction Theme on #start-dialog */
+#start-dialog[data-faction="void"] .sanctuary-dialog-hero {
+  background: linear-gradient(135deg, rgba(59, 19, 118, 0.90), rgba(17, 12, 38, 0.96));
+  border-color: rgba(192, 132, 252, 0.42);
+}
+#start-dialog[data-faction="void"] .faction-matchup-strip {
+  background: rgba(24, 14, 46, 0.82);
+  border-color: rgba(192, 132, 252, 0.36);
+}
+#start-dialog[data-faction="void"] .matchup-side-note {
+  color: #e9d5ff;
+}
+#start-dialog[data-faction="void"] .hp-col {
+  background: rgba(22, 14, 44, 0.86);
+  border-color: rgba(192, 132, 252, 0.38);
+}
+#start-dialog[data-faction="void"] .hp-sub-label {
+  color: #f3e8ff !important;
+}
+#start-dialog[data-faction="void"] .roster-card:hover {
+  border-color: rgba(216, 180, 254, 0.78);
+  background: linear-gradient(180deg, rgba(56, 24, 102, 0.90), rgba(22, 12, 46, 0.96));
+}
+#start-dialog[data-faction="void"] .roster-card[aria-pressed="true"] {
+  border-color: #e9d5ff;
+  background: linear-gradient(160deg, rgba(107, 33, 168, 0.92), rgba(32, 14, 64, 0.97));
+  box-shadow: 0 0 0 1.5px rgba(216, 180, 254, 0.56), 0 8px 20px rgba(24, 6, 48, 0.55);
+}
+#start-dialog[data-faction="void"] .roster-card[aria-pressed="true"] .roster-role {
+  color: #f3e8ff;
+}
+#start-dialog[data-faction="void"] #btn-start-game {
+  background: linear-gradient(135deg, #9333ea, #6d28d9 55%, #4c1d95);
+  border-color: #e9d5ff;
+  color: #ffffff;
+  box-shadow: 0 8px 22px rgba(109, 40, 217, 0.45);
+}
+
+@media (max-width: 680px) {
+  .faction-switcher {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .faction-card {
+    padding: 9px 10px;
+    gap: 9px;
+  }
+  .faction-emblem {
+    flex: 0 0 40px;
+    width: 40px;
+    height: 40px;
+  }
+  .roster-grid,
+  .roster-grid--partners {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .roster-thumb {
+    height: 76px;
+  }
+  .roster-card--partner {
+    padding: 7px 8px;
+    gap: 8px;
+  }
+  .roster-thumb--partner {
+    width: 40px;
+    height: 40px;
+  }
 }
 
 /* Duo-Combo Anime-Manga Comic Cut-In Strip (GPU-only transform, zero hitStop, zero hang) */

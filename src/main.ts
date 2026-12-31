@@ -4,6 +4,7 @@ import { DeferredCombatQueue, MAX_CHAIN_DEPTH, MAX_EVENTS_PER_TICK } from "./eng
 import { SpatialHashGrid } from "./engine/spatialGrid";
 import { ENTITY_CAPS } from "./engine/pool";
 import { HudBridge } from "./engine/hudBridge";
+import { resetPixiAdapterState } from "./modules/pixiRenderAdapter";
 import type { CameraBounds } from "./types/game";
 
 window.KaiMLBB = window.KaiMLBB || {};
@@ -97,6 +98,7 @@ window.KaiMLBB.PIXI_BRIDGE = {
   destroy: () => {
     const b = window.KaiMLBB.PIXI_BRIDGE?.bridge as { destroy?: () => void } | null;
     if (b && typeof b.destroy === "function") b.destroy();
+    resetPixiAdapterState();
     if (window.KaiMLBB.ANTI_HANG) window.KaiMLBB.ANTI_HANG.perf.pixiActive = false;
   },
   getStats: () => {

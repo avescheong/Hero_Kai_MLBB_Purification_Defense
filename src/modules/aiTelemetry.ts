@@ -201,6 +201,10 @@ export interface MatchTelemetryReport {
   version: string;
   mapId: string;
   modeKey: string;
+  playerFaction: "hero" | "void";
+  heroKey: string;
+  partnerKey: string;
+  opposingHeroes: string[];
   victory: boolean;
   durationSeconds: number;
   mvpGrade: "S+" | "S" | "A" | "B";
@@ -251,12 +255,23 @@ export function buildMatchTelemetryReport(
     }
   }
 
+  const playerFaction: "hero" | "void" = st.playerFaction === "void" ? "void" : "hero";
+  const heroKey = String(st.kai?.heroKey || (playerFaction === "void" ? "bug_king" : "kai"));
+  const partnerKey = String(st.allyPartner?.archetypeKey || st.allyPartner?.variantKey || "none");
+  const opposingHeroes = Array.isArray(st.enemyHeroes)
+    ? st.enemyHeroes.filter(Boolean).map((rv: any) => String(rv.variantKey || rv.imgKey || "rival"))
+    : (st.rival ? [String(st.rival.variantKey || st.rival.imgKey || "rival")] : []);
+
   return {
     schema: "kai-mlbb-telemetry/v1",
     exportedAt: new Date().toISOString(),
-    version: opts.version || "8.40.0",
+    version: opts.version || "8.54.0",
     mapId: opts.mapId || "royal_causeway_modular",
     modeKey: opts.modeKey || String(st.modeKey || "1v1_duel"),
+    playerFaction,
+    heroKey,
+    partnerKey,
+    opposingHeroes,
     victory,
     durationSeconds: Math.round((Number(st.time) || 0) * 10) / 10,
     mvpGrade,

@@ -202,11 +202,13 @@ export function updateSpyWards(
   );
   const enemies = S.enemies || [];
 
+  const safeDt = Number.isFinite(dt) && dt > 0 ? dt : 0;
+  if (safeDt <= 0) return;
   for (let i = wards.length - 1; i >= 0; i--) {
     const w = wards[i];
     const wasStealthed = w.age < w.vulnerableAfter;
-    w.age += dt;
-    w.flashTimer = Math.max(0, w.flashTimer - dt);
+    w.age += safeDt;
+    w.flashTimer = Math.max(0, w.flashTimer - safeDt);
 
     // 5-minute (300s) natural expiration
     if (w.age >= w.maxLife) {

@@ -242,6 +242,9 @@ export function getHeroBasicEngageRange(heroKey: string | undefined, targetR = 1
   const baseEngage = Math.min(116, Math.max(88, targetR + heroR + 34));
   if (heroKey === "sunpetal") return Math.max(baseEngage, 340);
   if (heroKey === "sage" || heroKey === "sage_lin") return Math.max(baseEngage, 240);
+  if (heroKey === "clockwork_king") return Math.max(baseEngage, 195);
+  if (heroKey === "phantom_king" || heroKey === "storm_king") return Math.max(baseEngage, 160);
+  if (heroKey === "bug_king" || (heroKey && heroKey.endsWith("_king"))) return Math.max(baseEngage, 126);
   return baseEngage;
 }
 
@@ -250,6 +253,16 @@ export function getAtelierClickZone(
   mapId?: string
 ): { x: number; y: number; r: number; ringX: number; ringY: number; ringR: number } {
   const sz = world.SHOP_ZONE;
+  if ((world as any).PLAYER_FACTION === "void" || (world as any).ADV_DIR === -1) {
+    return {
+      x: sz.x,
+      y: sz.y,
+      r: sz.r,
+      ringX: sz.x,
+      ringY: sz.y + 42,
+      ringR: Math.max(60, sz.r - 28),
+    };
+  }
   const citadel =
     mapId === "royal_causeway_modular"
       ? { courtyardX: 430, waterY: 1015 }

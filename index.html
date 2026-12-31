@@ -256,8 +256,10 @@
         <h1 id="start-title" class="dialog-title">Sanctuary of the Kind Heart</h1>
         <p id="start-sub" class="dialog-sub"></p>
       </div>
-      <div class="setup-section">
-        <div id="sec-hero-partner-label" class="setup-section-label">1. Choose Your Hero &amp; Partner</div>
+      <div class="setup-section setup-section--faction">
+        <div id="sec-hero-partner-label" class="setup-section-label">1. Choose Faction, Hero &amp; Partner</div>
+        <div id="faction-switcher" class="faction-switcher" role="group" aria-label="Choose Team Faction"></div>
+        <div id="faction-matchup-strip" class="faction-matchup-strip" aria-live="polite"></div>
         <div class="hero-partner-setup">
           <div class="hp-col">
             <div id="hero-pick-sub" class="hp-sub-label">Your Hero</div>
@@ -265,7 +267,7 @@
           </div>
           <div class="hp-col">
             <div id="partner-pick-sub" class="hp-sub-label">Primary Partner</div>
-            <div id="partner-picker-row" class="roster-grid" aria-label="Choose Partner"></div>
+            <div id="partner-picker-row" class="roster-grid roster-grid--partners" aria-label="Choose Partner"></div>
           </div>
         </div>
       </div>

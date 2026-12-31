@@ -337,10 +337,6 @@ export class PixiSceneBridge {
     for (const tex of this.imgTexCache.values()) tex.destroy(true);
     this.imgTexCache.clear();
     this.canvasTileKeys.clear();
-    this.canvasTileKeys.clear();
-    for (const tex of this.imgTexCache.values()) tex.destroy(true);
-    this.imgTexCache.clear();
-    this.canvasTileKeys.clear();
     this.tileEpoch++;
   }
 
@@ -560,6 +556,9 @@ export class PixiSceneBridge {
     this.backdropSprites.clear();
     this.loadingTiles.clear();
     this.canvasTileVersions.clear();
+    for (const tex of this.imgTexCache.values()) tex.destroy(true);
+    this.imgTexCache.clear();
+    this.canvasTileKeys.clear();
     if (this.glowTex) { this.glowTex.destroy(true); this.glowTex = null; }
     for (const tex of singleTexCache.values()) tex.destroy(true);
     singleTexCache.clear();

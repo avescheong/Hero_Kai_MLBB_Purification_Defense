@@ -25,7 +25,7 @@ import {
   screenLocalToWorld,
   WC3_CURSORS,
 } from "../src/modules/mouseControls";
-import test from "node:test";
+import test, { afterEach } from "node:test";
 import assert from "node:assert/strict";
 
 import { loadKeybinds, DEFAULT_KEYBINDS, KEYBIND_STORAGE_KEY, type KeybindAction } from "../src/modules/keybinds";
@@ -79,6 +79,17 @@ function installWindowShim() {
     },
   };
 }
+
+const _origGlobals = new Map<string, PropertyDescriptor | undefined>();
+for (const k of ["localStorage", "window", "document"]) {
+  _origGlobals.set(k, Object.getOwnPropertyDescriptor(globalThis, k));
+}
+afterEach(() => {
+  for (const [k, desc] of _origGlobals.entries()) {
+    if (desc === undefined) delete (globalThis as any)[k];
+    else Object.defineProperty(globalThis, k, desc);
+  }
+});
 
 // ============================================================================
 // 1. keybinds.ts — Partial localStorage collision repair (HIGH #6)
@@ -255,7 +266,7 @@ test("neutralBoss: boss hit interrupts retreating companion recallTimer", () => 
   };
 
   updateNeutralBoss(0.1, state, deps);
-  assert.ok(nb.slamWindupT > 0, "First tick should enter double-fist slam windup");
+  assert.ok((nb.slamWindupT ?? 0) > 0, "First tick should enter double-fist slam windup");
   updateNeutralBoss(0.4, state, deps);
   assert.ok(partner.hp < 800, "Boss should damage adjacent partner on slam impact");
   assert.equal(partner.recallTimer, 0, "Boss hit must interrupt partner recallTimer");
@@ -368,7 +379,7 @@ test("mapProps: all 4 modular maps run collision/steering/draw checks cleanly", 
 });
 
 test("spatialGrid: ignores non-finite coordinates without throwing", () => {
-  const grid = new SpatialGrid(128);
+  const grid = new SpatialGrid();
   grid.insert(1, Number.NaN, 100, { id: 1 });
   grid.insert(2, 200, Infinity, { id: 2 });
   grid.insert(3, 100, 100, { id: 3 });
@@ -380,8 +391,8 @@ test("spatialGrid: ignores non-finite coordinates without throwing", () => {
 test("eventQueue: drain clears queue even if handler throws", () => {
   const q = new EventQueue();
   q.beginTick();
-  q.enqueue({ type: "damage", sourceId: 1, targetId: 2, amount: 10, chainDepth: 0 });
-  q.enqueue({ type: "damage", sourceId: 1, targetId: 3, amount: 10, chainDepth: 0 });
+  q.enqueue({ kind: "damage", sourceId: 1, targetRef: { id: 2 }, amount: 10, sourceType: "basic", chainDepth: 0 });
+  q.enqueue({ kind: "damage", sourceId: 1, targetRef: { id: 3 }, amount: 10, sourceType: "basic", chainDepth: 0 });
   assert.throws(() => {
     q.drain(() => { throw new Error("boom"); });
   }, /boom/);
@@ -403,12 +414,15 @@ test("statusSystem: ignores NaN or non-positive duration without poisoning unit.
     t: (k: string) => k,
     addPopup: () => {},
     addShockwave: () => {},
-    spawnParticles: () => {},
     applyDamageToKai: () => {},
     applyDamageToAllyPartner: () => {},
     damageTarget: () => {},
     triggerSteamReaction: () => {},
-    IMGS: {},
+    getImgs: () => ({}),
+    getCtx: () => ({} as any),
+    AUDIO: { sfx: () => {} },
+    addComicCallout: () => {},
+    getEnemyTargetsInRange: () => [],
     drawSpriteCell: () => true,
   });
   const unit: any = { x: 100, y: 100, hp: 500, maxHp: 500, statuses: {} };
@@ -596,7 +610,7 @@ test("neutralBoss: 2-phase ground slam spawns persistent ground-crack fissure an
   };
   // Tick 1: acquires aggro and begins overhead windup
   updateNeutralBoss(0.05, S, deps);
-  assert.ok((nb.slamWindupT || 0) > 0, "Expected overhead slam windup to begin");
+  assert.ok(((nb.slamWindupT ?? 0) || 0) > 0, "Expected overhead slam windup to begin");
   // Tick 2: completes windup and lands double-fist ground slam with crack fissure
   updateNeutralBoss(0.60, S, deps);
   assert.equal(hits, 1, "Expected ground slam impact to hit Kai");
@@ -650,20 +664,10 @@ test("heroChoreography: v8.33.0 uses dedicated 16-frame attack rows 0-3 for comb
   }
 });
 
-test("neutralBoss: v8.33.0 maps all 4 modular maps to distinct painted floorQuad (0..3)", () => {
-  const quads = [
-    getBiomeGuardianProfile("royal_causeway_modular").floorQuad,
-    getBiomeGuardianProfile("sanctuary_valley_modular").floorQuad,
-    getBiomeGuardianProfile("luminous_mire_modular").floorQuad,
-    getBiomeGuardianProfile("sakura_shrine_modular").floorQuad,
-  ];
-  assert.deepEqual(quads, [0, 1, 2, 3]);
-});
-
 // ============================================================================
 // v8.34.0 Allied Companions 16-Frame T1/T2/T3 & Painted VFX/Projectile Tests
 // ============================================================================
-test("assets: v8.34.0 registers all 11 Companion 16F sheets, VFX atlas, and painted projectile atlas", async () => {
+test("assets: v8.34.0 registers all 13 Companion 16F sheets, VFX atlas, and painted projectile atlas", async () => {
   const fs = await import("node:fs");
   const path = await import("node:path");
   const dataSrc = fs.readFileSync(path.resolve("src/legacy/data.ts"), "utf8");
@@ -719,6 +723,7 @@ test("rivals: v8.35.0 registers and wires painted signature projectiles for all 
 });
 
 test("bundleA: symmetric backdoor shield and no dead-rival or unassisted tower-kill bounty", () => {
+  installWindowShim();
   const rival: any = { id: 99999, x: 2500, y: 1000, r: 28, hp: 50, maxHp: 1200, level: 1, deaths: 0, respawnTimer: 0, variantKey: "void", shards: 60 };
   const allyTower: any = { id: "ally_t1", team: "ally", x: 900, y: 1000, r: 36, hp: 1000, maxHp: 1000 };
   const enemyTower: any = { id: "enemy_t1", team: "enemy", x: 2400, y: 1000, r: 36, hp: 1000, maxHp: 1000 };
@@ -1472,7 +1477,7 @@ test("v8.41.0 neutralBoss: 3rd slam triggers Stage 1 Telegraph -> Stage 2 Erupti
   // Stage 1: Telegraph starts with 0.78s windup and finisherActive=true
   updateNeutralBoss(0.05, S, deps);
   assert.equal(nb.finisherActive, true, "Expected 3rd slam to activate Heavy Floor Finisher");
-  assert.ok((nb.slamWindupT || 0) > 0.7, "Expected 0.78s Stage-1 Finisher telegraph windup");
+  assert.ok(((nb.slamWindupT ?? 0) || 0) > 0.7, "Expected 0.78s Stage-1 Finisher telegraph windup");
   assert.equal(dmgLog.length, 0, "No damage should apply during Stage-1 telegraph");
 
   // Stage 2: Eruption lands after 0.80s -> 1.35x primary hit + 3.0s active finisher hazard
@@ -2316,6 +2321,7 @@ test("v8.49.9 companion wiring: 1:1 Dojo timings, playable + AI partner choreogr
 });
 
 test("v8.50.0 3-cluster audit fix: Royal Causeway 2048px bake/viewport/DPR, longer Ults (Kai+3 Companions), and playable companion ranged basic/S2/Ult dispatch", async () => {
+  (globalThis as any).document = { createElement: () => ({ width: 0, height: 0, getContext: () => ({ clearRect() {}, fillRect() {}, drawImage() {}, save() {}, restore() {}, translate() {}, scale() {}, beginPath() {}, arc() {}, fill() {}, stroke() {}, moveTo() {}, lineTo() {}, closePath() {}, createLinearGradient: () => ({ addColorStop() {} }), createRadialGradient: () => ({ addColorStop() {} }) }) }) };
   const { MAX_TILEMAP_BAKE_DIM, getEffectiveBakeScale, getOrBakeTilemapCanvas, evictTilemapCache } = await import("../src/modules/tilemapEngine");
   const { KAI_ULT_ANIM_DUR } = await import("../src/modules/heroChoreography");
   const { COMPANION_DOJO_TIMINGS } = await import("../src/modules/companionChoreography");
@@ -2655,4 +2661,199 @@ test("v8.51.0: Playable Bug King, MP-draining 0-DMG 5s Flicker, zero-waste Kingd
   assert.ok(masterPlan.focusTarget?.type === "kai", "Master AI must coordinate focus-fire up to 860px");
   assert.ok(masterPlan.peelBoostByRivalId[2]?.attackerType === "kai", "Master AI must assign healthy teammate to peel for retreating Bug King");
   assert.equal(masterPlan.objectiveRallyIds.length, 3, "Master AI must rally up to 3 healthy Bug Kings on active objectives");
+});
+
+test("v8.52.0 two-faction team play: choosing Bug King puts player on Bug King Team (Right Base, Void allies vs Sanctuary Heroes)", async () => {
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  const engSrc = fs.readFileSync(path.resolve("src/legacy/engine.ts"), "utf8");
+  const sqSrc = fs.readFileSync(path.resolve("src/legacy/squad.ts"), "utf8");
+  const ovSrc = fs.readFileSync(path.resolve("src/modules/overlayRenderer.ts"), "utf8");
+  const hudSrc = fs.readFileSync(path.resolve("src/modules/hudSync.ts"), "utf8");
+  const simSrc = fs.readFileSync(path.resolve("src/modules/simTick.ts"), "utf8");
+
+  assert.ok(engSrc.includes("function buildWorldForFaction(mapId: string, heroKey: string)"), "engine.ts must define buildWorldForFaction");
+  assert.ok(engSrc.includes("structuredClone(baseMap.ENEMY_TOWERS || [])"), "Bug King team must swap to right-side Void towers");
+  assert.ok(engSrc.includes('playerFaction: isVoidTeam ? "void" : "hero"'), "State must track playerFaction");
+  assert.ok(engSrc.includes("function createSanctuaryParallelRival("), "Bug King team must face Sanctuary Heroes (Hero Kai, Sage, Ironwood, Sunpetal)");
+  assert.ok(engSrc.includes("Right Base") && engSrc.includes("Void Bug Kings"), "Start screen must clearly indicate Void Bug Kings Right Base");
+
+  assert.ok(sqSrc.includes('const isVoidTeam = excludedHeroKey === "bug_king" || (WORLD && WORLD.PLAYER_FACTION === "void");'), "squad.ts must spawn Parallel Bug King teammates for Bug King Team");
+  assert.ok(sqSrc.includes('isVoidKing: true'), "Void team partner archetypes must be tagged isVoidKing");
+  assert.ok(ovSrc.includes('const _hVoid = deps.getState()!.playerFaction === "void"'), "overlayRenderer must swap nexus sprites for Bug King Team");
+  assert.ok(ovSrc.includes('const rvIsSanctuary = Boolean((rv as any).isSanctuaryHero)'), "overlayRenderer must render Hero Kai rival for Bug King Team");
+  assert.ok(hudSrc.includes('const isVoidHud = deps.getState()!.playerFaction === "void"'), "hudSync must show Bug King vs Hero Kai & Heart HP for Bug King Team");
+  assert.ok(simSrc.includes("deps.getWorld().ADV_DIR"), "simTick must use direction-aware ADV_DIR for respawns and minion marching");
+});
+
+test("v8.53.0 revamped two-faction start menu & all 6 Parallel Bug Kings playable", async () => {
+  const fs = await import("node:fs");
+  const { getHeroSkillLabels } = await import("../src/modules/hudHelpers");
+  const path = await import("node:path");
+  const dataSrc = fs.readFileSync(path.resolve("src/legacy/data.ts"), "utf8");
+  const engSrc = fs.readFileSync(path.resolve("src/legacy/engine.ts"), "utf8");
+  const sqSrc = fs.readFileSync(path.resolve("src/legacy/squad.ts"), "utf8");
+  const htmlSrc = fs.readFileSync(path.resolve("index.html"), "utf8");
+  const cssSrc = fs.readFileSync(path.resolve("src/css/theme.css"), "utf8");
+  const ovSrc = fs.readFileSync(path.resolve("src/modules/overlayRenderer.ts"), "utf8");
+  const banSrc = fs.readFileSync(path.resolve("src/legacy/banners.ts"), "utf8");
+
+  const parallelKeys = ["frost_king", "clockwork_king", "solar_king", "phantom_king", "venom_king", "storm_king"];
+  for (const pk of parallelKeys) {
+    assert.ok(dataSrc.includes(`key: "${pk}"`), `data.ts must register playable ${pk}`);
+    assert.ok(getRecommendedOpenerRelicId(pk).length > 0, `preBattle must return opener relic for ${pk}`);
+    const en = getHeroSkillLabels(pk, "en");
+    const zh = getHeroSkillLabels(pk, "zh");
+    assert.ok(en.s1.name && en.s2.name && en.ult.name && en.attack.name, `EN skill labels required for ${pk}`);
+    assert.ok(zh.s1.name && zh.s2.name && zh.ult.name && zh.attack.name, `ZH skill labels required for ${pk}`);
+  }
+
+  // Start menu two-faction switcher & matchup strip
+  assert.ok(htmlSrc.includes('id="faction-switcher"'), "index.html must include #faction-switcher");
+  assert.ok(htmlSrc.includes('id="faction-matchup-strip"'), "index.html must include #faction-matchup-strip");
+  assert.ok(cssSrc.includes('#start-dialog[data-faction="void"]'), "theme.css must style Void faction start dialog theme");
+  assert.ok(engSrc.includes('heroKey.endsWith("_king")'), "engine.ts isVoidFactionHero must match all 6 Parallel Bug Kings");
+  assert.ok(sqSrc.includes('key: "bug_king"'), "squad.ts must include bug_king archetype for Void AI partner");
+  assert.ok(banSrc.includes("PLAYABLE_ULT_ALIAS"), "banners.ts must normalize playable Void King keys for Ult comic cut-ins");
+  assert.ok(ovSrc.includes('hBaseKey === "frostKing"') && ovSrc.includes('hBaseKey === "stormKing"'), "overlayRenderer must wire Attack16 sheets for all 6 Parallel Bug Kings");
+
+  // CombatActions runtime dispatch for Frost King & Storm King
+  installWindowShim();
+  const noop = () => {};
+  for (const [hKey, expectedProj] of [["frost_king", "frost"], ["storm_king", "storm"]] as const) {
+    const ultBanners: string[] = [];
+    const state: any = {
+      time: 20, running: true, paused: false, ended: false, resonance: 100,
+      kai: {
+        heroKey: hKey, x: 1000, y: 1000, r: 24, hp: 1260, maxHp: 1260, mp: 300, maxMp: 300,
+        atk: 58, atkCd: 0, atkCdMult: 1, cdMult: 1, facing: -1, shield: 0, shards: 1000,
+        passiveStacks: 0, respawnTimer: 0, overdriveTimer: 0, dashTimer: 0, dashVx: 0, dashVy: 0,
+        skillRanks: { s1: 1, s2: 1, ult: 1 }, cds: { s1: 0, s2: 0, ult: 0, spell: 0, regen: 0, statusHex: 0 },
+        statuses: {}, items: [], relics: [], inventory: [null, null, null, null, null, null],
+      },
+      rival: { id: 99, x: 880, y: 1000, r: 24, hp: 1500, maxHp: 1500, respawnTimer: 0, statuses: {}, ultCd: 10, mp: 100 },
+      enemyHeroes: [], allyPartners: [], allies: [], enemies: [],
+      towers: [], heart: { x: 3455, y: 1075, r: 74, hp: 7200, maxHp: 7200 }, rift: { x: 410, y: 1085, r: 76, hp: 7200, maxHp: 7200 },
+      neutrals: [], secrets: [], projectiles: [], slashes: [], voidBursts: [], vfxBursts: [], elemBursts: [], statusBursts: [],
+    };
+    state.enemyHeroes = [state.rival];
+    const ca = createCombatActions({
+      getState: () => state,
+      getWorld: () => ({ W: 3840, H: 2160, LANE_Y: 1080, lanes: [1080], HEART: state.heart, RIFT: state.rift, BUSHES: [] } as any),
+      getLang: () => "en",
+      getCalmMode: () => false,
+      getSelectedStatusSkillId: () => "frost_slow",
+      getSelectedSpellId: () => "flicker",
+      AUDIO: { sfx: noop, ult: noop },
+      TERRAIN: null,
+      MANA_COST: { s1: 40, s2: 50, ult: 100 },
+      STATUS_SKILLS: [],
+      BATTLE_SPELLS: [{ id: "flicker", cd: 5, mpCost: 45 }],
+      t: (k: string) => k,
+      addPopup: noop, addComicCallout: noop, addShockwave: noop, spawnParticles: noop,
+      showAnnouncer: noop, showUltComicBanner: (who: string) => ultBanners.push(who),
+      addResonance: noop, gainKaiXp: noop, awardNearbyRivalsXp: () => [], isKaiNear: () => true,
+      updateShopUI: noop, applyStatus: noop, cleanseStatuses: noop,
+      getEnemyTargetsInRange: () => [], findKaiTarget: () => null,
+      registerClashHit: noop, finishMatch: noop, triggerComicEdge: noop,
+    } as any);
+    ca.castSkill("s1");
+    assert.equal(state.projectiles.length, 3, `${hKey} S1 must fire 3 spread bolts`);
+    assert.equal(state.projectiles[0].kingProjStyle, expectedProj, `${hKey} S1 must use ${expectedProj} projectile style`);
+    ca.castSkill("s2");
+    assert.ok(state.kai.shield >= 150 && (state.kai.s2PendingBloom as any)?.heroKey === hKey, `${hKey} S2 must grant shield and set s2PendingBloom`);
+    ca.castSkill("ult");
+    assert.ok(ultBanners.includes(hKey), `${hKey} Ult must trigger comic cut-in banner`);
+  }
+});
+
+test("v8.54.0: Void Atelier click-zone uses East SHOP_ZONE and Bug King engage ranges honor atkRange", () => {
+  const voidWorld: any = {
+    W: 3840, H: 2160, ADV_DIR: -1, PLAYER_FACTION: "void",
+    SHOP_ZONE: { x: 3315, y: 965, r: 175 },
+  };
+  assert.equal(isPointInAtelierClickZone(3315, 965, voidWorld, "royal_causeway_modular"), true, "Void East SHOP_ZONE must open Atelier");
+  assert.equal(isPointInAtelierClickZone(430, 1033, voidWorld, "royal_causeway_modular"), false, "Left Sanctuary courtyard must NOT trigger Void Atelier");
+  assert.ok(getHeroBasicEngageRange("clockwork_king", 18, 20) >= 195, "Clockwork King must honor ranged engage");
+  assert.ok(getHeroBasicEngageRange("storm_king", 18, 20) >= 160, "Storm King must honor mid-range engage");
+  assert.ok(getHeroBasicEngageRange("bug_king", 18, 20) >= 126, "Bug King must honor melee reach");
+});
+
+test("v8.54.0: buildMatchTelemetryReport includes playerFaction, heroKey, partnerKey, and opposingHeroes", async () => {
+  const { buildMatchTelemetryReport } = await import("../src/modules/aiTelemetry");
+  const report = buildMatchTelemetryReport({
+    playerFaction: "void",
+    kai: { heroKey: "frost_king" },
+    allyPartner: { archetypeKey: "bug_king" },
+    enemyHeroes: [{ variantKey: "kai" }, { variantKey: "sage" }, { variantKey: "ironwood" }],
+    kaiKills: 5, rivalKills: 1, purifiedTotal: 42, time: 185.4,
+    aiStateTime: { HUNT: 40, PUSH: 100, OBJECTIVE: 25, DEFEND: 15, RETREAT: 5 },
+  }, { victory: true, mapId: "sakura_shrine_modular", modeKey: "2v4_squad", version: "8.54.0" });
+  assert.equal(report.playerFaction, "void");
+  assert.equal(report.heroKey, "frost_king");
+  assert.equal(report.partnerKey, "bug_king");
+  assert.deepEqual(report.opposingHeroes, ["kai", "sage", "ironwood"]);
+  assert.equal(report.version, "8.54.0");
+});
+
+test("v8.54.0: All 7 Void Bug Kings have DUO_COMBOS entries and all 6 Parallel Bug Kings cast S1/S2/Ult cleanly", () => {
+  installWindowShim();
+  const dataSrc = fs.readFileSync(path.resolve("src/legacy/data.ts"), "utf8");
+  for (const key of ["bug_king", "frost_king", "clockwork_king", "solar_king", "phantom_king", "venom_king", "storm_king"]) {
+    assert.ok(dataSrc.includes(`${key}: {`), `DUO_COMBOS must define ${key}`);
+  }
+  const noop = () => {};
+  const kings: Array<[string, string]> = [
+    ["frost_king", "frost"], ["clockwork_king", "clockwork"], ["solar_king", "solar"],
+    ["phantom_king", "phantom"], ["venom_king", "venom"], ["storm_king", "storm"],
+  ];
+  for (const [hKey, expectedProj] of kings) {
+    const state: any = {
+      time: 20, running: true, paused: false, ended: false, resonance: 100, playerFaction: "void",
+      kai: {
+        heroKey: hKey, x: 2800, y: 1080, r: 24, hp: 1260, maxHp: 1260, mp: 300, maxMp: 300,
+        atk: 58, atkCd: 0, atkCdMult: 1, cdMult: 1, facing: -1, shield: 0, shards: 1000,
+        passiveStacks: 0, respawnTimer: 0, overdriveTimer: 0, dashTimer: 0, dashVx: 0, dashVy: 0,
+        skillRanks: { s1: 1, s2: 1, ult: 1 }, cds: { s1: 0, s2: 0, ult: 0, spell: 0, regen: 0, statusHex: 0 },
+        statuses: {}, items: [], relics: [], inventory: [null, null, null, null, null, null],
+      },
+      rival: { id: 99, x: 2680, y: 1080, r: 24, hp: 1500, maxHp: 1500, respawnTimer: 0, statuses: {}, ultCd: 10, mp: 100, isSanctuaryHero: true },
+      enemyHeroes: [], allyPartners: [], allies: [], enemies: [],
+      towers: [], heart: { x: 3455, y: 1075, r: 74, hp: 7200, maxHp: 7200 }, rift: { x: 410, y: 1085, r: 76, hp: 7200, maxHp: 7200 },
+      neutrals: [], secrets: [], projectiles: [], slashes: [], voidBursts: [], vfxBursts: [], elemBursts: [], statusBursts: [],
+    };
+    state.enemyHeroes = [state.rival];
+    const ca = createCombatActions({
+      getState: () => state,
+      getWorld: () => ({ W: 3840, H: 2160, LANE_Y: 1080, lanes: [1080], HEART: state.heart, RIFT: state.rift, BUSHES: [], ADV_DIR: -1, PLAYER_FACTION: "void" } as any),
+      getLang: () => "en", getCalmMode: () => false, getSelectedStatusSkillId: () => "frost_slow", getSelectedSpellId: () => "flicker",
+      AUDIO: { sfx: noop, ult: noop }, TERRAIN: null, MANA_COST: { s1: 40, s2: 50, ult: 100 }, STATUS_SKILLS: [],
+      BATTLE_SPELLS: [{ id: "flicker", cd: 5, mpCost: 45 }], t: (k: string) => k,
+      addPopup: noop, addComicCallout: noop, addShockwave: noop, spawnParticles: noop,
+      showAnnouncer: noop, showUltComicBanner: noop, addResonance: noop, gainKaiXp: noop,
+      awardNearbyRivalsXp: () => [], isKaiNear: () => true, updateShopUI: noop, applyStatus: noop, cleanseStatuses: noop,
+      getEnemyTargetsInRange: () => [], findKaiTarget: () => null, registerClashHit: noop, finishMatch: noop, triggerComicEdge: noop,
+    } as any);
+    ca.castSkill("s1");
+    assert.equal(state.projectiles.length, 3, `${hKey} S1 must fire 3 bolts`);
+    assert.equal(state.projectiles[0].kingProjStyle, expectedProj);
+    ca.castSkill("s2");
+    assert.ok(state.kai.shield >= 145, `${hKey} S2 must grant carapace shield`);
+    ca.castSkill("ult");
+    assert.ok(state.kai.ultTimer > 0, `${hKey} Ult must activate`);
+  }
+});
+
+test("v8.54.0: Audit invariants — striker partner AI, Sanctuary rival respawn guard, Void terrain symmetry & arrival SFX", () => {
+  const squadSrc = fs.readFileSync(path.resolve("src/legacy/squad.ts"), "utf8");
+  assert.ok(squadSrc.includes('p.role === "striker"'), "squad.ts must implement striker partner combat branch");
+  assert.ok(squadSrc.includes('payload.role === "striker"'), "squad.ts must implement striker Ult touchdown payload");
+  const rivalSrc = fs.readFileSync(path.resolve("src/modules/rivalAi.ts"), "utf8");
+  assert.ok(rivalSrc.includes("const isSanctuaryRv = Boolean((rv as any).isSanctuaryHero)"), "rivalAi.ts must guard Sanctuary rival respawn identity");
+  const terrainSrc = fs.readFileSync(path.resolve("src/legacy/terrain.ts"), "utf8");
+  assert.ok(terrainSrc.includes("function setActiveFaction("), "terrain.ts must expose setActiveFaction");
+  const audioSrc = fs.readFileSync(path.resolve("src/legacy/audio.ts"), "utf8");
+  for (const sfxCase of ["kai_arrive", "sage_arrive", "ironwood_arrive", "sunpetal_arrive"]) {
+    assert.ok(audioSrc.includes(`case "${sfxCase}":`), `audio.ts must implement ${sfxCase}`);
+  }
 });

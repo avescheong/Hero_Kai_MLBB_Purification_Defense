@@ -292,6 +292,54 @@ window.KaiMLBB.COMBAT = (function () {
 
   /* === 3-ACT ULT SANCTUARY AURA (orbiting golden lotus lanterns!) === */
   function renderUltSanctuaryAct2(ctx: CanvasRenderingContext2D, k: any, time: number, IMGS: Record<string, HTMLImageElement>, _drawSpriteCell: (...args: any[]) => void) {
+    const hKey = k && k.heroKey ? String(k.heroKey) : "kai";
+    if (hKey === "bug_king" || hKey.endsWith("_king")) {
+      const vkRingCol: Record<string, string> = {
+        bug_king: "#c084fc", frost_king: "#38bdf8", clockwork_king: "#fbbf24",
+        solar_king: "#fb923c", phantom_king: "#e879f9", venom_king: "#a3e635", storm_king: "#facc15"
+      };
+      const col = vkRingCol[hKey] || "#c084fc";
+      ctx.save();
+      ctx.translate(k.x, k.y + 10);
+      const pulse = 0.96 + Math.sin(time * 6.0) * 0.04;
+      const outerR = 186 * pulse;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(0, 0, outerR * 1.14, 0, Math.PI * 2);
+      ctx.arc(0, -6, 66, 0, Math.PI * 2, true);
+      ctx.clip("evenodd");
+      const voidImg = IMGS && IMGS.voidVfx;
+      if (voidImg && voidImg.complete && voidImg.naturalWidth > 0) {
+        const cw = voidImg.naturalWidth / 4, ch = voidImg.naturalHeight / 4;
+        const fIdx = Math.floor(time * 6) % 4;
+        const sz = outerR * 2.04;
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        ctx.globalAlpha = 0.42;
+        ctx.rotate(-time * 0.7);
+        ctx.drawImage(voidImg, fIdx * cw, 3 * ch, cw, ch, -sz / 2, -sz / 2, sz, sz);
+        ctx.restore();
+      }
+      ctx.restore();
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 3.2;
+      ctx.globalAlpha = 0.85;
+      ctx.beginPath();
+      ctx.arc(0, 0, outerR, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.save();
+      ctx.rotate(time * 1.15);
+      ctx.strokeStyle = "#a855f7";
+      ctx.lineWidth = 2.0;
+      ctx.setLineDash([12, 8]);
+      ctx.beginPath();
+      ctx.arc(0, 0, 68, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+      ctx.restore();
+      return;
+    }
     // v8.44.0: Painted VFX Sanctuary Mandala (CUSTOM_06 Row 3 + Row 2 + CUSTOM_21 Q2 vortex) layered under the hero!
     ctx.save();
     ctx.translate(k.x, k.y + 10);

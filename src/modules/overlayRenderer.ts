@@ -344,7 +344,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
 
     const sx = deps.getState()!.camera.shake > 0 ? (Math.random() - 0.5) * deps.getState()!.camera.shake : 0;
     const sy = deps.getState()!.camera.shake > 0 ? (Math.random() - 0.5) * deps.getState()!.camera.shake : 0;
-    const coverFloor = Math.min(1.0, Math.max(vw / Math.max(1, deps.getWorld().W), vh / Math.max(1, deps.getWorld().H)));
+    const coverFloor = Math.max(vw / Math.max(1, deps.getWorld().W), vh / Math.max(1, deps.getWorld().H));
     const curZ = Math.max(coverFloor, deps.getBaseZoom() * (deps.getCalmMode() ? 1.0 : (deps.getState()!.camera.zoom || 1.0)));
     const effW = vw / Math.max(0.15, curZ);
     const effH = vh / Math.max(0.15, curZ);
@@ -736,9 +736,10 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
     ctx.save();
     const sz = deps.getWorld().SHOP_ZONE;
     const pulse = deps.getCalmMode() ? 1 : (1 + Math.sin(deps.getState()!.time * 2.6) * 0.025);
-    const shopRingR = citadelLayout ? Math.min(76, sz.r * 0.45) : sz.r - 28;
-    const shopRingX = citadelLayout ? citadelLayout.courtyardX : sz.x;
-    const shopRingY = citadelLayout ? citadelLayout.waterY + 18 : sz.y + 42;
+    const useCitadelHalo = Boolean(citadelLayout) && deps.getState()!.playerFaction !== "void";
+    const shopRingR = useCitadelHalo ? Math.min(76, sz.r * 0.45) : sz.r - 28;
+    const shopRingX = useCitadelHalo ? citadelLayout!.courtyardX : sz.x;
+    const shopRingY = useCitadelHalo ? citadelLayout!.waterY + 18 : sz.y + 42;
     const haloStamp = getSoftBloomStamp(atBaseNow ? "rgba(253, 224, 71, 0.24)" : "rgba(52, 211, 153, 0.14)");
     if (haloStamp) {
       const hr = shopRingR * pulse * 1.15;
@@ -756,7 +757,8 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
       const pbSecs = getPreBattleSecondsLeft(stPb);
       const rot = deps.getCalmMode() ? 0 : (performance.now() * 0.00055);
       ctx.save();
-      const hx = stPb.heart.x + 120;
+      const pbAdv = deps.getWorld().ADV_DIR ?? (stPb.heart.x < stPb.rift.x ? 1 : -1);
+      const hx = stPb.heart.x + 120 * pbAdv;
       const hy = stPb.heart.y;
       ctx.beginPath();
       ctx.arc(hx, hy, 250, 0, Math.PI * 2);
@@ -767,7 +769,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.beginPath();
-      ctx.arc(stPb.rift.x - 120, stPb.rift.y, 250, 0, Math.PI * 2);
+      ctx.arc(stPb.rift.x - 120 * pbAdv, stPb.rift.y, 250, 0, Math.PI * 2);
       ctx.strokeStyle = "rgba(244, 63, 94, 0.52)";
       ctx.lineWidth = 2.6;
       ctx.setLineDash([12, 10]);
@@ -822,7 +824,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
       }
       ctx.restore();
       drawShadow(hObj.x, hObj.y + 22, 66, 26);
-      drawSpriteCell(IMGS.structures, 0, 1, hObj.x, hObj.y - 18, 162, 162);
+      const _hVoid = deps.getState()!.playerFaction === "void"; drawSpriteCell(IMGS.structures, 0, _hVoid ? 2 : 1, hObj.x, hObj.y - (_hVoid ? 14 : 18), _hVoid ? 168 : 162, _hVoid ? 168 : 162);
       if (heartLocked) {
         ctx.save();
         ctx.beginPath(); ctx.arc(hObj.x, hObj.y - 14, 86, 0, Math.PI * 2);
@@ -852,7 +854,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
       }
       ctx.restore();
       drawShadow(rObj.x, rObj.y + 22, 68, 26);
-      drawSpriteCell(IMGS.structures, 0, 2, rObj.x, rObj.y - 14, 168, 168);
+      const _rVoid = deps.getState()!.playerFaction === "void"; drawSpriteCell(IMGS.structures, 0, _rVoid ? 1 : 2, rObj.x, rObj.y - (_rVoid ? 18 : 14), _rVoid ? 162 : 168, _rVoid ? 162 : 168);
       if (riftLocked) {
         ctx.save();
         ctx.beginPath(); ctx.arc(rObj.x, rObj.y - 14, 86, 0, Math.PI * 2);
@@ -877,11 +879,12 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         const twGlow = getSoftBloomStamp(tw.team === "ally" ? "rgba(52, 211, 153, 0.24)" : "rgba(244, 63, 94, 0.24)");
         if (twGlow) ctx.drawImage(twGlow, tw.x - 62, tw.y - 44, 124, 124);
         drawShadow(tw.x, tw.y + 18, 48, 20);
-        const tImg = tw.team === "ally" ? IMGS.allyTower : IMGS.enemyTower;
+        const _isVoidTw = deps.getState()!.playerFaction === "void" ? (tw.team === "ally") : (tw.team === "enemy");
+        const tImg = _isVoidTw ? IMGS.enemyTower : IMGS.allyTower;
         if (tImg && tImg.complete && tImg.naturalWidth > 0) {
           ctx.drawImage(tImg, tw.x - 58, tw.y - 152, 116, 182);
         } else {
-          drawSpriteCell(IMGS.structures, tw.team === "ally" ? 0 : 2, 0, tw.x, tw.y - 24, 110, 110);
+          drawSpriteCell(IMGS.structures, _isVoidTw ? 2 : 0, 0, tw.x, tw.y - 24, 110, 110);
         }
         if (shielded) {
           ctx.save();
@@ -1005,40 +1008,41 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
           ? (a.atkCd > 0.83 ? Math.max(0, Math.min(1, (1.15 - a.atkCd) / 0.32)) : 0)
           : (a.atkCd > 0.68 ? Math.max(0, Math.min(1, (1.00 - a.atkCd) / 0.32)) : 0);
         const aSwing = aAtkP > 0 ? Math.sin(aAtkP * Math.PI) : 0;
+        const _aDir = deps.getWorld().ADV_DIR ?? 1;
         if (a.summonKind === "ally_t3_melee" && IMGS.allyT3Melee && IMGS.allyT3Melee.complete && IMGS.allyT3Melee.naturalWidth > 0) {
           ctx.save();
           const sx = 1 - hopLift * 0.055 + (1 - mB) * Math.sin(tA * 3.8) * 0.025 + aSwing * 0.12;
           const sy = 1 + hopLift * 0.065 - (1 - mB) * Math.sin(tA * 3.8) * 0.025 - aSwing * 0.08;
-          const lunge = aSwing * 14;
+          const lunge = aSwing * 14 * _aDir;
           const bob = -hopLift * 5.4 + (1 - mB) * Math.sin(tA * 3.8) * 1.4;
-          const tilt = waddle * 0.045 + mB * 0.035 + aSwing * 0.22;
+          const tilt = (waddle * 0.045 + mB * 0.035 + aSwing * 0.22) * _aDir;
           ctx.translate(a.x + lunge, a.y - 4 + bob);
           ctx.rotate(tilt);
           ctx.scale(sx, sy);
           ctx.beginPath(); ctx.arc(0, 14, 24, 0, Math.PI * 2);
           ctx.strokeStyle = "rgba(250, 204, 21, 0.85)"; ctx.lineWidth = 2.6; ctx.stroke();
           const fWalk = mB > 0.15 ? Math.floor(wp * (2 / Math.PI)) % 4 : (aSwing > 0.15 ? 2 : 0);
-          drawMinionStrip4(IMGS.allyT3Melee, fWalk, -37, -37, 74, 74);
+          drawMinionStrip4(deps.getState()!.playerFaction === "void" && IMGS.enemyT3Melee?.complete ? IMGS.enemyT3Melee : IMGS.allyT3Melee, fWalk, -37, -37, 74, 74);
           ctx.restore();
-          drawMinionSlashArc(a.x, a.y, 1, aAtkP, 30, "rgba(250, 204, 21, 0.92)", "#fef9c3");
+          drawMinionSlashArc(a.x, a.y, _aDir, aAtkP, 30, "rgba(250, 204, 21, 0.92)", "#fef9c3");
         } else if (a.summonKind === "ally_t3_ranged" && IMGS.allyT3Ranged && IMGS.allyT3Ranged.complete && IMGS.allyT3Ranged.naturalWidth > 0) {
           ctx.save();
-          const recoil = -aSwing * 8;
+          const recoil = -aSwing * 8 * _aDir;
           const hover = Math.sin(tA * (4.6 + mB * 2.2)) * (3.2 + mB * 2.4) - mB * 2.5;
-          const tilt = mB * 0.085 + Math.sin(tA * 4.6) * 0.045 - aSwing * 0.14;
+          const tilt = (mB * 0.085 + Math.sin(tA * 4.6) * 0.045 - aSwing * 0.14) * _aDir;
           ctx.translate(a.x + recoil, a.y - 4 + hover);
           ctx.rotate(tilt);
           ctx.scale(1 + aSwing * 0.08 - mB * 0.02, 1 - aSwing * 0.05 + mB * 0.02);
           ctx.beginPath(); ctx.arc(0, 16, 20, 0, Math.PI * 2);
           ctx.strokeStyle = "rgba(52, 211, 153, 0.85)"; ctx.lineWidth = 2.4; ctx.stroke();
           const fWing = Math.floor(tA * (mB > 0.15 ? 8.5 : 5.5)) % 4;
-          drawMinionStrip4(IMGS.allyT3Ranged, fWing, -34, -34, 68, 68);
+          drawMinionStrip4(deps.getState()!.playerFaction === "void" && IMGS.enemyT3Ranged?.complete ? IMGS.enemyT3Ranged : IMGS.allyT3Ranged, fWing, -34, -34, 68, 68);
           ctx.restore();
-          drawMinionMuzzleBurst(a.x, a.y + hover, 1, aAtkP, 18, "#fde047");
+          drawMinionMuzzleBurst(a.x, a.y + hover, _aDir, aAtkP, 18, "#fde047");
         } else if (a.summonKind === "ally_t2_melee" && IMGS.allyT2Melee && IMGS.allyT2Melee.complete && IMGS.allyT2Melee.naturalWidth > 0) {
-          const lunge = aSwing * 12;
+          const lunge = aSwing * 12 * _aDir;
           const bob = -hopLift * 5.2 + (1 - mB) * Math.sin(tA * 3.8) * 1.3;
-          const tilt = waddle * 0.045 + mB * 0.035 + aSwing * 0.20;
+          const tilt = (waddle * 0.045 + mB * 0.035 + aSwing * 0.20) * _aDir;
           const sx = 1 - hopLift * 0.055 + aSwing * 0.10;
           const sy = 1 + hopLift * 0.065 - aSwing * 0.07;
           ctx.save();
@@ -1046,44 +1050,44 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
           ctx.rotate(tilt);
           ctx.scale(sx, sy);
           const fWalk = mB > 0.15 ? Math.floor(wp * (2 / Math.PI)) % 4 : (aSwing > 0.15 ? 2 : 0);
-          drawMinionStrip4(IMGS.allyT2Melee, fWalk, -32, -32, 64, 64);
+          drawMinionStrip4(deps.getState()!.playerFaction === "void" && IMGS.enemyT2Melee?.complete ? IMGS.enemyT2Melee : IMGS.allyT2Melee, fWalk, -32, -32, 64, 64);
           ctx.restore();
-          drawMinionSlashArc(a.x, a.y, 1, aAtkP, 26, "rgba(52, 211, 153, 0.9)", "#d1fae5");
+          drawMinionSlashArc(a.x, a.y, _aDir, aAtkP, 26, "rgba(52, 211, 153, 0.9)", "#d1fae5");
         } else if (a.summonKind === "ally_t2_ranged" && IMGS.allyT2Ranged && IMGS.allyT2Ranged.complete && IMGS.allyT2Ranged.naturalWidth > 0) {
-          const recoil = -aSwing * 7;
+          const recoil = -aSwing * 7 * _aDir;
           const bob = Math.sin(tA * (5.0 + mB * 2.4)) * (2.6 + mB * 2.0) - 2.5;
-          const tilt = mB * 0.08 + Math.sin(tA * 5.0) * 0.045 - aSwing * 0.12;
+          const tilt = (mB * 0.08 + Math.sin(tA * 5.0) * 0.045 - aSwing * 0.12) * _aDir;
           ctx.save();
           ctx.translate(a.x + recoil, a.y - 6 + bob);
           ctx.rotate(tilt);
           ctx.scale(1 + aSwing * 0.07, 1 - aSwing * 0.05);
           const fWing = Math.floor(tA * (mB > 0.15 ? 8.5 : 5.5)) % 4;
-          drawMinionStrip4(IMGS.allyT2Ranged, fWing, -30, -30, 60, 60);
+          drawMinionStrip4(deps.getState()!.playerFaction === "void" && IMGS.enemyT2Ranged?.complete ? IMGS.enemyT2Ranged : IMGS.allyT2Ranged, fWing, -30, -30, 60, 60);
           ctx.restore();
-          drawMinionMuzzleBurst(a.x, a.y + bob, 1, aAtkP, 15, "#6ee7b7");
+          drawMinionMuzzleBurst(a.x, a.y + bob, _aDir, aAtkP, 15, "#6ee7b7");
         } else if (a.summonKind === "lotus_spirit" && IMGS.extraSummons && IMGS.extraSummons.complete && IMGS.extraSummons.naturalWidth > 0) {
           const sf = Math.floor(deps.getState()!.time * 6 + tA) % 4;
-          const lunge = aSwing * 9;
+          const lunge = aSwing * 9 * _aDir;
           const hover = Math.sin(deps.getState()!.time * 5.2 + tA) * 4.2 - mB * 2.5;
           ctx.save();
           ctx.translate(a.x + lunge, a.y - 6 + hover);
-          ctx.rotate(mB * 0.08 + waddle * 0.04 + aSwing * 0.16);
+          ctx.rotate((mB * 0.08 + waddle * 0.04 + aSwing * 0.16) * _aDir);
           drawSpriteCell(IMGS.extraSummons, sf, 0, 0, 0, 56, 56);
           ctx.restore();
-          drawMinionSlashArc(a.x, a.y, 1, aAtkP, 20, "rgba(110, 231, 183, 0.85)", "#ffffff");
+          drawMinionSlashArc(a.x, a.y, _aDir, aAtkP, 20, "rgba(110, 231, 183, 0.85)", "#ffffff");
         } else {
-          const lunge = aSwing * 9;
+          const lunge = aSwing * 9 * _aDir;
           const bob = -hopLift * 4.8 + Math.sin(tA * 4.6) * 2.2;
-          const tilt = waddle * 0.10 + mB * 0.06 + aSwing * 0.18;
+          const tilt = (waddle * 0.10 + mB * 0.06 + aSwing * 0.18) * _aDir;
           const sx = 1 - hopLift * 0.05 + Math.sin(tA * 4.6) * 0.035;
           const sy = 1 + hopLift * 0.06 - Math.sin(tA * 4.6) * 0.035;
           ctx.save();
           ctx.translate(a.x + lunge, a.y - 2 + bob);
           ctx.rotate(tilt);
           ctx.scale(sx, sy);
-          drawSpriteCell(IMGS.swarm, 3, 3, 0, 0, a.golden ? 52 : 44, a.golden ? 52 : 44);
+          const _aVoid = deps.getState()!.playerFaction === "void"; drawSpriteCell(IMGS.swarm, _aVoid ? (Math.floor(tA * 6) % 4) : 3, _aVoid ? 0 : 3, 0, 0, a.golden ? 52 : 44, a.golden ? 52 : 44);
           ctx.restore();
-          drawMinionSlashArc(a.x, a.y, 1, aAtkP, 19, a.golden ? "rgba(250, 204, 21, 0.85)" : "rgba(52, 211, 153, 0.8)", "#ffffff");
+          drawMinionSlashArc(a.x, a.y, _aDir, aAtkP, 19, a.golden ? "rgba(250, 204, 21, 0.85)" : "rgba(52, 211, 153, 0.8)", "#ffffff");
         }
         drawHpBar(a.x, a.y - 28, 34, 5, a.hp / a.maxHp, a.golden ? "#fde047" : "#34d399");
       }});
@@ -1143,93 +1147,95 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
             ? (e.atkCd > 0.88 ? Math.max(0, Math.min(1, (1.20 - e.atkCd) / 0.32)) : 0)
             : (e.atkCd > 0.73 ? Math.max(0, Math.min(1, (1.05 - e.atkCd) / 0.32)) : 0);
           const eSwing = eAtkP > 0 ? Math.sin(eAtkP * Math.PI) : 0;
+          const _eDir = -(deps.getWorld().ADV_DIR ?? 1);
+          const _eVoidMode = deps.getState()!.playerFaction === "void";
           if (e.kind === "enemy_t3_melee" && IMGS.enemyT3Melee && IMGS.enemyT3Melee.complete && IMGS.enemyT3Melee.naturalWidth > 0) {
             ctx.save();
             if (e.flashTimer > 0) ctx.globalAlpha = 0.6;
             const sx = 1 - hopLift * 0.055 + (1 - mB) * Math.sin(tE * 3.8) * 0.025 + eSwing * 0.12;
             const sy = 1 + hopLift * 0.065 - (1 - mB) * Math.sin(tE * 3.8) * 0.025 - eSwing * 0.08;
-            const lunge = -eSwing * 14;
+            const lunge = eSwing * 14 * _eDir;
             const bob = -hopLift * 5.4 + (1 - mB) * Math.sin(tE * 3.8) * 1.4;
-            const tilt = waddle * 0.045 - mB * 0.035 - eSwing * 0.22;
+            const tilt = (waddle * 0.045 + mB * 0.035 + eSwing * 0.22) * _eDir;
             ctx.translate(e.x + lunge, e.y - 4 + bob);
             ctx.rotate(tilt);
             ctx.scale(sx, sy);
             ctx.beginPath(); ctx.arc(0, 14, 24, 0, Math.PI * 2);
             ctx.strokeStyle = "rgba(250, 204, 21, 0.78)"; ctx.lineWidth = 2.6; ctx.stroke();
             const fWalk = mB > 0.15 ? Math.floor(wp * (2 / Math.PI)) % 4 : (eSwing > 0.15 ? 2 : 0);
-            drawMinionStrip4(IMGS.enemyT3Melee, fWalk, -38, -38, 76, 76);
+            drawMinionStrip4(_eVoidMode && IMGS.allyT3Melee?.complete ? IMGS.allyT3Melee : IMGS.enemyT3Melee, fWalk, -38, -38, 76, 76);
             ctx.restore();
-            drawMinionSlashArc(e.x, e.y, -1, eAtkP, 30, "rgba(244, 63, 94, 0.92)", "#fde047");
+            drawMinionSlashArc(e.x, e.y, _eDir, eAtkP, 30, "rgba(244, 63, 94, 0.92)", "#fde047");
           } else if (e.kind === "enemy_t3_ranged" && IMGS.enemyT3Ranged && IMGS.enemyT3Ranged.complete && IMGS.enemyT3Ranged.naturalWidth > 0) {
             ctx.save();
             if (e.flashTimer > 0) ctx.globalAlpha = 0.6;
-            const recoil = eSwing * 8;
+            const recoil = -eSwing * 8 * _eDir;
             const hover = Math.sin(tE * (4.4 + mB * 2.2)) * (3.4 + mB * 2.4) - mB * 2.5;
-            const tilt = -mB * 0.085 + Math.sin(tE * 4.4) * 0.045 + eSwing * 0.14;
+            const tilt = (mB * 0.085 + Math.sin(tE * 4.4) * 0.045 - eSwing * 0.14) * _eDir;
             ctx.translate(e.x + recoil, e.y - 4 + hover);
             ctx.rotate(tilt);
             ctx.scale(1 + eSwing * 0.08 - mB * 0.02, 1 - eSwing * 0.05 + mB * 0.02);
             ctx.beginPath(); ctx.arc(0, 16, 20, 0, Math.PI * 2);
             ctx.strokeStyle = "rgba(217, 70, 239, 0.75)"; ctx.lineWidth = 2.4; ctx.stroke();
             const fWing = Math.floor(tE * (mB > 0.15 ? 8.5 : 5.5)) % 4;
-            drawMinionStrip4(IMGS.enemyT3Ranged, fWing, -35, -35, 70, 70);
+            drawMinionStrip4(_eVoidMode && IMGS.allyT3Ranged?.complete ? IMGS.allyT3Ranged : IMGS.enemyT3Ranged, fWing, -35, -35, 70, 70);
             ctx.restore();
-            drawMinionMuzzleBurst(e.x, e.y + hover, -1, eAtkP, 18, "#e879f9");
+            drawMinionMuzzleBurst(e.x, e.y + hover, _eDir, eAtkP, 18, "#e879f9");
           } else if (e.kind === "enemy_t2_melee" && IMGS.enemyT2Melee && IMGS.enemyT2Melee.complete && IMGS.enemyT2Melee.naturalWidth > 0) {
             ctx.save();
             if (e.flashTimer > 0) ctx.globalAlpha = 0.6;
-            const lunge = -eSwing * 12;
+            const lunge = eSwing * 12 * _eDir;
             const bob = -hopLift * 5.2 + (1 - mB) * Math.sin(tE * 3.8) * 1.3;
-            const tilt = waddle * 0.045 - mB * 0.035 - eSwing * 0.20;
+            const tilt = (waddle * 0.045 + mB * 0.035 + eSwing * 0.20) * _eDir;
             const sx = 1 - hopLift * 0.055 + eSwing * 0.10;
             const sy = 1 + hopLift * 0.065 - eSwing * 0.07;
             ctx.translate(e.x + lunge, e.y - 5 + bob);
             ctx.rotate(tilt);
             ctx.scale(sx, sy);
             const fWalk = mB > 0.15 ? Math.floor(wp * (2 / Math.PI)) % 4 : (eSwing > 0.15 ? 2 : 0);
-            drawMinionStrip4(IMGS.enemyT2Melee, fWalk, -33, -33, 66, 66);
+            drawMinionStrip4(_eVoidMode && IMGS.allyT2Melee?.complete ? IMGS.allyT2Melee : IMGS.enemyT2Melee, fWalk, -33, -33, 66, 66);
             ctx.restore();
-            drawMinionSlashArc(e.x, e.y, -1, eAtkP, 26, "rgba(244, 63, 94, 0.9)", "#fbcfe8");
+            drawMinionSlashArc(e.x, e.y, _eDir, eAtkP, 26, "rgba(244, 63, 94, 0.9)", "#fbcfe8");
           } else if (e.kind === "enemy_t2_ranged" && IMGS.enemyT2Ranged && IMGS.enemyT2Ranged.complete && IMGS.enemyT2Ranged.naturalWidth > 0) {
             ctx.save();
             if (e.flashTimer > 0) ctx.globalAlpha = 0.6;
-            const recoil = eSwing * 7;
+            const recoil = -eSwing * 7 * _eDir;
             const hoverY = Math.sin(tE * (4.8 + mB * 2.2)) * (2.8 + mB * 2.0) - 3;
-            const tilt = -mB * 0.08 + Math.sin(tE * 4.8) * 0.045 + eSwing * 0.12;
+            const tilt = (mB * 0.08 + Math.sin(tE * 4.8) * 0.045 - eSwing * 0.12) * _eDir;
             ctx.translate(e.x + recoil, e.y - 5 + hoverY);
             ctx.rotate(tilt);
             ctx.scale(1 + eSwing * 0.07, 1 - eSwing * 0.05);
             const fWing = Math.floor(tE * (mB > 0.15 ? 8.5 : 5.5)) % 4;
-            drawMinionStrip4(IMGS.enemyT2Ranged, fWing, -31, -31, 62, 62);
+            drawMinionStrip4(_eVoidMode && IMGS.allyT2Ranged?.complete ? IMGS.allyT2Ranged : IMGS.enemyT2Ranged, fWing, -31, -31, 62, 62);
             ctx.restore();
-            drawMinionMuzzleBurst(e.x, e.y + hoverY, -1, eAtkP, 15, "#c084fc");
+            drawMinionMuzzleBurst(e.x, e.y + hoverY, _eDir, eAtkP, 15, "#c084fc");
           } else if ((e.kind === "void_lancer" || e.kind === "shadow_wisp") && IMGS.extraSummons && IMGS.extraSummons.complete && IMGS.extraSummons.naturalWidth > 0) {
-            const sRow = e.kind === "void_lancer" ? 2 : 3;
+            const sRow = _eVoidMode ? 0 : (e.kind === "void_lancer" ? 2 : 3);
             const hoverY = e.kind === "shadow_wisp" ? (Math.sin(deps.getState()!.time * 5.0 + tE) * 4.5 - 4) : (-hopLift * 4.8);
-            const tilt = e.kind === "shadow_wisp" ? (-mB * 0.09 - eSwing * 0.16) : (waddle * 0.11 - mB * 0.05 - eSwing * 0.18);
-            const lunge = -eSwing * 9;
+            const tilt = (e.kind === "shadow_wisp" ? (mB * 0.09 + eSwing * 0.16) : (waddle * 0.11 + mB * 0.05 + eSwing * 0.18)) * _eDir;
+            const lunge = eSwing * 9 * _eDir;
             ctx.save();
             ctx.translate(e.x + lunge, e.y + hoverY);
             ctx.rotate(tilt);
             ctx.scale(1 - hopLift * 0.045, 1 + hopLift * 0.055);
             const fExtra = (e.kind === "void_lancer") ? (mB > 0.15 ? Math.floor(wp * (2 / Math.PI)) % 4 : 0) : frame;
-            drawSpriteCell(IMGS.extraSummons, fExtra, sRow, 0, 0, 58, 58, true, e.flashTimer > 0 ? 0.6 : 1);
+            drawSpriteCell(IMGS.extraSummons, fExtra, sRow, 0, 0, 58, 58, _eDir < 0, e.flashTimer > 0 ? 0.6 : 1);
             ctx.restore();
-            drawMinionSlashArc(e.x, e.y + hoverY, -1, eAtkP, 22, "rgba(244, 63, 94, 0.82)", "#fecdd3");
+            drawMinionSlashArc(e.x, e.y + hoverY, _eDir, eAtkP, 22, "rgba(244, 63, 94, 0.82)", "#fecdd3");
           } else {
             const isMoth = e.row === 1;
-            const lunge = -eSwing * 9;
+            const lunge = eSwing * 9 * _eDir;
             const bob = isMoth ? (Math.sin(tE * 7.8) * 4.2 - 4.5) : (-hopLift * 4.6 + (1 - mB) * Math.sin(tE * 4.0) * 1.1);
-            const tilt = isMoth ? (-mB * 0.10 + Math.sin(tE * 6.0) * 0.05 - eSwing * 0.18) : (waddle * 0.105 - mB * 0.04 - eSwing * 0.18);
+            const tilt = (isMoth ? (mB * 0.10 + Math.sin(tE * 6.0) * 0.05 + eSwing * 0.18) : (waddle * 0.105 + mB * 0.04 + eSwing * 0.18)) * _eDir;
             const sx = isMoth ? 1 : (1 - hopLift * 0.055 + eSwing * 0.08);
             const sy = isMoth ? 1 : (1 + hopLift * 0.065 - eSwing * 0.06);
             ctx.save();
             ctx.translate(e.x + lunge, e.y + bob);
             ctx.rotate(tilt);
             ctx.scale(sx, sy);
-            drawSpriteCell(IMGS.swarm, frame, e.row, 0, 0, 52, 52, false, e.flashTimer > 0 ? 0.6 : 1);
+            drawSpriteCell(IMGS.swarm, _eVoidMode ? 3 : frame, _eVoidMode ? 3 : e.row, 0, 0, 52, 52, false, e.flashTimer > 0 ? 0.6 : 1);
             ctx.restore();
-            drawMinionSlashArc(e.x, e.y, -1, eAtkP, 19, "rgba(244, 63, 94, 0.82)", "#fecdd3");
+            drawMinionSlashArc(e.x, e.y, _eDir, eAtkP, 19, "rgba(244, 63, 94, 0.82)", "#fecdd3");
           }
           renderUnitStatuses(e, e.x, e.y, 54);
           drawHpBar(e.x, e.y - 32, 38, 5, e.hp / e.maxHp, "#f87171");
@@ -1387,9 +1393,12 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         rv.smoothMove = (rv.smoothMove || 0) * 0.82 + (stepDist > 0.25 ? 1 : 0) * 0.18;
         const rvMoving = rv.smoothMove > 0.25;
         const rvTier = (rv.relics.length >= 4 || rv.level >= 8) ? 3 : ((rv.relics.length >= 2 || rv.level >= 4) ? 2 : 1);
-        const rvSheetKey = rvTier === 3 ? "bugKingT3" : (rvTier === 2 ? "bugKingT2" : "bugKing");
-        const rvSheetImg = (IMGS[rvSheetKey] && IMGS[rvSheetKey].complete && IMGS[rvSheetKey].naturalWidth > 0) ? IMGS[rvSheetKey] : IMGS.bugKing;
-        const rvUpgraded = rvSheetImg !== IMGS.bugKing;
+        const rvIsSanctuary = Boolean((rv as any).isSanctuaryHero);
+        const rvBaseImgKey = rvIsSanctuary ? ((rv as any).imgKey || "kai") : "bugKing";
+        const rvSheetKey = rvTier === 3 ? `${rvBaseImgKey}T3` : (rvTier === 2 ? `${rvBaseImgKey}T2` : rvBaseImgKey);
+        const rvFallbackImg = IMGS[rvBaseImgKey] || (rvIsSanctuary ? IMGS.kai : IMGS.bugKing);
+        const rvSheetImg = (IMGS[rvSheetKey] && IMGS[rvSheetKey].complete && IMGS[rvSheetKey].naturalWidth > 0) ? IMGS[rvSheetKey] : rvFallbackImg;
+        const rvUpgraded = rvIsSanctuary || (rvSheetImg !== IMGS.bugKing);
         const rvAny = rv as any;
         const rvDt = Math.min(0.05, Math.max(0, (rv.animT || 0) - (rvAny._prevAnimT ?? (rv.animT || 0))));
         rvAny._prevAnimT = rv.animT || 0;
@@ -1459,14 +1468,17 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         ctx.scale(rSx, rSy);
         const rvAlpha = rv.flashTimer > 0 ? 0.65 : 1;
         const rvSz = rvTier === 3 ? 108 : (rvTier === 2 ? 103 : 98);
-        const rvAtk16 = rv.recallTimer > 0 ? null : resolveBugKingAttack16("bugKing", rvTier, rvAny);
+        const rvAtk16 = rv.recallTimer > 0 ? null : resolveBugKingAttack16(rvBaseImgKey, rvTier, rvAny);
+        const rvFlip = rvIsSanctuary ? rvTurn.flipX : !rvTurn.flipX;
         if (rvAtk16) {
           drawSpriteCell(rvAtk16.img, rvAtk16.col, rvAtk16.row, 0, 0, rvSz * 1.12, rvSz * 1.12, rvTurn.flipX, rvAlpha);
-        } else if (rvStaticCol !== null) drawSpriteCell(rvSheetImg, rvStaticCol, rvRow, 0, 0, rvSz, rvSz, !rvTurn.flipX, rvAlpha);
-        else if (rvRow === 1) drawSpriteCell(rvSheetImg, ((Math.floor(rvPhase) % 4) + 4) % 4, 1, 0, 0, rvSz, rvSz, !rvTurn.flipX, rvAlpha);
-        else drawSmoothSpriteCell(rvSheetImg, rvPhase, rvRow, 0, 0, rvSz, rvSz, !rvTurn.flipX, rvAlpha, 4, 0);
+        } else if (rvStaticCol !== null) drawSpriteCell(rvSheetImg, (rvIsSanctuary && rvRow === 3 && rvStaticCol === 2) ? 1 : rvStaticCol, rvRow, 0, 0, rvSz, rvSz, rvFlip, rvAlpha);
+        else if (rvRow === 1) drawSpriteCell(rvSheetImg, ((Math.floor(rvPhase) % 4) + 4) % 4, 1, 0, 0, rvSz, rvSz, rvFlip, rvAlpha);
+        else drawSmoothSpriteCell(rvSheetImg, rvPhase, rvRow, 0, 0, rvSz, rvSz, rvFlip, rvAlpha, 4, 0);
         ctx.restore();
-        drawBugKingSignatureVfx("original", rv.x, rv.y, rv.facing || -1, rvTier, rv.attackAnimT || 0, rv.castAnimT || 0, rv.ultAnimT || 0, deps.getState()!.time || 0);
+        if (!rvIsSanctuary) {
+          drawBugKingSignatureVfx("original", rv.x, rv.y, rv.facing || -1, rvTier, rv.attackAnimT || 0, rv.castAnimT || 0, rv.ultAnimT || 0, deps.getState()!.time || 0);
+        }
         renderUnitStatuses(rv, rv.x, rv.y - 6, 84);
         if (COMBAT && rv.lotusMarkTimer > 0) COMBAT.renderLotusMark(ctx, rv.x, rv.y, deps.getState()!.time, rv.lotusMarkTimer);
         drawHpBar(rv.x, rv.y - 65, 82, 7, rv.hp / rv.maxHp, "#ec4899");
@@ -1511,17 +1523,19 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         let rv2Row = 0, rv2Phase = rv2Moving ? (rv2Any.walkPhase || 0) : ((rv2.animT * 5.2) % 4), rv2StaticCol = null;
         if (rv2Upgraded) {
           /* Unified 4x4 contract synced to Hero Kai & Companions FPS */
+          const rv2IsKai = rv2.variantKey === "kai" || rv2.imgKey === "kai";
           if (rv2.ultAnimT > 0) { rv2Row = 3; rv2StaticCol = 1; }
           else if (rv2.castAnimT > 0) { rv2Row = 3; rv2StaticCol = 0; }
           else if (rv2.attackAnimT > 0) { rv2Row = 2; rv2StaticCol = Math.min(3, Math.floor((1 - rv2.attackAnimT / 0.26) * 4)); }
-          else if (rv2.hitAnimT > 0) { rv2Row = 3; rv2StaticCol = 2; }
+          else if (rv2.hitAnimT > 0) { rv2Row = 3; rv2StaticCol = rv2IsKai ? 0 : 2; }
           else if (rv2Moving) { rv2Row = 1; rv2Phase = rv2Any.walkPhase || 0; }
           else { rv2Row = 0; rv2Phase = (rv2.animT * 5.2) % 4; }
         } else {
+          const rv2IsKai = rv2.variantKey === "kai" || rv2.imgKey === "kai";
           if (rv2.ultAnimT > 0) { rv2Row = 3; rv2StaticCol = 0; }
           else if (rv2.castAnimT > 0) { rv2Row = 2; rv2Phase = Math.min(3.99, (1 - rv2.castAnimT / 0.36) * 4); }
           else if (rv2.attackAnimT > 0) { rv2Row = 1; rv2Phase = Math.min(3.99, (1 - rv2.attackAnimT / 0.26) * 4); }
-          else if (rv2.hitAnimT > 0) { rv2Row = 3; rv2StaticCol = 2; }
+          else if (rv2.hitAnimT > 0) { rv2Row = 3; rv2StaticCol = rv2IsKai ? 0 : 2; }
           else if (!rv2Moving) { rv2Row = 0; rv2StaticCol = 0; }
         }
         const rv2UltP = rv2.ultAnimT > 0 ? Math.max(0, Math.min(1, 1 - rv2.ultAnimT / 0.58)) : 0;
@@ -1570,7 +1584,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
           else drawSmoothSpriteCell(rv2Img, rv2Phase, rv2Row, 0, 0, rv2Sz, rv2Sz, flipRv2, a2, 4, 0);
         }
         ctx.restore();
-        drawBugKingSignatureVfx(rv2.variantKey || "frost", rv2.x, rv2.y, rv2.facing || -1, rv2Tier, rv2.attackAnimT || 0, rv2.castAnimT || 0, rv2.ultAnimT || 0, deps.getState()!.time || 0);
+        if (!(rv2 as any).isSanctuaryHero) { drawBugKingSignatureVfx(rv2.variantKey || "frost", rv2.x, rv2.y, rv2.facing || -1, rv2Tier, rv2.attackAnimT || 0, rv2.castAnimT || 0, rv2.ultAnimT || 0, deps.getState()!.time || 0); }
         renderUnitStatuses(rv2, rv2.x, rv2.y - 6, 82);
         if (COMBAT && rv2.lotusMarkTimer > 0) COMBAT.renderLotusMark(ctx, rv2.x, rv2.y, deps.getState()!.time, rv2.lotusMarkTimer);
         drawHpBar(rv2.x, rv2.y - 64, 80, 7, rv2.hp / Math.max(1, rv2.maxHp), rv2.color);
@@ -1582,7 +1596,9 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         const pk = PARALLEL_KINGS[rv2.variantKey];
         const showAiTel2 = deps.getShowAiTelemetry ? deps.getShowAiTelemetry() : true;
         const labelY2 = Math.max(deps.getState()!.camera.y + (showAiTel2 ? 132 : 114), rv2.y - 70);
-        const rv2LabelTxt = `Lv.${rv2.level} ${pk.short[deps.getLang()]}`;
+        const rv2Lang = deps.getLang();
+        const rv2ShortName = (pk && pk.short && (pk.short[rv2Lang] || pk.short.en)) || (rv2.name && (rv2.name[rv2Lang] || rv2.name.en)) || rv2.variantKey || "Rival";
+        const rv2LabelTxt = `Lv.${rv2.level} ${rv2ShortName}`;
         ctx.lineJoin = "round";
         ctx.lineWidth = 2.8;
         ctx.strokeStyle = "rgba(8, 14, 24, 0.92)";
@@ -1779,16 +1795,26 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
               ctx.restore();
             }
             ctx.restore();
-          } else if (hKey === "bug_king") {
-            // Playable Bug King: Painted Void Cataclysm Signature VFX + Spinning Abyssal Hex Ring
+          } else if (hKey === "bug_king" || hKey.endsWith("_king")) {
+            // Playable Void Bug King & All 6 Parallel Bug Kings: Signature VFX + Themed Spinning Hex Ring
+            const bkUltMap: Record<string, { sig: string; fill: string; stroke: string }> = {
+              bug_king:       { sig: "original",  fill: "rgba(168, 85, 247, 0.16)", stroke: "rgba(192, 132, 252, 0.90)" },
+              frost_king:     { sig: "frost",     fill: "rgba(56, 189, 248, 0.16)", stroke: "rgba(125, 211, 252, 0.92)" },
+              clockwork_king: { sig: "clockwork", fill: "rgba(245, 158, 11, 0.16)", stroke: "rgba(251, 191, 36, 0.90)" },
+              solar_king:     { sig: "solar",     fill: "rgba(249, 115, 22, 0.16)", stroke: "rgba(253, 186, 116, 0.92)" },
+              phantom_king:   { sig: "phantom",   fill: "rgba(217, 70, 239, 0.16)", stroke: "rgba(240, 171, 252, 0.92)" },
+              venom_king:     { sig: "venom",     fill: "rgba(132, 204, 22, 0.16)", stroke: "rgba(190, 242, 100, 0.92)" },
+              storm_king:     { sig: "storm",     fill: "rgba(234, 179, 8, 0.16)",  stroke: "rgba(254, 240, 138, 0.92)" },
+            };
+            const uSpec = bkUltMap[hKey] || bkUltMap.bug_king;
             const bkUltTier = (((k.items && k.items.length) || 0) >= 4 || (k.level || 1) >= 8) ? 3 : ((((k.items && k.items.length) || 0) >= 2 || (k.level || 1) >= 4) ? 2 : 1);
-            drawBugKingSignatureVfx("original", k.x, k.y, k.facing || 1, bkUltTier, 0, 0, 0.5, tU);
+            drawBugKingSignatureVfx(uSpec.sig, k.x, k.y, k.facing || 1, bkUltTier, 0, 0, 0.5, tU);
             ctx.save();
             ctx.translate(k.x, k.y);
-            ctx.fillStyle = "rgba(168, 85, 247, 0.16)";
+            ctx.fillStyle = uSpec.fill;
             ctx.beginPath(); ctx.arc(0, 0, 174, 0, Math.PI * 2); ctx.fill();
             ctx.rotate(-tU * 1.15);
-            ctx.strokeStyle = "rgba(192, 132, 252, 0.90)";
+            ctx.strokeStyle = uSpec.stroke;
             ctx.lineWidth = 3.8;
             ctx.beginPath();
             for (let i = 0; i <= 6; i++) {
@@ -1850,7 +1876,11 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         const hEvoKey = kTier ? `${hBaseKey}${kTier}` : hBaseKey;
         const baseHeroImg = (IMGS[hEvoKey] && IMGS[hEvoKey].complete && IMGS[hEvoKey].naturalWidth > 0 ? IMGS[hEvoKey] : null)
           || IMGS[hBaseKey] || IMGS.kai;
-        const atk16Base = (hBaseKey === "kai" || hBaseKey === "lotusSage" || hBaseKey === "ironwoodTank" || hBaseKey === "sunpetalArcher" || hBaseKey === "bugKing") ? `${hBaseKey}Attack16` : "";
+        const atk16Base = (
+          hBaseKey === "kai" || hBaseKey === "lotusSage" || hBaseKey === "ironwoodTank" || hBaseKey === "sunpetalArcher" ||
+          hBaseKey === "bugKing" || hBaseKey === "frostKing" || hBaseKey === "clockworkKing" || hBaseKey === "solarKing" ||
+          hBaseKey === "bugKingCaped" || hBaseKey === "venomKing" || hBaseKey === "stormKing"
+        ) ? `${hBaseKey}Attack16` : "";
         const atk16Key = atk16Base ? (kTier ? `${atk16Base}${kTier}` : atk16Base) : "";
         const playerCompCombat = Boolean(playerCompRole && (playerCompUltT > 0 || k.castAnimT > 0 || k.attackAnimT > 0));
         const useHeroAtk16 = Boolean(((choreoPose && choreoPose.active && choreoPose.useAttack16) || playerCompCombat) && atk16Key && IMGS[atk16Key] && IMGS[atk16Key].complete && IMGS[atk16Key].naturalWidth > 0);
@@ -1945,7 +1975,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
           ctx.rotate(choreoPose.rot);
           ctx.scale(Math.abs(choreoPose.scaleX), choreoPose.scaleY);
           const safeChoreoCol = (!useHeroAtk16 && choreoPose.row === 3 && choreoPose.col === 2) ? 1 : choreoPose.col;
-          const bkInvertWalk = hBaseKey === "bugKing" && !useHeroAtk16;
+          const bkInvertWalk = (hBaseKey === "bugKing" || hBaseKey === "bugKingCaped") && !useHeroAtk16;
           drawSpriteCell(heroImg, safeChoreoCol, choreoPose.row, 0, 0, heroDrawSz, heroDrawSz, bkInvertWalk ? !(choreoPose.scaleX < 0) : (choreoPose.scaleX < 0), baseAlpha * choreoPose.alpha);
           ctx.restore();
           renderChoreographyOverlay(ctx, k, tNow, IMGS);
@@ -1962,7 +1992,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
           ctx.translate(k.x, k.y - 2 + kBob + kLev);
           ctx.rotate(k.smoothRot);
           ctx.scale(kSquashX * kTurn.scaleX, kSquashY * kTurn.scaleY);
-          const walkFlip = hBaseKey === "bugKing" ? !kTurn.flipX : kTurn.flipX;
+          const walkFlip = (hBaseKey === "bugKing" || hBaseKey === "bugKingCaped") ? !kTurn.flipX : kTurn.flipX;
           if (staticCol !== null) drawSpriteCell(heroImg, staticCol, row, 0, 0, 88, 88, walkFlip, baseAlpha);
           else if (row === 1) drawSpriteCell(heroImg, ((Math.floor(phase) % 4) + 4) % 4, 1, 0, 0, 88, 88, walkFlip, baseAlpha);
           else drawSmoothSpriteCell(heroImg, phase, row, 0, 0, 88, 88, walkFlip, baseAlpha, 4, 0);
@@ -2133,6 +2163,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
 
     // Z=4.5: Always-on-top Canvas 2D Structure HP Bars & Tower Tier Labels (never occluded by towers/props/Pixi layer)
     const stStruct = deps.getState()!;
+    const _isVoidBars = stStruct.playerFaction === "void";
     const hObjTop = stStruct.heart;
     if (hObjTop && hObjTop.hp > 0 && inView(hObjTop.x, hObjTop.y - 104, 140)) {
       const heartLockedTop = stStruct.towers.some((t2: TowerUnit) => t2.team === "ally" && t2.hp > 0);
@@ -2142,8 +2173,8 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         114,
         10,
         hObjTop.hp / Math.max(1, hObjTop.maxHp),
-        heartLockedTop ? "#34d399" : "#10b981",
-        heartLockedTop ? "#6ee7b7" : "rgba(8, 15, 12, 0.94)",
+        _isVoidBars ? (heartLockedTop ? "#c084fc" : "#a855f7") : (heartLockedTop ? "#34d399" : "#10b981"),
+        heartLockedTop ? (_isVoidBars ? "#d8b4fe" : "#6ee7b7") : "rgba(8, 15, 12, 0.94)",
         4
       );
     }
@@ -2156,7 +2187,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         118,
         10,
         rObjTop.hp / Math.max(1, rObjTop.maxHp),
-        riftLockedTop ? "#38bdf8" : "#a855f7",
+        riftLockedTop ? "#38bdf8" : (_isVoidBars ? "#10b981" : "#a855f7"),
         riftLockedTop ? "#38bdf8" : "rgba(8, 15, 12, 0.94)",
         4
       );
@@ -2200,7 +2231,8 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         const baseK = kSt.imgKey || "kai";
         const kKey = kT === 3 ? `${baseK}T3` : (kT === 2 ? `${baseK}T2` : baseK);
         const hi = (IMGS[kKey] && IMGS[kKey].complete && IMGS[kKey].naturalWidth > 0) ? IMGS[kKey] : (IMGS[baseK] || IMGS.kai);
-        drawSpriteCell(hi, 1, 1, ai.x, ai.y - 6, 76, 76, ai.facing < 0, a);
+        const kIsNativeLeft = (baseK === "bugKing" || baseK === "bugKingCaped") && hi === IMGS[baseK];
+        drawSpriteCell(hi, 1, 1, ai.x, ai.y - 6, 76, 76, kIsNativeLeft ? (ai.facing > 0) : (ai.facing < 0), a);
       } else if (ai.kind === "parallel" && IMGS[ai.imgKey]) {
         const pr = (st.parallelRivals || []).find((r: any) => r && r.imgKey === ai.imgKey);
         const prRelics = pr && pr.relics ? pr.relics.length : 0;
@@ -2212,10 +2244,13 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         drawSpriteCell(pImg, 2, 2, ai.x, ai.y - 8, 92, 92, pFlip, a);
       } else {
         const rvSt = st.rival;
+        const rvIsSanctuary = Boolean((rvSt as any).isSanctuaryHero);
+        const rvBase = rvIsSanctuary ? (rvSt.imgKey || "kai") : "bugKing";
         const rvT = (rvSt.relics.length >= 4 || rvSt.level >= 8) ? 3 : ((rvSt.relics.length >= 2 || rvSt.level >= 4) ? 2 : 1);
-        const rvKey = rvT === 3 ? "bugKingT3" : (rvT === 2 ? "bugKingT2" : "bugKing");
-        const rvImg = (IMGS[rvKey] && IMGS[rvKey].complete && IMGS[rvKey].naturalWidth > 0) ? IMGS[rvKey] : IMGS.bugKing;
-        drawSpriteCell(rvImg, 1, rvImg !== IMGS.bugKing ? 1 : 0, ai.x, ai.y - 8, 92, 92, ai.facing > 0, a);
+        const rvKey = rvT === 3 ? `${rvBase}T3` : (rvT === 2 ? `${rvBase}T2` : rvBase);
+        const rvImg = (IMGS[rvKey] && IMGS[rvKey].complete && IMGS[rvKey].naturalWidth > 0) ? IMGS[rvKey] : (IMGS[rvBase] || (rvIsSanctuary ? IMGS.kai : IMGS.bugKing));
+        const rvFlip = rvIsSanctuary ? (ai.facing < 0) : (ai.facing > 0);
+        drawSpriteCell(rvImg, 1, rvIsSanctuary ? 1 : (rvImg !== IMGS.bugKing ? 1 : 0), ai.x, ai.y - 8, 92, 92, rvFlip, a);
       }
     });
     deps.getState()!.statusBursts.forEach((sb: any) => {

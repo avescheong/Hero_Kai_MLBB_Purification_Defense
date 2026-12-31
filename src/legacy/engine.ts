@@ -24,6 +24,7 @@ import {
   getBridge,
   initAndMountPixi,
   preloadPixiBiomeSheets,
+  resetPixiAdapterState,
 } from "../modules/pixiRenderAdapter";
 
 window.KaiMLBB = window.KaiMLBB || {};
@@ -109,7 +110,7 @@ window.KaiMLBB.ENGINE = (function () {
       victory: Boolean(S?.lastVictory),
       mapId: selectedMapId,
       modeKey: String((S as any)?.modeKey || selectedMatchMode || "2v4_squad"),
-      version: "8.42.1",
+      version: "8.54.0",
     });
     if (triggerDownload) downloadMatchTelemetryJson(report);
     return report;
@@ -239,17 +240,75 @@ window.KaiMLBB.ENGINE = (function () {
     sakura_lotus_shrine: "sakura_shrine_modular",
     sakura_shrine_elegance: "sakura_shrine_modular",
   };
+  let lastHeroFactionKey = "kai";
+  let lastVoidFactionKey = "bug_king";
+
+  function isVoidFactionHero(heroKey: string): boolean {
+    return heroKey === "bug_king" || (typeof heroKey === "string" && heroKey.endsWith("_king"));
+  }
+
+  function buildWorldForFaction(mapId: string, heroKey: string): any {
+    const baseMap = MAPS[mapId] || MAPS.royal_causeway_modular;
+    const isVoid = isVoidFactionHero(heroKey);
+    if (!isVoid) {
+      return {
+        ...baseMap,
+        HEART: structuredClone(baseMap.HEART),
+        RIFT: structuredClone(baseMap.RIFT),
+        ALLIED_TOWERS: structuredClone(baseMap.ALLIED_TOWERS || []),
+        ENEMY_TOWERS: structuredClone(baseMap.ENEMY_TOWERS || []),
+        SHOP_ZONE: structuredClone(baseMap.SHOP_ZONE),
+        ADV_DIR: 1,
+        PLAYER_FACTION: "hero",
+      };
+    }
+    const swappedHeart = structuredClone(baseMap.RIFT);
+    const swappedRift = structuredClone(baseMap.HEART);
+    const alliedTowers = structuredClone(baseMap.ENEMY_TOWERS || []);
+    const enemyTowers = structuredClone(baseMap.ALLIED_TOWERS || []);
+    // Preserve map difficulty parity on asymmetric AI-advantage maps (e.g. Sakura Shrine):
+    // Player base keeps standard Heart HP while AI Sanctuary keeps fortified Rift HP & tower scaling.
+    if (baseMap.aiAdvantage && baseMap.aiAdvantage.enabled) {
+      swappedHeart.maxHp = baseMap.HEART.maxHp;
+      swappedRift.maxHp = baseMap.RIFT.maxHp;
+      alliedTowers.forEach((tw: any) => {
+        tw.maxHp = Math.round(tw.maxHp * 0.88);
+        tw.atk = Math.round(tw.atk * 0.94);
+      });
+      enemyTowers.forEach((tw: any) => {
+        tw.maxHp = Math.round(tw.maxHp * 1.15);
+        tw.atk = Math.round(tw.atk * 1.08);
+      });
+    }
+    const shopZone = {
+      ...(baseMap.SHOP_ZONE || { r: 165 }),
+      x: clamp(swappedHeart.x - 140, 200, baseMap.W - 200),
+      y: clamp(swappedHeart.y - 110, 180, baseMap.H - 180),
+    };
+    return {
+      ...baseMap,
+      HEART: swappedHeart,
+      RIFT: swappedRift,
+      ALLIED_TOWERS: alliedTowers,
+      ENEMY_TOWERS: enemyTowers,
+      SHOP_ZONE: shopZone,
+      ADV_DIR: -1,
+      PLAYER_FACTION: "void",
+    };
+  }
+
   function selectMap(rawMapId: string) {
     const mapId = LEGACY_MAP_ALIAS[rawMapId] || rawMapId;
     if (!MAPS || !MAPS[mapId]) return;
     resetFogCache();
     evictTilemapCache(mapId);
     selectedMapId = mapId;
-    WORLD = MAPS[mapId];
+    WORLD = buildWorldForFaction(mapId, selectedHeroKey);
     if (AUDIO && typeof AUDIO.setBiome === "function") AUDIO.setBiome(mapId);
     if (!userSetZoom) baseZoom = getDefaultViewportZoom();
     if (typeof invalidateMinimapCache === "function") invalidateMinimapCache();
     if (TERRAIN && typeof TERRAIN.setActiveMap === "function") TERRAIN.setActiveMap(mapId);
+    if (TERRAIN && typeof TERRAIN.setActiveFaction === "function") TERRAIN.setActiveFaction(WORLD.PLAYER_FACTION || "hero", WORLD.ADV_DIR ?? 1);
     loadMapExclusiveAssets(mapId, IMGS, ASSETS as Record<string, string>);
     registerImageKeys(IMGS);
     preloadPixiBiomeSheets(mapId, ASSETS as Record<string, string>);
@@ -404,6 +463,7 @@ window.KaiMLBB.ENGINE = (function () {
     const maxHp = Math.max(100, Math.round(baseMaxHp * getAiHpMult()));
     const atk = Math.round((44 * pk.atkMult + lvlScale * 8) * diff.multAtk * (hpScale < 1 ? 0.90 : 1.0) * mapAdv.atkMult);
     const offsetY = pk.laneOffsetY * laneSign;
+    const advDir = WORLD.ADV_DIR ?? (WORLD.HEART.x < WORLD.RIFT.x ? 1 : -1);
     return {
       id: slotId,
       hpScale,
@@ -416,10 +476,10 @@ window.KaiMLBB.ENGINE = (function () {
       aura: pk.aura,
       engageSlot: "kai",
       laneOffsetY: offsetY,
-      x: WORLD.RIFT.x - (slotId === 99997 ? 355 : 320),
+      x: WORLD.RIFT.x - (slotId === 99997 ? 355 : 320) * advDir,
       y: clamp(WORLD.LANE_Y + offsetY, 260, WORLD.H - 220),
       vx: 0, vy: 0,
-      facing: -1,
+      facing: -advDir,
       r: 27,
       level, xp: 0, nextXp: 130 + lvlScale * 48,
       relicsOwned: 0, relics: [], shards: 60,
@@ -441,7 +501,57 @@ window.KaiMLBB.ENGINE = (function () {
     };
   }
 
-  function buildEnemyParallelList(diff: any): any[] {
+  function createSanctuaryParallelRival(heroKey: string, diff: any, level: number, slotId: number, hpScale = 1.0, laneSign = 1): any {
+    const map: Record<string, any> = {
+      sage: { key: "sage", imgKey: "lotusSage", portraitKey: "portraitSage", color: "#2dd4bf", aura: "rgba(45, 212, 191, 0.82)", name: { en: "Sage Lin", zh: "蓮竹行者·林" }, speed: 204, hpMult: 1.02, atkMult: 0.96, laneOffsetY: 96, variantKey: "frost" },
+      ironwood: { key: "ironwood", imgKey: "ironwoodTank", portraitKey: "portraitIronwood", color: "#f59e0b", aura: "rgba(245, 158, 11, 0.85)", name: { en: "Ironwood", zh: "鐵木先鋒" }, speed: 196, hpMult: 1.24, atkMult: 0.94, laneOffsetY: -96, variantKey: "clockwork" },
+      sunpetal: { key: "sunpetal", imgKey: "sunpetalArcher", portraitKey: "portraitSunpetal", color: "#fb7185", aura: "rgba(251, 113, 133, 0.84)", name: { en: "Sunpetal", zh: "日瓣射手" }, speed: 214, hpMult: 0.92, atkMult: 1.12, laneOffsetY: 64, variantKey: "solar" },
+    };
+    const spec = map[heroKey] || map.sage;
+    const base = createParallelRival(spec.variantKey, diff, level, slotId, hpScale, laneSign);
+    const mapAdv = getMapAiAdv();
+    const baseMaxHp = Math.round(1320 * spec.hpMult * diff.multHp * hpScale * mapAdv.hpMult);
+    const maxHp = Math.max(100, Math.round(baseMaxHp * getAiHpMult()));
+    return {
+      ...base,
+      isSanctuaryHero: true,
+      heroKey: spec.key,
+      variantKey: spec.key,
+      imgKey: spec.imgKey,
+      portraitKey: spec.portraitKey,
+      nativeFacing: 1,
+      color: spec.color,
+      aura: spec.aura,
+      name: spec.name,
+      hp: maxHp,
+      maxHp,
+      baseMaxHp,
+      speed: Math.round(spec.speed * mapAdv.spdMult),
+      atk: Math.round(44 * spec.atkMult * diff.multAtk * (hpScale < 1 ? 0.90 : 1.0) * mapAdv.atkMult),
+    };
+  }
+
+  function buildEnemyParallelList(diff: any, isVoidTeam = false): any[] {
+    if (isVoidTeam) {
+      const heroPool = ["sage", "ironwood", "sunpetal", "sage", "ironwood", "sunpetal"];
+      const modeSpecs: Record<string, [number, number][]> = {
+        "1v2_frost": [[1.0, 1]],
+        "1v2_clockwork": [[1.0, 1]],
+        "1v2_solar": [[1.0, 1]],
+        "1v2_trio": [[1.0, 1]],
+        "1v3_gauntlet": [[0.82, 1], [0.82, -1]],
+        "2v4_squad": [[0.76, 1], [0.76, -1], [0.76, 0.65]],
+        "2v5_legend": [[0.70, 1], [0.70, -1], [0.70, 0.65], [0.70, -0.65]],
+        "3v5_vanguard": [[0.78, 1], [0.78, -1], [0.78, 0.65], [0.78, -0.65]],
+        "4v5_sanctuary": [[0.88, 1], [0.88, -1], [0.88, 0.65], [0.88, -0.65]],
+        "2v7_swarm": [[0.66, 1], [0.66, -1], [0.66, 0.65], [0.66, -0.65], [0.66, 0.9], [0.66, -0.9]],
+        "4v7_omega": [[0.80, 1], [0.80, -1], [0.80, 0.65], [0.80, -0.65], [0.80, 0.9], [0.80, -0.9]],
+      };
+      const rows = modeSpecs[selectedMatchMode] || [];
+      return rows.map(([sc, sign], idx) =>
+        createSanctuaryParallelRival(heroPool[idx % heroPool.length], diff, 1, 99998 - idx, sc, sign)
+      );
+    }
     if (selectedMatchMode === "1v2_frost") return [createParallelRival("frost", diff, 1, 99998, 1.0, 1)];
     if (selectedMatchMode === "1v2_clockwork") return [createParallelRival("clockwork", diff, 1, 99998, 1.0, 1)];
     if (selectedMatchMode === "1v2_solar") return [createParallelRival("solar", diff, 1, 99998, 1.0, 1)];
@@ -494,6 +604,9 @@ window.KaiMLBB.ENGINE = (function () {
 
   function createInitialState(): any {
     const diff = getDiff();
+    const isVoidTeam = isVoidFactionHero(selectedHeroKey);
+    WORLD = buildWorldForFaction(selectedMapId, selectedHeroKey);
+    const advDir = WORLD.ADV_DIR ?? 1;
     const allyTowers = structuredClone(WORLD.ALLIED_TOWERS).map((tw: any) => ({
       ...tw, team: "ally", hp: tw.maxHp, baseAtk: tw.atk ?? null, baseCd: tw.cd ?? null, cd: 0, range: tw.range ?? 305, shield: 0, lockTarget: null, ramp: 0
     }));
@@ -506,7 +619,7 @@ window.KaiMLBB.ENGINE = (function () {
       : (selectedMatchMode === "2v4_squad" ? 0.76
       : (selectedMatchMode === "2v5_legend" ? 0.70
       : (selectedMatchMode === "2v7_swarm" ? 0.66 : 1.0)))));
-    const parallels = buildEnemyParallelList(diff);
+    const parallels = buildEnemyParallelList(diff, isVoidTeam);
     const lanes = (WORLD.lanes && WORLD.lanes.length) ? WORLD.lanes : [WORLD.LANE_Y];
     if (lanes.length > 1) {
       parallels.forEach((rv, idx) => {
@@ -527,7 +640,9 @@ window.KaiMLBB.ENGINE = (function () {
     const rivalBaseMaxHp = Math.round(1380 * diff.multHp * rivalScale * mapAdv.hpMult);
     const rivalMaxHp = Math.max(100, Math.round(rivalBaseMaxHp * getAiHpMult()));
     if (TERRAIN && typeof TERRAIN.setActiveMap === "function") TERRAIN.setActiveMap(selectedMapId);
+    if (TERRAIN && typeof TERRAIN.setActiveFaction === "function") TERRAIN.setActiveFaction(WORLD.PLAYER_FACTION || "hero", WORLD.ADV_DIR ?? 1);
     const state: any = {
+      playerFaction: isVoidTeam ? "void" : "hero",
       running: false,
       paused: false,
       ended: false,
@@ -563,15 +678,16 @@ window.KaiMLBB.ENGINE = (function () {
       towers: [...allyTowers, ...enemyTowers],
       kai: {
         heroKey: chosenHero.key,
+        variantKey: chosenHero.variantKey || chosenHero.key,
         imgKey: chosenHero.imgKey,
         portraitKey: chosenHero.portraitKey,
         heroColor: chosenHero.color,
         heroName: chosenHero.name,
         atkRange: chosenHero.atkRange || 105,
-        x: WORLD.HEART.x + 215,
+        x: WORLD.HEART.x + 215 * advDir,
         y: WORLD.LANE_Y,
         vx: 0, vy: 0,
-        facing: 1,
+        facing: advDir,
         r: chosenHero.key === "ironwood" ? 25 : 22,
         level: 1, xp: 0, nextXp: 130,
         hp: chosenHero.hp || 1240, maxHp: chosenHero.hp || 1240,
@@ -615,11 +731,11 @@ window.KaiMLBB.ENGINE = (function () {
       },
       rival: {
         id: 99999,
-        x: WORLD.RIFT.x - 280,
+        x: WORLD.RIFT.x - 280 * advDir,
         y: WORLD.LANE_Y,
         vx: 0, vy: 0,
-        facing: -1,
-        r: 28,
+        facing: -advDir,
+        r: isVoidTeam ? 24 : 28,
         level: 1, xp: 0, nextXp: 130, relicsOwned: 0,
         relics: [],
         shards: 60,
@@ -630,7 +746,13 @@ window.KaiMLBB.ENGINE = (function () {
         atk: Math.round(46 * diff.multAtk * (rivalScale < 1 ? 0.90 : 1.0) * mapAdv.atkMult),
         speed: Math.round(196 * mapAdv.spdMult),
         cdMult: 1.0,
-        variantKey: "void",
+        isSanctuaryHero: isVoidTeam,
+        heroKey: isVoidTeam ? "kai" : "bug_king",
+        imgKey: isVoidTeam ? "kai" : "bugKing",
+        portraitKey: isVoidTeam ? "portraitKai" : "portraitVoid",
+        color: isVoidTeam ? "#34d399" : "#ec4899",
+        name: isVoidTeam ? { en: "Hero Kai", zh: "小凱英雄" } : undefined,
+        variantKey: isVoidTeam ? "kai" : "void",
         engageSlot: "kai",
         attackAnimT: 0, castAnimT: 0, ultAnimT: 0, hitAnimT: 0,
         statuses: {}, freezeImmuneTimer: 0, reactionCd: 0,
@@ -1254,7 +1376,7 @@ window.KaiMLBB.ENGINE = (function () {
               id: S.nextId++,
               laneY,
               laneIdx,
-              x: WORLD.HEART.x + 120 - i * 34,
+              x: WORLD.HEART.x + (120 - i * 34) * (WORLD.ADV_DIR ?? 1),
               y: laneY + (i - 1.5) * 28,
               r: sp.r,
               hp: hpVal,
@@ -1277,7 +1399,7 @@ window.KaiMLBB.ENGINE = (function () {
               id: S.nextId++,
               laneY,
               laneIdx,
-              x: WORLD.HEART.x + 115 - i * 36,
+              x: WORLD.HEART.x + (115 - i * 36) * (WORLD.ADV_DIR ?? 1),
               y: laneY + (i - 1) * 32,
               r: empoweredAllies ? 18 : 15,
               hp: isSpirit ? Math.round(aHp * 1.15) : aHp,
@@ -1326,7 +1448,7 @@ window.KaiMLBB.ENGINE = (function () {
             tier: enemyApexWave ? 3 : (allyTowerDown ? 2 : 1),
             isRanged: sp.isRanged,
             atkRange: sp.atkRange,
-            x: WORLD.RIFT.x - 115 + i * 34,
+            x: WORLD.RIFT.x - (115 - i * 34) * (WORLD.ADV_DIR ?? 1),
             y: laneY + (i - 1.5) * 30,
             r: sp.r, hp: enemyMaxHp, maxHp: enemyMaxHp, baseMaxHp: sp.hp,
             spd: sp.isRanged ? 82 : 78, atk: sp.atk, shards: sp.baseShards, lastHitBonus: sp.lastHitBonus, row: sp.kind === "wasp" ? 1 : (sp.kind === "mite" ? 2 : 0),
@@ -1584,15 +1706,33 @@ window.KaiMLBB.ENGINE = (function () {
   });
   const { renderMvpScorecard, renderMinimap, syncHud, invalidateMinimapCache } = hudSync;
 
+  function renderEndDialogText(victory: boolean) {
+    if (!S) return;
+    const isVoidEnd = S.playerFaction === "void";
+    const tEl = document.getElementById("end-title");
+    const sEl = document.getElementById("end-sub");
+    const stEl = document.getElementById("end-stats");
+    if (tEl) {
+      tEl.textContent = isVoidEnd
+        ? (victory ? (lang === "zh" ? "虛空大捷！聖心陷落" : "VOID VICTORY! SANCTUARY FALLEN") : (lang === "zh" ? "虛空裂隙被淨化 — 戰敗" : "VOID RIFT PURIFIED — DEFEAT"))
+        : (victory ? t("victoryTitle") : t("defeatTitle"));
+    }
+    if (sEl) {
+      sEl.textContent = isVoidEnd
+        ? (victory ? (lang === "zh" ? "你率領蟲王軍團摧毀了聖殿之心，統治戰場！" : "Your Bug King swarm shattered the Sanctuary Heart and conquered the lane!") : (lang === "zh" ? "小凱與夥伴守住了聖殿並摧毀了虛空裂隙。" : "Hero Kai and the Sanctuary guardians purified the Void Rift."))
+        : (victory ? t("victorySub") : t("defeatSub"));
+    }
+    if (stEl) {
+      stEl.textContent = `${t("scoreLabel")}: ${S.kaiKills} - ${S.rivalKills} · Lv.${S.kai.level} · ${isVoidEnd ? (lang === "zh" ? "吞噬" : "Consumed") : t("purified")}: ${S.purifiedTotal}`;
+    }
+  }
+
   function finishMatch(victory: boolean) {
     S.ended = true; S.running = false; S.lastVictory = victory; clearInputs();
     AUDIO.sfx(victory ? "victory" : "warn");
     const dlg = (document.getElementById("end-dialog") as HTMLDialogElement | null);
     if (dlg) {
-      document.getElementById("end-title")!.textContent = victory ? t("victoryTitle") : t("defeatTitle");
-      document.getElementById("end-sub")!.textContent = victory ? t("victorySub") : t("defeatSub");
-      document.getElementById("end-stats")!.textContent =
-        `${t("scoreLabel")}: ${S.kaiKills} - ${S.rivalKills} · Lv.${S.kai.level} · ${t("purified")}: ${S.purifiedTotal}`;
+      renderEndDialogText(victory);
       renderMvpScorecard(victory);
       if (!dlg.open) dlg.showModal();
     }
@@ -1836,10 +1976,7 @@ window.KaiMLBB.ENGINE = (function () {
     if (skillsDlg && skillsDlg.open && typeof renderSkillsGuideRef === "function") renderSkillsGuideRef();
     const endDlg = (document.getElementById("end-dialog") as HTMLDialogElement | null);
     if (endDlg && endDlg.open && S) {
-      document.getElementById("end-title")!.textContent = S.lastVictory ? t("victoryTitle") : t("defeatTitle");
-      document.getElementById("end-sub")!.textContent = S.lastVictory ? t("victorySub") : t("defeatSub");
-      document.getElementById("end-stats")!.textContent =
-        `${t("scoreLabel")}: ${S.kaiKills} - ${S.rivalKills} · Lv.${S.kai.level} · ${t("purified")}: ${S.purifiedTotal}`;
+      renderEndDialogText(S.lastVictory);
       renderMvpScorecard(S.lastVictory);
     }
     document.getElementById("pause-title")!.textContent = t("pauseTitle");
@@ -1909,51 +2046,180 @@ window.KaiMLBB.ENGINE = (function () {
   }
 
   function renderHeroPartnerPickers() {
+    const switcher = document.getElementById("faction-switcher");
+    const matchupStrip = document.getElementById("faction-matchup-strip");
     const heroRow = document.getElementById("hero-picker-row");
     const partnerRow = document.getElementById("partner-picker-row");
+    const startDlg = document.getElementById("start-dialog");
     const roster: any[] = (window.KaiMLBB.DATA && window.KaiMLBB.DATA.PLAYABLE_HEROES) || [];
     if (!roster.length) return;
     const isZh = lang === "zh";
     const secLbl = document.getElementById("sec-hero-partner-label");
-    if (secLbl) secLbl.textContent = isZh ? "1. 選擇你的英雄與夥伴" : "1. Choose Your Hero & Partner";
+    if (secLbl) secLbl.textContent = isZh ? "1. 選擇陣營、出戰英雄與夥伴" : "1. Choose Faction, Hero & Partner";
+
+    const isVoidPick = isVoidFactionHero(selectedHeroKey);
+    if (isVoidPick) lastVoidFactionKey = selectedHeroKey;
+    else lastHeroFactionKey = selectedHeroKey;
+    if (startDlg) startDlg.setAttribute("data-faction", isVoidPick ? "void" : "hero");
+
+    const heroRoster = roster.filter((h: any) => !isVoidFactionHero(h.key));
+    const voidRoster = roster.filter((h: any) => isVoidFactionHero(h.key));
+    const activeHeroList = isVoidPick ? voidRoster : heroRoster;
+
+    const voidPartnerKeyOf = (heroKey: string) => (heroKey === "bug_king" ? "bug_king" : heroKey.replace(/_king$/, ""));
+    const allVoidPartners = [
+      { key: "bug_king", heroKey: "bug_king", portraitKey: "portraitVoid", color: "#a855f7", name: { en: "Bug King", zh: "虛空蟲王" }, role: { en: "Void Sovereign", zh: "裂隙霸主" } },
+      { key: "frost", heroKey: "frost_king", portraitKey: "portraitFrost", color: "#38bdf8", name: { en: "Frost King", zh: "冰晶王" }, role: { en: "Cryo Mantis", zh: "極冰控場" } },
+      { key: "clockwork", heroKey: "clockwork_king", portraitKey: "portraitClockwork", color: "#f59e0b", name: { en: "Brass Emperor", zh: "青銅帝" }, role: { en: "Chrono Tank", zh: "齒輪重裝" } },
+      { key: "solar", heroKey: "solar_king", portraitKey: "portraitSolar", color: "#f97316", name: { en: "Solar Sovereign", zh: "熾日皇" }, role: { en: "Ember Striker", zh: "烈焰強攻" } },
+      { key: "phantom", heroKey: "phantom_king", portraitKey: "portraitPhantom", color: "#d946ef", name: { en: "Phantom Lord", zh: "幻影王" }, role: { en: "Rift Assassin", zh: "紫晶刺客" } },
+      { key: "venom", heroKey: "venom_king", portraitKey: "portraitVenom", color: "#84cc16", name: { en: "Venom Lord", zh: "毒荊王" }, role: { en: "Blight Bruiser", zh: "毒藤鬥士" } },
+      { key: "storm", heroKey: "storm_king", portraitKey: "portraitStorm", color: "#eab308", name: { en: "Storm King", zh: "雷翼皇" }, role: { en: "Tempest Flyer", zh: "雷翼突襲" } },
+    ];
+    const activeExcludedPartnerKey = isVoidPick ? voidPartnerKeyOf(selectedHeroKey) : selectedHeroKey;
+    const partnerPool = isVoidPick
+      ? allVoidPartners.filter((p) => p.key !== activeExcludedPartnerKey)
+      : heroRoster.filter((h: any) => h.key !== selectedHeroKey);
+
+    if (!partnerPool.some((p: any) => p.key === selectedPartnerKey)) {
+      const fallback = partnerPool[0];
+      if (fallback) selectedPartnerKey = fallback.key;
+    }
+
+    if (switcher) {
+      switcher.innerHTML = "";
+      const factions = [
+        {
+          id: "hero",
+          active: !isVoidPick,
+          portrait: ASSETS.portraitKai || "",
+          title: isZh ? "聖殿英雄陣營" : "Sanctuary Heroes",
+          meta: isZh ? `左方聖心基地 · ${heroRoster.length} 位英雄` : `Left Base · ${heroRoster.length} Heroes`,
+          badge: !isVoidPick ? (isZh ? "已選擇" : "ACTIVE") : (isZh ? "切換陣營" : "SELECT"),
+          onClick: () => {
+            if (!isVoidPick) return;
+            selectedHeroKey = heroRoster.some((h: any) => h.key === lastHeroFactionKey) ? lastHeroFactionKey : "kai";
+            selectedPartnerKey = selectedHeroKey === "sage" ? "ironwood" : "sage";
+            renderHeroPartnerPickers();
+            syncStartButtonLabel();
+          }
+        },
+        {
+          id: "void",
+          active: isVoidPick,
+          portrait: ASSETS.portraitVoid || "",
+          title: isZh ? "虛空蟲王陣營" : "Void Bug Kings",
+          meta: isZh ? `右方裂隙基地 · ${voidRoster.length} 位蟲王` : `Right Base · ${voidRoster.length} Bug Kings`,
+          badge: isVoidPick ? (isZh ? "已選擇" : "ACTIVE") : (isZh ? "切換陣營" : "SELECT"),
+          onClick: () => {
+            if (isVoidPick) return;
+            selectedHeroKey = voidRoster.some((h: any) => h.key === lastVoidFactionKey) ? lastVoidFactionKey : "bug_king";
+            const excl = voidPartnerKeyOf(selectedHeroKey);
+            selectedPartnerKey = excl === "frost" ? "bug_king" : "frost";
+            renderHeroPartnerPickers();
+            syncStartButtonLabel();
+          }
+        }
+      ];
+      factions.forEach((f) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `faction-card faction-card--${f.id}`;
+        btn.setAttribute("data-faction-btn", f.id);
+        btn.setAttribute("aria-pressed", String(f.active));
+        btn.innerHTML =
+          `<span class="faction-emblem" style="background-image:url('${f.portrait}')" aria-hidden="true"></span>` +
+          `<span class="faction-copy">` +
+            `<span class="faction-title">${escapeHtml(f.title)}</span>` +
+            `<span class="faction-meta">${escapeHtml(f.meta)}</span>` +
+          `</span>` +
+          `<span class="faction-badge">${escapeHtml(f.badge)}</span>`;
+        btn.addEventListener("click", f.onClick);
+        switcher.appendChild(btn);
+      });
+    }
+
+    if (matchupStrip) {
+      const selHeroObj = activeHeroList.find((h: any) => h.key === selectedHeroKey) || activeHeroList[0];
+      const selPartnerObj = partnerPool.find((p: any) => p.key === selectedPartnerKey) || partnerPool[0];
+      const hName = selHeroObj ? (selHeroObj.name[lang] || selHeroObj.name.en) : "";
+      const pName = selPartnerObj ? (selPartnerObj.name[lang] || selPartnerObj.name.en) : "";
+      const hImg = selHeroObj ? (ASSETS[selHeroObj.portraitKey] || ASSETS.portraitKai) : "";
+      const pImg = selPartnerObj ? (ASSETS[selPartnerObj.portraitKey] || ASSETS.portraitKai) : "";
+      const sideText = isVoidPick
+        ? (isZh ? "右方虛空裂隙出發 → 進攻左方聖心" : "Spawns Right Void Base → Sieges Left Heart")
+        : (isZh ? "左方聖心基地出發 → 淨化右方裂隙" : "Spawns Left Sanctuary Base → Purifies Right Rift");
+      matchupStrip.innerHTML =
+        `<span class="matchup-duo">` +
+          `<span class="matchup-mini-thumb" style="background-image:url('${hImg}');border-color:${selHeroObj?.color || '#34d399'}" aria-hidden="true"></span>` +
+          `<strong>${escapeHtml(hName)}</strong>` +
+          `<span class="matchup-plus">+</span>` +
+          `<span class="matchup-mini-thumb" style="background-image:url('${pImg}');border-color:${selPartnerObj?.color || '#2dd4bf'}" aria-hidden="true"></span>` +
+          `<span>${escapeHtml(pName)}</span>` +
+        `</span>` +
+        `<span class="matchup-side-note">${escapeHtml(sideText)}</span>`;
+    }
+
     const hSub = document.getElementById("hero-pick-sub");
-    if (hSub) hSub.textContent = isZh ? "出戰英雄" : "Your Hero";
+    if (hSub) {
+      hSub.textContent = isVoidPick
+        ? (isZh ? `出戰蟲王（${voidRoster.length} 位可選）` : `Your Void Commander (${voidRoster.length} Playable)`)
+        : (isZh ? `出戰聖殿英雄（${heroRoster.length} 位可選）` : `Your Sanctuary Hero (${heroRoster.length} Playable)`);
+    }
     const pSub = document.getElementById("partner-pick-sub");
-    if (pSub) pSub.textContent = isZh ? "首選夥伴" : "Primary Partner";
-    /* sec-map-label synced canonically via t("secMap") */
+    if (pSub) {
+      pSub.textContent = isVoidPick
+        ? (isZh ? `首席蟲王夥伴（${partnerPool.length} 位可選）` : `Primary Void Partner (${partnerPool.length} Available)`)
+        : (isZh ? `首席聖殿夥伴（${partnerPool.length} 位可選）` : `Primary Sanctuary Partner (${partnerPool.length} Available)`);
+    }
 
     if (heroRow) {
       heroRow.innerHTML = "";
-      roster.forEach((h: any) => {
+      activeHeroList.forEach((h: any) => {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "roster-card";
+        btn.setAttribute("data-hero-key", h.key);
         btn.setAttribute("aria-pressed", String(h.key === selectedHeroKey));
         const pImg = ASSETS[h.portraitKey] || ASSETS.portraitKai;
-        btn.innerHTML = `<span class="roster-thumb" style="background-image:url('${pImg}');border-color:${h.color}" aria-hidden="true"></span><span class="roster-meta"><span class="roster-name">${escapeHtml(h.name[lang] || h.name.en)}</span><span class="roster-role">${escapeHtml(h.role[lang] || h.role.en)} · ${escapeHtml(h.tag[lang] || h.tag.en)}</span></span>`;
+        const tagHtml = h.tag ? `<span class="roster-tag" style="--tag-accent:${h.color}">${escapeHtml(h.tag[lang] || h.tag.en)}</span>` : "";
+        btn.innerHTML =
+          `<span class="roster-thumb" style="background-image:url('${pImg}');border-color:${h.color}" aria-hidden="true"></span>` +
+          `<span class="roster-meta">` +
+            `<span class="roster-name">${escapeHtml(h.name[lang] || h.name.en)}</span>` +
+            `<span class="roster-role">${escapeHtml(h.role[lang] || h.role.en)}</span>` +
+            tagHtml +
+          `</span>`;
         btn.addEventListener("click", () => {
-          if (selectedPartnerKey === h.key) {
-            selectedPartnerKey = selectedHeroKey;
+          const prevKey = selectedHeroKey;
+          if (!isVoidPick && selectedPartnerKey === h.key) {
+            selectedPartnerKey = prevKey;
+          } else if (isVoidPick && selectedPartnerKey === voidPartnerKeyOf(h.key)) {
+            selectedPartnerKey = voidPartnerKeyOf(prevKey);
           }
           selectedHeroKey = h.key;
           renderHeroPartnerPickers();
+          syncStartButtonLabel();
         });
         heroRow.appendChild(btn);
       });
     }
     if (partnerRow) {
       partnerRow.innerHTML = "";
-      roster.forEach((h: any) => {
+      partnerPool.forEach((h: any) => {
         const btn = document.createElement("button");
         btn.type = "button";
-        btn.className = "roster-card";
+        btn.className = "roster-card roster-card--partner";
+        btn.setAttribute("data-partner-key", h.key);
         btn.setAttribute("aria-pressed", String(h.key === selectedPartnerKey));
         const pImg = ASSETS[h.portraitKey] || ASSETS.portraitKai;
-        btn.innerHTML = `<span class="roster-thumb" style="background-image:url('${pImg}');border-color:${h.color}" aria-hidden="true"></span><span class="roster-meta"><span class="roster-name">${escapeHtml(h.name[lang] || h.name.en)}</span><span class="roster-role">${escapeHtml(h.role[lang] || h.role.en)}</span></span>`;
+        btn.innerHTML =
+          `<span class="roster-thumb roster-thumb--partner" style="background-image:url('${pImg}');border-color:${h.color}" aria-hidden="true"></span>` +
+          `<span class="roster-meta">` +
+            `<span class="roster-name">${escapeHtml(h.name[lang] || h.name.en)}</span>` +
+            `<span class="roster-role">${escapeHtml(h.role[lang] || h.role.en)}</span>` +
+          `</span>`;
         btn.addEventListener("click", () => {
-          if (selectedHeroKey === h.key) {
-            selectedHeroKey = selectedPartnerKey;
-          }
           selectedPartnerKey = h.key;
           if (selectedMatchMode.startsWith("1v")) {
             selectedMatchMode = "2v4_squad";
@@ -1964,6 +2230,7 @@ window.KaiMLBB.ENGINE = (function () {
         partnerRow.appendChild(btn);
       });
     }
+    syncStartButtonLabel();
   }
 
   function renderDiffPicker() {
@@ -1985,12 +2252,18 @@ window.KaiMLBB.ENGINE = (function () {
   function syncStartButtonLabel() {
     const startBtn = document.getElementById("btn-start-game");
     if (!startBtn) return;
+    const isVoidPick = isVoidFactionHero(selectedHeroKey);
+    const mapDef = (MAPS && MAPS[selectedMapId]) || WORLD;
+    const rawLabel = String((mapDef && mapDef.label && (mapDef.label[lang] || mapDef.label.en)) || "");
+    const shortName = rawLabel.split("·")[0].trim() || rawLabel || (lang === "zh" ? "皇家大道" : "Royal Causeway");
+    if (isVoidPick) {
+      startBtn.textContent = lang === "zh" ? `統領虛空裂隙 · ${shortName}` : `Command Void Rift · ${shortName}`;
+      return;
+    }
     if (selectedMapId === "royal_causeway_modular" || !WORLD || !WORLD.label) {
       startBtn.textContent = t("enterBtn");
       return;
     }
-    const rawLabel = String(WORLD.label[lang] || WORLD.label.en || "");
-    const shortName = rawLabel.split("·")[0].trim() || rawLabel;
     startBtn.textContent = lang === "zh" ? `進入${shortName}` : `Enter ${shortName}`;
   }
 
@@ -2248,8 +2521,13 @@ window.KaiMLBB.ENGINE = (function () {
     selectedDiffId = snap.diffId;
     selectedSpellId = snap.spellId;
     if (snap.statusSkillId) selectedStatusSkillId = snap.statusSkillId;
+    const prevHeroKey = selectedHeroKey;
     if ((snap as any).heroKey) selectedHeroKey = (snap as any).heroKey;
     if ((snap as any).partnerKey) selectedPartnerKey = (snap as any).partnerKey;
+    if (isVoidFactionHero(prevHeroKey) !== isVoidFactionHero(selectedHeroKey)) {
+      WORLD = buildWorldForFaction(selectedMapId, selectedHeroKey);
+      if (TERRAIN && typeof TERRAIN.setActiveFaction === "function") TERRAIN.setActiveFaction(WORLD.PLAYER_FACTION || "hero", WORLD.ADV_DIR ?? 1);
+    }
     if (typeof (snap as any).userSetZoom === "boolean") userSetZoom = (snap as any).userSetZoom;
     baseZoom = snap.zoom;
     updateZoomButtons();
@@ -2503,6 +2781,7 @@ window.KaiMLBB.ENGINE = (function () {
         const pb = getBridge();
         if (pb && pb.isActive()) {
           try { pb.destroy(); } catch (_) {}
+          resetPixiAdapterState();
         }
       }
     } finally {
@@ -2609,9 +2888,11 @@ window.KaiMLBB.ENGINE = (function () {
     const subEl = document.getElementById("duo-comic-sub");
     if (!strip || !imgEl) return;
     const combos = (window.KaiMLBB.DATA && window.KaiMLBB.DATA.DUO_COMBOS) || {};
-    const def = combos[comboKey] || combos.sage;
+    const isVoidDuo = Boolean(S && S.playerFaction === "void") || comboKey === "bug_king" || comboKey.endsWith("_king") || Boolean(PARALLEL_KINGS && PARALLEL_KINGS[comboKey]);
+    const normKey = (PARALLEL_KINGS && PARALLEL_KINGS[comboKey] && !comboKey.endsWith("_king")) ? `${comboKey}_king` : comboKey;
+    const def = combos[normKey] || combos[comboKey] || (isVoidDuo ? combos.bug_king : combos.sage);
     if (!def) return;
-    const srcUrl = ASSETS[def.imgKey] || ASSETS.comicDuoSageLin;
+    const srcUrl = ASSETS[def.imgKey] || (isVoidDuo ? ASSETS.comicUltBugKing : ASSETS.comicDuoSageLin);
     if (imgEl.src !== srcUrl) imgEl.src = srcUrl;
     strip.style.borderColor = def.accent || "#fde047";
     if (tagEl) {
@@ -2654,11 +2935,20 @@ window.KaiMLBB.ENGINE = (function () {
     }
     S.duoSynergy = 0;
     S.duoCd = 20;
-    const comboKey = (partner.archetypeKey && partner.archetypeKey !== "kai")
-      ? partner.archetypeKey
-      : ((k.heroKey && k.heroKey !== "kai") ? k.heroKey : "sage");
+    const isVoidTeamDuo = S.playerFaction === "void";
+    const rawPartnerKey = partner.variantKey && partner.variantKey !== "void"
+      ? `${partner.variantKey}_king`
+      : (partner.archetypeKey || "");
+    const comboKey = isVoidTeamDuo
+      ? ((rawPartnerKey && rawPartnerKey !== "kai") ? rawPartnerKey : (k.heroKey || "bug_king"))
+      : ((partner.archetypeKey && partner.archetypeKey !== "kai")
+          ? partner.archetypeKey
+          : ((k.heroKey && k.heroKey !== "kai") ? k.heroKey : "sage"));
     showDuoComicStrip(comboKey);
-    AUDIO && typeof AUDIO.ult === "function" && AUDIO.ult();
+    if (AUDIO) {
+      if (isVoidTeamDuo && typeof AUDIO.sfx === "function") AUDIO.sfx("void_ult");
+      else if (typeof AUDIO.ult === "function") AUDIO.ult();
+    }
 
     const midX = (k.x + partner.x) * 0.5;
     const midY = (k.y + partner.y) * 0.5;
@@ -2670,7 +2960,35 @@ window.KaiMLBB.ENGINE = (function () {
       damageTarget({ type: tType, ref: e, dist: 0 }, dmg, true, "skill");
     };
 
-    if (comboKey === "ironwood") {
+    if (isVoidTeamDuo) {
+      const voidDuoMeta: Record<string, { col: string; status: "burn" | "chill" | "poison" | "bleed"; en: string; zh: string }> = {
+        bug_king:       { col: "#c084fc", status: "poison", en: "⚡ ABYSSAL SWARM CONVERGENCE!", zh: "⚡ 深淵蟲潮合擊！" },
+        frost_king:     { col: "#38bdf8", status: "chill",  en: "⚡ GLACIAL VOID SHATTER!",      zh: "⚡ 冰晶虛空碎裂！" },
+        clockwork_king: { col: "#fbbf24", status: "bleed",  en: "⚡ CHRONO GEAR OVERLOAD!",      zh: "⚡ 齒輪時空超載！" },
+        solar_king:     { col: "#fb923c", status: "burn",   en: "⚡ ECLIPSE FLARE CATACLYSM!",   zh: "⚡ 蝕日焚天裂變！" },
+        phantom_king:   { col: "#e879f9", status: "poison", en: "⚡ PHANTOM RIFT AMBUSH!",       zh: "⚡ 幻影裂隙突襲！" },
+        venom_king:     { col: "#a3e635", status: "poison", en: "⚡ VENOMOUS MIASMA ERUPTION!",  zh: "⚡ 劇毒瘴氣爆發！" },
+        storm_king:     { col: "#facc15", status: "chill",  en: "⚡ TEMPEST LIGHTNING BARRAGE!", zh: "⚡ 疾雷風暴齊射！" },
+      };
+      const vm = voidDuoMeta[comboKey] || voidDuoMeta.bug_king;
+      k.shield = Math.min(k.maxHp * 0.65, (k.shield || 0) + 280);
+      partner.shield = Math.min(partner.maxHp * 0.65, (partner.shield || 0) + 280);
+      k.hasteTimer = Math.max(k.hasteTimer || 0, 3.0);
+      addShockwave(midX, midY, 310, vm.col);
+      addShockwave(midX, midY, 195, "#a855f7");
+      S.voidBursts.push({ x: midX, y: midY, row: 3, rot: 0, size: 320, life: 0.48, maxLife: 0.48 });
+      spawnParticles(midX, midY, vm.col, 24);
+      addPopup(midX, midY - 68, lang === "zh" ? vm.zh : vm.en, vm.col);
+      enemies.forEach((e: any) => {
+        if (Math.hypot(e.x - midX, e.y - midY) <= 330) {
+          e.hitAnimT = 0.28;
+          if (typeof e.slowTimer === "number") e.slowTimer = Math.max(e.slowTimer, 1.8);
+          dealDuoDamage(e, 255);
+          applyStatus(e, vm.status, 4.0, k.atk * 0.36, true);
+          addPopup(e.x, e.y - 42, `-255 ${vm.status.toUpperCase()}!`, vm.col);
+        }
+      });
+    } else if (comboKey === "ironwood") {
       k.shield = Math.min(k.maxHp * 0.65, (k.shield || 0) + 320);
       partner.shield = Math.min(partner.maxHp * 0.65, (partner.shield || 0) + 320);
       addShockwave(midX, midY, 290, "#f59e0b");

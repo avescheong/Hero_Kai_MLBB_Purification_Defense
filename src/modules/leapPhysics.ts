@@ -39,9 +39,12 @@ export function evaluateZJumpArc(
 ): ZJumpEval {
   const p = Math.max(0, Math.min(1, Number.isFinite(progress) ? progress : 0));
   const peak = Math.max(0, Number.isFinite(peakZ) ? peakZ : 0);
-  const td = Math.max(0.45, Math.min(0.88, opts?.touchdownAt ?? 0.72));
-  const gExp = opts?.gravityExp ?? 0.78;
-  const sq = opts?.squashStrength ?? 0.18;
+  const rawTd = opts?.touchdownAt;
+  const td = Math.max(0.45, Math.min(0.88, typeof rawTd === "number" && Number.isFinite(rawTd) ? rawTd : 0.72));
+  const rawG = opts?.gravityExp;
+  const gExp = typeof rawG === "number" && Number.isFinite(rawG) && rawG > 0 ? rawG : 0.78;
+  const rawSq = opts?.squashStrength;
+  const sq = typeof rawSq === "number" && Number.isFinite(rawSq) && rawSq >= 0 ? rawSq : 0.18;
 
   if (peak <= 0) {
     return {
