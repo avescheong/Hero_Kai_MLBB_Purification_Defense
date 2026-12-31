@@ -1,0 +1,1080 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Hero Kai — MLBB / WC3 Skill Lab &amp; Status Card Dojo (v8.55.0)</title>
+<style>
+  :root {
+    --bg: #070d1a;
+    --panel: rgba(12, 20, 38, 0.92);
+    --border: rgba(250, 204, 21, 0.28);
+    --gold: #fde047;
+    --cyan: #38bdf8;
+    --emerald: #34d399;
+    --rose: #f87171;
+    --violet: #c084fc;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: radial-gradient(circle at 50% 0%, #10203e 0%, var(--bg) 68%);
+    color: var(--text);
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 18px;
+    background: rgba(7, 13, 26, 0.9);
+    border-bottom: 1px solid var(--border);
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .brand-pill {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: #0b1120;
+    background: linear-gradient(135deg, #fde047, #38bdf8);
+    padding: 3px 9px;
+    border-radius: 999px;
+  }
+  h1 { margin: 0; font-size: 17px; letter-spacing: 0.02em; }
+  .header-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn-top {
+    background: rgba(30, 41, 59, 0.85);
+    color: var(--text);
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    border-radius: 9px;
+    padding: 6px 11px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    text-decoration: none;
+  }
+  .btn-top:hover { border-color: var(--gold); color: var(--gold); }
+
+  main {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 330px;
+    gap: 14px;
+    padding: 14px 18px 18px;
+    max-width: 1480px;
+    width: 100%;
+    margin: 0 auto;
+  }
+  @media (max-width: 1040px) {
+    main { grid-template-columns: 1fr; }
+  }
+
+  .stage-col {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .canvas-wrap {
+    position: relative;
+    border-radius: 16px;
+    overflow: hidden;
+    border: 1.5px solid var(--border);
+    background: #0b1426;
+    box-shadow: 0 18px 46px rgba(0, 0, 0, 0.55);
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    cursor: crosshair;
+  }
+
+  /* Live Status Effect Card Tray (mirrors main game HUD!) */
+  .status-tray-demo {
+    position: absolute;
+    left: 50%;
+    bottom: 14px;
+    transform: translateX(-50%);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    justify-content: center;
+    padding: 5px 10px;
+    border-radius: 12px;
+    background: rgba(7, 13, 26, 0.8);
+    border: 1px solid rgba(250, 204, 21, 0.28);
+    backdrop-filter: blur(8px);
+    max-width: 94%;
+    min-height: 46px;
+    align-items: center;
+  }
+  .status-tray-empty {
+    font-size: 11px;
+    color: var(--muted);
+    padding: 0 6px;
+  }
+  .sc-pill {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 8px 3px 4px;
+    border-radius: 9px;
+    background: rgba(15, 23, 42, 0.94);
+    border: 1.5px solid var(--sc-border, #fde047);
+    box-shadow: 0 0 12px var(--sc-glow, rgba(253, 224, 71, 0.3));
+  }
+  .sc-art {
+    position: relative;
+    width: 32px;
+    height: 32px;
+    border-radius: 6px;
+    overflow: hidden;
+    background-image: url("./assets/webp/STATUS_EFFECT_CARDS_ATLAS.webp");
+    background-size: 400% 300%;
+    background-repeat: no-repeat;
+  }
+  .sc-sweep {
+    position: absolute;
+    left: 0; top: 0; right: 0;
+    background: rgba(2, 6, 23, 0.58);
+  }
+  .sc-meta { display: flex; flex-direction: column; line-height: 1.1; }
+  .sc-name { font-size: 10px; font-weight: 800; color: var(--sc-border); }
+  .sc-time { font-size: 11px; font-weight: 700; color: #e2e8f0; font-variant-numeric: tabular-nums; }
+
+  .skill-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  @media (max-width: 680px) {
+    .skill-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+  .skill-card {
+    background: var(--panel);
+    border: 1.5px solid rgba(148, 163, 184, 0.25);
+    border-radius: 12px;
+    padding: 10px 11px;
+    text-align: left;
+    color: var(--text);
+    cursor: pointer;
+    transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    position: relative;
+  }
+  .skill-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--gold);
+    box-shadow: 0 8px 22px rgba(250, 204, 21, 0.18);
+  }
+  .skill-card.active-skill {
+    border-color: var(--cyan);
+    box-shadow: 0 0 18px rgba(56, 189, 248, 0.35);
+  }
+  .sk-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+  .sk-title { font-size: 13px; font-weight: 800; }
+  .sk-key {
+    font-size: 11px;
+    font-weight: 800;
+    background: rgba(250, 204, 21, 0.16);
+    color: var(--gold);
+    border: 1px solid rgba(250, 204, 21, 0.45);
+    padding: 1px 7px;
+    border-radius: 6px;
+  }
+  .sk-ref { font-size: 10px; color: var(--cyan); font-weight: 700; margin-bottom: 3px; }
+  .sk-desc { font-size: 11px; color: var(--muted); line-height: 1.35; }
+
+  .side-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .panel-box {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 12px 14px;
+  }
+  .panel-box h2 {
+    margin: 0 0 8px;
+    font-size: 13px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--gold);
+  }
+  .slider-row {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    margin-bottom: 8px;
+    font-size: 12px;
+  }
+  .slider-row label { display: flex; justify-content: space-between; color: #cbd5e1; font-weight: 600; }
+  .slider-row input[type="range"] { width: 100%; accent-color: #38bdf8; }
+  .check-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: #e2e8f0;
+    margin-top: 6px;
+    cursor: pointer;
+  }
+  .status-gallery {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+  .sg-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    padding: 5px 3px;
+    border-radius: 9px;
+    background: rgba(15, 23, 42, 0.9);
+    border: 1.5px solid rgba(148, 163, 184, 0.28);
+    color: #e2e8f0;
+    cursor: pointer;
+    font-size: 9px;
+    font-weight: 800;
+  }
+  .sg-btn:hover { border-color: var(--gold); transform: translateY(-1px); }
+  .sg-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 7px;
+    background-image: url("./assets/webp/STATUS_EFFECT_CARDS_ATLAS.webp");
+    background-size: 400% 300%;
+    background-repeat: no-repeat;
+  }
+  .target-toggle {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+  .tg-btn {
+    flex: 1;
+    padding: 5px;
+    border-radius: 8px;
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    background: rgba(15, 23, 42, 0.7);
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .tg-btn.active {
+    background: rgba(56, 189, 248, 0.22);
+    border-color: var(--cyan);
+    color: #f8fafc;
+  }
+  .log-box {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    color: #cbd5e1;
+    background: rgba(2, 6, 23, 0.75);
+    border-radius: 8px;
+    padding: 8px;
+    max-height: 120px;
+    overflow-y: auto;
+    line-height: 1.45;
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <span class="brand-pill">SKILL LAB DOJO · v8.55.0</span>
+    <h1>MLBB / WC3 Skill Designer &amp; Painted Status Card Sandbox</h1>
+  </div>
+  <div class="header-actions">
+    <button id="btn-reset-dummies" class="btn-top" type="button">↺ Reset Dummies</button>
+    <button id="btn-toggle-channel" class="btn-top" type="button">☄️ Skill 6 Mode: Sanctuary Heal</button>
+    <a class="btn-top" href="./index.html">⚔️ Back to Main Game</a>
+  </div>
+</header>
+
+<main>
+  <section class="stage-col">
+    <div class="canvas-wrap">
+      <canvas id="lab-canvas" width="960" height="540"></canvas>
+      <div id="tray-demo" class="status-tray-demo">
+        <span class="status-tray-empty">Click any Status Card on the right to preview the live HUD Tray →</span>
+      </div>
+    </div>
+
+    <div class="skill-grid" aria-label="6 MLBB and WC3 Prototype Skills">
+      <button class="skill-card active-skill" data-skill="1" type="button">
+        <div class="sk-head"><span class="sk-title">⚡ Chain Lightning</span><span class="sk-key">1</span></div>
+        <div class="sk-ref">WC3 Far Seer · MLBB Eudora</div>
+        <div class="sk-desc">Jumps up to 5 targets with diminishing dmg (100%→82%→67%→55%→45%). +1 jump &amp; +15% dmg in Water!</div>
+      </button>
+      <button class="skill-card" data-skill="2" type="button">
+        <div class="sk-head"><span class="sk-title">🌀 Bladestorm</span><span class="sk-key">2</span></div>
+        <div class="sk-ref">WC3 Blademaster · MLBB Balmond</div>
+        <div class="sk-desc">3.0s mobile spinning whirlwind. CC-Immune while spinning &amp; applies Armor Shred per tick.</div>
+      </button>
+      <button class="skill-card" data-skill="3" type="button">
+        <div class="sk-head"><span class="sk-title">🪨 Impale Spikes</span><span class="sk-key">3</span></div>
+        <div class="sk-ref">WC3 Crypt Lord · MLBB Tigreal</div>
+        <div class="sk-desc">Erupts a shockwave line toward cursor—launches hit dummies into Z-jump knock-up + Stun!</div>
+      </button>
+      <button class="skill-card" data-skill="4" type="button">
+        <div class="sk-head"><span class="sk-title">⚔️ Shadow Zigzag</span><span class="sk-key">4</span></div>
+        <div class="sk-ref">WC3 Warden · MLBB Hayabusa</div>
+        <div class="sk-desc">Briefly untargetable; dashes through 4 nearby targets in rapid zigzag slashes + Bleed.</div>
+      </button>
+      <button class="skill-card" data-skill="5" type="button">
+        <div class="sk-head"><span class="sk-title">💎 Crystal Fissure</span><span class="sk-key">5</span></div>
+        <div class="sk-ref">WC3 Earthshaker · MLBB Grock</div>
+        <div class="sk-desc">Slams a crystal-stone barrier wall that stuns on impact &amp; blocks movement for 3.5s.</div>
+      </button>
+      <button class="skill-card" data-skill="6" type="button">
+        <div class="sk-head"><span class="sk-title">✨ Tranquility / Meteor</span><span class="sk-key">6</span></div>
+        <div class="sk-ref">WC3 Keeper &amp; PotM · MLBB Estes</div>
+        <div class="sk-desc">Channeled Sanctuary Heal Dome (+Shield &amp; Cleanse) or toggle to Void Meteor Barrage!</div>
+      </button>
+    </div>
+  </section>
+
+  <aside class="side-panel">
+    <div class="panel-box">
+      <h2>⚡ Chain Lightning Live Tuning</h2>
+      <div class="slider-row">
+        <label><span>Max Jumps</span><strong id="val-jumps">5</strong></label>
+        <input id="sl-jumps" type="range" min="2" max="8" step="1" value="5" />
+      </div>
+      <div class="slider-row">
+        <label><span>Damage Retention / Jump</span><strong id="val-decay">82%</strong></label>
+        <input id="sl-decay" type="range" min="60" max="95" step="1" value="82" />
+      </div>
+      <div class="slider-row">
+        <label><span>Hop Radius (px)</span><strong id="val-radius">340 px</strong></label>
+        <input id="sl-radius" type="range" min="180" max="480" step="10" value="340" />
+      </div>
+      <label class="check-row">
+        <input id="chk-water" type="checkbox" checked />
+        <span>Water Conduction Bonus (+1 jump, +15% dmg)</span>
+      </label>
+    </div>
+
+    <div class="panel-box">
+      <h2>🃏 Painted Status Card Showcase</h2>
+      <div class="target-toggle">
+        <button id="tg-hero" class="tg-btn active" type="button">Apply to Hero (HUD Tray)</button>
+        <button id="tg-dummies" class="tg-btn" type="button">Apply to Dummies (Overhead)</button>
+      </div>
+      <div id="status-gallery" class="status-gallery"></div>
+    </div>
+
+    <div class="panel-box">
+      <h2>📊 Live Combat &amp; Bounce Log</h2>
+      <div id="combat-log" class="log-box">WASD / Click arena to move · Press 1–6 to cast skills · Dummies in the blue River strip trigger Water Conduction!</div>
+    </div>
+  </aside>
+</main>
+
+<script>
+(() => {
+  const canvas = document.getElementById("lab-canvas");
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width;
+  const H = canvas.height;
+
+  const statusAtlas = new Image();
+  statusAtlas.src = "./assets/webp/STATUS_EFFECT_CARDS_ATLAS.webp";
+
+  const STATUS_CARDS = [
+    { key: "poison", col: 0, row: 0, kind: "debuff", label: "POISON", border: "#4ade80", glow: "rgba(74,222,128,0.45)", dur: 5.0 },
+    { key: "bleed",  col: 1, row: 0, kind: "debuff", label: "BLEED",  border: "#f87171", glow: "rgba(248,113,113,0.45)", dur: 4.5 },
+    { key: "burn",   col: 2, row: 0, kind: "debuff", label: "BURN",   border: "#fb923c", glow: "rgba(251,146,60,0.45)", dur: 4.0 },
+    { key: "chill",  col: 3, row: 0, kind: "debuff", label: "CHILL",  border: "#7dd3fc", glow: "rgba(125,211,252,0.45)", dur: 4.0 },
+    { key: "freeze", col: 0, row: 1, kind: "debuff", label: "FROZEN", border: "#38bdf8", glow: "rgba(56,189,248,0.55)", dur: 2.5 },
+    { key: "stun",   col: 1, row: 1, kind: "debuff", label: "STUN",   border: "#facc15", glow: "rgba(250,204,21,0.55)", dur: 2.0 },
+    { key: "silence",col: 2, row: 1, kind: "debuff", label: "SILENCE",border: "#c084fc", glow: "rgba(192,132,252,0.5)", dur: 3.0 },
+    { key: "shred",  col: 3, row: 1, kind: "debuff", label: "SHRED",  border: "#f59e0b", glow: "rgba(245,158,11,0.45)", dur: 5.0 },
+    { key: "blind",  col: 0, row: 2, kind: "debuff", label: "BLIND",  border: "#cbd5e1", glow: "rgba(203,213,225,0.45)", dur: 3.0 },
+    { key: "chrono", col: 1, row: 2, kind: "debuff", label: "CHRONO", border: "#22d3ee", glow: "rgba(34,211,238,0.45)", dur: 3.5 },
+    { key: "shield", col: 2, row: 2, kind: "buff",   label: "SHIELD", border: "#fde047", glow: "rgba(253,224,71,0.5)", dur: 6.0 },
+    { key: "haste",  col: 3, row: 2, kind: "buff",   label: "HASTE",  border: "#34d399", glow: "rgba(52,211,153,0.5)", dur: 5.0 },
+  ];
+  const STATUS_BY_KEY = Object.fromEntries(STATUS_CARDS.map((s) => [s.key, s]));
+
+  // River Water Zone in the right-center of the Dojo arena
+  const WATER_ZONE = { x: 560, y: 55, w: 190, h: 430 };
+  const inWater = (x, y) => x >= WATER_ZONE.x && x <= WATER_ZONE.x + WATER_ZONE.w && y >= WATER_ZONE.y && y <= WATER_ZONE.y + WATER_ZONE.h;
+
+  const state = {
+    t: 0,
+    channelMode: "sanctuary", // "sanctuary" | "meteor"
+    statusTarget: "hero",     // "hero" | "dummies"
+    aimX: 600,
+    aimY: 270,
+    moveTarget: null,
+    hero: { x: 220, y: 270, vx: 0, vy: 0, hp: 1000, maxHp: 1000, z: 0, spinT: 0, channelT: 0, untargetableT: 0, statuses: {} },
+    dummies: [],
+    arcs: [],
+    popups: [],
+    spikes: [],
+    fissures: [],
+    meteors: [],
+    ghosts: [],
+    shockwaves: [],
+  };
+
+  function resetDummies() {
+    state.dummies = [
+      { id: 1, name: "Dummy A", x: 430, y: 260, hp: 1500, maxHp: 1500, z: 0, vz: 0, statuses: {} },
+      { id: 2, name: "Dummy B", x: 520, y: 170, hp: 1500, maxHp: 1500, z: 0, vz: 0, statuses: {} },
+      { id: 3, name: "Dummy C (Water)", x: 635, y: 235, hp: 1500, maxHp: 1500, z: 0, vz: 0, statuses: {} },
+      { id: 4, name: "Dummy D (Water)", x: 675, y: 350, hp: 1500, maxHp: 1500, z: 0, vz: 0, statuses: {} },
+      { id: 5, name: "Dummy E", x: 795, y: 280, hp: 1500, maxHp: 1500, z: 0, vz: 0, statuses: {} },
+      { id: 6, name: "Dummy F", x: 490, y: 390, hp: 1500, maxHp: 1500, z: 0, vz: 0, statuses: {} },
+    ];
+    state.fissures = [];
+    logLine("Reset 6 dummies (C & D stand inside the River Water Zone for conduction bonus).");
+  }
+
+  const logEl = document.getElementById("combat-log");
+  function logLine(txt) {
+    const row = document.createElement("div");
+    row.textContent = `[${state.t.toFixed(1)}s] ${txt}`;
+    logEl.prepend(row);
+    while (logEl.children.length > 24) logEl.removeChild(logEl.lastChild);
+  }
+
+  function applyStatus(unit, key, dur) {
+    const spec = STATUS_BY_KEY[key];
+    if (!spec) return;
+    const prev = unit.statuses[key];
+    unit.statuses[key] = {
+      t: dur || spec.dur,
+      maxT: dur || spec.dur,
+      stacks: prev ? Math.min(5, prev.stacks + 1) : 1,
+    };
+  }
+
+  function addPopup(x, y, text, color = "#fde047") {
+    state.popups.push({ x, y, text, color, life: 1.0, maxLife: 1.0 });
+  }
+
+  function addShockwave(x, y, maxR, color) {
+    state.shockwaves.push({ x, y, maxR, color, life: 0.45, maxLife: 0.45 });
+  }
+
+  // --- SKILL 1: CHAIN LIGHTNING ---
+  function castChainLightning() {
+    const maxBase = Number(document.getElementById("sl-jumps").value) || 5;
+    const decay = (Number(document.getElementById("sl-decay").value) || 82) / 100;
+    const hopRadius = Number(document.getElementById("sl-radius").value) || 340;
+    const allowWater = document.getElementById("chk-water").checked;
+
+    const visited = new Set();
+    let cx = state.hero.x, cy = state.hero.y;
+    let maxJumps = maxBase;
+    let waterBoost = false;
+    const hits = [];
+
+    for (let hop = 0; hop < maxJumps; hop++) {
+      const r = hop === 0 ? Math.max(hopRadius, 460) : hopRadius;
+      let best = null, bestD = Infinity;
+      for (const d of state.dummies) {
+        if (visited.has(d) || d.hp <= 0) continue;
+        const dist = Math.hypot(d.x - cx, d.y - cy);
+        if (dist <= r && dist < bestD) { bestD = dist; best = d; }
+      }
+      if (!best) break;
+      visited.add(best);
+      if (allowWater && !waterBoost && inWater(best.x, best.y)) {
+        waterBoost = true;
+        maxJumps = maxBase + 1;
+      }
+      const mult = Math.pow(decay, hop) * (waterBoost ? 1.15 : 1.0);
+      const dmg = Math.round(220 * mult);
+      best.hp = Math.max(120, best.hp - dmg);
+      applyStatus(best, "chill", 2.2);
+      state.arcs.push({ fromX: cx, fromY: cy, toX: best.x, toY: best.y, hop, createdAt: state.t, dur: 0.55, water: waterBoost, seed: Math.random() * 1000 });
+      addPopup(best.x, best.y - 36, `⚡-${dmg} (${Math.round(mult * 100)}%)${waterBoost ? "💧" : ""}`, waterBoost ? "#38bdf8" : "#fde047");
+      hits.push(`${best.name}:${dmg}`);
+      cx = best.x; cy = best.y;
+    }
+    logLine(`⚡ Chain Lightning (${hits.length} jumps${waterBoost ? " +WATER!" : ""}): ${hits.join(" → ") || "No targets in range"}`);
+  }
+
+  // --- SKILL 2: BLADESTORM ---
+  function castBladestorm() {
+    state.hero.spinT = 3.0;
+    applyStatus(state.hero, "haste", 3.0);
+    applyStatus(state.hero, "shield", 3.0);
+    addShockwave(state.hero.x, state.hero.y, 130, "#34d399");
+    logLine("🌀 Bladestorm active (3.0s, CC-Immune, mobile spin + Armor Shred). Move into dummies!");
+  }
+
+  // --- SKILL 3: IMPALE SPIKES ---
+  function castImpale() {
+    const dx = state.aimX - state.hero.x;
+    const dy = state.aimY - state.hero.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const ux = dx / len, uy = dy / len;
+    let count = 0;
+    for (let i = 1; i <= 7; i++) {
+      const sx = state.hero.x + ux * i * 64;
+      const sy = state.hero.y + uy * i * 64;
+      state.spikes.push({ x: sx, y: sy, createdAt: state.t + i * 0.045, life: 0.65 });
+      for (const d of state.dummies) {
+        if (Math.hypot(d.x - sx, d.y - sy) < 58 && d.z <= 2) {
+          d.vz = 340;
+          d.hp = Math.max(120, d.hp - 185);
+          applyStatus(d, "stun", 2.0);
+          addPopup(d.x, d.y - 44, "🪨 KNOCK-UP -185", "#facc15");
+          count++;
+        }
+      }
+    }
+    logLine(`🪨 Impale Spikes erupted along cursor vector (${count} dummies knocked up & stunned).`);
+  }
+
+  // --- SKILL 4: SHADOW ZIGZAG ---
+  function castShadowZigzag() {
+    const sorted = [...state.dummies]
+      .sort((a, b) => Math.hypot(a.x - state.hero.x, a.y - state.hero.y) - Math.hypot(b.x - state.hero.x, b.y - state.hero.y))
+      .slice(0, 4);
+    if (!sorted.length) return;
+    state.hero.untargetableT = 0.75;
+    let prevX = state.hero.x, prevY = state.hero.y;
+    sorted.forEach((d, idx) => {
+      state.ghosts.push({ fromX: prevX, fromY: prevY, toX: d.x, toY: d.y, createdAt: state.t + idx * 0.11, life: 0.55 });
+      d.hp = Math.max(120, d.hp - 165);
+      applyStatus(d, "bleed", 4.5);
+      addPopup(d.x, d.y - 36, "⚔️-165 BLEED", "#f87171");
+      prevX = d.x; prevY = d.y;
+    });
+    state.hero.x = Math.min(W - 40, prevX + 36);
+    state.hero.y = prevY;
+    logLine(`⚔️ Shadow Zigzag dashed through ${sorted.length} targets (Untargetable + Bleed applied).`);
+  }
+
+  // --- SKILL 5: CRYSTAL FISSURE ---
+  function castFissure() {
+    const dx = state.aimX - state.hero.x;
+    const dy = state.aimY - state.hero.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const ux = dx / len, uy = dy / len;
+    const pillars = [];
+    let stunned = 0;
+    for (let i = 1; i <= 7; i++) {
+      const px = state.hero.x + ux * (55 + i * 52);
+      const py = state.hero.y + uy * (55 + i * 52);
+      pillars.push({ x: px, y: py, r: 22 });
+      for (const d of state.dummies) {
+        if (Math.hypot(d.x - px, d.y - py) < 52) {
+          applyStatus(d, "stun", 2.2);
+          d.hp = Math.max(120, d.hp - 150);
+          addPopup(d.x, d.y - 38, "💎 FISSURE -150", "#38bdf8");
+          stunned++;
+        }
+      }
+    }
+    state.fissures.push({ pillars, life: 3.5, maxLife: 3.5 });
+    logLine(`💎 Crystal Fissure raised 7 blocking pillars for 3.5s (${stunned} dummies stunned).`);
+  }
+
+  // --- SKILL 6: TRANQUILITY / METEOR ---
+  function castChannelUlt() {
+    state.hero.channelT = 3.0;
+    if (state.channelMode === "sanctuary") {
+      // Cleanse all debuffs on hero + apply Shield
+      for (const k of Object.keys(state.hero.statuses)) {
+        if (STATUS_BY_KEY[k]?.kind === "debuff") delete state.hero.statuses[k];
+      }
+      applyStatus(state.hero, "shield", 5.0);
+      addShockwave(state.hero.x, state.hero.y, 185, "#34d399");
+      addPopup(state.hero.x, state.hero.y - 50, "✨ TRANQUILITY + CLEANSE!", "#34d399");
+      logLine("✨ Tranquility Sanctuary Dome channeling (3.0s AoE heal + Shield + Debuff Cleanse).");
+    } else {
+      for (let i = 0; i < 8; i++) {
+        const d = state.dummies[i % state.dummies.length];
+        state.meteors.push({
+          x: d.x + (Math.random() - 0.5) * 60,
+          y: d.y + (Math.random() - 0.5) * 60,
+          dropAt: state.t + i * 0.28,
+          impacted: false,
+        });
+      }
+      logLine("☄️ Void Meteor Barrage channeling (8 AoE burning meteors incoming!).");
+    }
+  }
+
+  function triggerSkill(num) {
+    document.querySelectorAll(".skill-card").forEach((b) => b.classList.toggle("active-skill", b.dataset.skill === String(num)));
+    if (num === 1) castChainLightning();
+    else if (num === 2) castBladestorm();
+    else if (num === 3) castImpale();
+    else if (num === 4) castShadowZigzag();
+    else if (num === 5) castFissure();
+    else if (num === 6) castChannelUlt();
+  }
+
+  // Build Status Card Gallery
+  const gallery = document.getElementById("status-gallery");
+  STATUS_CARDS.forEach((sc) => {
+    const btn = document.createElement("button");
+    btn.className = "sg-btn";
+    btn.type = "button";
+    btn.style.borderColor = sc.border;
+    btn.innerHTML = `<span class="sg-icon" style="background-position:${(sc.col/3)*100}% ${(sc.row/2)*100}%"></span><span>${sc.label}</span>`;
+    btn.addEventListener("click", () => {
+      if (state.statusTarget === "hero") {
+        applyStatus(state.hero, sc.key, sc.dur);
+        addPopup(state.hero.x, state.hero.y - 44, sc.label, sc.border);
+        logLine(`Applied ${sc.label} (${sc.kind.toUpperCase()}) to Hero → check live HUD Status Card Tray!`);
+      } else {
+        state.dummies.forEach((d) => applyStatus(d, sc.key, sc.dur));
+        logLine(`Applied ${sc.label} to all 6 dummies → check Overhead Status Pills!`);
+      }
+    });
+    gallery.appendChild(btn);
+  });
+
+  // UI Listeners
+  document.querySelectorAll(".skill-card").forEach((btn) => {
+    btn.addEventListener("click", () => triggerSkill(Number(btn.dataset.skill)));
+  });
+  document.getElementById("btn-reset-dummies").addEventListener("click", resetDummies);
+  document.getElementById("btn-toggle-channel").addEventListener("click", (e) => {
+    state.channelMode = state.channelMode === "sanctuary" ? "meteor" : "sanctuary";
+    e.currentTarget.textContent = state.channelMode === "sanctuary" ? "☄️ Skill 6 Mode: Sanctuary Heal" : "✨ Skill 6 Mode: Void Meteors";
+  });
+  document.getElementById("tg-hero").addEventListener("click", () => {
+    state.statusTarget = "hero";
+    document.getElementById("tg-hero").classList.add("active");
+    document.getElementById("tg-dummies").classList.remove("active");
+  });
+  document.getElementById("tg-dummies").addEventListener("click", () => {
+    state.statusTarget = "dummies";
+    document.getElementById("tg-dummies").classList.add("active");
+    document.getElementById("tg-hero").classList.remove("active");
+  });
+  ["jumps", "decay", "radius"].forEach((id) => {
+    const sl = document.getElementById("sl-" + id);
+    const val = document.getElementById("val-" + id);
+    sl.addEventListener("input", () => {
+      val.textContent = id === "decay" ? `${sl.value}%` : id === "radius" ? `${sl.value} px` : sl.value;
+    });
+  });
+
+  const keys = new Set();
+  window.addEventListener("keydown", (e) => {
+    keys.add(e.code);
+    if (e.key >= "1" && e.key <= "6") triggerSkill(Number(e.key));
+  });
+  window.addEventListener("keyup", (e) => keys.delete(e.code));
+
+  canvas.addEventListener("mousemove", (e) => {
+    const r = canvas.getBoundingClientRect();
+    state.aimX = ((e.clientX - r.left) / r.width) * W;
+    state.aimY = ((e.clientY - r.top) / r.height) * H;
+  });
+  canvas.addEventListener("click", (e) => {
+    const r = canvas.getBoundingClientRect();
+    state.moveTarget = {
+      x: ((e.clientX - r.left) / r.width) * W,
+      y: ((e.clientY - r.top) / r.height) * H,
+    };
+  });
+
+  function updateTrayDemo() {
+    const tray = document.getElementById("tray-demo");
+    const entries = Object.entries(state.hero.statuses).filter(([, v]) => v && v.t > 0.04);
+    if (!entries.length) {
+      tray.innerHTML = `<span class="status-tray-empty">Hero Status Card Tray — click any card on the right or cast Skill 2 / 6</span>`;
+      return;
+    }
+    tray.innerHTML = entries.map(([k, v]) => {
+      const sc = STATUS_BY_KEY[k];
+      const pct = Math.max(0, Math.min(100, Math.round((v.t / v.maxT) * 100)));
+      return `<div class="sc-pill" style="--sc-border:${sc.border};--sc-glow:${sc.glow}">
+        <div class="sc-art" style="background-position:${(sc.col/3)*100}% ${(sc.row/2)*100}%">
+          <div class="sc-sweep" style="height:${100 - pct}%"></div>
+        </div>
+        <div class="sc-meta">
+          <span class="sc-name">${sc.label}${v.stacks > 1 ? ` ×${v.stacks}` : ""}</span>
+          <span class="sc-time">${v.t.toFixed(1)}s</span>
+        </div>
+      </div>`;
+    }).join("");
+  }
+
+  function drawOverheadPills(unit, x, y) {
+    const entries = Object.entries(unit.statuses).filter(([, v]) => v && v.t > 0.04).slice(0, 4);
+    if (!entries.length) return;
+    const sz = 22, gap = 5;
+    const total = entries.length * sz + (entries.length - 1) * gap;
+    const sx = x - total / 2;
+    const ready = statusAtlas.complete && statusAtlas.naturalWidth > 0;
+    const cw = ready ? statusAtlas.naturalWidth / 4 : 256;
+    const ch = ready ? statusAtlas.naturalHeight / 3 : 256;
+    entries.forEach(([k, v], i) => {
+      const sc = STATUS_BY_KEY[k];
+      const cx = sx + i * (sz + gap) + sz / 2;
+      const r = sz / 2;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, y, r + 1.5, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(8, 15, 30, 0.94)";
+      ctx.fill();
+      if (ready) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, y, r - 1, 0, Math.PI * 2);
+        ctx.clip();
+        ctx.drawImage(statusAtlas, sc.col * cw + 10, sc.row * ch + 10, cw - 20, ch - 20, cx - r, y - r, sz, sz);
+        ctx.restore();
+      }
+      ctx.beginPath();
+      ctx.arc(cx, y, r + 1.2, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (v.t / v.maxT));
+      ctx.strokeStyle = sc.border;
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+      ctx.restore();
+    });
+  }
+
+  let lastTs = performance.now();
+  let spinTick = 0;
+
+  function step(ts) {
+    const dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+    state.t += dt;
+
+    // Hero movement (WASD or click-to-move)
+    let mx = 0, my = 0;
+    if (keys.has("KeyW") || keys.has("ArrowUp")) my -= 1;
+    if (keys.has("KeyS") || keys.has("ArrowDown")) my += 1;
+    if (keys.has("KeyA") || keys.has("ArrowLeft")) mx -= 1;
+    if (keys.has("KeyD") || keys.has("ArrowRight")) mx += 1;
+    const speed = state.hero.statuses.haste ? 330 : 240;
+    if (mx || my) {
+      state.moveTarget = null;
+      const l = Math.hypot(mx, my);
+      state.hero.x = Math.max(32, Math.min(W - 32, state.hero.x + (mx / l) * speed * dt));
+      state.hero.y = Math.max(32, Math.min(H - 64, state.hero.y + (my / l) * speed * dt));
+    } else if (state.moveTarget) {
+      const dx = state.moveTarget.x - state.hero.x;
+      const dy = state.moveTarget.y - state.hero.y;
+      const d = Math.hypot(dx, dy);
+      if (d < 8) state.moveTarget = null;
+      else {
+        state.hero.x += (dx / d) * speed * dt;
+        state.hero.y += (dy / d) * speed * dt;
+      }
+    }
+
+    // Bladestorm ticks
+    if (state.hero.spinT > 0) {
+      state.hero.spinT = Math.max(0, state.hero.spinT - dt);
+      spinTick -= dt;
+      if (spinTick <= 0) {
+        spinTick = 0.25;
+        for (const d of state.dummies) {
+          if (Math.hypot(d.x - state.hero.x, d.y - state.hero.y) < 125) {
+            d.hp = Math.max(120, d.hp - 62);
+            applyStatus(d, "shred", 4.0);
+            addPopup(d.x, d.y - 34, "🌀-62 SHRED", "#34d399");
+          }
+        }
+      }
+    }
+    state.hero.channelT = Math.max(0, state.hero.channelT - dt);
+    state.hero.untargetableT = Math.max(0, state.hero.untargetableT - dt);
+
+    // Tick statuses on hero & dummies
+    for (const u of [state.hero, ...state.dummies]) {
+      for (const [k, v] of Object.entries(u.statuses)) {
+        v.t -= dt;
+        if (v.t <= 0) delete u.statuses[k];
+      }
+    }
+
+    // Dummy Z-jump gravity
+    for (const d of state.dummies) {
+      if (d.z > 0 || d.vz > 0) {
+        d.z += d.vz * dt;
+        d.vz -= 980 * dt;
+        if (d.z <= 0) { d.z = 0; d.vz = 0; }
+      }
+    }
+
+    // Meteors
+    for (const m of state.meteors) {
+      if (!m.impacted && state.t >= m.dropAt) {
+        m.impacted = true;
+        addShockwave(m.x, m.y, 95, "#fb923c");
+        for (const d of state.dummies) {
+          if (Math.hypot(d.x - m.x, d.y - m.y) < 88) {
+            d.hp = Math.max(120, d.hp - 135);
+            applyStatus(d, "burn", 4.0);
+            addPopup(d.x, d.y - 38, "☄️-135 BURN", "#fb923c");
+          }
+        }
+      }
+    }
+    state.meteors = state.meteors.filter((m) => state.t < m.dropAt + 0.5);
+    state.fissures.forEach((f) => (f.life -= dt));
+    state.fissures = state.fissures.filter((f) => f.life > 0);
+    state.spikes = state.spikes.filter((s) => state.t < s.createdAt + s.life);
+    state.ghosts = state.ghosts.filter((g) => state.t < g.createdAt + g.life);
+    state.arcs = state.arcs.filter((a) => state.t < a.createdAt + a.hop * 0.065 + a.dur);
+    state.popups.forEach((p) => { p.life -= dt; p.y -= 26 * dt; });
+    state.popups = state.popups.filter((p) => p.life > 0);
+    state.shockwaves.forEach((s) => (s.life -= dt));
+    state.shockwaves = state.shockwaves.filter((s) => s.life > 0);
+
+    render();
+    updateTrayDemo();
+    requestAnimationFrame(step);
+  }
+
+  function render() {
+    ctx.clearRect(0, 0, W, H);
+
+    // Arena floor grid
+    ctx.fillStyle = "#0b1426";
+    ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.08)";
+    ctx.lineWidth = 1;
+    for (let x = 0; x < W; x += 48) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+    for (let y = 0; y < H; y += 48) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+    // River Water Zone
+    const wg = ctx.createLinearGradient(WATER_ZONE.x, 0, WATER_ZONE.x + WATER_ZONE.w, 0);
+    wg.addColorStop(0, "rgba(14, 116, 144, 0.16)");
+    wg.addColorStop(0.5, "rgba(56, 189, 248, 0.28)");
+    wg.addColorStop(1, "rgba(14, 116, 144, 0.16)");
+    ctx.fillStyle = wg;
+    ctx.fillRect(WATER_ZONE.x, WATER_ZONE.y, WATER_ZONE.w, WATER_ZONE.h);
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.45)";
+    ctx.strokeRect(WATER_ZONE.x, WATER_ZONE.y, WATER_ZONE.w, WATER_ZONE.h);
+    ctx.fillStyle = "rgba(186, 230, 253, 0.85)";
+    ctx.font = "800 11px system-ui";
+    ctx.textAlign = "center";
+    ctx.fillText("💧 RIVER WATER ZONE (+1 Chain Bounce, +15% Dmg)", WATER_ZONE.x + WATER_ZONE.w / 2, WATER_ZONE.y + 18);
+
+    // Tranquility Dome
+    if (state.hero.channelT > 0 && state.channelMode === "sanctuary") {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(state.hero.x, state.hero.y, 170, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(52, 211, 153, 0.16)";
+      ctx.fill();
+      ctx.strokeStyle = "#34d399";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Crystal Fissure pillars
+    for (const f of state.fissures) {
+      const a = Math.min(1, f.life * 2);
+      for (const p of f.pillars) {
+        ctx.save();
+        ctx.globalAlpha = a;
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y - 26);
+        ctx.lineTo(p.x + 18, p.y - 4);
+        ctx.lineTo(p.x + 12, p.y + 14);
+        ctx.lineTo(p.x - 12, p.y + 14);
+        ctx.lineTo(p.x - 18, p.y - 4);
+        ctx.closePath();
+        ctx.fillStyle = "#1e3a5f";
+        ctx.fill();
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    // Impale Spikes
+    for (const s of state.spikes) {
+      const age = state.t - s.createdAt;
+      if (age < 0) continue;
+      const a = Math.max(0, 1 - age / s.life);
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.beginPath();
+      ctx.moveTo(s.x, s.y - 34 * Math.min(1, age * 8));
+      ctx.lineTo(s.x + 14, s.y + 8);
+      ctx.lineTo(s.x - 14, s.y + 8);
+      ctx.closePath();
+      ctx.fillStyle = "#fde047";
+      ctx.fill();
+      ctx.strokeStyle = "#92400e";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Shockwaves
+    for (const sw of state.shockwaves) {
+      const prog = 1 - sw.life / sw.maxLife;
+      ctx.save();
+      ctx.globalAlpha = 1 - prog;
+      ctx.beginPath();
+      ctx.arc(sw.x, sw.y, sw.maxR * prog, 0, Math.PI * 2);
+      ctx.strokeStyle = sw.color;
+      ctx.lineWidth = 4 * (1 - prog);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Dummies
+    for (const d of state.dummies) {
+      // Ground shadow
+      ctx.beginPath();
+      ctx.ellipse(d.x, d.y + 18, 22 * Math.max(0.55, 1 - d.z / 220), 9, 0, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
+      ctx.fill();
+
+      const dy = d.y - d.z;
+      ctx.beginPath();
+      ctx.arc(d.x, dy, 21, 0, Math.PI * 2);
+      ctx.fillStyle = inWater(d.x, d.y) ? "#1e3a5f" : "#3b1d2e";
+      ctx.fill();
+      ctx.strokeStyle = d.statuses.freeze ? "#38bdf8" : d.statuses.stun ? "#facc15" : "#f87171";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      // HP bar
+      const bw = 54;
+      ctx.fillStyle = "rgba(2, 6, 23, 0.85)";
+      ctx.fillRect(d.x - bw / 2, dy - 36, bw, 6);
+      ctx.fillStyle = "#f87171";
+      ctx.fillRect(d.x - bw / 2, dy - 36, bw * (d.hp / d.maxHp), 6);
+
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "700 10px system-ui";
+      ctx.textAlign = "center";
+      ctx.fillText(d.name, d.x, dy + 34);
+
+      drawOverheadPills(d, d.x, dy - 52);
+    }
+
+    // Hero
+    const h = state.hero;
+    ctx.save();
+    if (h.untargetableT > 0) ctx.globalAlpha = 0.45;
+    if (h.spinT > 0) {
+      ctx.beginPath();
+      ctx.arc(h.x, h.y, 92, state.t * 14, state.t * 14 + Math.PI * 1.5);
+      ctx.strokeStyle = "#34d399";
+      ctx.lineWidth = 6;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(h.x, h.y, 68, -state.t * 18, -state.t * 18 + Math.PI * 1.3);
+      ctx.strokeStyle = "#fde047";
+      ctx.lineWidth = 4;
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.arc(h.x, h.y, 24, 0, Math.PI * 2);
+    ctx.fillStyle = "#065f46";
+    ctx.fill();
+    ctx.strokeStyle = "#fde047";
+    ctx.lineWidth = 3.5;
+    ctx.stroke();
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "800 12px system-ui";
+    ctx.textAlign = "center";
+    ctx.fillText("KAI", h.x, h.y + 4);
+    ctx.restore();
+    drawOverheadPills(h, h.x, h.y - 44);
+
+    // Shadow Zigzag slash trails
+    for (const g of state.ghosts) {
+      const age = state.t - g.createdAt;
+      if (age < 0) continue;
+      const a = Math.max(0, 1 - age / g.life);
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.strokeStyle = "#c084fc";
+      ctx.lineWidth = 7 * a;
+      ctx.beginPath();
+      ctx.moveTo(g.fromX, g.fromY);
+      ctx.lineTo(g.toX, g.toY);
+      ctx.stroke();
+      ctx.strokeStyle = "#fde047";
+      ctx.lineWidth = 2.5 * a;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Chain Lightning Jagged Arcs
+    for (const arc of state.arcs) {
+      const age = state.t - (arc.createdAt + arc.hop * 0.065);
+      if (age < 0 || age > arc.dur) continue;
+      const a = Math.max(0, 1 - age / arc.dur);
+      const dx = arc.toX - arc.fromX, dy = arc.toY - arc.fromY;
+      const dist = Math.hypot(dx, dy) || 1;
+      const nx = -dy / dist, ny = dx / dist;
+      const segs = 8;
+      const pts = [{ x: arc.fromX, y: arc.fromY }];
+      const fl = Math.floor(age * 24);
+      for (let i = 1; i < segs; i++) {
+        const f = i / segs;
+        const r = (Math.sin((arc.seed + i * 17 + fl * 9) * 12.9898) * 43758.5453) % 1;
+        const jitter = (r * 2 - 1) * 22 * Math.sin(f * Math.PI);
+        pts.push({ x: arc.fromX + dx * f + nx * jitter, y: arc.fromY + dy * f + ny * jitter });
+      }
+      pts.push({ x: arc.toX, y: arc.toY });
+      const drawPoly = (col, lw, ga) => {
+        ctx.save();
+        ctx.globalAlpha = a * ga;
+        ctx.strokeStyle = col;
+        ctx.lineWidth = lw;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+        ctx.stroke();
+        ctx.restore();
+      };
+      drawPoly(arc.water ? "#38bdf8" : "#60a5fa", Math.max(4, 10 - arc.hop), 0.55);
+      drawPoly(arc.water ? "#7dd3fc" : "#fde047", Math.max(2, 5 - arc.hop * 0.5), 0.9);
+      drawPoly("#ffffff", 2, 1);
+    }
+
+    // Popups
+    for (const p of state.popups) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.font = "800 13px system-ui";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#020617";
+      ctx.fillText(p.text, p.x + 1, p.y + 1);
+      ctx.fillStyle = p.color;
+      ctx.fillText(p.text, p.x, p.y);
+      ctx.restore();
+    }
+  }
+
+  resetDummies();
+  requestAnimationFrame(step);
+})();
+</script>
+</body>
+</html>

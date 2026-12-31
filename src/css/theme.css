@@ -5497,3 +5497,106 @@ html[data-control-mode="touch"] #joystick-zone,
   text-overflow: ellipsis !important;
   text-align: center !important;
 }
+
+/* === v8.55.0: Painted Status Effect Card Tray & Chain Lightning Spell Button === */
+.status-card-tray {
+  position: fixed;
+  left: 50%;
+  bottom: 118px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  z-index: 42;
+  pointer-events: none;
+  max-width: 92vw;
+  padding: 4px 10px;
+  border-radius: 14px;
+  transition: opacity 0.18s ease;
+  opacity: 0;
+}
+.status-card-tray.has-cards {
+  opacity: 1;
+  background: rgba(8, 15, 29, 0.72);
+  border: 1px solid rgba(250, 204, 21, 0.25);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(8px);
+}
+.status-card-pill {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 4px 4px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1.5px solid var(--sc-border, #facc15);
+  box-shadow: 0 0 14px var(--sc-glow, rgba(250, 204, 21, 0.35));
+  cursor: help;
+}
+.status-card-pill .sc-art {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  border-radius: 7px;
+  overflow: hidden;
+  background-size: 400% 300%;
+  background-repeat: no-repeat;
+  flex-shrink: 0;
+}
+.status-card-pill .sc-sweep {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  background: rgba(2, 6, 23, 0.58);
+  pointer-events: none;
+}
+.status-card-pill .sc-stack {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  background: rgba(2, 6, 23, 0.92);
+  color: #fde047;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+  padding: 2px 4px;
+  border-radius: 5px;
+  border: 1px solid rgba(253, 224, 71, 0.5);
+}
+.status-card-pill .sc-meta {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+}
+.status-card-pill .sc-name {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--sc-border, #f8fafc);
+}
+.status-card-pill .sc-time {
+  font-size: 11px;
+  font-weight: 700;
+  color: #e2e8f0;
+  font-variant-numeric: tabular-nums;
+}
+.chain-lightning-btn {
+  border-color: rgba(56, 189, 248, 0.85) !important;
+  background: radial-gradient(circle at 50% 35%, rgba(56, 189, 248, 0.35), rgba(15, 23, 42, 0.92)) !important;
+  box-shadow: 0 0 16px rgba(56, 189, 248, 0.42) !important;
+}
+.chain-lightning-btn .cl-bolt-glyph {
+  font-size: 24px;
+  line-height: 1;
+  filter: drop-shadow(0 0 8px #fde047);
+}
+@media (max-width: 720px) {
+  .status-card-tray { bottom: 92px; gap: 5px; padding: 3px 6px; }
+  .status-card-pill .sc-art { width: 28px; height: 28px; }
+  .status-card-pill .sc-name { font-size: 9px; }
+  .status-card-pill .sc-time { font-size: 10px; }
+}

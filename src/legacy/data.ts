@@ -58,6 +58,7 @@ window.KaiMLBB.DATA = {
     skills: "assets/webp/CUSTOM_07_Botanical_Skill_Icons_4x4.webp",
     relics: "assets/webp/CUSTOM_08_Plant_Relic_Icons_4x4.webp",
     statusVfx: "assets/webp/CUSTOM_14_Status_Effects_VFX_4x4.webp",
+    statusCardsAtlas: "assets/webp/STATUS_EFFECT_CARDS_ATLAS.webp",
     neutrals: "assets/webp/CUSTOM_17_Neutral_Jungle_Mobs_4x4.webp",
     secrets: "assets/webp/CUSTOM_18_Secret_Relic_Shrines_4x4.webp",
     voidVfx: "assets/webp/CUSTOM_20_BugKing_Void_VFX_4x4.webp",

@@ -210,6 +210,7 @@ export function createCombatActions(deps: CombatActionsDeps) {
     let mult = fromKai ? ((k.blessingTimer > 0 ? 1.35 : 1.0) * (k.overdriveTimer > 0 ? 1.25 : 1.0)) : 1.0;
     if (fromKai && k.statuses && k.statuses.blind) mult *= 0.65;
     if (ref.statuses && ref.statuses.shred) mult *= 1.18;
+    if (tObj.type === "rival" && typeof ref.sanctuaryDamageTakenMult === "number") mult *= ref.sanctuaryDamageTakenMult;
     if (ref.statuses && ref.statuses.freeze) {
       mult *= 1.35;
       delete ref.statuses.freeze;

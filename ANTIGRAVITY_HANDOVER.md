@@ -1,36 +1,28 @@
-# Handover: Hero Kai — Sanctuary of the Kind Heart (`v8.54.3`)
+# Handover: Hero Kai — Sanctuary of the Kind Heart (`v8.55.0`)
 
-- **Last Updated:** 2026-12-31 21:58 MYT
-- **Status:** Active — `v8.54.3` Boot Hotfix + Playwright CI/Pages Smoke Gate Sealed (Cumulative Pack diffed from `v8.54.1` / `54cc462` baseline)
+- **Last Updated:** 2026-12-31 22:42 MYT
+- **Status:** Active — `v8.55.0` Sealed & Verified (Single Cumulative Pack diffed from `v8.54.1` / `54cc462` baseline)
 - **Repository:** `https://github.com/avescheong/Hero_Kai_MLBB_Purification_Defense`
 - **Live Pages:** `https://avescheong.github.io/Hero_Kai_MLBB_Purification_Defense/`
+- **Skill Lab Dojo:** `https://avescheong.github.io/Hero_Kai_MLBB_Purification_Defense/skill_lab_dojo.html`
 
-## 1. Build Objective & Scope
-An offline-first, zero-CDN, bilingual (`EN / 繁體中文`) MLBB-inspired **Kind Heart Purification Defense** MOBA built with strict TypeScript, Vite 5, and PixiJS v8 + Canvas 2D. Features Two-Faction Team Play (4 Sanctuary Heroes vs 7 Void Bug Kings — all 11 playable), 4 all-modular `0-BG` arenas, locked 3-beat hero/companion choreography with standalone Animation Dojos, WC3 classic mouse controls, an 89-test offline regression suite, and a Playwright Production Boot Smoke Gate in CI + GitHub Pages deploy.
+## 1. Completed Milestones (`v8.54.1 -> v8.55.0`)
+- **`v8.55.0` — Void-Mode Sanctuary Co-op Buff, Painted Status Cards, Chain Lightning & Skill Lab Dojo:**
+  1. **Sanctuary Team Cooperation (`src/modules/sanctuaryCoop.ts`):** Addresses the 116–2 Void telemetry stomp by giving opposing Sanctuary heroes `+32%` maxHp, `+15%` ATK, `15%` damage reduction, a **Staggered CC Chain Coordinator** (Ironwood Stun → Kai Knock-up → Sage Lin Silence/Seal with `0.22s` anti-overlap), **Sage Lin Emergency Triage** (`+18%` heal + `12%` Shield + 1-debuff Cleanse), and low-HP `< 36%` retreat / grouped `HUNT` rallying.
+  2. **Painted Status Effect Cards (`public/assets/webp/STATUS_EFFECT_CARDS_ATLAS.webp`, `src/modules/statusCardHud.ts`):** 12 custom hand-painted 4×3 WebP cards (`poison`, `bleed`, `burn`, `chill`, `freeze`, `stun`, `silence`, `shred`, `blind`, `chrono`, `shield`, `haste`), bottom-center `#status-card-tray` with duration sweeps/timers/stacks, and high-contrast overhead status pills above heroes.
+  3. **Chain Lightning Spell (`src/modules/chainLightning.ts`, key `6` / `#btn-chain-lightning`) & Skill Lab Dojo (`public/skill_lab_dojo.html`):** Live 5-jump diminishing arc (`100%→82%→67%→55%→45%`, +1 bonus jump & +15% dmg in water) playable on any hero, plus a brand-new standalone Skill Lab Dojo with 6 playable MLBB/WC3 skills, live Chain Lightning tuning sliders, and interactive Status Card Showcase.
+- **`v8.54.3` — Playwright Production Boot Smoke Gate:** `scripts/smoke_boot_dist.mjs` wired into `.github/workflows/ci.yml` (`smoke-boot`) and `.github/workflows/deploy-pages.yml` (gates Pages upload across all 4 `dist/` pages).
+- **`v8.54.2` — GitHub Pages Boot Hotfix:** Fixed Rollup circular chunk TDZ crash (`ReferenceError: Cannot access 'Ce' before initialization`).
 
-## 2. Completed Milestones & Verification Proof (`v8.54.1 -> v8.54.3`)
-- **`v8.54.3` — Playwright Production Boot Smoke Gate (`ci.yml` + `deploy-pages.yml`):**
-  - Added `scripts/smoke_boot_dist.mjs` (`npm run smoke`) which serves `dist/` on local HTTP, launches headless Chromium, verifies `dist/index.html` boots all 9 `window.KaiMLBB` namespaces, opens `#start-dialog`, clicks `#btn-start-game` to launch the live canvas, and verifies both locked Dojos (`kai_animation_dojo.html`, `companion_animation_dojo.html`) render with `0` `pageerror`, `0` `console.error`, and `0` HTTP `>=400` responses.
-  - Added `smoke-boot` job (`needs: verify`) to `.github/workflows/ci.yml` and gated `.github/workflows/deploy-pages.yml` with `npm run smoke` right **before** `actions/upload-pages-artifact@v3`, so any future Rollup TDZ or runtime boot error blocks broken deploys before they reach GitHub Pages.
-  - Keeps `package-lock.json` untouched (`npm install --no-save playwright-core` in CI, reusing GitHub runner's pre-installed `/usr/bin/google-chrome` with automatic Chromium fallback).
-- **`v8.54.2` — GitHub Pages Boot Hotfix (Rollup Circular Chunk TDZ Fix):**
-  - Fixed `ReferenceError: Cannot access 'Ce' before initialization` on production boot by switching `src/main.ts` to lazy dynamic `import("./modules/pixiRenderAdapter")` inside `PIXI_BRIDGE.destroy()` and converting the 4 modular `MAP_PROP_LAYOUTS` keys in `src/modules/mapProps.ts` to lazy getters.
-- **Verification Proof (`v8.54.3`):**
-  - `npm run typecheck` → **0 errors** · `npm run typecheck:tests` → **0 errors**
-  - `npm test` → **89/89 PASS** (`0` fail, `0` skipped)
-  - `npm run build && npm run verify` → **PASS** (`351` WebP headers valid + `2` MP3, `5` `dist/index.html` refs resolved, Dojo SHA-256 parity confirmed, `0` CDN links)
-  - `node --check scripts/smoke_boot_dist.mjs` + YAML validation on `ci.yml` & `deploy-pages.yml` → **PASS**
-  - Live Headless Chrome QA across all 3 `dist/` pages (`index.html` + `#btn-start-game` launch, `kai_animation_dojo.html`, `companion_animation_dojo.html`) → **PASS** (`0` pageerrors, `0` console errors)
-  - `sha256sum -c SHA256SUMS` → **100% OK**
+## 2. Verification Proof (`v8.55.0`)
+- `npm run typecheck` (`0` errors) · `npm run typecheck:tests` (`0` errors)
+- `npm test` — **93/93 PASS** (`0` fail, `0` skipped)
+- `npm run build && npm run verify` — **PASS** (`352` WebP headers valid + `2` MP3, `5` `dist/index.html` refs resolved, Dojo SHA-256 parity confirmed, `0` CDN links)
+- **Live Headless Chrome QA (`dist/`):** All 4 pages (`index.html` + `#btn-start-game` + `#status-card-tray` + `#btn-chain-lightning`, `skill_lab_dojo.html` + all 6 skills + 12 status cards, `kai_animation_dojo.html`, `companion_animation_dojo.html`) verified with **`0` pageerrors and `0` console errors**.
+- **Locked Dojos Untouched (0 bytes changed):** `kai_animation_dojo.html` (`a87d9334...`), `companion_animation_dojo.html` (`59978242...`).
+- `sha256sum -c SHA256SUMS --quiet` — **OK**
 
-## 3. Cumulative Hotfix Package (`54cc462..HEAD`)
-- **Baseline:** `54cc462` (`v8.54.1`, `origin/main`)
-- **Cumulative ZIP:** `Hero_Kai_MLBB_Purification_Defense_v8.54.1_to_v8.54.3_Antigravity_Git_Push_Pack.zip` (11 tiny files — includes BOTH `v8.54.2` TDZ hotfix AND `v8.54.3` Playwright CI/Pages smoke gate)
-
-## 4. Open Questions & Blockers
-- **GitHub Push:** VM sandbox blocks `git push origin main`; apply `Hero_Kai_MLBB_Purification_Defense_v8.54.1_to_v8.54.3_Antigravity_Git_Push_Pack.zip` in Antigravity to push once and fix + protect GitHub Pages.
-
-## 5. Recommended Next Steps (Always 3)
-1. **Push `v8.54.3` in Antigravity:** Unzip `Hero_Kai_MLBB_Purification_Defense_v8.54.1_to_v8.54.3_Antigravity_Git_Push_Pack.zip` over your `v8.54.1` clone, run the verification one-liner, and `git push origin main` — then confirm both `CI Quality Gate` (`verify` + `smoke-boot`) and `Build & Deploy to GitHub Pages` turn green.
-2. **Resume Hero Kai's Normal Combo Refinement in the Dojo (If Needed):** Continue any remaining polish on Hero Kai's 3-hit normal combo in `public/kai_animation_dojo.html` while keeping Ult sky-drop, S2, S1 ripple, and Recall locked.
-3. **Optional Mobile Viewport Assertion:** Extend `scripts/smoke_boot_dist.mjs` to also check `390×844` portrait viewport (`0px` horizontal overflow) in a future polish pass.
+## 3. Recommended Next Steps (Always 3)
+1. **Push `Hero_Kai_MLBB_Purification_Defense_v8.54.1_to_v8.55.0_Antigravity_Git_Push_Pack.zip` in Antigravity:** Single cumulative unzip from your `v8.54.1` clone brings GitHub Pages to `v8.55.0` with the boot fix, Playwright CI/Pages smoke gate, and all 3 new features.
+2. **Playtest `skill_lab_dojo.html` Live & Pick Next Skills to Promote:** Test Bladestorm, Impale Spikes, Shadow Zigzag, Crystal Fissure, and Tranquility/Meteors in the Skill Lab Dojo and pick which ones to assign to specific heroes.
+3. **Run a Void-Team Rematch & Export Telemetry:** Check whether the buffed Sanctuary AI (`RETREAT`, `HUNT`, staggered CC chains, Sage Lin triage heals) makes `2v4` and `2v7` feel competitive and fun.

@@ -1,3 +1,5 @@
+import { computeChainLightningHops } from "../modules/chainLightning";
+import { resetStatusCardTrayCache } from "../modules/statusCardHud";
 import { getTilemapTelemetry, evictTilemapCache } from "../modules/tilemapEngine";
 import { isMapExclusiveKey, loadMapExclusiveAssets, getLazyLoaderStats, getMapAssetLoadProgress } from "../modules/mapLoader";
 import { PRE_BATTLE_DURATION, getPreBattleSecondsLeft, isPreBattleActive } from "../modules/preBattle";
@@ -301,6 +303,7 @@ window.KaiMLBB.ENGINE = (function () {
     const mapId = LEGACY_MAP_ALIAS[rawMapId] || rawMapId;
     if (!MAPS || !MAPS[mapId]) return;
     resetFogCache();
+    resetStatusCardTrayCache();
     evictTilemapCache(mapId);
     selectedMapId = mapId;
     WORLD = buildWorldForFaction(mapId, selectedHeroKey);
@@ -2826,6 +2829,16 @@ window.KaiMLBB.ENGINE = (function () {
     if (upgPartnerBtn) upgPartnerBtn.addEventListener("click", () => upgradeAllyPartners());
     const duoBtn = document.getElementById("btn-duo-combo");
     if (duoBtn) duoBtn.addEventListener("click", () => triggerPartnerDuoCombo());
+    const clBtn = document.getElementById("btn-chain-lightning");
+    if (clBtn) clBtn.addEventListener("click", () => castChainLightningSpell());
+    window.addEventListener("keydown", (ev: KeyboardEvent) => {
+      if (ev.code !== "Digit6" || ev.repeat) return;
+      const tag = (ev.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      const dlg = document.getElementById("start-dialog") as HTMLDialogElement | null;
+      if (dlg && dlg.open) return;
+      castChainLightningSpell();
+    });
     // v8.38.1 (H9): Duo Combo hotkey is now routed cleanly through keybinds.ts ("duoCombo") in inputControls.ts
     ["btn-aphorism-mute", "btn-aphorism-mute-start"].forEach((id) => {
       const btn = document.getElementById(id);
@@ -2914,7 +2927,60 @@ window.KaiMLBB.ENGINE = (function () {
     }, 1050);
   }
 
-  function triggerPartnerDuoCombo(forceDebug = false) {
+  function castChainLightningSpell() {
+    if (!S || !S.kai || S.kai.hp <= 0 || S.kai.respawnTimer > 0 || S.gameOver) return;
+    if ((S.kai.stunTimer || 0) > 0 || (S.kai.statuses && (S.kai.statuses.freeze || S.kai.statuses.silence))) return;
+    const stAny: any = S;
+    if ((stAny.chainLightningCd || 0) > 0) return;
+    if (S.kai.mp < 45) {
+      addPopup(S.kai.x, S.kai.y - 54, "LOW MP (45)", "#38bdf8");
+      return;
+    }
+    const eHeroes = (S.enemyHeroes || [S.rival]).filter((rv: any) => rv && rv.hp > 0 && (rv.respawnTimer || 0) <= 0);
+    const minions = (S.enemies || []).filter((e: any) => e && e.hp > 0);
+    const neutrals = (S.neutrals || []).filter((n: any) => n && n.hp > 0);
+    const allTargets: any[] = [...eHeroes, ...minions, ...neutrals];
+    const heroSet = new Set(eHeroes);
+    const neutralSet = new Set(neutrals);
+    const baseDmg = Math.round(115 + (S.kai.atk || 65) * 1.15 + (S.kai.level || 1) * 14);
+    const hops = computeChainLightningHops(S.kai.x, S.kai.y, allTargets, {
+      baseDamage: baseDmg,
+      maxJumps: 5,
+      decayFactor: 0.82,
+      hopRadius: 340,
+      firstRange: 500,
+      waterBonus: true,
+      isWaterZone: (z) => Boolean(TERRAIN && typeof TERRAIN.isWaterZone === "function" && TERRAIN.isWaterZone(z)),
+    });
+    if (hops.length === 0) {
+      addPopup(S.kai.x, S.kai.y - 54, "NO TARGET IN RANGE", "#fde047");
+      return;
+    }
+    S.kai.mp = Math.max(0, S.kai.mp - 45);
+    stAny.chainLightningCd = 10.0;
+    if (!Array.isArray(stAny.chainLightningArcs)) stAny.chainLightningArcs = [];
+    for (const h of hops) {
+      const tType = heroSet.has(h.target) ? "rival" : neutralSet.has(h.target) ? "neutral" : "minion";
+      damageTarget({ type: tType as any, ref: h.target, dist: 0 }, h.damage, true, "skill");
+      applyStatus(h.target, "chill", 1.2, 0, true, 1);
+      addPopup(h.target.x, h.target.y - 46, `⚡-${h.damage}${h.waterBoosted ? "💧" : ""}`, h.waterBoosted ? "#38bdf8" : "#fde047");
+      stAny.chainLightningArcs.push({
+        fromX: h.fromX,
+        fromY: h.fromY,
+        toX: h.target.x,
+        toY: h.target.y,
+        hopIndex: h.hopIndex,
+        createdAt: S.time,
+        duration: 0.42,
+        waterBoosted: h.waterBoosted,
+        seed: Math.floor(S.time * 100) + h.hopIndex * 37,
+      });
+    }
+    addComicCallout(S.kai.x, S.kai.y - 84, `CHAIN LIGHTNING ×${hops.length}!`, "#fde047", "#0c4a6e", 0.95);
+    if (AUDIO && typeof AUDIO.sfx === "function") AUDIO.sfx("combo3_thunder");
+  }
+
+    function triggerPartnerDuoCombo(forceDebug = false) {
     if (!S || (!forceDebug && (!S.running || S.paused || S.ended || isPreBattleActive(S)))) return false;
     const list = (S.allyPartners || (S.allyPartner ? [S.allyPartner] : [])).filter((p: any) => p && p.respawnTimer <= 0);
     if (!list.length) return false;

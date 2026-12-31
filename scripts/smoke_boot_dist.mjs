@@ -221,7 +221,8 @@ async function main() {
     await smokeCheckMainGame(browser, baseUrl);
     await smokeCheckDojo(browser, baseUrl, "kai_animation_dojo.html");
     await smokeCheckDojo(browser, baseUrl, "companion_animation_dojo.html");
-    console.log("PRODUCTION BOOT SMOKE QA: ALL 3 PAGES PASS (0 pageerrors, 0 console errors, 0 404s).");
+    await smokeCheckDojo(browser, baseUrl, "skill_lab_dojo.html");
+    console.log("PRODUCTION BOOT SMOKE QA: ALL 4 PAGES PASS (0 pageerrors, 0 console errors, 0 404s).");
   } finally {
     if (browser) await browser.close();
     server.close();

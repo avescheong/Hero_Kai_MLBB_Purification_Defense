@@ -1,3 +1,5 @@
+import { drawOverheadStatusPills } from "./statusCardHud";
+import { drawChainLightningArcs } from "./chainLightning";
 import { drawBakedTilemap2D, isModularTilemap } from "./tilemapEngine";
 import { pushMapPropsToDrawList } from "./mapProps";
 import { isPointInAllyVision, refreshAlliedVisionCircles, renderFogOfWarOverlay, renderSpyWardsWorld } from "./fogAndWards";
@@ -1482,6 +1484,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         renderUnitStatuses(rv, rv.x, rv.y - 6, 84);
         if (COMBAT && rv.lotusMarkTimer > 0) COMBAT.renderLotusMark(ctx, rv.x, rv.y, deps.getState()!.time, rv.lotusMarkTimer);
         drawHpBar(rv.x, rv.y - 65, 82, 7, rv.hp / rv.maxHp, "#ec4899");
+        drawOverheadStatusPills(ctx, rv, rv.x, rv.y - 78, IMGS.statusCardsAtlas);
         drawHpBar(rv.x, rv.y - 57, 82, 4, rv.mp / Math.max(1, rv.maxMp), "#38bdf8");
         drawHpBar(rv.x, rv.y - 52, 82, 2.5, rv.xp / Math.max(1, rv.nextXp), "#c084fc");
         ctx.font = "800 11px system-ui, sans-serif";
@@ -1588,6 +1591,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         renderUnitStatuses(rv2, rv2.x, rv2.y - 6, 82);
         if (COMBAT && rv2.lotusMarkTimer > 0) COMBAT.renderLotusMark(ctx, rv2.x, rv2.y, deps.getState()!.time, rv2.lotusMarkTimer);
         drawHpBar(rv2.x, rv2.y - 64, 80, 7, rv2.hp / Math.max(1, rv2.maxHp), rv2.color);
+        drawOverheadStatusPills(ctx, rv2, rv2.x, rv2.y - 77, IMGS.statusCardsAtlas);
         drawHpBar(rv2.x, rv2.y - 56, 80, 3.5, rv2.mp / Math.max(1, rv2.maxMp), "#38bdf8");
         drawHpBar(rv2.x, rv2.y - 51, 80, 2.5, rv2.xp / Math.max(1, rv2.nextXp), "#c084fc");
         ctx.font = "800 11px system-ui, sans-serif";
@@ -2017,6 +2021,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
           ctx.restore();
         }
         drawHpBar(k.x, k.y - 60, 68, 7, k.hp / k.maxHp, "#34d399");
+        drawOverheadStatusPills(ctx, k, k.x, k.y - 73, IMGS.statusCardsAtlas);
         drawHpBar(k.x, k.y - 52, 68, 4, k.mp / Math.max(1, k.maxMp), "#38bdf8");
         drawHpBar(k.x, k.y - 47, 68, 2.5, k.xp / Math.max(1, k.nextXp), "#fde047");
         ctx.font = "800 10.5px system-ui, sans-serif";
@@ -2276,6 +2281,12 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
       ctx.stroke();
       ctx.restore();
     });
+
+    // Z=4.85: Chain Lightning Multi-Bounce Arcs (v8.55.0)
+    const _clState: any = deps.getState();
+    if (_clState && Array.isArray(_clState.chainLightningArcs) && _clState.chainLightningArcs.length > 0) {
+      drawChainLightningArcs(ctx, _clState.chainLightningArcs, _clState.time);
+    }
 
     // Z=4.9: Bespoke Elemental Boss & Terrain VFX (CUSTOM_26_Elemental_Boss_VFX_4x4.webp)
     if (IMGS.elemVfx && IMGS.elemVfx.complete && IMGS.elemVfx.naturalWidth > 0) {

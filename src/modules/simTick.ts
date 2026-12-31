@@ -8,6 +8,7 @@ import { getCompanionActionTimings } from "./companionChoreography";
 import { isPreBattleActive, tickPreBattleCountdown } from "./preBattle";
 import { computeTowerDeficitAura } from "./combatBalance";
 import { updateSquadCoordination } from "./squadCoordinator";
+import { runSanctuaryCoopTick } from "./sanctuaryCoop";
 
 export interface SimTickDeps {
   getState: () => GameState | null;
@@ -733,6 +734,12 @@ export function createSimTick(deps: SimTickDeps) {
 
     if (SQUAD) SQUAD.assignEnemyEngagementSlots(deps.getState()!);
     updateSquadCoordination(deps.getState()!, deps.getWorld(), dt);
+    const _stCoop: any = deps.getState()!;
+    runSanctuaryCoopTick(_stCoop, dt, { addPopup, addShockwave, addComicCallout, applyStatus, applyDamageToKai, spawnParticles, AUDIO });
+    if (_stCoop.chainLightningCd > 0) _stCoop.chainLightningCd = Math.max(0, _stCoop.chainLightningCd - dt);
+    if (Array.isArray(_stCoop.chainLightningArcs) && _stCoop.chainLightningArcs.length > 0) {
+      _stCoop.chainLightningArcs = _stCoop.chainLightningArcs.filter((a: any) => _stCoop.time - (a.createdAt + a.hopIndex * 0.065) <= a.duration + 0.05);
+    }
     updateRivalHero(dt);
     (deps.getState()!.parallelRivals || [deps.getState()!.rival2, deps.getState()!.rival3]).forEach((rv) => updateParallelRival(rv, dt));
     if (SQUAD && deps.getState()!.allyPartners && deps.getState()!.allyPartners.length) {

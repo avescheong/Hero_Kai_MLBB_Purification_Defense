@@ -1,18 +1,19 @@
 # MEMORY.md — Live Execution State (`Hero_Kai_MLBB_Purification_Defense`)
 
-- **Last Updated:** 2026-12-31 21:58 MYT
-- **Active Phase:** `v8.54.3` GitHub Pages Boot Hotfix + Playwright Production Boot Smoke Gate Sealed & Cumulative Antigravity Pack Ready (diffed from `54cc462` / `v8.54.1` baseline)
-- **Current Blocker:** None (VM blocks `git push`; push `v8.54.1_to_v8.54.3` ZIP via Antigravity)
-- **Last Gate Verdict:** `PASS` — `tsc --noEmit` (0 errors) · `npm run typecheck:tests` (0 errors) · `npm test` (89/89 PASS) · `npm run build && npm run verify` (351 WebP headers valid + 2 MP3, 5 index refs resolved, Dojo SHA-256 parity OK, 0 CDN) · Live headless Chrome QA on all 3 dist pages (`index.html`, `kai_animation_dojo.html`, `companion_animation_dojo.html` — `0` pageerrors, `0` console errors) · `sha256sum -c SHA256SUMS` (100% OK)
-- **Exact Resume Pointer:** Push `Hero_Kai_MLBB_Purification_Defense_v8.54.1_to_v8.54.3_Antigravity_Git_Push_Pack.zip` to GitHub `origin/main` via Antigravity and confirm both `CI Quality Gate` (`verify` + `smoke-boot`) and `Build & Deploy to GitHub Pages` go green.
+- **Last Updated:** 2026-12-31 22:42 MYT
+- **Active Phase:** `v8.55.0` Sanctuary Co-op Buff + Painted Status Effect Cards + Chain Lightning & Skill Lab Dojo Sealed (Cumulative Antigravity Pack diffed from `54cc462` / `v8.54.1` baseline)
+- **Current Blocker:** None (VM blocks `git push`; push single cumulative `v8.54.1_to_v8.55.0` ZIP via Antigravity)
+- **Last Gate Verdict:** `PASS` — `tsc --noEmit` (0 errors) · `npm run typecheck:tests` (0 errors) · `npm test` (93/93 PASS) · `npm run build && npm run verify` (352 WebP headers valid + 2 MP3, 5 index refs resolved, Dojo SHA-256 parity OK, 0 CDN) · Live headless Chrome QA across all 4 `dist/` pages (`index.html`, `skill_lab_dojo.html`, `kai_animation_dojo.html`, `companion_animation_dojo.html` — `0` pageerrors, `0` console errors) · `sha256sum -c SHA256SUMS` (100% OK)
+- **Exact Resume Pointer:** Push `Hero_Kai_MLBB_Purification_Defense_v8.54.1_to_v8.55.0_Antigravity_Git_Push_Pack.zip` to GitHub `origin/main` via Antigravity, test `skill_lab_dojo.html` live, and decide which of the 5 extra MLBB/WC3 Skill Lab prototypes to wire into the main game next.
 
 ## Completed Checkpoints (Do Not Redo)
-- [x] **v8.47.0–v8.50.1:** Locked Hero Kai (`v8.48.2`), Sage Lin (`v8.49.5`), Ironwood (`v8.49.6`), Sunpetal (`v8.49.8`) 3-beat kits & standalone Animation Dojos (`public/kai_animation_dojo.html`, `public/companion_animation_dojo.html`); Royal Causeway 2048px bake; 9-slice deep-audit fixes.
-- [x] **v8.51.0–v8.53.0:** Playable Bug King, MP-draining 0-DMG 5s Flicker, Two-Faction Team Play (Bug King Void Team on Right Base vs Sanctuary Hero Team on Left Base), revamped two-faction start menu, and all 6 Parallel Bug Kings playable (11 total playable heroes).
-- [x] **v8.54.0 (`9daf7b5`):** 9-slice audit hardening — Void Atelier click-zone & terrain symmetry, striker partner AI, Sanctuary rival respawn guard, and telemetry faction fields.
 - [x] **v8.54.1 (`54cc462`, current cumulative packaging baseline):** 9-slice regression deep audit + full 4-step regression overhaul.
-- [x] **v8.54.2 (`8b2a25a`):** Fixed Rollup circular chunk TDZ crash (`ReferenceError: Cannot access 'Ce' before initialization`) on production `dist/index.html` boot (lazy `import("./modules/pixiRenderAdapter")` in `src/main.ts`, lazy getters for modular `MAP_PROP_LAYOUTS` in `src/modules/mapProps.ts`, plus 2 unit guards).
-- [x] **v8.54.3:** Added `scripts/smoke_boot_dist.mjs` (`npm run smoke`) and wired Playwright Production Boot Smoke gates into both `.github/workflows/ci.yml` (`smoke-boot` job) and `.github/workflows/deploy-pages.yml` (runs before `actions/upload-pages-artifact@v3` to block broken Pages deploys), booting `dist/index.html` (+ clicking `#btn-start-game`) and both locked Dojos with `0` errors.
+- [x] **v8.54.2 (`8b2a25a`):** Fixed Rollup circular chunk TDZ boot crash (`src/main.ts` lazy `pixiRenderAdapter` import, `src/modules/mapProps.ts` lazy modular getters, 2 unit guards).
+- [x] **v8.54.3 (`9a6bea0`):** Added Playwright Production Boot Smoke Gate (`scripts/smoke_boot_dist.mjs`) to both `.github/workflows/ci.yml` and `.github/workflows/deploy-pages.yml` (gates Pages upload).
+- [x] **v8.55.0:**
+  1. **Sanctuary Team Cooperation & Void-Mode Buff (`src/modules/sanctuaryCoop.ts`):** When player is Void, opposing Sanctuary heroes get `+32%` maxHp, `+15%` ATK, `15%` incoming damage reduction, **Staggered CC Chain Coordinator** (Ironwood Stun → Kai Lotus Chain → Sage Sanctuary Seal, anti-overlap `0.22s` window), **Sage Lin Emergency Triage** (`+18%` heal + `12%` Shield + 1-debuff Cleanse), and low-HP `< 36%` `RETREAT` / grouped `HUNT` rallying.
+  2. **Painted Status Effect Card Atlas & HUD (`public/assets/webp/STATUS_EFFECT_CARDS_ATLAS.webp`, `src/modules/statusCardHud.ts`):** 12 custom hand-painted 4×3 WebP cards (`poison`, `bleed`, `burn`, `chill`, `freeze`, `stun`, `silence`, `shred`, `blind`, `chrono`, `shield`, `haste`), bottom-center `#status-card-tray` with duration sweeps & stack badges, plus high-contrast overhead status pills above heroes.
+  3. **Chain Lightning Spell (`src/modules/chainLightning.ts`, key `6` / `#btn-chain-lightning`) & Standalone Skill Lab Dojo (`public/skill_lab_dojo.html`):** 5-jump diminishing arc (`100%→82%→67%→55%→45%`, +1 bonus jump & +15% dmg in water) live in-game, plus standalone Skill Lab Dojo with all 6 MLBB/WC3 skills (`Chain Lightning`, `Bladestorm`, `Impale Spikes`, `Shadow Zigzag`, `Crystal Fissure`, `Tranquility / Void Meteors`), live tuning sliders, and Status Card Showcase.
 
 ## Verified Decisions & Standing Locks
 - **Cumulative Antigravity Packaging Baseline:** `54cc462` (`v8.54.1`, `origin/main`, byte-identical to local `509f39b`). All cumulative ZIPs diff from `54cc462..HEAD` until the next user-confirmed GitHub push baseline.
@@ -22,14 +23,11 @@
 - **Standing Locks:** Map 1 (`royal_causeway_modular`) terrain/colliders (`b95f0bb`) untouched; Hero Kai `Row 3 Col 2` ban; `0` CDN links; relative `./` paths; no `desynchronized: true`; no optional `heart?:` on `GameState`; `dist/` gitignored; Drive `agent.md` read-only.
 
 ## Dead Ends / Do-Not-Repeat
-- **Rollup Circular Chunk TDZ Traps (v8.54.2):**
-  1. Never add static runtime `import ... from "./modules/..."` or `"./legacy/..."` at the top of `src/main.ts`.
-  2. Never call `*EleganceBlueprint` assembly getters eagerly at module top-level inside `src/modules/mapProps.ts` — keep `MAP_PROP_LAYOUTS` modular entries as lazy getters.
-- **VM Sandbox Limits:** `git push origin main`, `rm`, and `http://127.0.0.1` in headless Chromium are blocked in VM; always use `executable_path="/usr/bin/google-chrome"` with `file://` + `--allow-file-access-from-files` for local VM Playwright QA and push via Antigravity ZIP.
-- **`tsconfig.test.json` Offline Types:** `@types/node` is not installed in `node_modules`; keep `tests/node-shims.d.ts` and inherit `strict: true` from `tsconfig.json`.
-- **CI Test Coupling:** `tests/regression.test.ts` checks for `npx tsc --noEmit` in `.github/workflows/ci.yml`; keep that exact command string when extending CI steps.
+- **Rollup Circular Chunk TDZ Traps:** Never add static runtime `./modules/*` or `./legacy/*` imports in `src/main.ts`, and keep modular `MAP_PROP_LAYOUTS` keys in `src/modules/mapProps.ts` as lazy getters.
+- **Vite CSS `public/` URL Trap:** Set `background-image: url('./assets/webp/...')` inline on DOM elements rather than inside bundled `src/css/theme.css` so Vite doesn't fail resolving `public/` assets during CSS bundling.
+- **VM Sandbox Limits:** Use `executable_path="/usr/bin/google-chrome"` with `file://` + `--allow-file-access-from-files` for local VM Playwright QA and push via Antigravity ZIP.
 
 ## Next Queue
-1. Push `Hero_Kai_MLBB_Purification_Defense_v8.54.1_to_v8.54.3_Antigravity_Git_Push_Pack.zip` to GitHub `origin/main` in Antigravity and confirm both CI (`verify` + `smoke-boot`) and GitHub Pages deploy pass cleanly.
-2. Resume Hero Kai's 3-hit normal combo visual tuning in `public/kai_animation_dojo.html` (keeping Ult sky-drop, S2, S1 ripple, and Recall locked) whenever ready.
-3. Expand `scripts/smoke_boot_dist.mjs` later if needed to also assert mobile `390x844` zero horizontal overflow.
+1. Push `Hero_Kai_MLBB_Purification_Defense_v8.54.1_to_v8.55.0_Antigravity_Git_Push_Pack.zip` to GitHub `origin/main` via Antigravity and confirm CI (`verify` + `smoke-boot`) and Pages deploy go green.
+2. Playtest `skill_lab_dojo.html` live and pick which of the other 5 MLBB/WC3 prototype skills (Bladestorm, Impale Spikes, Shadow Zigzag, Crystal Fissure, Tranquility/Meteor) to wire into specific heroes next.
+3. Run a Void-team match on `v8.55.0` and export fresh telemetry JSON to verify the buffed Sanctuary AI cooperation & K/D balance.

@@ -214,10 +214,19 @@
         </div>
       </div>
 
+      <div id="status-card-tray" class="status-card-tray" aria-label="Active Buffs and Debuffs"></div>
+
       <div class="skill-cluster" aria-label="Purification Skill Wheel">
         <button id="btn-up-s1" type="button" class="skill-up-btn" hidden aria-label="Upgrade S1">+</button>
         <button id="btn-up-s2" type="button" class="skill-up-btn" hidden aria-label="Upgrade S2">+</button>
         <button id="btn-up-ult" type="button" class="skill-up-btn" hidden aria-label="Upgrade Ult">+</button>
+        <button id="btn-chain-lightning" type="button" class="skill-btn chain-lightning-btn" title="Chain Lightning (6) — 5-jump diminishing arc (45 MP, +1 jump in water)" aria-label="Chain Lightning Spell (45 MP)">
+          <span class="cl-bolt-glyph" aria-hidden="true">⚡</span>
+          <span class="mp-badge">45</span>
+          <span class="key-badge">6</span>
+          <span class="btn-tag">Chain</span>
+          <span id="cd-chain-lightning" class="cd-overlay"></span>
+        </button>
         <button id="btn-s1" type="button" class="skill-btn" data-tier="1" data-skill-tip="s1" aria-label="S1 Lotus Ripple (40 MP)">
           <span id="icon-s1" class="sprite-icon"></span>
           <span id="mp-s1" class="mp-badge">40</span>
