@@ -215,7 +215,7 @@ test("v8.60.1: Structural invariants for SW, landscape joystick CSS, eq-slot, lo
   const swJs = fs.readFileSync(path.join(ROOT, "public/sw.js"), "utf8");
   const css04 = fs.readFileSync(path.join(ROOT, "src/css/partials/04_controls_and_mobile_ergonomics.css"), "utf8");
   const inputTs = fs.readFileSync(path.join(ROOT, "src/modules/inputControls.ts"), "utf8");
-  const loadoutTs = fs.readFileSync(path.join(ROOT, "src/modules/loadoutSkills.ts"), "utf8");
+  const loadoutTs = ["src/modules/loadoutSkills.ts", "src/modules/skills/s1Handlers.ts", "src/modules/skills/s2Handlers.ts"].map((p) => fs.readFileSync(path.join(ROOT, p), "utf8")).join("\n");
   const rivalAiTs = fs.readFileSync(path.join(ROOT, "src/modules/rivalAi.ts"), "utf8");
   const simTickTs = fs.readFileSync(path.join(ROOT, "src/modules/simTick.ts"), "utf8");
 

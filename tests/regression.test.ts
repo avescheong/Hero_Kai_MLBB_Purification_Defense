@@ -696,7 +696,7 @@ test("rivals: v8.34.2 covers all 7 Bug Kings (Original 6-Limb Void + 6 Parallel 
   const fs = await import("node:fs");
   const path = await import("node:path");
   const dataSrc = ["assets.ts", "heroes.ts", "mapsAndModes.ts", "itemsAndSkills.ts", "i18n.ts"].map((fn) => fs.readFileSync(path.resolve("src/data", fn), "utf8")).join("\n");
-  const ovSrc = fs.readFileSync(path.resolve("src/modules/overlayRenderer.ts"), "utf8");
+  const ovSrc = ["src/modules/overlayRenderer.ts", "src/modules/render/renderPostLayer.ts", "src/modules/render/renderBugKingVfx.ts"].map((p) => fs.readFileSync(path.resolve(p), "utf8")).join("\n");
   for (const key of ["bugKing:", "frost:", "clockwork:", "solar:", "phantom:", "venom:", "storm:"]) {
     assert.ok(dataSrc.includes(key), `Expected Bug King definition ${key} in data.ts`);
   }
@@ -710,7 +710,7 @@ test("rivals: v8.35.0 registers and wires painted signature projectiles for all 
   const dataSrc = ["assets.ts", "heroes.ts", "mapsAndModes.ts", "itemsAndSkills.ts", "i18n.ts"].map((fn) => fs.readFileSync(path.resolve("src/data", fn), "utf8")).join("\n");
   const rivalSrc = fs.readFileSync(path.resolve("src/modules/rivalAi.ts"), "utf8");
   const simSrc = fs.readFileSync(path.resolve("src/modules/simTick.ts"), "utf8");
-  const ovSrc = fs.readFileSync(path.resolve("src/modules/overlayRenderer.ts"), "utf8");
+  const ovSrc = ["src/modules/overlayRenderer.ts", "src/modules/render/renderPostLayer.ts", "src/modules/render/renderBugKingVfx.ts"].map((p) => fs.readFileSync(path.resolve(p), "utf8")).join("\n");
   for (const fn of ["CUSTOM_23B_BugKing_Projectiles_A_2x2.webp", "CUSTOM_23C_BugKing_Projectiles_B_2x2.webp"]) {
     assert.ok(dataSrc.includes(fn), `data.ts must register ${fn}`);
     assert.ok(fs.existsSync(path.resolve("public/assets/webp", fn)), `public/assets/webp/${fn} must exist`);
@@ -810,7 +810,7 @@ test("bundleA: symmetric backdoor shield and no dead-rival or unassisted tower-k
 test("bundleA: engine wiring preserves sakura_shrine_modular tower atk/cd, c.shards scaling, Ironwood stunTimer, and rivalBuyCounterRelic(rv)", async () => {
   const fs = await import("node:fs");
   const path = await import("node:path");
-  const engSrc = ["src/legacy/engine.ts", "src/modules/duoAndSpells.ts"].map((p) => fs.readFileSync(path.resolve(p), "utf8")).join("\n");
+  const engSrc = ["src/legacy/engine.ts", "src/modules/duoAndSpells.ts", "src/modules/progression.ts"].map((p) => fs.readFileSync(path.resolve(p), "utf8")).join("\n");
   const simSrc = fs.readFileSync(path.resolve("src/modules/simTick.ts"), "utf8");
   assert.ok(engSrc.includes("function rivalBuyCounterRelic(targetRv?: any)"), "rivalBuyCounterRelic must accept targetRv");
   assert.ok(engSrc.includes("const baseShards = c.shards ?? c.gold ?? 45;") && engSrc.includes("shards: mShards"), "Neutral pack scaling must scale c.shards");
@@ -1359,7 +1359,7 @@ test("v8.39.1 (H1/H2/H4/H5/H6/H7/H8/H10/H11/H12): Static behavioral invariants f
   assert.ok(combatSrc.includes("typeof ref.shield === \"number\" && ref.shield > 0"), "H4: damageTarget shield absorption required");
   assert.ok(combatSrc.includes('slot === "status_hex"'), "MED: silence must gate status_hex");
 
-  const simSrc = read("src/modules/simTick.ts");
+  const simSrc = read("src/modules/simTick.ts") + "\n" + read("src/modules/sim/simNeutralCamps.ts");
   assert.ok(simSrc.includes("} else if (!p.cosmetic) {"), "H5: enemy cosmetic projectile guard required");
   assert.ok(simSrc.includes("campHpDmg"), "H4: neutral camp shield absorption required");
 
@@ -1772,7 +1772,7 @@ test("v8.43.0 squadCoordinator: ally focus-fire/tank-peel/support-triage & enemy
 test("v8.44.0: Item 2 keyboard press-aim-press keeps moving Kai while steering aim arrow", () => {
   const inputSrc = fs.readFileSync(path.resolve("src/modules/inputControls.ts"), "utf8");
   const simSrc = fs.readFileSync(path.resolve("src/modules/simTick.ts"), "utf8");
-  const overlaySrc = fs.readFileSync(path.resolve("src/modules/overlayRenderer.ts"), "utf8");
+  const overlaySrc = ["src/modules/overlayRenderer.ts", "src/modules/render/renderPostLayer.ts"].map((p) => fs.readFileSync(path.resolve(p), "utf8")).join("\n");
   assert.ok(inputSrc.includes("toggleArmOrAimCast"), "inputControls must expose press-aim-press handler");
   assert.ok(inputSrc.includes('aimSource = "keyboard"'), "keyboard arming must set aimSource=keyboard");
   assert.ok(simSrc.includes("mc.kbAimX") && simSrc.includes("mc.kbAimY"), "simTick must update kbAimX/kbAimY while Kai keeps moving");
@@ -2314,7 +2314,7 @@ test("v8.49.9 companion wiring: 1:1 Dojo timings, playable + AI partner choreogr
   assert.ok(simSrc.includes("(k as any).ultAnimT = Math.max(0, ((k as any).ultAnimT || 0) - dt);"), "simTick.ts must tick playable companion ultAnimT");
   assert.ok(simSrc.includes("const _twU = getCompanionActionTimings("), "simTick.ts Co-op Twin-Ult must use Dojo ultDur");
 
-  const ovSrc = nodeFs.readFileSync(nodePath.resolve("src/modules/overlayRenderer.ts"), "utf8");
+  const ovSrc = ["src/modules/overlayRenderer.ts", "src/modules/render/renderPostLayer.ts"].map((p) => nodeFs.readFileSync(nodePath.resolve(p), "utf8")).join("\n");
   assert.ok(ovSrc.includes("const playerCompPose = (playerCompRole && playerCompTimings"), "overlayRenderer.ts must evaluate companionChoreography for playable companions");
   assert.ok(ovSrc.includes("renderCompanionActionFlourish(ctx, k.x + playerCompPose.offsetX"), "overlayRenderer.ts must render companion flourishes for playable companions");
   assert.ok(ovSrc.includes("IMGS.companionProjectiles.naturalWidth / 2"), "overlayRenderer.ts must use dynamic naturalWidth/2 crop for companionProjectiles");
@@ -2668,7 +2668,7 @@ test("v8.52.0 two-faction team play: choosing Bug King puts player on Bug King T
   const path = await import("node:path");
   const engSrc = ["src/legacy/engine.ts", "src/modules/worldFactory.ts"].map((p) => fs.readFileSync(path.resolve(p), "utf8")).join("\n");
   const sqSrc = fs.readFileSync(path.resolve("src/legacy/squad.ts"), "utf8");
-  const ovSrc = fs.readFileSync(path.resolve("src/modules/overlayRenderer.ts"), "utf8");
+  const ovSrc = ["src/modules/overlayRenderer.ts", "src/modules/render/renderPostLayer.ts", "src/modules/render/renderBugKingVfx.ts"].map((p) => fs.readFileSync(path.resolve(p), "utf8")).join("\n");
   const hudSrc = fs.readFileSync(path.resolve("src/modules/hudSync.ts"), "utf8");
   const simSrc = fs.readFileSync(path.resolve("src/modules/simTick.ts"), "utf8");
 
@@ -2695,7 +2695,7 @@ test("v8.53.0 revamped two-faction start menu & all 6 Parallel Bug Kings playabl
   const sqSrc = fs.readFileSync(path.resolve("src/legacy/squad.ts"), "utf8");
   const htmlSrc = fs.readFileSync(path.resolve("index.html"), "utf8");
   const cssSrc = ["01_tokens_and_core_hud.css", "02_dialogs_and_shop.css", "03_combat_banners_and_squad.css", "04_controls_and_mobile_ergonomics.css", "05_faction_lobby_and_modern_hud.css"].map((fn) => fs.readFileSync(path.resolve("src/css/partials", fn), "utf8")).join("\n");
-  const ovSrc = fs.readFileSync(path.resolve("src/modules/overlayRenderer.ts"), "utf8");
+  const ovSrc = ["src/modules/overlayRenderer.ts", "src/modules/render/renderPostLayer.ts", "src/modules/render/renderBugKingVfx.ts"].map((p) => fs.readFileSync(path.resolve(p), "utf8")).join("\n");
   const banSrc = fs.readFileSync(path.resolve("src/legacy/banners.ts"), "utf8");
 
   const parallelKeys = ["frost_king", "clockwork_king", "solar_king", "phantom_king", "venom_king", "storm_king"];

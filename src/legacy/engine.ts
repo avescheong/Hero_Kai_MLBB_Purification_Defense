@@ -1,10 +1,12 @@
-import { S1_LOADOUT_SKILLS, S2_LOADOUT_SKILLS, getS1LoadoutMeta, getS2LoadoutMeta } from "../modules/loadoutSkills";
+import { S1_LOADOUT_SKILLS, S2_LOADOUT_SKILLS } from "../modules/loadoutSkills";
 import {
   isVoidFactionHero as isVoidFactionHeroFn,
   buildWorldForFaction as buildWorldForFactionFn,
   buildEnemyParallelList as buildEnemyParallelListFn,
 } from "../modules/worldFactory";
 import { createWaveSpawner } from "../modules/waveSpawner";
+import { createProgressionSystem } from "../modules/progression";
+import { createLobbyPickers } from "../modules/lobbyPickers";
 import { createDuoAndSpells } from "../modules/duoAndSpells";
 import { resetStatusCardTrayCache } from "../modules/statusCardHud";
 import { getTilemapTelemetry, evictTilemapCache } from "../modules/tilemapEngine";
@@ -17,7 +19,7 @@ import { createStatusSystem } from "../modules/statusSystem";
 import { createAtelierShop } from "../modules/atelierShop";
 import { createHudSync } from "../modules/hudSync";
 import { createRivalAi } from "../modules/rivalAi";
-import { computeComebackXpMult, computeRespawnSeconds, computeTowerDeficitAura, getAverageRivalLevel } from "../modules/combatBalance";
+import { computeRespawnSeconds, computeTowerDeficitAura, getAverageRivalLevel } from "../modules/combatBalance";
 import { createCombatActions } from "../modules/combatActions";
 import { createOverlayRenderer } from "../modules/overlayRenderer";
 import { createNeutralBossState } from "../modules/neutralBoss";
@@ -121,7 +123,7 @@ window.KaiMLBB.ENGINE = (function () {
       victory: Boolean(S?.lastVictory),
       mapId: selectedMapId,
       modeKey: String((S as any)?.modeKey || selectedMatchMode || "2v4_squad"),
-      version: "8.60.1",
+      version: "8.61.0",
     });
     if (triggerDownload) downloadMatchTelemetryJson(report);
     return report;
@@ -1037,145 +1039,32 @@ window.KaiMLBB.ENGINE = (function () {
     return dShop <= WORLD.SHOP_ZONE.r + 30 || dHeart <= 285;
   }
 
-  function gainKaiXp(amount: number) {
-    const k = S.kai;
-    if (k.level >= 15) return;
-    const comebackMult = computeComebackXpMult(k.level || 1, getAverageRivalLevel(S));
-    k.xp += Math.round(amount * comebackMult);
-    let _kLvlGuard = 0; while (k.xp >= k.nextXp && k.level < 15 && ++_kLvlGuard <= 16) {
-      k.xp -= k.nextXp;
-      k.level++;
-      k.nextXp = Math.round(k.nextXp * 1.24);
-      k.maxHp += 125;
-      k.hp = Math.min(k.maxHp, k.hp + 165);
-      k.maxMp += 24;
-      k.mp = Math.min(k.maxMp, k.mp + 45);
-      k.mpRegen += 0.6;
-      k.atk += 9;
-      k.speed += 2.5;
-      addPopup(k.x, k.y - 58, `Lv.${k.level} ↑`, "#fde047");
-      addShockwave(k.x, k.y, 110, "#fde047");
-      spawnParticles(k.x, k.y, "#fde047", 16);
-      AUDIO.sfx("buy");
-    }
-  }
-
-  function rivalBuyCounterRelic(targetRv?: any) {
-    const rv = targetRv || S?.rival;
-    const k = S?.kai;
-    if (!rv || !k) return;
-    if (!Array.isArray(rv.relics)) rv.relics = [];
-    if (rv.relics.length >= 6) return;
-    const available = RIVAL_COUNTER_RELICS.filter((r: any) => !rv.relics.includes(r.id) && rv.shards >= r.cost);
-    if (!available.length) return;
-    // Adaptive counter-pick scoring based on Kai's equipped relics & skill ranks
-    const kaiSkillHeavy = (k.skillRanks.s1 + k.skillRanks.s2 + k.skillRanks.ult >= 5) || k.relics.includes("lotus_dew") || k.relics.includes("bodhi_emblem");
-    const kaiMeleeHeavy = k.relics.includes("bamboo_staff") || k.relics.includes("marigold_crown");
-    const kaiTanky = k.relics.includes("sunlit_cloak") || k.relics.includes("orchid_charm") || k.maxHp >= 1500;
-    const kaiFast = k.relics.includes("marigold_crown");
-    available.sort((a: any, b: any) => {
-      const score = (r: any) => {
-        let sc = 0;
-        if (r.counterTag === "skill" && kaiSkillHeavy) sc += 40;
-        if (r.counterTag === "melee" && (kaiMeleeHeavy || !kaiSkillHeavy)) sc += 32;
-        if (r.counterTag === "tank" && kaiTanky) sc += 36;
-        if (r.counterTag === "speed" && kaiFast) sc += 30;
-        if (r.counterTag === "mana" && rv.mp < rv.maxMp * 0.45) sc += 38;
-        if (r.counterTag === "late" && rv.level >= 7) sc += 45;
-        return sc - r.cost * 0.05;
-      };
-      return score(b) - score(a);
-    });
-    const pick = available[0];
-    rv.shards -= pick.cost;
-    rv.relics.push(pick.id);
-    rv.relicsOwned = rv.relics.length;
-    const preMax = rv.maxHp;
-    pick.apply(rv);
-    const hpDelta = rv.maxHp - preMax;
-    if (hpDelta > 0) {
-      rv.baseMaxHp = (rv.baseMaxHp || preMax) + hpDelta;
-      rv.maxHp = Math.max(100, Math.round(rv.baseMaxHp * getAiHpMult()));
-      rv.hp = Math.min(rv.maxHp, rv.hp - hpDelta + Math.round(hpDelta * getAiHpMult()));
-    }
-    const rName = pick.name[lang] || pick.name.en;
-    addPopup(rv.x, rv.y - 72, `${t("rivalForged")} ${rName}!`, "#d8b4fe");
-    addShockwave(rv.x, rv.y, 110, "#c084fc");
-    showAnnouncer(`${t("rivalForged")} ${rName}!`);
-  }
-
-  function gainRivalXp(amount: number, targetRival?: any) {
-    const rv = targetRival || S.rival;
-    if (!rv || rv.level >= 15) return;
-    const diff = getDiff();
-    const kaiLv = (S && S.kai && Number.isFinite(S.kai.level)) ? S.kai.level : 1;
-    const rivalComebackMult = computeComebackXpMult(rv.level || 1, kaiLv);
-    rv.xp += amount * (diff.xpMult || 1.0) * getMapAiAdv().xpMult * rivalComebackMult;
-    let _rLvlGuard = 0; while (rv.xp >= rv.nextXp && rv.level < 15 && ++_rLvlGuard <= 16) {
-      rv.xp -= rv.nextXp;
-      rv.level++;
-      rv.nextXp = Math.round(rv.nextXp * 1.24);
-      const baseGain = Math.round(125 * diff.multHp);
-      rv.baseMaxHp = (rv.baseMaxHp || rv.maxHp) + baseGain;
-      rv.maxHp = Math.max(100, Math.round(rv.baseMaxHp * getAiHpMult()));
-      rv.hp = Math.min(rv.maxHp, rv.hp + Math.round(150 * diff.multHp * getAiHpMult()));
-      rv.maxMp += 28;
-      rv.mp = Math.min(rv.maxMp, rv.mp + 45);
-      rv.mpRegen += 0.85;
-      rv.atk += Math.round(8 * diff.multAtk);
-      rv.speed += 2.2;
-      rv.shards += 55;
-      if (rv.respawnTimer <= 0) {
-        const rvName = ((rv as any).name && ((rv as any).name[lang] || (rv as any).name.en))
-          || ((rv.isParallel && PARALLEL_KINGS[rv.variantKey])
-            ? (PARALLEL_KINGS[rv.variantKey].short[lang] || PARALLEL_KINGS[rv.variantKey].short.en)
-            : "Bug King");
-        const rvCol = (rv.isParallel && rv.color) ? rv.color : "#f472b6";
-        addPopup(rv.x, rv.y - 62, `${rvName} Lv.${rv.level} ↑`, rvCol);
-        addShockwave(rv.x, rv.y, 105, rvCol);
-      }
-      if (Math.hypot(rv.x - WORLD.RIFT.x, rv.y - WORLD.RIFT.y) < 340) {
-        rivalBuyCounterRelic(rv);
-      }
-    }
-  }
-
-  function awardNearbyRivalsXp(killX: number, killY: number, baseXp: number, killerRef?: any, assistXp?: number): any[] {
-    if (!S) return [];
-    const eHeroes = (S.enemyHeroes && S.enemyHeroes.length) ? S.enemyHeroes : [S.rival];
-    const awarded: any[] = [];
-    for (let i = 0; i < eHeroes.length; i++) {
-      const rvx = eHeroes[i];
-      if (!rvx || rvx.respawnTimer > 0) continue;
-      if (Math.hypot(rvx.x - killX, rvx.y - killY) <= 560) {
-        const xpAmt = (killerRef && rvx === killerRef) ? baseXp : (assistXp !== undefined ? assistXp : baseXp);
-        gainRivalXp(xpAmt, rvx);
-        awarded.push(rvx);
-      }
-    }
-    return awarded;
-  }
-
-  function addResonance(amount: number) {
-    const k = S.kai;
-    if (k.overdriveTimer > 0) return;
-    k.resonance = Math.min(100, k.resonance + amount);
-  }
-
-  function triggerOverdrive() {
-    if (isPreBattleActive(S)) return;
-    const k = S.kai;
-    if (!S || !S.running || k.respawnTimer > 0 || k.overdriveTimer > 0 || k.resonance < 100) return;
-    k.resonance = 0;
-    k.overdriveTimer = 10.0;
-    k.shield = Math.max(k.shield, 260);
-    AUDIO.sfx("victory");
-    addShockwave(k.x, k.y, 260, "#fde047");
-    spawnParticles(k.x, k.y, "#fde047", 30);
-    for (let i = 0; i < 6; i++) spawnButterfly(k.x, k.y);
-    showAnnouncer(t("annOverdrive"));
-    showAphorismToast("streak");
-  }
+  /* === RPG PROGRESSION & OVERDRIVE (extracted to src/modules/progression.ts) === */
+  const {
+    gainKaiXp,
+    rivalBuyCounterRelic,
+    gainRivalXp,
+    awardNearbyRivalsXp,
+    addResonance,
+    triggerOverdrive,
+  } = createProgressionSystem({
+    getState: () => S,
+    getWorld: () => WORLD,
+    getLang: () => lang,
+    getDiff,
+    getAiHpMult,
+    getMapAiAdv,
+    PARALLEL_KINGS,
+    RIVAL_COUNTER_RELICS,
+    AUDIO,
+    t,
+    addPopup,
+    addShockwave,
+    spawnParticles,
+    spawnButterfly,
+    showAnnouncer,
+    showAphorismToast,
+  });
 
   /* === STATUS EFFECTS ENGINE (extracted to src/modules/statusSystem.ts) === */
   const statusSys = createStatusSystem({
@@ -1974,132 +1863,46 @@ window.KaiMLBB.ENGINE = (function () {
     syncStartButtonLabel();
   }
 
-  function renderDiffPicker() {
-    const row = document.getElementById("diff-row");
-    if (!row) return;
-    row.innerHTML = "";
-    DIFFICULTIES.forEach((d: any) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "seg-btn";
-      btn.textContent = d.label[lang];
-      btn.setAttribute("aria-pressed", String(d.id === selectedDiffId));
-      btn.addEventListener("click", () => { selectedDiffId = d.id; renderDiffPicker(); });
-      row.appendChild(btn);
-    });
-  }
-
-
-  function syncStartButtonLabel() {
-    const startBtn = document.getElementById("btn-start-game");
-    if (!startBtn) return;
-    const isVoidPick = isVoidFactionHero(selectedHeroKey);
-    const mapDef = (MAPS && MAPS[selectedMapId]) || WORLD;
-    const rawLabel = String((mapDef && mapDef.label && (mapDef.label[lang] || mapDef.label.en)) || "");
-    const shortName = rawLabel.split("·")[0].trim() || rawLabel || (lang === "zh" ? "皇家大道" : "Royal Causeway");
-    if (isVoidPick) {
-      startBtn.textContent = lang === "zh" ? `統領虛空裂隙 · ${shortName}` : `Command Void Rift · ${shortName}`;
-      return;
-    }
-    if (selectedMapId === "royal_causeway_modular" || !WORLD || !WORLD.label) {
-      startBtn.textContent = t("enterBtn");
-      return;
-    }
-    startBtn.textContent = lang === "zh" ? `進入${shortName}` : `Enter ${shortName}`;
-  }
-
-  function renderMapPicker() {
-    const row = document.getElementById("map-row");
-    if (!row || !MAPS) return;
-    row.innerHTML = "";
-    const themeMap: Record<string, string> = {
-      royal_causeway_modular: "royal",
-      sanctuary_valley_modular: "sylvan",
-      luminous_mire_modular: "mire",
-      sakura_shrine_modular: "sakura",
-    };
-    (Object.values(MAPS) as any[]).forEach(mp => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "seg-btn map-card-btn";
-      btn.dataset.mapTheme = themeMap[mp.id] || "royal";
-      const fullLabel = String(mp.label[lang] || mp.label.en || "");
-      const parts = fullLabel.split("·").map(s => s.trim());
-      const titleHtml = `<span class="map-card-title">${escapeHtml(parts[0] || fullLabel)}</span>` +
-        (parts[1] ? `<span class="map-card-sub">${escapeHtml(parts[1])}</span>` : "");
-      let tagsHtml = "";
-      if (mp.modularBadge) {
-        tagsHtml += `<span class="map-badge">${escapeHtml(mp.modularBadge[lang] || mp.modularBadge.en)}</span>`;
-      }
-      if (mp.aiAdvantage && mp.aiAdvantage.enabled && mp.aiAdvantage.badge) {
-        tagsHtml += `<span class="map-badge map-badge--adv">${escapeHtml(mp.aiAdvantage.badge[lang] || mp.aiAdvantage.badge.en)}</span>`;
-      }
-      btn.innerHTML = `<span class="map-card-copy">${titleHtml}</span>${tagsHtml ? `<span class="map-card-tags">${tagsHtml}</span>` : ""}`;
-      btn.setAttribute("aria-pressed", String(mp.id === selectedMapId));
-      btn.addEventListener("click", () => { selectMap(mp.id); renderMapPicker(); });
-      row.appendChild(btn);
-    });
-  }
-
-  function renderModePicker() {
-    const row = document.getElementById("mode-row");
-    if (!row) return;
-    row.innerHTML = "";
-    MATCH_MODES.forEach((m: any) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "seg-btn";
-      btn.textContent = m.label[lang];
-      btn.setAttribute("aria-pressed", String(m.id === selectedMatchMode));
-      btn.addEventListener("click", () => {
-        selectedMatchMode = m.id;
-        if (m.id === "3v5_vanguard" || m.id === "4v5_sanctuary" || m.id === "2v7_swarm" || m.id === "4v7_omega") {
-          selectMap("sanctuary_valley_modular");
-          renderMapPicker();
-        }
-        renderModePicker();
-      });
-      row.appendChild(btn);
-    });
-  }
-
-  function renderStatusSkillPicker() {
-    const grid = document.getElementById("status-skill-grid");
-    if (!grid || !STATUS_SKILLS) return;
-    grid.innerHTML = "";
-    STATUS_SKILLS.forEach((sk: any) => {
-      const card = document.createElement("button");
-      card.type = "button";
-      card.className = "spell-card";
-      card.setAttribute("aria-pressed", String(sk.id === selectedStatusSkillId));
-      card.innerHTML = `<span class="s-icon" style="background-image:url('${ASSETS.skills}');background-position:${iconBgPos(sk.col, sk.row)}"></span><span><strong>${escapeHtml(sk.name[lang] || sk.name.en)}</strong><span>${escapeHtml(sk.desc[lang] || sk.desc.en)}</span></span>`;
-      card.addEventListener("click", () => {
-        selectedStatusSkillId = sk.id;
-        try { localStorage.setItem("kai_mlbb_status_skill", sk.id); } catch (_) {}
-        renderStatusSkillPicker();
-        updateStatusSkillIcon();
-      });
-      grid.appendChild(card);
-    });
-  }
-
-  function updateStatusSkillIcon() {
-    if (!STATUS_SKILLS || !STATUS_SKILLS.length) return;
-    const sk = STATUS_SKILLS.find((s: any) => s.id === selectedStatusSkillId) || STATUS_SKILLS[0];
-    const el = document.getElementById("icon-recall");
-    if (el) {
-      el.style.backgroundImage = `url('${ASSETS.skills}')`;
-      el.style.backgroundPosition = iconBgPos(sk.col, sk.row);
-    }
-    const btn = document.getElementById("btn-recall");
-    if (btn) {
-      const tag = btn.querySelector(".btn-tag");
-      if (tag) tag.textContent = sk.tag[lang] || sk.tag.en;
-      const lbl = `${sk.name[lang] || sk.name.en} (0 MP · ${sk.cd}s CD)`;
-      btn.setAttribute("aria-label", lbl);
-      btn.setAttribute("title", lbl);
-    }
-  }
+  const {
+    renderDiffPicker,
+    syncStartButtonLabel,
+    renderMapPicker,
+    renderModePicker,
+    renderStatusSkillPicker,
+    updateStatusSkillIcon,
+    renderS1LoadoutPicker,
+    renderS2LoadoutPicker,
+    updateLoadoutSkillIcons,
+    renderSpellPicker,
+    updateBattleSpellIcon,
+  } = createLobbyPickers({
+    ASSETS,
+    MAPS,
+    DIFFICULTIES,
+    MATCH_MODES,
+    STATUS_SKILLS,
+    BATTLE_SPELLS,
+    getWorld: () => WORLD,
+    getLang: () => lang,
+    t,
+    escapeHtml,
+    iconBgPos,
+    getSelectedHeroKey: () => selectedHeroKey,
+    getSelectedDiffId: () => selectedDiffId,
+    setSelectedDiffId: (id: string) => { selectedDiffId = id; },
+    getSelectedMapId: () => selectedMapId,
+    selectMap,
+    getSelectedMatchMode: () => selectedMatchMode,
+    setSelectedMatchMode: (id: string) => { selectedMatchMode = id; },
+    getSelectedStatusSkillId: () => selectedStatusSkillId,
+    setSelectedStatusSkillId: (id: string) => { selectedStatusSkillId = id; },
+    getSelectedS1SkillId: () => selectedS1SkillId,
+    setSelectedS1SkillId: (id: string) => { selectedS1SkillId = id; },
+    getSelectedS2SkillId: () => selectedS2SkillId,
+    setSelectedS2SkillId: (id: string) => { selectedS2SkillId = id; },
+    getSelectedSpellId: () => selectedSpellId,
+    setSelectedSpellId: (id: string) => { selectedSpellId = id; },
+  });
 
   function syncFullscreenUi() {
     const shell = document.getElementById("game-shell");
@@ -2174,136 +1977,6 @@ window.KaiMLBB.ENGINE = (function () {
       }).catch(enterImmersiveFallback);
     } else {
       enterImmersiveFallback();
-    }
-  }
-
-  function atlas3x2BgPos(col: number, row: number): string {
-    const xPct = col === 0 ? "0%" : (col === 1 ? "50%" : "100%");
-    const yPct = row === 0 ? "0%" : "100%";
-    return `${xPct} ${yPct}`;
-  }
-
-  function renderS1LoadoutPicker() {
-    const grid = document.getElementById("s1-loadout-grid");
-    if (!grid) return;
-    grid.innerHTML = "";
-    S1_LOADOUT_SKILLS.forEach((sk) => {
-      const card = document.createElement("button");
-      card.type = "button";
-      card.className = "spell-card";
-      card.setAttribute("aria-pressed", String(sk.id === selectedS1SkillId));
-      const iconHtml = typeof sk.atlasCol === "number" && typeof sk.atlasRow === "number"
-        ? `<span class="s-icon loadout-icon-3x2" style="background-image:url('${ASSETS.skillLabIconsAtlas}');background-position:${atlas3x2BgPos(sk.atlasCol, sk.atlasRow)}"></span>`
-        : `<span class="s-icon" style="background-image:url('${ASSETS.skills}');background-position:${iconBgPos(0, 0)}"></span>`;
-      card.innerHTML = `${iconHtml}<span><strong>${escapeHtml(sk.name[lang] || sk.name.en)}</strong><span>${escapeHtml(sk.desc[lang] || sk.desc.en)}</span></span>`;
-      card.addEventListener("click", () => {
-        selectedS1SkillId = sk.id;
-        try { localStorage.setItem("kai_mlbb_s1_loadout", sk.id); } catch (_) {}
-        renderS1LoadoutPicker();
-        updateLoadoutSkillIcons();
-      });
-      grid.appendChild(card);
-    });
-  }
-
-  function renderS2LoadoutPicker() {
-    const grid = document.getElementById("s2-loadout-grid");
-    if (!grid) return;
-    grid.innerHTML = "";
-    S2_LOADOUT_SKILLS.forEach((sk) => {
-      const card = document.createElement("button");
-      card.type = "button";
-      card.className = "spell-card";
-      card.setAttribute("aria-pressed", String(sk.id === selectedS2SkillId));
-      const iconHtml = typeof sk.atlasCol === "number" && typeof sk.atlasRow === "number"
-        ? `<span class="s-icon loadout-icon-3x2" style="background-image:url('${ASSETS.skillLabIconsAtlas}');background-position:${atlas3x2BgPos(sk.atlasCol, sk.atlasRow)}"></span>`
-        : `<span class="s-icon" style="background-image:url('${ASSETS.skills}');background-position:${iconBgPos(1, 0)}"></span>`;
-      card.innerHTML = `${iconHtml}<span><strong>${escapeHtml(sk.name[lang] || sk.name.en)}</strong><span>${escapeHtml(sk.desc[lang] || sk.desc.en)}</span></span>`;
-      card.addEventListener("click", () => {
-        selectedS2SkillId = sk.id;
-        try { localStorage.setItem("kai_mlbb_s2_loadout", sk.id); } catch (_) {}
-        renderS2LoadoutPicker();
-        updateLoadoutSkillIcons();
-      });
-      grid.appendChild(card);
-    });
-  }
-
-  function updateLoadoutSkillIcons() {
-    const s1 = getS1LoadoutMeta(selectedS1SkillId);
-    const s1Icon = document.getElementById("icon-s1");
-    const s1Btn = document.getElementById("btn-s1");
-    if (s1Icon) {
-      if (s1.id !== "default" && typeof s1.atlasCol === "number" && typeof s1.atlasRow === "number") {
-        s1Icon.classList.add("loadout-icon-3x2");
-        s1Icon.style.backgroundImage = `url('${ASSETS.skillLabIconsAtlas}')`;
-        s1Icon.style.backgroundPosition = atlas3x2BgPos(s1.atlasCol, s1.atlasRow);
-      } else {
-        s1Icon.classList.remove("loadout-icon-3x2");
-        s1Icon.style.backgroundImage = `url('${ASSETS.skills}')`;
-        s1Icon.style.backgroundPosition = iconBgPos(0, 0);
-      }
-    }
-    if (s1Btn) {
-      const tag = s1Btn.querySelector(".btn-tag");
-      if (tag && s1.id !== "default") tag.textContent = s1.tag[lang] || s1.tag.en;
-      const mpEl = document.getElementById("mp-s1");
-      if (mpEl) mpEl.textContent = String(s1.mpCost);
-      s1Btn.setAttribute("aria-label", `${s1.name[lang] || s1.name.en} (${s1.mpCost} MP)`);
-    }
-
-    const s2 = getS2LoadoutMeta(selectedS2SkillId);
-    const s2Icon = document.getElementById("icon-s2");
-    const s2Btn = document.getElementById("btn-s2");
-    if (s2Icon) {
-      if (s2.id !== "default" && typeof s2.atlasCol === "number" && typeof s2.atlasRow === "number") {
-        s2Icon.classList.add("loadout-icon-3x2");
-        s2Icon.style.backgroundImage = `url('${ASSETS.skillLabIconsAtlas}')`;
-        s2Icon.style.backgroundPosition = atlas3x2BgPos(s2.atlasCol, s2.atlasRow);
-      } else {
-        s2Icon.classList.remove("loadout-icon-3x2");
-        s2Icon.style.backgroundImage = `url('${ASSETS.skills}')`;
-        s2Icon.style.backgroundPosition = iconBgPos(1, 0);
-      }
-    }
-    if (s2Btn) {
-      const tag = s2Btn.querySelector(".btn-tag");
-      if (tag && s2.id !== "default") tag.textContent = s2.tag[lang] || s2.tag.en;
-      const mpEl = document.getElementById("mp-s2");
-      if (mpEl) mpEl.textContent = String(s2.mpCost);
-      s2Btn.setAttribute("aria-label", `${s2.name[lang] || s2.name.en} (${s2.mpCost} MP)`);
-    }
-  }
-
-  function renderSpellPicker() {
-    const grid = document.getElementById("spell-grid");
-    if (!grid) return;
-    grid.innerHTML = "";
-    BATTLE_SPELLS.forEach((sp: any) => {
-      const card = document.createElement("button");
-      card.type = "button";
-      card.className = "spell-card";
-      card.setAttribute("aria-pressed", String(sp.id === selectedSpellId));
-      card.innerHTML = `<span class="s-icon" style="background-image:url('${ASSETS.skills}');background-position:${iconBgPos(sp.col, sp.row)}"></span><span><strong>${escapeHtml(sp.name[lang])}</strong><span>${escapeHtml(sp.desc[lang])}</span></span>`;
-      card.addEventListener("click", () => { selectedSpellId = sp.id; renderSpellPicker(); updateBattleSpellIcon(); });
-      grid.appendChild(card);
-    });
-  }
-
-  function updateBattleSpellIcon() {
-    const sp = BATTLE_SPELLS.find((s: any) => s.id === selectedSpellId) || BATTLE_SPELLS[0];
-    const el = document.getElementById("icon-spell");
-    if (el) {
-      el.style.backgroundImage = `url('${ASSETS.skills}')`;
-      el.style.backgroundPosition = iconBgPos(sp.col, sp.row);
-    }
-    const mpEl = document.getElementById("mp-spell");
-    if (mpEl) mpEl.textContent = String(typeof sp.mpCost === "number" ? sp.mpCost : 35);
-    const btn = document.getElementById("btn-spell");
-    if (btn) {
-      const tag = btn.querySelector(".btn-tag");
-      if (tag) tag.textContent = sp.id === "portal_recall" ? (lang === "zh" ? "傳送" : "Portal") : t("tagSpell");
-      btn.setAttribute("aria-label", `${sp.name[lang] || sp.name.en} (${sp.mpCost || 35} MP)`);
     }
   }
 

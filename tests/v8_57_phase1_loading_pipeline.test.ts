@@ -86,7 +86,7 @@ test("v8.57.0 Phase 1: Live bug fixes (engine.ts L3064/L3217, tilemapEngine.ts l
   assert.ok(!engSrc.includes("fromHero: true"), "Sunpetal Duo Combo must use fromKai: true instead of fromHero: true");
   assert.ok(engSrc.includes("hitIds: new Set(), fromKai: true"), "Sunpetal Duo Combo projectile must set fromKai: true");
 
-  const tileSrc = read("src/modules/tilemapEngine.ts");
+  const tileSrc = read("src/modules/tilemapEngine.ts") + "\n" + read("src/modules/tilemap/riverBakers.ts");
   assert.ok(tileSrc.includes("wCanvas.width = 0; wCanvas.height = 0;"), "yForkSlantedRiver must release wCanvas");
   assert.ok(tileSrc.includes("mCanvas.width = 0; mCanvas.height = 0;"), "yForkSlantedRiver must release mCanvas");
   assert.ok(tileSrc.includes("probeCanvas.width = 0; probeCanvas.height = 0;"), "yForkSlantedRiver must release downscaled probeCanvas");

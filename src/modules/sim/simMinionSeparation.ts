@@ -1,0 +1,65 @@
+/**
+ * Pooled Spatial-Bucketed Minion Separation (v8.61.0)
+ * Zero per-tick Map or bucket array allocations; prevents clumping on 36-54 minion waves.
+ */
+import type { MinionUnit } from "../engineTypes";
+
+export function separateMinionWave(
+  list: MinionUnit[],
+  buckets: Map<number, MinionUnit[]>,
+  skipColossus: boolean,
+  TERRAIN: Record<string, any> | null,
+  worldW: number,
+  worldH: number
+): void {
+  for (const b of buckets.values()) b.length = 0;
+  for (let i = 0; i < list.length; i++) {
+    const m = list[i];
+    if (!m || (skipColossus && m.isColossus)) continue;
+    const bKey = (Math.floor(m.x / 64) << 12) ^ Math.floor(m.y / 64);
+    let b = buckets.get(bKey);
+    if (!b) {
+      b = [];
+      buckets.set(bKey, b);
+    }
+    b.push(m);
+  }
+  for (let i = 0; i < list.length; i++) {
+    const m1 = list[i];
+    if (!m1 || (skipColossus && m1.isColossus)) continue;
+    const bx = Math.floor(m1.x / 64);
+    const by = Math.floor(m1.y / 64);
+    for (let ox = 0; ox <= 1; ox++) {
+      for (let oy = ox === 0 ? 0 : -1; oy <= 1; oy++) {
+        const bucket = buckets.get(((bx + ox) << 12) ^ (by + oy));
+        if (!bucket) continue;
+        for (let j = 0; j < bucket.length; j++) {
+          const m2 = bucket[j];
+          if (m2 === m1) continue;
+          if (ox === 0 && oy === 0 && m2.x < m1.x) continue;
+          const sdx = m2.x - m1.x;
+          const sdy = m2.y - m1.y;
+          const sdSq = sdx * sdx + sdy * sdy;
+          if (sdSq > 0.0001 && sdSq < 784) {
+            const sd = Math.sqrt(sdSq);
+            const push = (28 - sd) * 0.25;
+            const nx = sdx / sd;
+            const ny = sdy / sd;
+            m1.x -= nx * push;
+            m1.y -= ny * push;
+            m2.x += nx * push;
+            m2.y += ny * push;
+          }
+        }
+      }
+    }
+  }
+  if (TERRAIN && typeof TERRAIN.resolveObstacles === "function") {
+    for (let i = 0; i < list.length; i++) {
+      const m = list[i];
+      if (m && (!skipColossus || !m.isColossus)) {
+        TERRAIN.resolveObstacles(m, false, worldW, worldH);
+      }
+    }
+  }
+}

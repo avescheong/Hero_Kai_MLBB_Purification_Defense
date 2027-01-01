@@ -1,3 +1,6 @@
+import { separateMinionWave } from "./sim/simMinionSeparation";
+import { tickNeutralCamps } from "./sim/simNeutralCamps";
+import { pruneVfxPools } from "./sim/simVfxPruner";
 import { updateSpyWards } from "./fogAndWards";
 import type { AllyPartner, DifficultyDef, GameState, LangCode, MinionUnit, RivalHero, TowerUnit, WorldDef } from "./engineTypes";
 import { isMovementPressed, type KeybindMap } from "./keybinds";
@@ -6,7 +9,7 @@ import { updateNeutralBoss } from "./neutralBoss";
 import { getHeroTier, getTierPalette, startChoreography, tickChoreography } from "./heroChoreography";
 import { getCompanionActionTimings } from "./companionChoreography";
 import { isPreBattleActive, tickPreBattleCountdown } from "./preBattle";
-import { computeRespawnSeconds, computeTowerDeficitAura } from "./combatBalance";
+import { computeTowerDeficitAura } from "./combatBalance";
 import { updateSquadCoordination } from "./squadCoordinator";
 import { runSanctuaryCoopTick } from "./sanctuaryCoop";
 import { tickLoadoutSkills } from "./loadoutSkills";
@@ -1012,46 +1015,7 @@ export function createSimTick(deps: SimTickDeps) {
       }
     }
 
-    // v8.54.0 Spatial-bucketed minion separation (uncapped — prevents clumping on 36-54 minion multi-lane waves)
-    const allyList = S.allies;
-    for (const b of _allyBuckets.values()) b.length = 0;
-    const allyBuckets = _allyBuckets;
-    for (let i = 0; i < allyList.length; i++) {
-      const m = allyList[i];
-      const bKey = (Math.floor(m.x / 64) << 12) ^ Math.floor(m.y / 64);
-      let b = allyBuckets.get(bKey);
-      if (!b) { b = []; allyBuckets.set(bKey, b); }
-      b.push(m);
-    }
-    for (let i = 0; i < allyList.length; i++) {
-      const m1 = allyList[i];
-      const bx = Math.floor(m1.x / 64), by = Math.floor(m1.y / 64);
-      for (let ox = 0; ox <= 1; ox++) {
-        for (let oy = (ox === 0 ? 0 : -1); oy <= 1; oy++) {
-          const bucket = allyBuckets.get(((bx + ox) << 12) ^ (by + oy));
-          if (!bucket) continue;
-          for (let j = 0; j < bucket.length; j++) {
-            const m2 = bucket[j];
-            if (m2 === m1) continue;
-            if (ox === 0 && oy === 0 && m2.x < m1.x) continue;
-            const sdx = m2.x - m1.x, sdy = m2.y - m1.y;
-            const sdSq = sdx * sdx + sdy * sdy;
-            if (sdSq > 0.0001 && sdSq < 784) {
-              const sd = Math.sqrt(sdSq);
-              const push = (28 - sd) * 0.25;
-              const nx = sdx / sd, ny = sdy / sd;
-              m1.x -= nx * push; m1.y -= ny * push;
-              m2.x += nx * push; m2.y += ny * push;
-            }
-          }
-        }
-      }
-    }
-    if (TERRAIN && typeof TERRAIN.resolveObstacles === "function") {
-      for (let i = 0; i < allyList.length; i++) {
-        TERRAIN.resolveObstacles(allyList[i], false, deps.getWorld().W, deps.getWorld().H);
-      }
-    }
+    separateMinionWave(S.allies, _allyBuckets, false, TERRAIN, deps.getWorld().W, deps.getWorld().H);
 
     // Enemies
     for (let i = S.enemies.length - 1; i >= 0; i--) {
@@ -1179,51 +1143,7 @@ export function createSimTick(deps: SimTickDeps) {
       }
     }
 
-    // v8.54.0 Spatial-bucketed enemy minion separation (uncapped — prevents clumping on 36-54 minion waves)
-    const enemyList = S.enemies;
-    for (const b of _enemyBuckets.values()) b.length = 0;
-    const enemyBuckets = _enemyBuckets;
-    for (let i = 0; i < enemyList.length; i++) {
-      const m = enemyList[i];
-      if (!m || m.isColossus) continue;
-      const bKey = (Math.floor(m.x / 64) << 12) ^ Math.floor(m.y / 64);
-      let b = enemyBuckets.get(bKey);
-      if (!b) { b = []; enemyBuckets.set(bKey, b); }
-      b.push(m);
-    }
-    for (let i = 0; i < enemyList.length; i++) {
-      const m1 = enemyList[i];
-      if (!m1 || m1.isColossus) continue;
-      const bx = Math.floor(m1.x / 64), by = Math.floor(m1.y / 64);
-      for (let ox = 0; ox <= 1; ox++) {
-        for (let oy = (ox === 0 ? 0 : -1); oy <= 1; oy++) {
-          const bucket = enemyBuckets.get(((bx + ox) << 12) ^ (by + oy));
-          if (!bucket) continue;
-          for (let j = 0; j < bucket.length; j++) {
-            const m2 = bucket[j];
-            if (m2 === m1) continue;
-            if (ox === 0 && oy === 0 && m2.x < m1.x) continue;
-            const sdx = m2.x - m1.x, sdy = m2.y - m1.y;
-            const sdSq = sdx * sdx + sdy * sdy;
-            if (sdSq > 0.0001 && sdSq < 784) {
-              const sd = Math.sqrt(sdSq);
-              const push = (28 - sd) * 0.25;
-              const nx = sdx / sd, ny = sdy / sd;
-              m1.x -= nx * push; m1.y -= ny * push;
-              m2.x += nx * push; m2.y += ny * push;
-            }
-          }
-        }
-      }
-    }
-    if (TERRAIN && typeof TERRAIN.resolveObstacles === "function") {
-      for (let i = 0; i < enemyList.length; i++) {
-        const m = enemyList[i];
-        if (m && !m.isColossus) {
-          TERRAIN.resolveObstacles(m, false, deps.getWorld().W, deps.getWorld().H);
-        }
-      }
-    }
+    separateMinionWave(S.enemies, _enemyBuckets, true, TERRAIN, deps.getWorld().W, deps.getWorld().H);
 
     // Telegraphs, Projectiles, Shockwaves, Particles, Butterflies, Popups
     for (let i = S.telegraphs.length - 1; i >= 0; i--) {
@@ -1451,105 +1371,7 @@ export function createSimTick(deps: SimTickDeps) {
       }
       if (consumed || p.life <= 0) S.projectiles.splice(i, 1);
     }
-    // Update Neutral Jungle Camps (respawn, leash, combat)
-    S.neutrals.forEach((n) => {
-      n.animT += dt;
-      n.atkCd = Math.max(0, n.atkCd - dt);
-      n.slowTimer = Math.max(0, n.slowTimer - dt);
-      n.stunTimer = Math.max(0, (n.stunTimer || 0) - dt);
-      n.flashTimer = Math.max(0, n.flashTimer - dt);
-      if (n.respawnTimer > 0) {
-        n.respawnTimer -= dt;
-        if (n.respawnTimer <= 0) {
-          n.hp = n.maxHp; n.x = n.homeX; n.y = n.homeY; n.aggro = null; n.statuses = {};
-        }
-        return;
-      }
-      updateUnitStatuses(n, dt, "neutral");
-      if (n.hp <= 0) return;
-      const dHome = Math.hypot(n.x - n.homeX, n.y - n.homeY);
-      const aggroWallBlocked = Boolean(
-        n.aggro &&
-        TERRAIN &&
-        typeof TERRAIN.isBlockedByWall === "function" &&
-        (TERRAIN.isBlockedByWall(n.homeX, n.homeY, n.aggro.x, n.aggro.y) ||
-          TERRAIN.isBlockedByWall(n.x, n.y, n.aggro.x, n.aggro.y))
-      );
-      if (n.aggro && !aggroWallBlocked && n.aggro.hp > 0 && n.aggro.respawnTimer <= 0 && dHome < 280) {
-        // v8.30.0: Rally living packmates in the same habitatId to defend together
-        const habId = (n as any).habitatId;
-        if (habId) {
-          const allNeutrals = S.neutrals;
-          for (let pi = 0; pi < allNeutrals.length; pi++) {
-            const mate = allNeutrals[pi] as any;
-            if (mate !== n && mate.habitatId === habId && mate.hp > 0 && mate.respawnTimer <= 0 && !mate.aggro) {
-              mate.aggro = n.aggro;
-            }
-          }
-        }
-        const dtgt = Math.hypot(n.aggro.x - n.x, n.aggro.y - n.y);
-        const campSpd = n.spd * (n.slowTimer > 0 ? 0.58 : 1.0);
-        if ((n.stunTimer || 0) > 0) {
-          // Stunned camp cannot move or attack
-        } else if (n.buff === "jackpot") {
-          const a = Math.atan2(n.y - n.aggro.y, n.x - n.aggro.x) + Math.sin(S.time * 3) * 0.6;
-          n.x += Math.cos(a) * campSpd * dt; n.y += Math.sin(a) * campSpd * dt;
-        } else if (dtgt > 58) {
-          n.x += ((n.aggro.x - n.x) / dtgt) * campSpd * dt;
-          n.y += ((n.aggro.y - n.y) / dtgt) * campSpd * dt;
-        } else if (n.atkCd <= 0) {
-          n.atkCd = 1.25;
-          if (n.aggro === k) {
-            applyDamageToKai(n.atk);
-          } else if (n.aggro && n.aggro.hp > 0 && (n.aggro.respawnTimer || 0) <= 0) {
-            const stN = S;
-            const isPartner = Boolean(n.aggro.isPartner || (stN.allyPartners && stN.allyPartners.includes(n.aggro)));
-            if (isPartner) {
-              applyDamageToAllyPartner(n.aggro, n.atk);
-            } else {
-              let campHpDmg = n.atk;
-              if (typeof n.aggro.shield === "number" && n.aggro.shield > 0) {
-                const absorbed = Math.min(n.aggro.shield, campHpDmg);
-                n.aggro.shield -= absorbed;
-                campHpDmg -= absorbed;
-              }
-              n.aggro.hp = Math.max(0, n.aggro.hp - campHpDmg);
-              n.aggro.flashTimer = 0.12;
-              n.aggro.hitAnimT = 0.12;
-              if (n.aggro.recallTimer > 0) n.aggro.recallTimer = 0;
-              if (n.aggro.hp <= 0) {
-                const prevDStreak = n.aggro.deathStreak || 0;
-                n.aggro.deaths = (n.aggro.deaths || 0) + 1;
-                n.aggro.killStreak = 0;
-                n.aggro.deathStreak = prevDStreak + 1;
-                n.aggro.respawnTimer = computeRespawnSeconds({
-                  deaths: n.aggro.deaths,
-                  victimLevel: n.aggro.level || 1,
-                  avgOpponentLevel: S.kai?.level || 1,
-                  role: "rival",
-                });
-                n.aggro.statuses = {};
-                n.aggro.retreating = false;
-                n.aggro.recallTimer = 0;
-                spawnParticles(n.aggro.x, n.aggro.y, "#f59e0b", 18);
-                addPopup(n.aggro.x, n.aggro.y - 48, deps.getLang() === "zh" ? "野怪處決！" : "CAMP KO!", "#f59e0b");
-                n.aggro = null;
-              }
-            }
-          }
-        }
-      } else {
-        n.aggro = null;
-        if (dHome > 12) {
-          n.x += ((n.homeX - n.x) / dHome) * n.spd * dt;
-          n.y += ((n.homeY - n.y) / dHome) * n.spd * dt;
-          n.hp = Math.min(n.maxHp, n.hp + 35 * dt);
-        }
-      }
-      if (TERRAIN && typeof TERRAIN.resolveObstacles === "function") {
-        TERRAIN.resolveObstacles(n, false, deps.getWorld().W, deps.getWorld().H);
-      }
-    });
+    tickNeutralCamps(S, dt, { TERRAIN, worldW: deps.getWorld().W, worldH: deps.getWorld().H, lang: deps.getLang(), updateUnitStatuses, applyDamageToKai, applyDamageToAllyPartner, spawnParticles, addPopup });
 
     // Discoverable Secret Shrines proximity check
     S.secrets.forEach((sc: any) => {
@@ -1669,23 +1491,7 @@ export function createSimTick(deps: SimTickDeps) {
       worldH: deps.getWorld().H,
     });
 
-    // Hard-cap previously unbounded VFX arrays to prevent massive-fight GC/render stalls
-    const stCap = S;
-    if (stCap.afterimages.length > 40) stCap.afterimages.splice(0, stCap.afterimages.length - 40);
-    if (stCap.slashes.length > 36) stCap.slashes.splice(0, stCap.slashes.length - 36);
-    if (stCap.statusBursts.length > 48) stCap.statusBursts.splice(0, stCap.statusBursts.length - 48);
-    if (stCap.elemBursts.length > 40) stCap.elemBursts.splice(0, stCap.elemBursts.length - 40);
-    if (stCap.voidBursts.length > 40) stCap.voidBursts.splice(0, stCap.voidBursts.length - 40);
-    if (stCap.vfxBursts.length > 48) stCap.vfxBursts.splice(0, stCap.vfxBursts.length - 48);
-    if (stCap.telegraphs.length > 32) stCap.telegraphs.splice(0, stCap.telegraphs.length - 32);
-    const stAnyCap = stCap as any;
-    if (Array.isArray(stAnyCap.dojoMistClouds) && stAnyCap.dojoMistClouds.length > 64) stAnyCap.dojoMistClouds.splice(0, stAnyCap.dojoMistClouds.length - 64);
-    if (Array.isArray(stAnyCap.dojoSpikes) && stAnyCap.dojoSpikes.length > 32) stAnyCap.dojoSpikes.splice(0, stAnyCap.dojoSpikes.length - 32);
-    if (Array.isArray(stAnyCap.dojoFissures) && stAnyCap.dojoFissures.length > 32) stAnyCap.dojoFissures.splice(0, stAnyCap.dojoFissures.length - 32);
-    if (Array.isArray(stAnyCap.dojoSlashes) && stAnyCap.dojoSlashes.length > 24) stAnyCap.dojoSlashes.splice(0, stAnyCap.dojoSlashes.length - 24);
-    if (Array.isArray(stAnyCap.dojoKaiGhosts) && stAnyCap.dojoKaiGhosts.length > 24) stAnyCap.dojoKaiGhosts.splice(0, stAnyCap.dojoKaiGhosts.length - 24);
-    if (Array.isArray(stAnyCap.comicCallouts) && stAnyCap.comicCallouts.length > 24) stAnyCap.comicCallouts.splice(0, stAnyCap.comicCallouts.length - 24);
-    if (Array.isArray(stAnyCap.chainLightningArcs) && stAnyCap.chainLightningArcs.length > 24) stAnyCap.chainLightningArcs.splice(0, stAnyCap.chainLightningArcs.length - 24);
+    pruneVfxPools(S);
 
     const leadX = (k.vx || 0) * 0.14;
     const leadY = (k.vy || 0) * 0.10;
