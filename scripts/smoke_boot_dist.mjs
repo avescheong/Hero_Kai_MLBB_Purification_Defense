@@ -73,6 +73,11 @@ function startStaticServer(rootDir) {
       }
       fs.readFile(filePath, (err, data) => {
         if (err) {
+          if (rel === "favicon.ico") {
+            res.writeHead(204);
+            res.end();
+            return;
+          }
           res.writeHead(404);
           res.end(`Not Found: ${rel}`);
           return;
