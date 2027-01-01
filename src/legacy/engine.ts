@@ -1,5 +1,11 @@
-import { computeChainLightningHops } from "../modules/chainLightning";
-import { S1_LOADOUT_SKILLS, S2_LOADOUT_SKILLS, getS1LoadoutMeta, getS2LoadoutMeta, getOverallHeroLevel, getMinionLevelHpMult } from "../modules/loadoutSkills";
+import { S1_LOADOUT_SKILLS, S2_LOADOUT_SKILLS, getS1LoadoutMeta, getS2LoadoutMeta } from "../modules/loadoutSkills";
+import {
+  isVoidFactionHero as isVoidFactionHeroFn,
+  buildWorldForFaction as buildWorldForFactionFn,
+  buildEnemyParallelList as buildEnemyParallelListFn,
+} from "../modules/worldFactory";
+import { createWaveSpawner } from "../modules/waveSpawner";
+import { createDuoAndSpells } from "../modules/duoAndSpells";
 import { resetStatusCardTrayCache } from "../modules/statusCardHud";
 import { getTilemapTelemetry, evictTilemapCache } from "../modules/tilemapEngine";
 import { loadMapExclusiveAssets, getLazyLoaderStats, getMapAssetLoadProgress } from "../modules/mapLoader";
@@ -21,7 +27,7 @@ import { createInputControls } from "../modules/inputControls";
 import { resetMouseControlState, WC3_CURSORS } from "../modules/mouseControls";
 import { cycleControlMode as nextControlMode, getControlModeBadgeLabel, getControlModeShortLabel, isTouchJoystickEnabled, isWc3MouseEnabled, loadControlMode, normalizeControlMode, saveControlMode, type ControlMode } from "../modules/controlMode";
 import { buildControlsHint, formatKeyCode, loadKeybinds, type KeybindMap } from "../modules/keybinds";
-import type { AllyPartner, DifficultyDef, GameState, MinionUnit, RivalHero, WorldDef } from "../modules/engineTypes";
+import type { AllyPartner, DifficultyDef, GameState, RivalHero, WorldDef } from "../modules/engineTypes";
 import {
   preloadTier1Critical,
   preloadTier2Match,
@@ -256,57 +262,11 @@ window.KaiMLBB.ENGINE = (function () {
   let lastVoidFactionKey = "bug_king";
 
   function isVoidFactionHero(heroKey: string): boolean {
-    return heroKey === "bug_king" || (typeof heroKey === "string" && heroKey.endsWith("_king"));
+    return isVoidFactionHeroFn(heroKey);
   }
 
   function buildWorldForFaction(mapId: string, heroKey: string): any {
-    const baseMap = MAPS[mapId] || MAPS.royal_causeway_modular;
-    const isVoid = isVoidFactionHero(heroKey);
-    if (!isVoid) {
-      return {
-        ...baseMap,
-        HEART: structuredClone(baseMap.HEART),
-        RIFT: structuredClone(baseMap.RIFT),
-        ALLIED_TOWERS: structuredClone(baseMap.ALLIED_TOWERS || []),
-        ENEMY_TOWERS: structuredClone(baseMap.ENEMY_TOWERS || []),
-        SHOP_ZONE: structuredClone(baseMap.SHOP_ZONE),
-        ADV_DIR: 1,
-        PLAYER_FACTION: "hero",
-      };
-    }
-    const swappedHeart = structuredClone(baseMap.RIFT);
-    const swappedRift = structuredClone(baseMap.HEART);
-    const alliedTowers = structuredClone(baseMap.ENEMY_TOWERS || []);
-    const enemyTowers = structuredClone(baseMap.ALLIED_TOWERS || []);
-    // Preserve map difficulty parity on asymmetric AI-advantage maps (e.g. Sakura Shrine):
-    // Player base keeps standard Heart HP while AI Sanctuary keeps fortified Rift HP & tower scaling.
-    if (baseMap.aiAdvantage && baseMap.aiAdvantage.enabled) {
-      swappedHeart.maxHp = baseMap.HEART.maxHp;
-      swappedRift.maxHp = baseMap.RIFT.maxHp;
-      alliedTowers.forEach((tw: any) => {
-        tw.maxHp = Math.round(tw.maxHp * 0.88);
-        tw.atk = Math.round(tw.atk * 0.94);
-      });
-      enemyTowers.forEach((tw: any) => {
-        tw.maxHp = Math.round(tw.maxHp * 1.15);
-        tw.atk = Math.round(tw.atk * 1.08);
-      });
-    }
-    const shopZone = {
-      ...(baseMap.SHOP_ZONE || { r: 165 }),
-      x: clamp(swappedHeart.x - 140, 200, baseMap.W - 200),
-      y: clamp(swappedHeart.y - 110, 180, baseMap.H - 180),
-    };
-    return {
-      ...baseMap,
-      HEART: swappedHeart,
-      RIFT: swappedRift,
-      ALLIED_TOWERS: alliedTowers,
-      ENEMY_TOWERS: enemyTowers,
-      SHOP_ZONE: shopZone,
-      ADV_DIR: -1,
-      PLAYER_FACTION: "void",
-    };
+    return buildWorldForFactionFn(MAPS, mapId, heroKey);
   }
 
   function selectMap(rawMapId: string) {
@@ -493,152 +453,14 @@ window.KaiMLBB.ENGINE = (function () {
     if (BANNERS) BANNERS.triggerMultiKillFx(count, fxX, fxY, getBannerCtx(), bonusXp);
   }
 
-  function createParallelRival(variantKey: string, diff: any, level = 1, slotId = 99998, hpScale = 1.0, laneSign = 1): any {
-    const pk = PARALLEL_KINGS[variantKey] || PARALLEL_KINGS.frost;
-    const lvlScale = Math.max(0, level - 1);
-    const mapAdv = getMapAiAdv();
-    const baseMaxHp = Math.round((1320 * pk.hpMult + lvlScale * 125) * diff.multHp * hpScale * mapAdv.hpMult);
-    const maxHp = Math.max(100, Math.round(baseMaxHp * getAiHpMult()));
-    const atk = Math.round((44 * pk.atkMult + lvlScale * 8) * diff.multAtk * (hpScale < 1 ? 0.90 : 1.0) * mapAdv.atkMult);
-    const offsetY = pk.laneOffsetY * laneSign;
-    const advDir = WORLD.ADV_DIR ?? (WORLD.HEART.x < WORLD.RIFT.x ? 1 : -1);
-    return {
-      id: slotId,
-      hpScale,
-      laneSign,
-      isParallel: true,
-      variantKey: pk.key,
-      imgKey: pk.imgKey,
-      nativeFacing: pk.nativeFacing || 1,
-      color: pk.color,
-      aura: pk.aura,
-      engageSlot: "kai",
-      laneOffsetY: offsetY,
-      x: WORLD.RIFT.x - (slotId === 99997 ? 355 : 320) * advDir,
-      y: clamp(WORLD.LANE_Y + offsetY, 260, WORLD.H - 220),
-      vx: 0, vy: 0,
-      facing: -advDir,
-      r: 27,
-      level, xp: 0, nextXp: 130 + lvlScale * 48,
-      relicsOwned: 0, relics: [], shards: 60,
-      hp: maxHp, maxHp, baseMaxHp, deaths: 0, killStreak: 0, deathStreak: 0,
-      mp: 240, maxMp: 240, mpRegen: 8.0,
-      atk, speed: Math.round(pk.speed * mapAdv.spdMult), cdMult: 1.0,
-      attackAnimT: 0, castAnimT: 0, ultAnimT: 0, hitAnimT: 0,
-      statuses: {}, freezeImmuneTimer: 0, reactionCd: 0, meleeResist: 0, skillResist: 0, lifesteal: 0,
-      atkCd: 0, s1Cd: 3.5, s2Cd: 7.5, ultCd: 16.0,
-      dashTimer: 0, dashVx: 0, dashVy: 0,
-      terrainZone: "meadow", terrainSpeedMult: 1, terrainMpRegenMult: 1,
-      terrainCurrVx: 0, terrainCurrVy: 0, breezeTimer: 0, riverTideTimer: 0,
-      combatTimer: 0, ambushReady: 0, lotusMarkTimer: 0,
-      recallTimer: 0, respawnTimer: 0,
-      retreating: false, slowTimer: 0, stunTimer: 0, flashTimer: 0,
-      aiState: "PUSH", aiStateTimer: 0, aiTargetKind: "lane",
-      inBush: false, stealthRevealT: 0,
-      animT: 0, smoothTilt: 0
-    };
-  }
-
-  function createSanctuaryParallelRival(heroKey: string, diff: any, level: number, slotId: number, hpScale = 1.0, laneSign = 1): any {
-    const map: Record<string, any> = {
-      sage: { key: "sage", imgKey: "lotusSage", portraitKey: "portraitSage", color: "#2dd4bf", aura: "rgba(45, 212, 191, 0.82)", name: { en: "Sage Lin", zh: "蓮竹行者·林" }, speed: 204, hpMult: 1.02, atkMult: 0.96, laneOffsetY: 96, variantKey: "frost" },
-      ironwood: { key: "ironwood", imgKey: "ironwoodTank", portraitKey: "portraitIronwood", color: "#f59e0b", aura: "rgba(245, 158, 11, 0.85)", name: { en: "Ironwood", zh: "鐵木先鋒" }, speed: 196, hpMult: 1.24, atkMult: 0.94, laneOffsetY: -96, variantKey: "clockwork" },
-      sunpetal: { key: "sunpetal", imgKey: "sunpetalArcher", portraitKey: "portraitSunpetal", color: "#fb7185", aura: "rgba(251, 113, 133, 0.84)", name: { en: "Sunpetal", zh: "日瓣射手" }, speed: 214, hpMult: 0.92, atkMult: 1.12, laneOffsetY: 64, variantKey: "solar" },
-    };
-    const spec = map[heroKey] || map.sage;
-    const base = createParallelRival(spec.variantKey, diff, level, slotId, hpScale, laneSign);
-    const mapAdv = getMapAiAdv();
-    const baseMaxHp = Math.round(1320 * spec.hpMult * diff.multHp * hpScale * mapAdv.hpMult);
-    const maxHp = Math.max(100, Math.round(baseMaxHp * getAiHpMult()));
-    return {
-      ...base,
-      isSanctuaryHero: true,
-      heroKey: spec.key,
-      variantKey: spec.key,
-      imgKey: spec.imgKey,
-      portraitKey: spec.portraitKey,
-      nativeFacing: 1,
-      color: spec.color,
-      aura: spec.aura,
-      name: spec.name,
-      hp: maxHp,
-      maxHp,
-      baseMaxHp,
-      speed: Math.round(spec.speed * mapAdv.spdMult),
-      atk: Math.round(44 * spec.atkMult * diff.multAtk * (hpScale < 1 ? 0.90 : 1.0) * mapAdv.atkMult),
-    };
-  }
-
-  function buildEnemyParallelList(diff: any, isVoidTeam = false): any[] {
-    if (isVoidTeam) {
-      const heroPool = ["sage", "ironwood", "sunpetal", "sage", "ironwood", "sunpetal"];
-      const modeSpecs: Record<string, [number, number][]> = {
-        "1v2_frost": [[1.0, 1]],
-        "1v2_clockwork": [[1.0, 1]],
-        "1v2_solar": [[1.0, 1]],
-        "1v2_trio": [[1.0, 1]],
-        "1v3_gauntlet": [[0.82, 1], [0.82, -1]],
-        "2v4_squad": [[0.76, 1], [0.76, -1], [0.76, 0.65]],
-        "2v5_legend": [[0.70, 1], [0.70, -1], [0.70, 0.65], [0.70, -0.65]],
-        "3v5_vanguard": [[0.78, 1], [0.78, -1], [0.78, 0.65], [0.78, -0.65]],
-        "4v5_sanctuary": [[0.88, 1], [0.88, -1], [0.88, 0.65], [0.88, -0.65]],
-        "2v7_swarm": [[0.66, 1], [0.66, -1], [0.66, 0.65], [0.66, -0.65], [0.66, 0.9], [0.66, -0.9]],
-        "4v7_omega": [[0.80, 1], [0.80, -1], [0.80, 0.65], [0.80, -0.65], [0.80, 0.9], [0.80, -0.9]],
-      };
-      const rows = modeSpecs[selectedMatchMode] || [];
-      return rows.map(([sc, sign], idx) =>
-        createSanctuaryParallelRival(heroPool[idx % heroPool.length], diff, 1, 99998 - idx, sc, sign)
-      );
-    }
-    if (selectedMatchMode === "1v2_frost") return [createParallelRival("frost", diff, 1, 99998, 1.0, 1)];
-    if (selectedMatchMode === "1v2_clockwork") return [createParallelRival("clockwork", diff, 1, 99998, 1.0, 1)];
-    if (selectedMatchMode === "1v2_solar") return [createParallelRival("solar", diff, 1, 99998, 1.0, 1)];
-    if (selectedMatchMode === "1v2_trio") return [createParallelRival("frost", diff, 1, 99998, 1.0, 1)];
-    if (selectedMatchMode === "1v3_gauntlet") return [
-      createParallelRival("frost", diff, 1, 99998, 0.82, 1),
-      createParallelRival("solar", diff, 1, 99997, 0.82, -1)
-    ];
-    if (selectedMatchMode === "2v4_squad") return [
-      createParallelRival("frost", diff, 1, 99998, 0.76, 1),
-      createParallelRival("clockwork", diff, 1, 99997, 0.76, -1),
-      createParallelRival("solar", diff, 1, 99996, 0.76, 0.65)
-    ];
-    if (selectedMatchMode === "2v5_legend") return [
-      createParallelRival("frost", diff, 1, 99998, 0.70, 1),
-      createParallelRival("clockwork", diff, 1, 99997, 0.70, -1),
-      createParallelRival("solar", diff, 1, 99996, 0.70, 0.65),
-      createParallelRival("phantom", diff, 1, 99995, 0.70, -0.65)
-    ];
-    if (selectedMatchMode === "3v5_vanguard") return [
-      createParallelRival("frost", diff, 1, 99998, 0.78, 1),
-      createParallelRival("clockwork", diff, 1, 99997, 0.78, -1),
-      createParallelRival("solar", diff, 1, 99996, 0.78, 0.65),
-      createParallelRival("phantom", diff, 1, 99995, 0.78, -0.65)
-    ];
-    if (selectedMatchMode === "4v5_sanctuary") return [
-      createParallelRival("frost", diff, 1, 99998, 0.88, 1),
-      createParallelRival("clockwork", diff, 1, 99997, 0.88, -1),
-      createParallelRival("solar", diff, 1, 99996, 0.88, 0.65),
-      createParallelRival("phantom", diff, 1, 99995, 0.88, -0.65)
-    ];
-    if (selectedMatchMode === "2v7_swarm") return [
-      createParallelRival("frost", diff, 1, 99998, 0.66, 1),
-      createParallelRival("clockwork", diff, 1, 99997, 0.66, -1),
-      createParallelRival("solar", diff, 1, 99996, 0.66, 0.65),
-      createParallelRival("phantom", diff, 1, 99995, 0.66, -0.65),
-      createParallelRival("venom", diff, 1, 99994, 0.66, 0.9),
-      createParallelRival("storm", diff, 1, 99993, 0.66, -0.9)
-    ];
-    if (selectedMatchMode === "4v7_omega") return [
-      createParallelRival("frost", diff, 1, 99998, 0.80, 1),
-      createParallelRival("clockwork", diff, 1, 99997, 0.80, -1),
-      createParallelRival("solar", diff, 1, 99996, 0.80, 0.65),
-      createParallelRival("phantom", diff, 1, 99995, 0.80, -0.65),
-      createParallelRival("venom", diff, 1, 99994, 0.80, 0.9),
-      createParallelRival("storm", diff, 1, 99993, 0.80, -0.9)
-    ];
-    return [];
-  }
+  const worldFactoryCtx = {
+    getWorld: () => WORLD,
+    getParallelKings: () => PARALLEL_KINGS,
+    getMapAiAdv,
+    getAiHpMult,
+  };
+  const buildEnemyParallelList = (diff: any, isVoidTeam = false) =>
+    buildEnemyParallelListFn(worldFactoryCtx, diff, selectedMatchMode, isVoidTeam);
 
   function createInitialState(): any {
     const diff = getDiff();
@@ -1373,149 +1195,17 @@ window.KaiMLBB.ENGINE = (function () {
   });
   const { applyStatus, cleanseStatuses, updateUnitStatuses, renderUnitStatuses } = statusSys;
 
-  function spawnMinionWave(empoweredAllies = false): number {
-    if (!empoweredAllies) S.waveCount = (S.waveCount || 0) + 1;
-    const lanes = (WORLD.lanes && WORLD.lanes.length) ? WORLD.lanes : [WORLD.LANE_Y];
-    const perLaneAllyCap = empoweredAllies ? 18 : 10;
-    const allyCap = perLaneAllyCap * lanes.length;
-    let spawnedAllies = 0;
-    const enemyCap = 11 * lanes.length;
-    const enemyTowerDown = Boolean(S.towers && S.towers.some((tw: any) => tw.team === "enemy" && tw.hp <= 0));
-    const allyTowerDown = Boolean(S.towers && S.towers.some((tw: any) => tw.team === "ally" && tw.hp <= 0));
-    const overallHeroLv = getOverallHeroLevel(S);
-    const minionLvHpMult = getMinionLevelHpMult(overallHeroLv);
-    if (enemyTowerDown && !S.t2AllyAnnounced) {
-      S.t2AllyAnnounced = true;
-      showAnnouncer(lang === "zh" ? "敵方首塔已破！進階近戰＋遠程聖殿守衛出擊！" : "1ST TOWER DOWN! TIER-2 MELEE & RANGED GUARDIANS DEPLOYED!");
-    }
-    if (allyTowerDown && !S.t2EnemyAnnounced) {
-      S.t2EnemyAnnounced = true;
-      showAnnouncer(lang === "zh" ? "我方首塔失守！虛空進階近戰＋遠程攻城隊來襲！" : "ALLY TOWER FALLEN! VOID TIER-2 MELEE & RANGED SIEGE INCOMING!");
-    }
-    lanes.forEach((laneY: any, laneIdx: any) => {
-      const laneAllies = S.allies.filter((a: any) => a.laneIdx === laneIdx).length;
-      if (laneAllies < perLaneAllyCap && S.allies.length < allyCap) {
-        const aHp = Math.round((empoweredAllies ? (500 + S.kai.level * 32) : (328 + S.kai.level * 26)) * minionLvHpMult);
-        const allyApexWave = (S.kai.level >= 8 || S.waveCount >= 14 || (S.kai.relics && S.kai.relics.length >= 4));
-        if (enemyTowerDown || allyApexWave) {
-          // v8.21.0 Tier-3 Apex Allied Wave (HP-aligned within ±5% of enemy waves)
-          const t2AllySpecs = allyApexWave ? [
-            { kind: "ally_t3_melee",  isRanged: false, atkRange: 66,  hpMult: 2.22, spd: 88, atkMult: 1.60, r: 21 },
-            { kind: "ally_t3_melee",  isRanged: false, atkRange: 66,  hpMult: 2.22, spd: 88, atkMult: 1.60, r: 21 },
-            { kind: "ally_t3_ranged", isRanged: true,  atkRange: 255, hpMult: 1.54, spd: 92, atkMult: 1.54, r: 18 },
-            { kind: "ally_t3_ranged", isRanged: true,  atkRange: 255, hpMult: 1.54, spd: 92, atkMult: 1.54, r: 18 },
-          ] : [
-            { kind: "ally_t2_melee",  isRanged: false, atkRange: 60,  hpMult: 1.72, spd: 84, atkMult: 1.35, r: 19 },
-            { kind: "ally_t2_melee",  isRanged: false, atkRange: 60,  hpMult: 1.72, spd: 84, atkMult: 1.35, r: 19 },
-            { kind: "ally_t2_ranged", isRanged: true,  atkRange: 235, hpMult: 1.18, spd: 88, atkMult: 1.30, r: 16 },
-            { kind: "ally_t2_ranged", isRanged: true,  atkRange: 235, hpMult: 1.18, spd: 88, atkMult: 1.30, r: 16 },
-          ];
-          t2AllySpecs.forEach((sp, i) => {
-            const hpVal = Math.round(aHp * sp.hpMult);
-            spawnedAllies++; S.allies.push({
-              id: S.nextId++,
-              laneY,
-              laneIdx,
-              x: WORLD.HEART.x + (120 - i * 34) * (WORLD.ADV_DIR ?? 1),
-              y: laneY + (i - 1.5) * 28,
-              r: sp.r,
-              hp: hpVal,
-              maxHp: hpVal,
-              spd: empoweredAllies ? sp.spd + 10 : sp.spd,
-              atk: Math.round((21 + S.kai.level * 1.35) * sp.atkMult),
-              golden: empoweredAllies || allyApexWave,
-              tier: allyApexWave ? 3 : 2,
-              isRanged: sp.isRanged,
-              atkRange: sp.atkRange,
-              summonKind: sp.kind,
-              atkCd: 0, animT: i + laneIdx
-            });
-          });
-        } else {
-          const allyCount = 3;
-          for (let i = 0; i < allyCount; i++) {
-            const isSpirit = (i === 1 && (S.waveCount % 2 === 1 || empoweredAllies));
-            spawnedAllies++; S.allies.push({
-              id: S.nextId++,
-              laneY,
-              laneIdx,
-              x: WORLD.HEART.x + (115 - i * 36) * (WORLD.ADV_DIR ?? 1),
-              y: laneY + (i - 1) * 32,
-              r: empoweredAllies ? 18 : 15,
-              hp: isSpirit ? Math.round(aHp * 1.15) : aHp,
-              maxHp: isSpirit ? Math.round(aHp * 1.15) : aHp,
-              spd: empoweredAllies ? 96 : (isSpirit ? 88 : 80),
-              atk: empoweredAllies ? 32 : (isSpirit ? (22 + Math.floor(S.kai.level * 1.3)) : (19 + Math.floor(S.kai.level * 1.2))),
-              golden: empoweredAllies,
-              summonKind: isSpirit ? "lotus_spirit" : "bot",
-              atkCd: 0, animT: i + laneIdx
-            });
-          }
-        }
-      }
-      const laneEnemies = S.enemies.filter((e: MinionUnit) => !e.isColossus && e.laneIdx === laneIdx).length;
-      if (!empoweredAllies && laneEnemies < 11 && S.enemies.filter((e: MinionUnit) => !e.isColossus).length < enemyCap) {
-        const isEliteWave = (S.waveCount % 2 === 1);
-        const enemyApexWave = (S.rival.level >= 8 || S.waveCount >= 14 || (S.rival.relics && S.rival.relics.length >= 4));
-        const specs = enemyApexWave ? [
-          // v8.17.0 Tier-3 Apex Late-Game Enemy Elite Melee + Ranged Artillery
-          { kind: "enemy_t3_melee",  isRanged: false, atkRange: 68,  hp: 760 + S.rival.level * 58, atk: 36 + Math.floor(S.rival.level * 2.2), baseShards: 26, lastHitBonus: 30, r: 22 },
-          { kind: "enemy_t3_melee",  isRanged: false, atkRange: 68,  hp: 760 + S.rival.level * 58, atk: 36 + Math.floor(S.rival.level * 2.2), baseShards: 26, lastHitBonus: 30, r: 22 },
-          { kind: "enemy_t3_ranged", isRanged: true,  atkRange: 255, hp: 510 + S.rival.level * 40, atk: 33 + Math.floor(S.rival.level * 2.0), baseShards: 24, lastHitBonus: 28, r: 19 },
-          { kind: "enemy_t3_ranged", isRanged: true,  atkRange: 255, hp: 510 + S.rival.level * 40, atk: 33 + Math.floor(S.rival.level * 2.0), baseShards: 24, lastHitBonus: 28, r: 19 },
-        ] : (allyTowerDown ? [
-          // v7.0 Tier-2 Post-Tower-Destruction Enemy Mixed Melee (Void Carapace Juggernaut) + Long-Range (Void Spore-Bolt Artillery)
-          { kind: "enemy_t2_melee",  isRanged: false, atkRange: 64,  hp: 590 + S.rival.level * 48, atk: 29 + Math.floor(S.rival.level * 1.8), baseShards: 20, lastHitBonus: 24, r: 20 },
-          { kind: "enemy_t2_melee",  isRanged: false, atkRange: 64,  hp: 590 + S.rival.level * 48, atk: 29 + Math.floor(S.rival.level * 1.8), baseShards: 20, lastHitBonus: 24, r: 20 },
-          { kind: "enemy_t2_ranged", isRanged: true,  atkRange: 235, hp: 390 + S.rival.level * 32, atk: 26 + Math.floor(S.rival.level * 1.6), baseShards: 18, lastHitBonus: 22, r: 17 },
-          { kind: "enemy_t2_ranged", isRanged: true,  atkRange: 235, hp: 390 + S.rival.level * 32, atk: 26 + Math.floor(S.rival.level * 1.6), baseShards: 18, lastHitBonus: 22, r: 17 },
-        ] : (isEliteWave ? [
-          { kind: "void_lancer", isRanged: false, atkRange: 62, hp: 440 + S.rival.level * 38, atk: 23 + Math.floor(S.rival.level * 1.6), baseShards: 16, lastHitBonus: 20, r: 17 },
-          { kind: "shadow_wisp", isRanged: false, atkRange: 62, hp: 315 + S.rival.level * 28, atk: 21 + Math.floor(S.rival.level * 1.4), baseShards: 14, lastHitBonus: 18, r: 17 },
-          { kind: "wasp",        isRanged: false, atkRange: 62, hp: 295 + S.rival.level * 26, atk: 18 + Math.floor(S.rival.level * 1.2), baseShards: 10, lastHitBonus: 14, r: 17 }
-        ] : [
-          { kind: "beetle",      isRanged: false, atkRange: 62, hp: 380 + S.rival.level * 34, atk: 20 + Math.floor(S.rival.level * 1.4), baseShards: 12, lastHitBonus: 16, r: 17 },
-          { kind: "shadow_wisp", isRanged: false, atkRange: 62, hp: 305 + S.rival.level * 26, atk: 20 + Math.floor(S.rival.level * 1.3), baseShards: 13, lastHitBonus: 17, r: 17 },
-          { kind: "mite",        isRanged: false, atkRange: 62, hp: 265 + S.rival.level * 24, atk: 17 + Math.floor(S.rival.level * 1.1), baseShards: 9, lastHitBonus: 12, r: 17 }
-        ]));
-        specs.forEach((sp, i) => {
-          const enemyMaxHp = Math.max(50, Math.round(sp.hp * minionLvHpMult * getAiHpMult()));
-          S.enemies.push({
-            id: S.nextId++,
-            laneY,
-            laneIdx,
-            kind: sp.kind,
-            tier: enemyApexWave ? 3 : (allyTowerDown ? 2 : 1),
-            isRanged: sp.isRanged,
-            atkRange: sp.atkRange,
-            x: WORLD.RIFT.x - (115 - i * 34) * (WORLD.ADV_DIR ?? 1),
-            y: laneY + (i - 1.5) * 30,
-            r: sp.r, hp: enemyMaxHp, maxHp: enemyMaxHp, baseMaxHp: sp.hp,
-            spd: sp.isRanged ? 82 : 78, atk: sp.atk, shards: sp.baseShards, lastHitBonus: sp.lastHitBonus, row: sp.kind === "wasp" ? 1 : (sp.kind === "mite" ? 2 : 0),
-            isColossus: false, atkCd: 0, slowTimer: 0, flashTimer: 0, animT: i + laneIdx, statuses: {}
-          });
-        });
-      }
-    });
-    return spawnedAllies;
-  }
-
-  function spawnColossus() {
-    if (S.enemies.some((e: MinionUnit) => e.isColossus)) return;
-    const colLvMult = 1 + (getMinionLevelHpMult(getOverallHeroLevel(S)) - 1) * 0.55;
-    const colMaxHp = Math.max(100, Math.round(1450 * colLvMult * getAiHpMult()));
-    S.enemies.push({
-      id: S.nextId++,
-      kind: "colossus",
-      x: WORLD.COLOSSUS_PIT.x,
-      y: WORLD.COLOSSUS_PIT.y,
-      r: 38, hp: colMaxHp, maxHp: colMaxHp, baseMaxHp: 1450,
-      spd: 72, atk: 34, shards: 125, row: 2,
-      isColossus: true, atkCd: 0, skillCd: 4.5, slowTimer: 0, flashTimer: 0, animT: 0, statuses: {}
-    });
-    addPopup(WORLD.COLOSSUS_PIT.x, WORLD.COLOSSUS_PIT.y - 44, t("colossusReady"), "#fbbf24");
-    AUDIO.sfx("warn");
-  }
+  /* === MINION WAVE & COLOSSUS SPAWNER (extracted to src/modules/waveSpawner.ts) === */
+  const { spawnMinionWave, spawnColossus } = createWaveSpawner({
+    getState: () => S,
+    getWorld: () => WORLD,
+    getLang: () => lang,
+    getAiHpMult,
+    t,
+    showAnnouncer,
+    addPopup,
+    playAudioSfx: (key: string) => AUDIO.sfx(key),
+  });
 
   /* === COMBAT TARGETING, DAMAGE & SKILL CASTING (extracted to src/modules/combatActions.ts) === */
   const combatActions = createCombatActions({
@@ -2735,8 +2425,7 @@ window.KaiMLBB.ENGINE = (function () {
     Object.keys(_hudCache).forEach(k => delete _hudCache[k]);
     if (typeof invalidateMinimapCache === "function") invalidateMinimapCache();
     cancelInvKeyListen();
-    if (duoStripTimer) { window.clearTimeout(duoStripTimer); duoStripTimer = null; }
-    if (duoHideTimer) { window.clearTimeout(duoHideTimer); duoHideTimer = null; }
+    clearDuoStripTimers();
     clearInputs();
     AUDIO.arm();
     if (typeof AUDIO.setBiome === "function") AUDIO.setBiome(selectedMapId);
@@ -2896,7 +2585,7 @@ window.KaiMLBB.ENGINE = (function () {
     castBasicAttack,
     castSkill,
     triggerOverdrive,
-    triggerPartnerDuoCombo,
+    triggerPartnerDuoCombo: (forceDebug?: boolean) => triggerPartnerDuoCombo(forceDebug),
     useInventorySlot,
     openShopDialog,
     closeShopDialog,
@@ -3082,255 +2771,24 @@ window.KaiMLBB.ENGINE = (function () {
   }
 
   window.addEventListener("load", init);
-  let duoStripTimer: number | null = null;
-  let duoHideTimer: number | null = null;
-  function showDuoComicStrip(comboKey: string) {
-    const strip = document.getElementById("duo-comic-strip");
-    const imgEl = document.getElementById("duo-comic-img") as HTMLImageElement | null;
-    const tagEl = document.getElementById("duo-comic-tag");
-    const titleEl = document.getElementById("duo-comic-title");
-    const subEl = document.getElementById("duo-comic-sub");
-    if (!strip || !imgEl) return;
-    const combos = (window.KaiMLBB.DATA && window.KaiMLBB.DATA.DUO_COMBOS) || {};
-    const isVoidDuo = Boolean(S && S.playerFaction === "void") || comboKey === "bug_king" || comboKey.endsWith("_king") || Boolean(PARALLEL_KINGS && PARALLEL_KINGS[comboKey]);
-    const normKey = (PARALLEL_KINGS && PARALLEL_KINGS[comboKey] && !comboKey.endsWith("_king")) ? `${comboKey}_king` : comboKey;
-    const def = combos[normKey] || combos[comboKey] || (isVoidDuo ? combos.bug_king : combos.sage);
-    if (!def) return;
-    const srcUrl = ASSETS[def.imgKey] || (isVoidDuo ? ASSETS.comicUltBugKing : ASSETS.comicDuoSageLin);
-    if (imgEl.src !== srcUrl) imgEl.src = srcUrl;
-    strip.style.borderColor = def.accent || "#fde047";
-    if (tagEl) {
-      tagEl.textContent = lang === "zh" ? "⚡ 雙人合擊" : "⚡ DUO COMBO";
-      tagEl.style.background = def.accent || "#fde047";
-    }
-    if (titleEl) titleEl.textContent = (def.title && (def.title[lang] || def.title.en)) || "DUO COMBO!";
-    if (subEl) subEl.textContent = (def.sub && (def.sub[lang] || def.sub.en)) || "";
-    strip.hidden = false;
-    strip.classList.remove("show");
-    void strip.offsetWidth;
-    strip.classList.add("show");
-    if (duoStripTimer) window.clearTimeout(duoStripTimer);
-    if (duoHideTimer) { window.clearTimeout(duoHideTimer); duoHideTimer = null; }
-    duoStripTimer = window.setTimeout(() => {
-      duoStripTimer = null;
-      strip.classList.remove("show");
-      duoHideTimer = window.setTimeout(() => { duoHideTimer = null; strip.hidden = true; }, 220);
-    }, 1050);
-  }
-
-  function castChainLightningSpell() {
-    if (!S || !S.running || S.paused || S.ended || isPreBattleActive(S) || !S.kai || S.kai.hp <= 0 || S.kai.respawnTimer > 0) return;
-    if ((S.kai.stunTimer || 0) > 0 || (S.kai.statuses && (S.kai.statuses.freeze || S.kai.statuses.silence))) return;
-    const stAny: any = S;
-    if ((stAny.chainLightningCd || 0) > 0) return;
-    if (S.kai.mp < 45) {
-      addPopup(S.kai.x, S.kai.y - 54, "LOW MP (45)", "#38bdf8");
-      return;
-    }
-    const eHeroes = (S.enemyHeroes || [S.rival]).filter((rv: any) => rv && rv.hp > 0 && (rv.respawnTimer || 0) <= 0);
-    const minions = (S.enemies || []).filter((e: any) => e && e.hp > 0);
-    const neutrals = (S.neutrals || []).filter((n: any) => n && n.hp > 0);
-    const allTargets: any[] = [...eHeroes, ...minions, ...neutrals];
-    const heroSet = new Set(eHeroes);
-    const neutralSet = new Set(neutrals);
-    const baseDmg = Math.round(115 + (S.kai.atk || 65) * 1.15 + (S.kai.level || 1) * 14);
-    const hops = computeChainLightningHops(S.kai.x, S.kai.y, allTargets, {
-      baseDamage: baseDmg,
-      maxJumps: 5,
-      decayFactor: 0.82,
-      hopRadius: 340,
-      firstRange: 500,
-      waterBonus: true,
-      isWaterZone: (z) => Boolean(TERRAIN && typeof TERRAIN.isWaterZone === "function" && TERRAIN.isWaterZone(z)),
-    });
-    if (hops.length === 0) {
-      addPopup(S.kai.x, S.kai.y - 54, "NO TARGET IN RANGE", "#fde047");
-      return;
-    }
-    S.kai.mp = Math.max(0, S.kai.mp - 45);
-    stAny.chainLightningCd = 10.0;
-    if (!Array.isArray(stAny.chainLightningArcs)) stAny.chainLightningArcs = [];
-    for (const h of hops) {
-      const tType = heroSet.has(h.target) ? "rival" : neutralSet.has(h.target) ? "neutral" : "minion";
-      damageTarget({ type: tType as any, ref: h.target, dist: 0 }, h.damage, true, "skill");
-      applyStatus(h.target, "chill", 1.2, 0, true, 1);
-      addPopup(h.target.x, h.target.y - 46, `⚡-${h.damage}${h.waterBoosted ? "💧" : ""}`, h.waterBoosted ? "#38bdf8" : "#fde047");
-      stAny.chainLightningArcs.push({
-        fromX: h.fromX,
-        fromY: h.fromY,
-        toX: h.target.x,
-        toY: h.target.y,
-        hopIndex: h.hopIndex,
-        createdAt: S.time,
-        duration: 0.42,
-        waterBoosted: h.waterBoosted,
-        seed: Math.floor(S.time * 100) + h.hopIndex * 37,
-      });
-    }
-    addComicCallout(S.kai.x, S.kai.y - 84, `CHAIN LIGHTNING ×${hops.length}!`, "#fde047", "#0c4a6e", 0.95);
-    if (AUDIO && typeof AUDIO.sfx === "function") AUDIO.sfx("combo3_thunder");
-  }
-
-    function triggerPartnerDuoCombo(forceDebug = false) {
-    if (!S || (!forceDebug && (!S.running || S.paused || S.ended || isPreBattleActive(S)))) return false;
-    const list = (S.allyPartners || (S.allyPartner ? [S.allyPartner] : [])).filter((p: any) => p && p.respawnTimer <= 0);
-    if (!list.length) return false;
-    const k = S.kai;
-    if (!forceDebug && k.respawnTimer > 0) return false;
-    let partner = list[0];
-    let bestD = Math.hypot(partner.x - k.x, partner.y - k.y);
-    for (let i = 1; i < list.length; i++) {
-      const d = Math.hypot(list[i].x - k.x, list[i].y - k.y);
-      if (d < bestD) { bestD = d; partner = list[i]; }
-    }
-    if (!forceDebug) {
-      if ((S.duoCd || 0) > 0 || (S.duoSynergy || 0) < 100) return false;
-      if (bestD > 460) {
-        addPopup(k.x, k.y - 54, lang === "zh" ? "靠近夥伴發動合擊！" : "Move closer to Partner!", "#fde047");
-        return false;
-      }
-    }
-    S.duoSynergy = 0;
-    S.duoCd = 20;
-    const isVoidTeamDuo = S.playerFaction === "void";
-    const rawPartnerKey = partner.variantKey && partner.variantKey !== "void"
-      ? `${partner.variantKey}_king`
-      : (partner.archetypeKey || "");
-    const comboKey = isVoidTeamDuo
-      ? ((rawPartnerKey && rawPartnerKey !== "kai") ? rawPartnerKey : (k.heroKey || "bug_king"))
-      : ((partner.archetypeKey && partner.archetypeKey !== "kai")
-          ? partner.archetypeKey
-          : ((k.heroKey && k.heroKey !== "kai") ? k.heroKey : "sage"));
-    showDuoComicStrip(comboKey);
-    if (AUDIO) {
-      if (isVoidTeamDuo && typeof AUDIO.sfx === "function") AUDIO.sfx("void_ult");
-      else if (typeof AUDIO.ult === "function") AUDIO.ult();
-    }
-
-    const midX = (k.x + partner.x) * 0.5;
-    const midY = (k.y + partner.y) * 0.5;
-    const heroSet = new Set(S.enemyHeroes || [S.rival]);
-    const neutralSet = new Set(S.neutrals || []);
-    const enemies = [...(S.enemyHeroes || [S.rival]), ...S.enemies, ...(S.neutrals || [])].filter((e: any) => e && e.hp > 0 && (e.respawnTimer || 0) <= 0);
-    const dealDuoDamage = (e: any, dmg: number) => {
-      const tType = heroSet.has(e) ? "rival" : (neutralSet.has(e) ? "neutral" : "enemy");
-      damageTarget({ type: tType, ref: e, dist: 0 }, dmg, true, "skill");
-    };
-
-    if (isVoidTeamDuo) {
-      const voidDuoMeta: Record<string, { col: string; status: "burn" | "chill" | "poison" | "bleed"; en: string; zh: string }> = {
-        bug_king:       { col: "#c084fc", status: "poison", en: "⚡ ABYSSAL SWARM CONVERGENCE!", zh: "⚡ 深淵蟲潮合擊！" },
-        frost_king:     { col: "#38bdf8", status: "chill",  en: "⚡ GLACIAL VOID SHATTER!",      zh: "⚡ 冰晶虛空碎裂！" },
-        clockwork_king: { col: "#fbbf24", status: "bleed",  en: "⚡ CHRONO GEAR OVERLOAD!",      zh: "⚡ 齒輪時空超載！" },
-        solar_king:     { col: "#fb923c", status: "burn",   en: "⚡ ECLIPSE FLARE CATACLYSM!",   zh: "⚡ 蝕日焚天裂變！" },
-        phantom_king:   { col: "#e879f9", status: "poison", en: "⚡ PHANTOM RIFT AMBUSH!",       zh: "⚡ 幻影裂隙突襲！" },
-        venom_king:     { col: "#a3e635", status: "poison", en: "⚡ VENOMOUS MIASMA ERUPTION!",  zh: "⚡ 劇毒瘴氣爆發！" },
-        storm_king:     { col: "#facc15", status: "chill",  en: "⚡ TEMPEST LIGHTNING BARRAGE!", zh: "⚡ 疾雷風暴齊射！" },
-      };
-      const vm = voidDuoMeta[comboKey] || voidDuoMeta.bug_king;
-      k.shield = Math.min(k.maxHp * 0.65, (k.shield || 0) + 280);
-      partner.shield = Math.min(partner.maxHp * 0.65, (partner.shield || 0) + 280);
-      k.hasteTimer = Math.max(k.hasteTimer || 0, 3.0);
-      addShockwave(midX, midY, 310, vm.col);
-      addShockwave(midX, midY, 195, "#a855f7");
-      S.voidBursts.push({ x: midX, y: midY, row: 3, rot: 0, size: 320, life: 0.48, maxLife: 0.48 });
-      spawnParticles(midX, midY, vm.col, 24);
-      addPopup(midX, midY - 68, lang === "zh" ? vm.zh : vm.en, vm.col);
-      enemies.forEach((e: any) => {
-        if (Math.hypot(e.x - midX, e.y - midY) <= 330) {
-          e.hitAnimT = 0.28;
-          if (typeof e.slowTimer === "number") e.slowTimer = Math.max(e.slowTimer, 1.8);
-          dealDuoDamage(e, 255);
-          applyStatus(e, vm.status, 4.0, k.atk * 0.36, true);
-          addPopup(e.x, e.y - 42, `-255 ${vm.status.toUpperCase()}!`, vm.col);
-        }
-      });
-    } else if (comboKey === "ironwood") {
-      k.shield = Math.min(k.maxHp * 0.65, (k.shield || 0) + 320);
-      partner.shield = Math.min(partner.maxHp * 0.65, (partner.shield || 0) + 320);
-      addShockwave(midX, midY, 290, "#f59e0b");
-      addPopup(midX, midY - 68, lang === "zh" ? "⚡ 蒼竹神盾震擊!" : "⚡ AEGIS FORTRESS SLAM!", "#fbbf24");
-      enemies.forEach((e: any) => {
-        if (Math.hypot(e.x - midX, e.y - midY) <= 310) {
-          if ((e.freezeImmuneTimer || 0) <= 0) e.stunTimer = Math.max(e.stunTimer || 0, 1.25);
-          e.slowTimer = Math.max(e.slowTimer || 0, 1.6);
-          e.hitAnimT = 0.3;
-          dealDuoDamage(e, 260);
-          addPopup(e.x, e.y - 42, "-260 STUN!", "#fbbf24");
-        }
-      });
-    } else if (comboKey === "sunpetal") {
-      k.hasteTimer = Math.max(k.hasteTimer || 0, 4.0);
-      addShockwave(midX, midY, 240, "#fb7185");
-      addPopup(midX, midY - 68, lang === "zh" ? "⚡ 金晨花雨連射!" : "⚡ GOLDEN DAWN VOLLEY!", "#fda4af");
-      const sorted = enemies.slice().sort((a: any, b: any) => Math.hypot(a.x - midX, a.y - midY) - Math.hypot(b.x - midX, b.y - midY));
-      const baseAng = sorted[0] ? Math.atan2(sorted[0].y - midY, sorted[0].x - midX) : (k.facing < 0 ? Math.PI : 0);
-      for (let i = 0; i < 9; i++) {
-        const ang = baseAng + (i - 4) * 0.14;
-        if (S.projectiles.length < 250) {
-          S.projectiles.push({
-            team: "ally", x: midX, y: midY,
-            vx: Math.cos(ang) * 760, vy: Math.sin(ang) * 760,
-            r: 14, dmg: 115, life: 0.95, color: "#fb7185",
-            hitIds: new Set(), fromKai: true
-          });
-        }
-      }
-    } else {
-      const healK = Math.round(k.maxHp * 0.35);
-      const healP = Math.round(partner.maxHp * 0.35);
-      k.hp = Math.min(k.maxHp, k.hp + healK);
-      partner.hp = Math.min(partner.maxHp, partner.hp + healP);
-      k.statuses = {}; k.slowTimer = 0;
-      partner.statuses = {}; partner.slowTimer = 0;
-      addShockwave(midX, midY, 320, "#34d399");
-      addPopup(k.x, k.y - 54, `+${healK} CLEANSE!`, "#34d399");
-      addPopup(partner.x, partner.y - 54, `+${healP} CLEANSE!`, "#2dd4bf");
-      enemies.forEach((e: any) => {
-        if (Math.hypot(e.x - midX, e.y - midY) <= 330) {
-          e.hitAnimT = 0.25;
-          dealDuoDamage(e, 220);
-          addPopup(e.x, e.y - 42, "-220 PURIFY!", "#6ee7b7");
-        }
-      });
-    }
-    syncHud();
-    return true;
-  }
-
-  function upgradeAllyPartners() {
-    if (!S || !S.running || S.ended) return false;
-    const list = (S.allyPartners || (S.allyPartner ? [S.allyPartner] : [])).filter(Boolean);
-    if (!list.length) return false;
-    const tier = S.partnerUpgradeTier || 0;
-    if (tier >= 5) {
-      addPopup(S.kai.x, S.kai.y - 54, lang === "zh" ? "夥伴裝備已滿級！" : "Partner Gear MAX!", "#fde047");
-      return false;
-    }
-    const cost = 140 + tier * 40;
-    if (S.kai.shards < cost) {
-      addPopup(S.kai.x, S.kai.y - 54, lang === "zh" ? `需要 ${cost}✨` : `Need ${cost}✨`, "#f87171");
-      return false;
-    }
-    S.kai.shards -= cost;
-    S.partnerUpgradeTier = tier + 1;
-    list.forEach((ap: any) => {
-      ap.upgradeTier = S.partnerUpgradeTier;
-      ap.maxHp += 220;
-      ap.hp = Math.min(ap.maxHp, ap.hp + 220);
-      ap.atk += 18;
-      ap.speed = Math.min(340, (ap.speed || 210) + 10);
-      ap.shield = (ap.shield || 0) + 160;
-      addShockwave(ap.x, ap.y, 110, "#fde047");
-      spawnParticles(ap.x, ap.y, "#6ee7b7", 14);
-      addPopup(ap.x, ap.y - 68, lang === "zh" ? `夥伴聖物 T${S.partnerUpgradeTier} ↑` : `Partner Relic T${S.partnerUpgradeTier} ↑`, "#fde047");
-    });
-    AUDIO.sfx("buy");
-    showAnnouncer(lang === "zh" ? `夥伴已購買聖物升級 (T${S.partnerUpgradeTier})！` : `ALLY COMPANIONS UPGRADED TO TIER ${S.partnerUpgradeTier}!`);
-    updateShopUI();
-    syncHud();
-    return true;
-  }
+  /* === DUO COMBOS, CHAIN LIGHTNING & PARTNER UPGRADES (extracted to src/modules/duoAndSpells.ts) === */
+  const { clearDuoStripTimers, castChainLightningSpell, triggerPartnerDuoCombo, upgradeAllyPartners } = createDuoAndSpells({
+    getState: () => S,
+    getLang: () => lang,
+    getAssets: () => ASSETS as Record<string, string>,
+    getParallelKings: () => PARALLEL_KINGS,
+    getTerrain: () => TERRAIN,
+    getAudio: () => AUDIO,
+    damageTarget,
+    applyStatus,
+    addPopup,
+    addComicCallout,
+    addShockwave,
+    spawnParticles,
+    showAnnouncer,
+    updateShopUI,
+    syncHud,
+  });
 
   return { init, readyPromise, getAssetPipelineStats, startNewMatch, openShopDialog, closeShopDialog, openPauseDialog, openBattleSetupFromPause, resumeFromPause, toggleTerrainDebug, getState, castUltDebug, triggerClashDebug, triggerPartnerDuoCombo, tryDetonateLotusMark, setPartnerStance, upgradeAllyPartners, toggleAphorismMute, isAphorismMuted: () => aphorismMuted, selectMap, toggleCameraZoom, setCameraZoom, getKeybinds: () => ({ ...keybinds }), getAiHpPct, setAiHpPct, getAiProfile, setAiProfile, getShowAiTelemetry, setShowAiTelemetry, getControlMode, setControlMode, cycleControlMode: () => setControlMode(nextControlMode(controlMode), true), exportMatchTelemetry, getLazyLoaderStats: () => getLazyLoaderStats(selectedMapId, IMGS), getMapAssetLoadProgress: () => getMapAssetLoadProgress(selectedMapId, IMGS, ASSETS as Record<string, string>), getPreBattleState: () => ({ active: isPreBattleActive(S), secondsLeft: getPreBattleSecondsLeft(S), timer: S ? (S.preBattleTimer || 0) : 0 }), skipPreBattleDebug: () => { if (S && isPreBattleActive(S)) { S.preBattleTimer = 0.01; update(0.05, 0.05); } }, getActiveMapProps: () => getActiveMapProps(selectedMapId), getMapAiAdvantage: () => getMapAiAdv(), getTilemapTelemetry: () => getTilemapTelemetry(selectedMapId) };
 })();

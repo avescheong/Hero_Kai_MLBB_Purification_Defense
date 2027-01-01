@@ -81,7 +81,7 @@ test("v8.57.0 Phase 1: 3-Stage Asset Pipeline tiering (T1 Boot -> T2 Match/10s -
 });
 
 test("v8.57.0 Phase 1: Live bug fixes (engine.ts L3064/L3217, tilemapEngine.ts leak, index.html preload)", () => {
-  const engSrc = read("src/legacy/engine.ts");
+  const engSrc = read("src/legacy/engine.ts") + "\n" + read("src/modules/duoAndSpells.ts");
   assert.ok(!engSrc.includes("S.gameOver"), "castChainLightningSpell must not check non-existent S.gameOver");
   assert.ok(!engSrc.includes("fromHero: true"), "Sunpetal Duo Combo must use fromKai: true instead of fromHero: true");
   assert.ok(engSrc.includes("hitIds: new Set(), fromKai: true"), "Sunpetal Duo Combo projectile must set fromKai: true");

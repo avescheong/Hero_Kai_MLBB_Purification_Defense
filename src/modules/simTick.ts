@@ -134,6 +134,8 @@ export function createSimTick(deps: SimTickDeps) {
   function update(dt: number, rawDt?: number) {
     const st0 = deps.getState();
     if (!st0 || !st0.running || st0.ended) return;
+    // v8.59.0 Phase 3: Hot-loop cached state reference (eliminates ~180 closure calls/tick)
+    const S = st0;
     if (isPreBattleActive(st0)) {
       const shopOpenOnly = Boolean(
         st0.paused &&
@@ -214,8 +216,8 @@ export function createSimTick(deps: SimTickDeps) {
     if ((st0 as any).hitStopCd > 0) { (st0 as any).hitStopCd = Math.max(0, (st0 as any).hitStopCd - realStep); }
     if (st0.hitStop > 0) { st0.hitStop = Math.max(0, st0.hitStop - realStep); return; }
 
-    deps.getState()!.time += dt;
-    const k = deps.getState()!.kai;
+    S.time += dt;
+    const k = S.kai;
     k.animT += dt;
     const kChronoTick = (k.statuses && k.statuses.chrono) ? 0.7 : 1.0;
     k.atkCd = Math.max(0, k.atkCd - dt * kChronoTick);
@@ -223,21 +225,21 @@ export function createSimTick(deps: SimTickDeps) {
     k.freezeImmuneTimer = Math.max(0, (k.freezeImmuneTimer || 0) - dt);
     k.reactionCd = Math.max(0, (k.reactionCd || 0) - dt);
     // Tick v6.0 Pending Counter-Ult, Co-Op Twin-Ult, Clash Break & Comic FX
-    if (deps.getState()!.pendingCounterUlt) {
-      deps.getState()!.pendingCounterUlt.timer -= dt;
-      if (deps.getState()!.pendingCounterUlt.timer <= 0) {
-        const bRef = deps.getState()!.pendingCounterUlt.boss;
-        deps.getState()!.pendingCounterUlt = null;
+    if (S.pendingCounterUlt) {
+      S.pendingCounterUlt.timer -= dt;
+      if (S.pendingCounterUlt.timer <= 0) {
+        const bRef = S.pendingCounterUlt.boss;
+        S.pendingCounterUlt = null;
         if (bRef && bRef.respawnTimer <= 0 && bRef.hp > 0 && !(bRef.statuses && (bRef.statuses.freeze || bRef.statuses.silence)) && (bRef.stunTimer || 0) <= 0) {
           executeBossCounterUlt(bRef);
         }
       }
     }
-    if (deps.getState()!.pendingPartnerUlt) {
-      deps.getState()!.pendingPartnerUlt.timer -= dt;
-      if (deps.getState()!.pendingPartnerUlt.timer <= 0) {
-        const p = deps.getState()!.pendingPartnerUlt.partner || deps.getState()!.allyPartner;
-        deps.getState()!.pendingPartnerUlt = null;
+    if (S.pendingPartnerUlt) {
+      S.pendingPartnerUlt.timer -= dt;
+      if (S.pendingPartnerUlt.timer <= 0) {
+        const p = S.pendingPartnerUlt.partner || S.allyPartner;
+        S.pendingPartnerUlt = null;
         if (p && p.respawnTimer <= 0 && !(p.statuses && (p.statuses.freeze || p.statuses.silence))) {
           const _twU = getCompanionActionTimings(p.role || "support");
           p.cds.ult = p.role === "marksman" ? 22.0 : 24.0;
@@ -266,18 +268,18 @@ export function createSimTick(deps: SimTickDeps) {
         }
       }
     }
-    if (deps.getState()!.clashState && deps.getState()!.clashState.active) {
-      deps.getState()!.clashState.timer -= dt;
-      if (deps.getState()!.clashState.timer <= 0) deps.getState()!.clashState = null;
+    if (S.clashState && S.clashState.active) {
+      S.clashState.timer -= dt;
+      if (S.clashState.timer <= 0) S.clashState = null;
     }
-    if (deps.getState()!.comicEdgeFx && deps.getState()!.comicEdgeFx.timer > 0) {
-      deps.getState()!.comicEdgeFx.timer = Math.max(0, deps.getState()!.comicEdgeFx.timer - dt);
-      if (deps.getState()!.comicEdgeFx.timer <= 0) deps.getState()!.comicEdgeFx = null;
+    if (S.comicEdgeFx && S.comicEdgeFx.timer > 0) {
+      S.comicEdgeFx.timer = Math.max(0, S.comicEdgeFx.timer - dt);
+      if (S.comicEdgeFx.timer <= 0) S.comicEdgeFx = null;
     }
-    if (deps.getState()!.comicCallouts) {
-      for (let i = deps.getState()!.comicCallouts.length - 1; i >= 0; i--) {
-        deps.getState()!.comicCallouts[i].life -= dt;
-        if (deps.getState()!.comicCallouts[i].life <= 0) deps.getState()!.comicCallouts.splice(i, 1);
+    if (S.comicCallouts) {
+      for (let i = S.comicCallouts.length - 1; i >= 0; i--) {
+        S.comicCallouts[i].life -= dt;
+        if (S.comicCallouts[i].life <= 0) S.comicCallouts.splice(i, 1);
       }
     }
     let mythicCdChanged = false;
@@ -298,8 +300,8 @@ export function createSimTick(deps: SimTickDeps) {
     k.blessingTimer = Math.max(0, k.blessingTimer - dt);
     k.overdriveTimer = Math.max(0, k.overdriveTimer - dt);
 
-    if (Math.floor(deps.getState()!.time) !== Math.floor(deps.getState()!.time - dt)) {
-      const stSh = deps.getState()!;
+    if (Math.floor(S.time) !== Math.floor(S.time - dt)) {
+      const stSh = S;
       const allyTw = (stSh.towers || []).filter((tw: any) => tw && tw.team === "ally" && tw.hp > 0).length;
       const enemyTw = (stSh.towers || []).filter((tw: any) => tw && tw.team === "enemy" && tw.hp > 0).length;
       const aura = computeTowerDeficitAura(allyTw, enemyTw);
@@ -335,7 +337,7 @@ export function createSimTick(deps: SimTickDeps) {
       const kFrozen = Boolean(k.statuses && k.statuses.freeze);
       const kStunned = (k.stunTimer || 0) > 0;
       const kImmobilized = kFrozen || kStunned;
-      const stTick = deps.getState()!;
+      const stTick = S;
       const mc = ensureMouseControlState(stTick);
       if (mc.ping) {
         mc.ping.life -= dt;
@@ -432,7 +434,7 @@ export function createSimTick(deps: SimTickDeps) {
       }
       if (k.dashTimer > 0) {
         k.dashTimer -= dt;
-        if (Math.random() < 0.72) deps.getState()!.afterimages.push({ x: k.x, y: k.y, kind: "kai", facing: k.facing, life: 0.24, maxLife: 0.24 });
+        if (Math.random() < 0.72) S.afterimages.push({ x: k.x, y: k.y, kind: "kai", facing: k.facing, life: 0.24, maxLife: 0.24 });
         k.x += k.dashVx * dt; k.y += k.dashVy * dt;
         if (TERRAIN) TERRAIN.resolveObstacles(k, true, deps.getWorld().W, deps.getWorld().H);
         if (k.dashTimer <= 0) {
@@ -466,7 +468,7 @@ export function createSimTick(deps: SimTickDeps) {
               };
               const vkCol = vkColMap[s2Hero] || "#c084fc";
               addShockwave(k.x, k.y, 134 + (kTier - 1) * 18, vkCol);
-              deps.getState()!.voidBursts.push({ x: k.x, y: k.y, row: 2, rot: 0, size: 220 + (kTier - 1) * 30, life: 0.34, maxLife: 0.34 });
+              S.voidBursts.push({ x: k.x, y: k.y, row: 2, rot: 0, size: 220 + (kTier - 1) * 30, life: 0.34, maxLife: 0.34 });
               spawnParticles(k.x, k.y, vkCol, 16 + (kTier - 1) * 6);
               getEnemyTargetsInRange(k.x, k.y, 135).forEach(tObj => {
                 if (tObj.ref && typeof tObj.ref.slowTimer === "number") tObj.ref.slowTimer = Math.max(tObj.ref.slowTimer, s2Hero === "frost_king" ? 2.4 : 1.6);
@@ -480,12 +482,12 @@ export function createSimTick(deps: SimTickDeps) {
             } else {
               addShockwave(k.x, k.y, 115 + (kTier - 1) * 18, kTier === 1 ? "#fb7185" : kPal.primary);
               if (kTier >= 2) addShockwave(k.x, k.y, 84 + (kTier - 1) * 16, kPal.secondary);
-              deps.getState()!.vfxBursts.push({ x: k.x, y: k.y, row: 2, rot: 0, size: 230 + (kTier - 1) * 34, life: 0.38, maxLife: 0.38 });
+              S.vfxBursts.push({ x: k.x, y: k.y, row: 2, rot: 0, size: 230 + (kTier - 1) * 34, life: 0.38, maxLife: 0.38 });
               spawnParticles(k.x, k.y, kTier === 1 ? "#fb7185" : kPal.primary, 14 + (kTier - 1) * 6);
-              if (TERRAIN && deps.getState()!.terrain && deps.getState()!.terrain.dewBuds) {
-                deps.getState()!.terrain.dewBuds.forEach((bud: any) => {
+              if (TERRAIN && S.terrain && S.terrain.dewBuds) {
+                S.terrain.dewBuds.forEach((bud: any) => {
                   if (bud.ready && Math.hypot(bud.x - k.x, bud.y - k.y) <= 115 + bud.r) {
-                    TERRAIN.popDewBud(deps.getState()!, bud, { addShockwave, spawnParticles, AUDIO });
+                    TERRAIN.popDewBud(S, bud, { addShockwave, spawnParticles, AUDIO });
                   }
                 });
               }
@@ -522,7 +524,7 @@ export function createSimTick(deps: SimTickDeps) {
         k.recallTimer -= dt;
         if (k.recallTimer <= 0) {
           const _recAdv = deps.getWorld().ADV_DIR ?? 1;
-          const _isVoidRec = deps.getState()!.playerFaction === "void";
+          const _isVoidRec = S.playerFaction === "void";
           k.x = deps.getWorld().SHOP_ZONE.x - 20 * _recAdv; k.y = deps.getWorld().SHOP_ZONE.y + 110; k.hp = k.maxHp; k.mp = k.maxMp;
           startChoreography(k, "teleport_arrive", { dur: 0.48 });
           addShockwave(k.x, k.y, 130, _isVoidRec ? "#c084fc" : "#fde047");
@@ -553,7 +555,7 @@ export function createSimTick(deps: SimTickDeps) {
             k.hp = Math.min(k.maxHp, k.hp + healU);
             k.shield = Math.max(k.shield, 240 + rk * 75);
             cleanseStatuses(k);
-            (deps.getState()!.allyPartners || []).forEach((ap: any) => {
+            (S.allyPartners || []).forEach((ap: any) => {
               if (ap && ap.respawnTimer <= 0 && Math.hypot(ap.x - k.x, ap.y - k.y) <= 420) {
                 ap.hp = Math.min(ap.maxHp, ap.hp + healU);
                 ap.shield = Math.max(ap.shield || 0, 200 + rk * 55);
@@ -573,7 +575,7 @@ export function createSimTick(deps: SimTickDeps) {
           } else if (pendingCompUlt.role === "tank") {
             const fortU = 460 + rk * 110;
             k.shield = Math.max(k.shield, fortU);
-            (deps.getState()!.allyPartners || []).forEach((ap: any) => {
+            (S.allyPartners || []).forEach((ap: any) => {
               if (ap && ap.respawnTimer <= 0 && Math.hypot(ap.x - k.x, ap.y - k.y) <= 380) {
                 ap.shield = Math.max(ap.shield || 0, Math.round(fortU * 0.55));
               }
@@ -622,12 +624,12 @@ export function createSimTick(deps: SimTickDeps) {
           } else if (hKeyUlt === "sage") {
             getEnemyTargetsInRange(k.x, k.y, 195).forEach(tObj => damageTarget(tObj, pulseDmg * 0.85, true, "ult"));
             k.hp = Math.min(k.maxHp, k.hp + Math.round(k.maxHp * 0.04));
-            (deps.getState()!.allyPartners || []).forEach((ap: any) => {
+            (S.allyPartners || []).forEach((ap: any) => {
               if (ap && ap.respawnTimer <= 0 && Math.hypot(ap.x - k.x, ap.y - k.y) <= 240) {
                 ap.hp = Math.min(ap.maxHp, ap.hp + Math.round(ap.maxHp * 0.05));
               }
             });
-            deps.getState()!.allies.forEach((a: MinionUnit) => {
+            S.allies.forEach((a: MinionUnit) => {
               if (Math.hypot(a.x - k.x, a.y - k.y) <= 220) {
                 a.hp = Math.min(a.maxHp, a.hp + Math.round(a.maxHp * 0.08));
               }
@@ -650,18 +652,18 @@ export function createSimTick(deps: SimTickDeps) {
               }
             });
             addShockwave(k.x, k.y, 172, vkCol);
-            deps.getState()!.voidBursts.push({ x: k.x, y: k.y, row: 2, rot: deps.getState()!.time * 1.4, size: 320, life: 0.36, maxLife: 0.36 });
+            S.voidBursts.push({ x: k.x, y: k.y, row: 2, rot: S.time * 1.4, size: 320, life: 0.36, maxLife: 0.36 });
             spawnParticles(k.x, k.y, vkCol, 8);
           } else {
             getEnemyTargetsInRange(k.x, k.y, 170).forEach(tObj => damageTarget(tObj, pulseDmg, true, "ult"));
             // Act 2: Heal Allied Minions inside Sanctuary!
-            deps.getState()!.allies.forEach((a: MinionUnit) => {
+            S.allies.forEach((a: MinionUnit) => {
               if (Math.hypot(a.x - k.x, a.y - k.y) <= 170) {
                 a.hp = Math.min(a.maxHp, a.hp + Math.round(a.maxHp * 0.06));
                 spawnParticles(a.x, a.y, "#6ee7b7", 2);
               }
             });
-            deps.getState()!.vfxBursts.push({ x: k.x, y: k.y, row: 2, rot: deps.getState()!.time * 1.4, size: 340, life: 0.38, maxLife: 0.38 });
+            S.vfxBursts.push({ x: k.x, y: k.y, row: 2, rot: S.time * 1.4, size: 340, life: 0.38, maxLife: 0.38 });
           }
         }
         // Act 3: Closing Finale (Hero Kai Petal Supernova vs Companion Signature Finale)
@@ -699,7 +701,7 @@ export function createSimTick(deps: SimTickDeps) {
             });
             addShockwave(k.x, k.y, 225, finCol);
             addShockwave(k.x, k.y, 160, "#a855f7");
-            deps.getState()!.voidBursts.push({ x: k.x, y: k.y, row: 3, rot: 0, size: 370, life: 0.52, maxLife: 0.52 });
+            S.voidBursts.push({ x: k.x, y: k.y, row: 3, rot: 0, size: 370, life: 0.52, maxLife: 0.52 });
             spawnParticles(k.x, k.y, finCol, 22);
             addPopup(k.x, k.y - 58, deps.getLang() === "zh" ? "虛空裂爆!" : "VOID CATACLYSM!", finCol);
             AUDIO.sfx("void_ult");
@@ -716,7 +718,7 @@ export function createSimTick(deps: SimTickDeps) {
             });
             addShockwave(k.x, k.y, 220, "#fde047");
             addShockwave(k.x, k.y, 160, "#6ee7b7");
-            deps.getState()!.vfxBursts.push({ x: k.x, y: k.y, row: 3, rot: 0, size: 380, life: 0.55, maxLife: 0.55 });
+            S.vfxBursts.push({ x: k.x, y: k.y, row: 3, rot: 0, size: 380, life: 0.55, maxLife: 0.55 });
             for (let b = 0; b < 6; b++) spawnButterfly(k.x, k.y);
             addPopup(k.x, k.y - 58, t("popSupernova"), "#fde047");
             AUDIO.sfx("supernova");
@@ -725,17 +727,17 @@ export function createSimTick(deps: SimTickDeps) {
       }
     }
 
-    deps.getState()!.waveTimer -= dt;
-    if (deps.getState()!.waveTimer <= 0) { const _adv = (deps.getWorld() as any).aiAdvantage; deps.getState()!.waveTimer = 16.5 * (_adv && _adv.enabled ? (_adv.waveCadenceMult || 0.85) : 1.0); spawnMinionWave(false); }
-    updateSpyWards(dt, deps.getState()!, { lang: deps.getLang(), spawnParticles, addPopup, showAnnouncer, AUDIO });
-    if (!deps.getState()!.enemies.some((e: MinionUnit) => e.isColossus)) {
-      deps.getState()!.colossusTimer -= dt;
-      if (deps.getState()!.colossusTimer <= 0) spawnColossus();
+    S.waveTimer -= dt;
+    if (S.waveTimer <= 0) { const _adv = (deps.getWorld() as any).aiAdvantage; S.waveTimer = 16.5 * (_adv && _adv.enabled ? (_adv.waveCadenceMult || 0.85) : 1.0); spawnMinionWave(false); }
+    updateSpyWards(dt, S, { lang: deps.getLang(), spawnParticles, addPopup, showAnnouncer, AUDIO });
+    if (!S.enemies.some((e: MinionUnit) => e.isColossus)) {
+      S.colossusTimer -= dt;
+      if (S.colossusTimer <= 0) spawnColossus();
     }
 
-    if (SQUAD) SQUAD.assignEnemyEngagementSlots(deps.getState()!);
-    updateSquadCoordination(deps.getState()!, deps.getWorld(), dt);
-    const _stCoop: any = deps.getState()!;
+    if (SQUAD) SQUAD.assignEnemyEngagementSlots(S);
+    updateSquadCoordination(S, deps.getWorld(), dt);
+    const _stCoop: any = S;
     runSanctuaryCoopTick(_stCoop, dt, { addPopup, addShockwave, addComicCallout, applyStatus, applyDamageToKai, spawnParticles, AUDIO });
     tickLoadoutSkills(_stCoop, dt, {
       getState: deps.getState, getWorld: deps.getWorld, TERRAIN, AUDIO: AUDIO as any,
@@ -747,19 +749,19 @@ export function createSimTick(deps: SimTickDeps) {
       _stCoop.chainLightningArcs = _stCoop.chainLightningArcs.filter((a: any) => _stCoop.time - (a.createdAt + a.hopIndex * 0.065) <= a.duration + 0.05);
     }
     updateRivalHero(dt);
-    (deps.getState()!.parallelRivals || [deps.getState()!.rival2, deps.getState()!.rival3]).forEach((rv) => updateParallelRival(rv, dt));
-    if (SQUAD && deps.getState()!.allyPartners && deps.getState()!.allyPartners.length) {
-      SQUAD.updateAllyPartners(deps.getState()!, dt, {
+    (S.parallelRivals || [S.rival2, S.rival3]).forEach((rv) => updateParallelRival(rv, dt));
+    if (SQUAD && S.allyPartners && S.allyPartners.length) {
+      SQUAD.updateAllyPartners(S, dt, {
         WORLD: deps.getWorld(), TERRAIN, AUDIO, t, addPopup, addShockwave, spawnParticles, showAnnouncer,
         showUltComicBanner, damageTarget, getEnemyTargetsInRange, cleanseStatuses, triggerResonantBind, applyStatus
       });
     }
     if (TERRAIN) {
-      TERRAIN.updateTerrain(deps.getState()!, dt, { WORLD: deps.getWorld(), t, AUDIO, addPopup, addShockwave, spawnParticles, showAnnouncer, applyDamageToKai, triggerSteamReaction });
+      TERRAIN.updateTerrain(S, dt, { WORLD: deps.getWorld(), t, AUDIO, addPopup, addShockwave, spawnParticles, showAnnouncer, applyDamageToKai, triggerSteamReaction });
     }
 
     // Towers (Phase 3 Hero-Aggro Switching + Bush Vision Break + Ramping Anti-Hero Damage)
-    deps.getState()!.towers.forEach((tw: TowerUnit) => {
+    S.towers.forEach((tw: TowerUnit) => {
       if (tw.hp <= 0) { tw.lockTarget = null; tw.heroAggroTarget = null; return; }
       tw.cd = Math.max(0, tw.cd - dt);
       (tw as any).beamTimer = Math.max(0, ((tw as any).beamTimer || 0) - dt);
@@ -768,13 +770,13 @@ export function createSimTick(deps: SimTickDeps) {
       else tw.heroAggroTarget = null;
       let tgt = null;
       const kaiHidden = k.inBush && k.stealthRevealT <= 0;
-      const eHeroes = (deps.getState()!.enemyHeroes && deps.getState()!.enemyHeroes.length) ? deps.getState()!.enemyHeroes : [deps.getState()!.rival, deps.getState()!.rival2, deps.getState()!.rival3];
+      const eHeroes = (S.enemyHeroes && S.enemyHeroes.length) ? S.enemyHeroes : [S.rival, S.rival2, S.rival3];
       if (tw.team === "ally") {
         const aggTgt = tw.heroAggroTarget;
         if (aggTgt && eHeroes.includes(aggTgt) && aggTgt.respawnTimer <= 0 && !(k.wardTimer <= 0 && aggTgt.inBush && aggTgt.stealthRevealT <= 0) && Math.hypot(aggTgt.x - tw.x, aggTgt.y - tw.y) <= tw.range) {
           tgt = aggTgt;
         } else {
-          tgt = deps.getState()!.enemies.find((e) => !e.isColossus && Math.hypot(e.x - tw.x, e.y - tw.y) <= tw.range);
+          tgt = S.enemies.find((e) => !e.isColossus && Math.hypot(e.x - tw.x, e.y - tw.y) <= tw.range);
           if (!tgt) {
             tgt = eHeroes.find((rv) => rv && rv.respawnTimer <= 0 && !(k.wardTimer <= 0 && rv.inBush && rv.stealthRevealT <= 0) && Math.hypot(rv.x - tw.x, rv.y - tw.y) <= tw.range) || null;
           }
@@ -783,15 +785,15 @@ export function createSimTick(deps: SimTickDeps) {
         if (tw.heroAggroTarget === k && k.respawnTimer <= 0 && !kaiHidden && Math.hypot(k.x - tw.x, k.y - tw.y) <= tw.range) {
           tgt = k;
         } else {
-          tgt = deps.getState()!.allies.find((a) => Math.hypot(a.x - tw.x, a.y - tw.y) <= tw.range);
-          if (!tgt && deps.getState()!.allyPartners) tgt = deps.getState()!.allyPartners.find((ap) => ap && ap.respawnTimer <= 0 && Math.hypot(ap.x - tw.x, ap.y - tw.y) <= tw.range) || null;
+          tgt = S.allies.find((a) => Math.hypot(a.x - tw.x, a.y - tw.y) <= tw.range);
+          if (!tgt && S.allyPartners) tgt = S.allyPartners.find((ap) => ap && ap.respawnTimer <= 0 && Math.hypot(ap.x - tw.x, ap.y - tw.y) <= tw.range) || null;
           if (!tgt && k.respawnTimer <= 0 && !kaiHidden && Math.hypot(k.x - tw.x, k.y - tw.y) <= tw.range) tgt = k;
         }
       }
       tw.lockTarget = tgt || null;
       if (!tgt) { tw.ramp = 0; return; }
       if (tw.cd > 0) return;
-      const isHeroTgt = (tgt === k || (deps.getState()!.allyPartners && deps.getState()!.allyPartners.includes(tgt)) || eHeroes.includes(tgt));
+      const isHeroTgt = (tgt === k || (S.allyPartners && S.allyPartners.includes(tgt)) || eHeroes.includes(tgt));
       tw.ramp = isHeroTgt ? Math.min(4, tw.ramp + 1) : 0;
       const customAtk = typeof (tw as any).baseAtk === "number" && (tw as any).baseAtk > 0 ? (tw as any).baseAtk : null;
       const customCd = typeof (tw as any).baseCd === "number" && (tw as any).baseCd > 0 ? (tw as any).baseCd : null;
@@ -799,7 +801,7 @@ export function createSimTick(deps: SimTickDeps) {
       const heroScaleDmg = (customAtk ? Math.round(customAtk * 1.45) : (tw.team === "ally" ? 185 : 180)) + Math.min(70, Math.max(0, tgtLevel - 1) * 14);
       const baseDmg = isHeroTgt ? heroScaleDmg : (customAtk || 115);
       const dmg = Math.round(baseDmg * (1 + tw.ramp * 0.40));
-      const stT = deps.getState()!;
+      const stT = S;
       const reqOuterFallen = tw.requires ? stT.towers.some((ot: TowerUnit) => ot.id === tw.requires && ot.hp <= 0) : false;
       const twLv = (tw as any).tier === 3 || (Boolean(tw.requires) && reqOuterFallen) ? 3 : (tw.requires ? 2 : 1);
       (tw as any).towerLevel = twLv;
@@ -847,7 +849,7 @@ export function createSimTick(deps: SimTickDeps) {
     });
 
     // Base Defense Turrets (Heart Sanctuary & Enemy Obsidian Rift — range 390px, overcharged while any tower stands!)
-    const baseState = deps.getState()!;
+    const baseState = S;
     const eHeroesBase = (baseState.enemyHeroes && baseState.enemyHeroes.length) ? baseState.enemyHeroes : [baseState.rival, baseState.rival2, baseState.rival3];
     const allyBase = baseState.heart;
     if (allyBase && allyBase.hp > 0) {
@@ -931,12 +933,12 @@ export function createSimTick(deps: SimTickDeps) {
     }
 
     // Allies
-    for (let i = deps.getState()!.allies.length - 1; i >= 0; i--) {
-      const a = deps.getState()!.allies[i];
-      if (a.hp <= 0) { deps.getState()!.allies.splice(i, 1); continue; }
+    for (let i = S.allies.length - 1; i >= 0; i--) {
+      const a = S.allies[i];
+      if (a.hp <= 0) { S.allies.splice(i, 1); continue; }
       a.animT += dt; a.atkCd = Math.max(0, a.atkCd - dt);
       let tgt: any = null;
-      const stA = deps.getState()!;
+      const stA = S;
       const aSearchR = (a as any).isRanged ? 265 : 175;
       const rSqA = aSearchR * aSearchR;
       const eH = (stA.enemyHeroes && stA.enemyHeroes.length) ? stA.enemyHeroes : [stA.rival, stA.rival2, stA.rival3];
@@ -1005,7 +1007,7 @@ export function createSimTick(deps: SimTickDeps) {
     }
 
     // v8.54.0 Spatial-bucketed minion separation (uncapped — prevents clumping on 36-54 minion multi-lane waves)
-    const allyList = deps.getState()!.allies;
+    const allyList = S.allies;
     const allyBuckets = new Map<number, MinionUnit[]>();
     for (let i = 0; i < allyList.length; i++) {
       const m = allyList[i];
@@ -1045,8 +1047,8 @@ export function createSimTick(deps: SimTickDeps) {
     }
 
     // Enemies
-    for (let i = deps.getState()!.enemies.length - 1; i >= 0; i--) {
-      const e = deps.getState()!.enemies[i];
+    for (let i = S.enemies.length - 1; i >= 0; i--) {
+      const e = S.enemies[i];
       e.animT += dt; e.atkCd = Math.max(0, e.atkCd - dt);
       e.slowTimer = Math.max(0, e.slowTimer - dt);
       e.stunTimer = Math.max(0, (e.stunTimer || 0) - dt);
@@ -1069,7 +1071,7 @@ export function createSimTick(deps: SimTickDeps) {
           e.skillCd -= dt;
           if (e.skillCd <= 0) {
             e.skillCd = 4.6;
-            deps.getState()!.telegraphs.push({ x: k.x, y: k.y, r: 92, t: 1.15, maxT: 1.15, dmg: 105, color: "#a855f7" });
+            S.telegraphs.push({ x: k.x, y: k.y, r: 92, t: 1.15, maxT: 1.15, dmg: 105, color: "#a855f7" });
           }
         } else {
           if (dp > 14) {
@@ -1090,14 +1092,14 @@ export function createSimTick(deps: SimTickDeps) {
       const eSearchR = eRanged ? 250 : 120;
       const eAtkRange = eRanged ? ((e as any).atkRange || 235) : 62;
       let target = null, kind = null;
-      const nearAlly = deps.getState()!.allies.find((a) =>
+      const nearAlly = S.allies.find((a) =>
         a.hp > 0 &&
         Math.hypot(a.x - e.x, a.y - e.y) < eSearchR &&
         !(TERRAIN && typeof TERRAIN.isBlockedByWall === "function" && TERRAIN.isBlockedByWall(e.x, e.y, a.x, a.y))
       );
       if (nearAlly) { target = nearAlly; kind = "ally"; }
-      if (!target && deps.getState()!.allyPartners) {
-        const nearPartner = deps.getState()!.allyPartners.find((ap) =>
+      if (!target && S.allyPartners) {
+        const nearPartner = S.allyPartners.find((ap) =>
           ap && ap.respawnTimer <= 0 && ap.hp > 0 &&
           Math.hypot(ap.x - e.x, ap.y - e.y) < eSearchR &&
           !(TERRAIN && typeof TERRAIN.isBlockedByWall === "function" && TERRAIN.isBlockedByWall(e.x, e.y, ap.x, ap.y))
@@ -1105,10 +1107,10 @@ export function createSimTick(deps: SimTickDeps) {
         if (nearPartner) { target = nearPartner; kind = "partner"; }
       }
       if (!target) {
-        const tw = deps.getState()!.towers.find((t2) => t2.team === "ally" && t2.hp > 0 && Math.hypot(t2.x - e.x, t2.y - e.y) < Math.max(76, eAtkRange));
+        const tw = S.towers.find((t2) => t2.team === "ally" && t2.hp > 0 && Math.hypot(t2.x - e.x, t2.y - e.y) < Math.max(76, eAtkRange));
         if (tw) { target = tw; kind = "tower"; }
       }
-      if (!target && Math.hypot(deps.getState()!.heart.x - e.x, deps.getState()!.heart.y - e.y) < Math.max(82, eAtkRange)) { target = deps.getState()!.heart; kind = "heart"; }
+      if (!target && Math.hypot(S.heart.x - e.x, S.heart.y - e.y) < Math.max(82, eAtkRange)) { target = S.heart; kind = "heart"; }
       if (!target && k.respawnTimer <= 0 &&
           Math.hypot(k.x - e.x, k.y - e.y) < (eRanged ? eAtkRange : 58) &&
           !(TERRAIN && typeof TERRAIN.isBlockedByWall === "function" && TERRAIN.isBlockedByWall(e.x, e.y, k.x, k.y))) {
@@ -1123,7 +1125,7 @@ export function createSimTick(deps: SimTickDeps) {
           e.atkCd = eRanged ? 1.2 : 1.05;
           if (eRanged) {
             const dx = target.x - e.x, dy = target.y - e.y, d = Math.hypot(dx, dy) || 1;
-            if (deps.getState()!.projectiles.length < 250) deps.getState()!.projectiles.push({
+            if (S.projectiles.length < 250) S.projectiles.push({
               x: e.x, y: e.y - 8, vx: (dx / d) * 480, vy: (dy / d) * 480,
               r: 6, dmg: 0, color: "#c084fc", life: 0.65, fromRival: true, cosmetic: true
             });
@@ -1133,13 +1135,13 @@ export function createSimTick(deps: SimTickDeps) {
           else if (kind === "ally") {
             target.hp -= e.atk;
             if (target.hp <= 0) {
-              const aIdx = deps.getState()!.allies.indexOf(target);
-              if (aIdx !== -1) deps.getState()!.allies.splice(aIdx, 1);
+              const aIdx = S.allies.indexOf(target);
+              if (aIdx !== -1) S.allies.splice(aIdx, 1);
               awardNearbyRivalsXp(target.x, target.y, 38);
             }
           }
           else if (kind === "tower") {
-            const locked = target.requires ? deps.getState()!.towers.some((t: TowerUnit) => t.id === target.requires && t.hp > 0) : false;
+            const locked = target.requires ? S.towers.some((t: TowerUnit) => t.id === target.requires && t.hp > 0) : false;
             if (!locked) {
               const prevHp = target.hp;
               let rem = e.atk;
@@ -1148,10 +1150,10 @@ export function createSimTick(deps: SimTickDeps) {
               if (prevHp > 0 && target.hp <= 0) awardNearbyRivalsXp(target.x, target.y, 165);
             }
           } else if (kind === "heart") {
-            const heartLocked = deps.getState()!.towers.some((t: TowerUnit) => t.team === "ally" && t.hp > 0);
+            const heartLocked = S.towers.some((t: TowerUnit) => t.team === "ally" && t.hp > 0);
             if (!heartLocked) {
-              deps.getState()!.heart.hp = Math.max(0, deps.getState()!.heart.hp - e.atk);
-              if (deps.getState()!.heart.hp <= 0) { finishMatch(false); return; }
+              S.heart.hp = Math.max(0, S.heart.hp - e.atk);
+              if (S.heart.hp <= 0) { finishMatch(false); return; }
             }
           }
         }
@@ -1171,7 +1173,7 @@ export function createSimTick(deps: SimTickDeps) {
     }
 
     // v8.54.0 Spatial-bucketed enemy minion separation (uncapped — prevents clumping on 36-54 minion waves)
-    const enemyList = deps.getState()!.enemies;
+    const enemyList = S.enemies;
     const enemyBuckets = new Map<number, MinionUnit[]>();
     for (let i = 0; i < enemyList.length; i++) {
       const m = enemyList[i];
@@ -1216,15 +1218,15 @@ export function createSimTick(deps: SimTickDeps) {
     }
 
     // Telegraphs, Projectiles, Shockwaves, Particles, Butterflies, Popups
-    for (let i = deps.getState()!.telegraphs.length - 1; i >= 0; i--) {
-      const tg = deps.getState()!.telegraphs[i];
+    for (let i = S.telegraphs.length - 1; i >= 0; i--) {
+      const tg = S.telegraphs[i];
       tg.t -= dt;
       if (tg.t <= 0) {
         if (tg.spawnVolley && tg.kind === "clockwork") {
           const baseAng = tg.aimAng || 0;
           [-0.36, -0.18, 0, 0.18, 0.36].forEach(off => {
-            if (deps.getState()!.projectiles.length >= 250) { deps.getState()!.projectiles.shift(); if (window.KaiMLBB.ANTI_HANG) window.KaiMLBB.ANTI_HANG.perf.cappedProjectilesTotal++; }
-          deps.getState()!.projectiles.push({
+            if (S.projectiles.length >= 250) { S.projectiles.shift(); if (window.KaiMLBB.ANTI_HANG) window.KaiMLBB.ANTI_HANG.perf.cappedProjectilesTotal++; }
+          S.projectiles.push({
               fromKai: false, fromRival: true, fromRivalRef: tg.fromRivalRef || null, elemRow: 1,
               x: tg.x, y: tg.y,
               vx: Math.cos(baseAng + off) * 510, vy: Math.sin(baseAng + off) * 510,
@@ -1232,7 +1234,7 @@ export function createSimTick(deps: SimTickDeps) {
               kingProjStyle: "clockwork_ult", kingTier: (tg.fromRivalRef && ((tg.fromRivalRef.relics && tg.fromRivalRef.relics.length >= 2) || (tg.fromRivalRef.level || 1) >= 9)) ? 3 : 2
             });
           });
-          deps.getState()!.elemBursts.push({ x: tg.x, y: tg.y, row: 1, colOverride: 3, rot: 0, size: 170, life: 0.42, maxLife: 0.42 });
+          S.elemBursts.push({ x: tg.x, y: tg.y, row: 1, colOverride: 3, rot: 0, size: 170, life: 0.42, maxLife: 0.42 });
           addShockwave(tg.x, tg.y, 145, "#10b981");
         } else {
           if (k.respawnTimer <= 0 && Math.hypot(k.x - tg.x, k.y - tg.y) <= tg.r + k.r) {
@@ -1242,12 +1244,12 @@ export function createSimTick(deps: SimTickDeps) {
               k.slowTimer = Math.max(k.slowTimer || 0, fInWater ? tg.slowOnHit * 1.3 : tg.slowOnHit);
               if (fInWater) addPopup(k.x, k.y - 48, t("popFrostbite"), "#7dd3fc");
             }
-            if (tg.statusType) applyStatus(k, tg.statusType, 4.2, ((tg.fromRivalRef && tg.fromRivalRef.atk) || deps.getState()!.rival.atk) * 0.32, false, tg.statusStacks || 1);
+            if (tg.statusType) applyStatus(k, tg.statusType, 4.2, ((tg.fromRivalRef && tg.fromRivalRef.atk) || S.rival.atk) * 0.32, false, tg.statusStacks || 1);
             if (tg.statusSilence) applyStatus(k, "silence", tg.statusSilence, 0, false);
             if (tg.statusShred) applyStatus(k, "shred", tg.statusShred, 0, false);
           }
           if (tg.hitsAllies) {
-            const al = deps.getState()!.allies;
+            const al = S.allies;
             for (let ai = al.length - 1; ai >= 0; ai--) {
               const a = al[ai];
               if (Math.hypot(a.x - tg.x, a.y - tg.y) <= tg.r + a.r) {
@@ -1258,31 +1260,31 @@ export function createSimTick(deps: SimTickDeps) {
                 }
               }
             }
-            const aps = deps.getState()!.allyPartners || [];
+            const aps = S.allyPartners || [];
             for (let pi = 0; pi < aps.length; pi++) {
               const ap = aps[pi];
               if (ap && ap.respawnTimer <= 0 && Math.hypot(ap.x - tg.x, ap.y - tg.y) <= tg.r + (ap.r || 22)) {
                 applyDamageToAllyPartner(ap, Math.round(tg.dmg * 0.72));
-                if (tg.statusType) applyStatus(ap, tg.statusType, 3.6, ((tg.fromRivalRef && tg.fromRivalRef.atk) || deps.getState()!.rival.atk) * 0.24, false);
+                if (tg.statusType) applyStatus(ap, tg.statusType, 3.6, ((tg.fromRivalRef && tg.fromRivalRef.atk) || S.rival.atk) * 0.24, false);
               }
             }
           }
           addShockwave(tg.x, tg.y, tg.r, tg.color);
-          if (tg.kind === "frost") deps.getState()!.elemBursts.push({ x: tg.x, y: tg.y, row: 0, colOverride: 3, rot: 0, size: tg.r * 1.9, life: 0.48, maxLife: 0.48 });
-          else if (tg.kind === "solar") deps.getState()!.elemBursts.push({ x: tg.x, y: tg.y, row: 2, colOverride: 3, rot: 0, size: tg.r * 2.1, life: 0.48, maxLife: 0.48 });
-          else if (tg.kind === "venom") deps.getState()!.elemBursts.push({ x: tg.x, y: tg.y, row: 1, colOverride: 3, rot: 0, size: tg.r * 1.9, life: 0.48, maxLife: 0.48 });
-          else if (tg.kind === "storm") deps.getState()!.elemBursts.push({ x: tg.x, y: tg.y, row: 2, colOverride: 2, rot: 0, size: tg.r * 1.85, life: 0.42, maxLife: 0.42 });
+          if (tg.kind === "frost") S.elemBursts.push({ x: tg.x, y: tg.y, row: 0, colOverride: 3, rot: 0, size: tg.r * 1.9, life: 0.48, maxLife: 0.48 });
+          else if (tg.kind === "solar") S.elemBursts.push({ x: tg.x, y: tg.y, row: 2, colOverride: 3, rot: 0, size: tg.r * 2.1, life: 0.48, maxLife: 0.48 });
+          else if (tg.kind === "venom") S.elemBursts.push({ x: tg.x, y: tg.y, row: 1, colOverride: 3, rot: 0, size: tg.r * 1.9, life: 0.48, maxLife: 0.48 });
+          else if (tg.kind === "storm") S.elemBursts.push({ x: tg.x, y: tg.y, row: 2, colOverride: 2, rot: 0, size: tg.r * 1.85, life: 0.42, maxLife: 0.42 });
           else {
-            deps.getState()!.voidBursts.push({ x: tg.x, y: tg.y, row: 3, rot: Math.random() * Math.PI, size: tg.r * 2.2, life: 0.45, maxLife: 0.45 });
-            deps.getState()!.voidBursts.push({ x: tg.x, y: tg.y, row: 2, rot: 0, size: tg.r * 2.1, life: 0.36, maxLife: 0.36 });
+            S.voidBursts.push({ x: tg.x, y: tg.y, row: 3, rot: Math.random() * Math.PI, size: tg.r * 2.2, life: 0.45, maxLife: 0.45 });
+            S.voidBursts.push({ x: tg.x, y: tg.y, row: 2, rot: 0, size: tg.r * 2.1, life: 0.36, maxLife: 0.36 });
           }
           spawnParticles(tg.x, tg.y, tg.color, 18);
         }
-        deps.getState()!.telegraphs.splice(i, 1);
+        S.telegraphs.splice(i, 1);
       }
     }
-    for (let i = deps.getState()!.projectiles.length - 1; i >= 0; i--) {
-      const p = deps.getState()!.projectiles[i];
+    for (let i = S.projectiles.length - 1; i >= 0; i--) {
+      const p = S.projectiles[i];
       p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
       if (p.skillSlot === "s1") {
         p.wakeCd = (p.wakeCd || 0) - dt;
@@ -1290,7 +1292,7 @@ export function createSimTick(deps: SimTickDeps) {
           p.wakeCd = 0.06;
           spawnParticles(p.x, p.y, p.waterBoosted ? "#7dd3fc" : "#fde047", 1);
         }
-        if (!p.waterBoosted && TERRAIN && TERRAIN.isWaterZone(TERRAIN.getZone(p.x, p.y, deps.getState()!.sunlitFrontX))) {
+        if (!p.waterBoosted && TERRAIN && TERRAIN.isWaterZone(TERRAIN.getZone(p.x, p.y, S.sunlitFrontX))) {
           p.waterBoosted = true;
           p.vx *= 1.20;
           p.vy *= 1.20;
@@ -1301,10 +1303,10 @@ export function createSimTick(deps: SimTickDeps) {
       }
       let consumed = false;
       if (p.team === "ally") {
-        if (p.fromKai && TERRAIN && deps.getState()!.terrain && deps.getState()!.terrain.dewBuds) {
-          deps.getState()!.terrain.dewBuds.forEach((bud: any) => {
+        if (p.fromKai && TERRAIN && S.terrain && S.terrain.dewBuds) {
+          S.terrain.dewBuds.forEach((bud: any) => {
             if (bud.ready && Math.hypot(bud.x - p.x, bud.y - p.y) <= p.r + bud.r) {
-              TERRAIN.popDewBud(deps.getState()!, bud, { addShockwave, spawnParticles, AUDIO });
+              TERRAIN.popDewBud(S, bud, { addShockwave, spawnParticles, AUDIO });
             }
           });
         }
@@ -1316,7 +1318,7 @@ export function createSimTick(deps: SimTickDeps) {
             if (p.hitIds) p.hitIds.add(id);
             if (p.slow && typeof h.ref.slowTimer === "number") h.ref.slowTimer = Math.max(h.ref.slowTimer, p.slow);
             damageTarget(h, p.dmg, Boolean(p.fromKai), p.skillSlot || "skill");
-            if (deps.getState()!.ended) return;
+            if (S.ended) return;
             if (p.baseKnockback > 0 && (h.type === "rival" || h.type === "enemy") && h.ref.hp > 0) {
               const kx = h.ref.x - (p.originX || h.ref.x), ky = h.ref.y - (p.originY || h.ref.y);
               const kd = Math.hypot(kx, ky) || 1;
@@ -1326,7 +1328,7 @@ export function createSimTick(deps: SimTickDeps) {
               addShockwave(h.ref.x, h.ref.y, 64, "#fde047");
             }
             if (p.fromKai && p.skillSlot === "s1") {
-              deps.getState()!.vfxBursts.push({ x: h.ref.x, y: h.ref.y, row: 0, colOverride: 3, rot: Math.random() * Math.PI * 2, size: 92, life: 0.22, maxLife: 0.22 });
+              S.vfxBursts.push({ x: h.ref.x, y: h.ref.y, row: 0, colOverride: 3, rot: Math.random() * Math.PI * 2, size: 92, life: 0.22, maxLife: 0.22 });
               if (h.type === "rival" || (h.type === "enemy" && h.ref.isColossus)) {
                 h.ref.lotusMarkTimer = 4.0;
                 addShockwave(h.ref.x, h.ref.y, 58, "#fde047");
@@ -1351,7 +1353,7 @@ export function createSimTick(deps: SimTickDeps) {
             }
             if (p.fromKai && h.type === "rival") registerClashHit(Boolean(p.empowered));
             if (p.statusType && (h.type === "rival" || h.type === "enemy")) {
-              const casterAtk = Number.isFinite(p.casterAtk) && p.casterAtk > 0 ? p.casterAtk : deps.getState()!.kai.atk;
+              const casterAtk = Number.isFinite(p.casterAtk) && p.casterAtk > 0 ? p.casterAtk : S.kai.atk;
               applyStatus(h.ref, p.statusType, 4.2, casterAtk * 0.36, Boolean(p.fromKai));
             }
             if (!p.pierce) { consumed = true; break; }
@@ -1390,20 +1392,20 @@ export function createSimTick(deps: SimTickDeps) {
               if (pInWater) addPopup(k.x, k.y - 48, t("popFrostbite"), "#7dd3fc");
             }
             if (p.elemRow !== undefined) {
-              deps.getState()!.elemBursts.push({ x: k.x, y: k.y, row: p.elemRow, colOverride: 3, rot: Math.random() * Math.PI * 2, size: 96, life: 0.28, maxLife: 0.28 });
+              S.elemBursts.push({ x: k.x, y: k.y, row: p.elemRow, colOverride: 3, rot: Math.random() * Math.PI * 2, size: 96, life: 0.28, maxLife: 0.28 });
             } else if (p.fromRival) {
-              deps.getState()!.voidBursts.push({ x: k.x, y: k.y, row: 0, colOverride: 3, rot: Math.random() * Math.PI * 2, size: 88, life: 0.22, maxLife: 0.22 });
+              S.voidBursts.push({ x: k.x, y: k.y, row: 0, colOverride: 3, rot: Math.random() * Math.PI * 2, size: 88, life: 0.22, maxLife: 0.22 });
             }
-            if (p.statusType) applyStatus(k, p.statusType, 4.0, ((p.fromRivalRef && p.fromRivalRef.atk) || deps.getState()!.rival.atk) * 0.28, false);
-            const lsOwner = p.fromRivalRef || deps.getState()!.rival;
+            if (p.statusType) applyStatus(k, p.statusType, 4.0, ((p.fromRivalRef && p.fromRivalRef.atk) || S.rival.atk) * 0.28, false);
+            const lsOwner = p.fromRivalRef || S.rival;
             const lsM = (lsOwner && lsOwner.statuses?.poison) ? 0.65 : 1.0;
             if (p.fromRival && lsOwner && lsOwner.respawnTimer <= 0 && lsOwner.hp > 0 && lsOwner.lifesteal > 0) lsOwner.hp = Math.min(lsOwner.maxHp, lsOwner.hp + Math.round(p.dmg * lsOwner.lifesteal * lsM));
             consumed = true;
           }
         }
-        if (!consumed && deps.getState()!.allyPartners) {
-          for (let apIdx = 0; apIdx < deps.getState()!.allyPartners.length; apIdx++) {
-            const ap = deps.getState()!.allyPartners[apIdx];
+        if (!consumed && S.allyPartners) {
+          for (let apIdx = 0; apIdx < S.allyPartners.length; apIdx++) {
+            const ap = S.allyPartners[apIdx];
             if (ap && ap.respawnTimer <= 0 && Math.hypot(ap.x - p.x, ap.y - p.y) <= p.r + ap.r) {
               applyDamageToAllyPartner(ap, p.dmg);
               if (p.baseKnockback > 0 && ap.respawnTimer <= 0) {
@@ -1414,20 +1416,20 @@ export function createSimTick(deps: SimTickDeps) {
                 if (TERRAIN) TERRAIN.resolveObstacles(ap, false, deps.getWorld().W, deps.getWorld().H);
                 addShockwave(ap.x, ap.y, 64, "#f43f5e");
               }
-              if (p.statusType) applyStatus(ap, p.statusType, 3.6, ((p.fromRivalRef && p.fromRivalRef.atk) || deps.getState()!.rival.atk) * 0.24, false);
+              if (p.statusType) applyStatus(ap, p.statusType, 3.6, ((p.fromRivalRef && p.fromRivalRef.atk) || S.rival.atk) * 0.24, false);
               consumed = true; break;
             }
           }
         }
         if (!consumed) {
-          for (let j = deps.getState()!.allies.length - 1; j >= 0; j--) {
-            const a = deps.getState()!.allies[j];
+          for (let j = S.allies.length - 1; j >= 0; j--) {
+            const a = S.allies[j];
             if (Math.hypot(a.x - p.x, a.y - p.y) <= p.r + a.r) {
               a.hp -= p.dmg;
               if (a.hp <= 0) {
-                deps.getState()!.allies.splice(j, 1);
+                S.allies.splice(j, 1);
                 if (p.fromRival) {
-                  const killOwner = p.fromRivalRef || deps.getState()!.rival;
+                  const killOwner = p.fromRivalRef || S.rival;
                   if (killOwner) killOwner.shards = (killOwner.shards || 0) + 15;
                   awardNearbyRivalsXp(a.x, a.y, 40, killOwner, 24);
                 } else {
@@ -1439,10 +1441,10 @@ export function createSimTick(deps: SimTickDeps) {
           }
         }
       }
-      if (consumed || p.life <= 0) deps.getState()!.projectiles.splice(i, 1);
+      if (consumed || p.life <= 0) S.projectiles.splice(i, 1);
     }
     // Update Neutral Jungle Camps (respawn, leash, combat)
-    deps.getState()!.neutrals.forEach((n) => {
+    S.neutrals.forEach((n) => {
       n.animT += dt;
       n.atkCd = Math.max(0, n.atkCd - dt);
       n.slowTimer = Math.max(0, n.slowTimer - dt);
@@ -1469,7 +1471,7 @@ export function createSimTick(deps: SimTickDeps) {
         // v8.30.0: Rally living packmates in the same habitatId to defend together
         const habId = (n as any).habitatId;
         if (habId) {
-          const allNeutrals = deps.getState()!.neutrals;
+          const allNeutrals = S.neutrals;
           for (let pi = 0; pi < allNeutrals.length; pi++) {
             const mate = allNeutrals[pi] as any;
             if (mate !== n && mate.habitatId === habId && mate.hp > 0 && mate.respawnTimer <= 0 && !mate.aggro) {
@@ -1482,7 +1484,7 @@ export function createSimTick(deps: SimTickDeps) {
         if ((n.stunTimer || 0) > 0) {
           // Stunned camp cannot move or attack
         } else if (n.buff === "jackpot") {
-          const a = Math.atan2(n.y - n.aggro.y, n.x - n.aggro.x) + Math.sin(deps.getState()!.time * 3) * 0.6;
+          const a = Math.atan2(n.y - n.aggro.y, n.x - n.aggro.x) + Math.sin(S.time * 3) * 0.6;
           n.x += Math.cos(a) * campSpd * dt; n.y += Math.sin(a) * campSpd * dt;
         } else if (dtgt > 58) {
           n.x += ((n.aggro.x - n.x) / dtgt) * campSpd * dt;
@@ -1492,7 +1494,7 @@ export function createSimTick(deps: SimTickDeps) {
           if (n.aggro === k) {
             applyDamageToKai(n.atk);
           } else if (n.aggro && n.aggro.hp > 0 && (n.aggro.respawnTimer || 0) <= 0) {
-            const stN = deps.getState()!;
+            const stN = S;
             const isPartner = Boolean(n.aggro.isPartner || (stN.allyPartners && stN.allyPartners.includes(n.aggro)));
             if (isPartner) {
               applyDamageToAllyPartner(n.aggro, n.atk);
@@ -1534,7 +1536,7 @@ export function createSimTick(deps: SimTickDeps) {
     });
 
     // Discoverable Secret Shrines proximity check
-    deps.getState()!.secrets.forEach((sc: any) => {
+    S.secrets.forEach((sc: any) => {
       sc.animT += dt;
       sc.flashTimer = Math.max(0, sc.flashTimer - dt);
       if (!sc.claimed && !sc.discovered && k.respawnTimer <= 0 && Math.hypot(k.x - sc.x, k.y - sc.y) < 340) {
@@ -1547,8 +1549,8 @@ export function createSimTick(deps: SimTickDeps) {
     });
 
     // Collectible Physical Treasure Pickups (magnetize to Kai)
-    for (let i = deps.getState()!.pickups.length - 1; i >= 0; i--) {
-      const pk = deps.getState()!.pickups[i];
+    for (let i = S.pickups.length - 1; i >= 0; i--) {
+      const pk = S.pickups[i];
       pk.life -= dt;
       if (k.respawnTimer <= 0) {
         const dp = Math.hypot(k.x - pk.x, k.y - pk.y);
@@ -1566,76 +1568,76 @@ export function createSimTick(deps: SimTickDeps) {
           addPopup(k.x, k.y - 26, `+${pk.shards}✨`, "#fde047");
           AUDIO.sfx("buy");
           updateShopUI();
-          deps.getState()!.pickups.splice(i, 1);
+          S.pickups.splice(i, 1);
           continue;
         }
       }
-      if (pk.life <= 0) deps.getState()!.pickups.splice(i, 1);
+      if (pk.life <= 0) S.pickups.splice(i, 1);
     }
 
     // Tick Poison, Burn, Bleed DoT + Lotus Mark timers
     if (k.respawnTimer <= 0) updateUnitStatuses(k, dt, "kai");
-    (deps.getState()!.allyPartners || []).forEach((ap) => { if (ap && ap.respawnTimer <= 0) updateUnitStatuses(ap, dt, "partner"); });
-    (deps.getState()!.enemyHeroes || [deps.getState()!.rival, deps.getState()!.rival2, deps.getState()!.rival3]).forEach((rv) => {
+    (S.allyPartners || []).forEach((ap) => { if (ap && ap.respawnTimer <= 0) updateUnitStatuses(ap, dt, "partner"); });
+    (S.enemyHeroes || [S.rival, S.rival2, S.rival3]).forEach((rv) => {
       if (rv && rv.respawnTimer <= 0) {
         updateUnitStatuses(rv, dt, "rival");
         if (rv.lotusMarkTimer > 0) rv.lotusMarkTimer = Math.max(0, rv.lotusMarkTimer - dt);
       }
     });
-    for (let i = deps.getState()!.enemies.length - 1; i >= 0; i--) {
-      const en = deps.getState()!.enemies[i];
+    for (let i = S.enemies.length - 1; i >= 0; i--) {
+      const en = S.enemies[i];
       if (!en) continue;
       updateUnitStatuses(en, dt, "enemy");
       if (en.hp > 0 && en.lotusMarkTimer > 0) en.lotusMarkTimer = Math.max(0, en.lotusMarkTimer - dt);
     }
 
-    for (let i = deps.getState()!.afterimages.length - 1; i >= 0; i--) {
-      deps.getState()!.afterimages[i].life -= dt;
-      if (deps.getState()!.afterimages[i].life <= 0) deps.getState()!.afterimages.splice(i, 1);
+    for (let i = S.afterimages.length - 1; i >= 0; i--) {
+      S.afterimages[i].life -= dt;
+      if (S.afterimages[i].life <= 0) S.afterimages.splice(i, 1);
     }
-    for (let i = deps.getState()!.voidBursts.length - 1; i >= 0; i--) {
-      deps.getState()!.voidBursts[i].life -= dt;
-      if (deps.getState()!.voidBursts[i].life <= 0) deps.getState()!.voidBursts.splice(i, 1);
+    for (let i = S.voidBursts.length - 1; i >= 0; i--) {
+      S.voidBursts[i].life -= dt;
+      if (S.voidBursts[i].life <= 0) S.voidBursts.splice(i, 1);
     }
-    for (let i = deps.getState()!.elemBursts.length - 1; i >= 0; i--) {
-      deps.getState()!.elemBursts[i].life -= dt;
-      if (deps.getState()!.elemBursts[i].life <= 0) deps.getState()!.elemBursts.splice(i, 1);
+    for (let i = S.elemBursts.length - 1; i >= 0; i--) {
+      S.elemBursts[i].life -= dt;
+      if (S.elemBursts[i].life <= 0) S.elemBursts.splice(i, 1);
     }
-    for (let i = deps.getState()!.vfxBursts.length - 1; i >= 0; i--) {
-      deps.getState()!.vfxBursts[i].life -= dt;
-      if (deps.getState()!.vfxBursts[i].life <= 0) deps.getState()!.vfxBursts.splice(i, 1);
+    for (let i = S.vfxBursts.length - 1; i >= 0; i--) {
+      S.vfxBursts[i].life -= dt;
+      if (S.vfxBursts[i].life <= 0) S.vfxBursts.splice(i, 1);
     }
-    for (let i = deps.getState()!.statusBursts.length - 1; i >= 0; i--) {
-      deps.getState()!.statusBursts[i].life -= dt;
-      if (deps.getState()!.statusBursts[i].life <= 0) deps.getState()!.statusBursts.splice(i, 1);
+    for (let i = S.statusBursts.length - 1; i >= 0; i--) {
+      S.statusBursts[i].life -= dt;
+      if (S.statusBursts[i].life <= 0) S.statusBursts.splice(i, 1);
     }
-    for (let i = deps.getState()!.slashes.length - 1; i >= 0; i--) {
-      deps.getState()!.slashes[i].life -= dt;
-      if (deps.getState()!.slashes[i].life <= 0) deps.getState()!.slashes.splice(i, 1);
+    for (let i = S.slashes.length - 1; i >= 0; i--) {
+      S.slashes[i].life -= dt;
+      if (S.slashes[i].life <= 0) S.slashes.splice(i, 1);
     }
-    for (let i = deps.getState()!.shockwaves.length - 1; i >= 0; i--) {
-      const sw = deps.getState()!.shockwaves[i];
+    for (let i = S.shockwaves.length - 1; i >= 0; i--) {
+      const sw = S.shockwaves[i];
       sw.life -= dt;
       sw.r = Math.max(0.5, sw.maxR * (1 - Math.max(0, sw.life) / Math.max(0.01, sw.maxLife || 0.01)));
-      if (sw.life <= 0) deps.getState()!.shockwaves.splice(i, 1);
+      if (sw.life <= 0) S.shockwaves.splice(i, 1);
     }
-    for (let i = deps.getState()!.particles.length - 1; i >= 0; i--) {
-      const p = deps.getState()!.particles[i];
+    for (let i = S.particles.length - 1; i >= 0; i--) {
+      const p = S.particles[i];
       p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
-      if (p.life <= 0) deps.getState()!.particles.splice(i, 1);
+      if (p.life <= 0) S.particles.splice(i, 1);
     }
-    for (let i = deps.getState()!.butterflies.length - 1; i >= 0; i--) {
-      const b = deps.getState()!.butterflies[i];
+    for (let i = S.butterflies.length - 1; i >= 0; i--) {
+      const b = S.butterflies[i];
       b.phase += dt * 9; b.x += (b.vx + Math.sin(b.phase) * 24) * dt; b.y += b.vy * dt; b.life -= dt;
-      if (b.life <= 0) deps.getState()!.butterflies.splice(i, 1);
+      if (b.life <= 0) S.butterflies.splice(i, 1);
     }
-    for (let i = deps.getState()!.popups.length - 1; i >= 0; i--) {
-      const pop = deps.getState()!.popups[i];
+    for (let i = S.popups.length - 1; i >= 0; i--) {
+      const pop = S.popups[i];
       pop.y -= 32 * dt; pop.life -= dt;
-      if (pop.life <= 0) deps.getState()!.popups.splice(i, 1);
+      if (pop.life <= 0) S.popups.splice(i, 1);
     }
 
-    updateNeutralBoss(dt, deps.getState()!, {
+    updateNeutralBoss(dt, S, {
       AUDIO,
       lang: deps.getLang(),
       addShockwave,
@@ -1652,7 +1654,7 @@ export function createSimTick(deps: SimTickDeps) {
     });
 
     // Hard-cap previously unbounded VFX arrays to prevent massive-fight GC/render stalls
-    const stCap = deps.getState()!;
+    const stCap = S;
     if (stCap.afterimages.length > 40) stCap.afterimages.splice(0, stCap.afterimages.length - 40);
     if (stCap.slashes.length > 36) stCap.slashes.splice(0, stCap.slashes.length - 36);
     if (stCap.statusBursts.length > 48) stCap.statusBursts.splice(0, stCap.statusBursts.length - 48);
@@ -1663,34 +1665,34 @@ export function createSimTick(deps: SimTickDeps) {
 
     const leadX = (k.vx || 0) * 0.14;
     const leadY = (k.vy || 0) * 0.10;
-    const curZ = deps.getBaseZoom() * (deps.getCalmMode() ? 1.0 : (deps.getState()!.camera.zoom || 1.0));
+    const curZ = deps.getBaseZoom() * (deps.getCalmMode() ? 1.0 : (S.camera.zoom || 1.0));
     const effW = Math.min(deps.getWorld().W, deps.getCanvas()!.clientWidth / Math.max(0.15, curZ));
     const effH = Math.min(deps.getWorld().H, deps.getCanvas()!.clientHeight / Math.max(0.15, curZ));
     const targetCamX = Math.max(0, Math.min(deps.getWorld().W - effW, k.x + leadX - effW / 2));
     const targetCamY = Math.max(0, Math.min(deps.getWorld().H - effH, k.y + leadY - effH / 2));
     const camSmooth = 1 - Math.exp(-10.5 * dt);
-    deps.getState()!.camera.x += (targetCamX - deps.getState()!.camera.x) * camSmooth;
-    deps.getState()!.camera.y += (targetCamY - deps.getState()!.camera.y) * camSmooth;
-    deps.getState()!.camera.shake = Math.max(0, deps.getState()!.camera.shake - dt * 12);
-    if (deps.getState()!.camera.zoomTimer > 0) {
-      deps.getState()!.camera.zoomTimer = Math.max(0, deps.getState()!.camera.zoomTimer - dt);
-      if (deps.getState()!.camera.zoomTimer <= 0) deps.getState()!.camera.zoomTarget = 1.0;
+    S.camera.x += (targetCamX - S.camera.x) * camSmooth;
+    S.camera.y += (targetCamY - S.camera.y) * camSmooth;
+    S.camera.shake = Math.max(0, S.camera.shake - dt * 12);
+    if (S.camera.zoomTimer > 0) {
+      S.camera.zoomTimer = Math.max(0, S.camera.zoomTimer - dt);
+      if (S.camera.zoomTimer <= 0) S.camera.zoomTarget = 1.0;
     }
-    deps.getState()!.camera.zoom = (deps.getState()!.camera.zoom || 1) + ((deps.getState()!.camera.zoomTarget || 1) - (deps.getState()!.camera.zoom || 1)) * (1 - Math.exp(-8 * dt));
-    if (deps.getState()!.multiKillTimer > 0) {
-      deps.getState()!.multiKillTimer = Math.max(0, deps.getState()!.multiKillTimer - dt);
-      if (deps.getState()!.multiKillTimer <= 0) deps.getState()!.multiKillCount = 0;
+    S.camera.zoom = (S.camera.zoom || 1) + ((S.camera.zoomTarget || 1) - (S.camera.zoom || 1)) * (1 - Math.exp(-8 * dt));
+    if (S.multiKillTimer > 0) {
+      S.multiKillTimer = Math.max(0, S.multiKillTimer - dt);
+      if (S.multiKillTimer <= 0) S.multiKillCount = 0;
     }
-    if ((deps.getState()!.aiMultiKillTimer || 0) > 0) {
-      deps.getState()!.aiMultiKillTimer = Math.max(0, (deps.getState()!.aiMultiKillTimer || 0) - dt);
-      if ((deps.getState()!.aiMultiKillTimer || 0) <= 0) deps.getState()!.aiMultiKillCount = 0;
+    if ((S.aiMultiKillTimer || 0) > 0) {
+      S.aiMultiKillTimer = Math.max(0, (S.aiMultiKillTimer || 0) - dt);
+      if ((S.aiMultiKillTimer || 0) <= 0) S.aiMultiKillCount = 0;
     }
-    if (deps.getState()!.multiKillFlash > 0) deps.getState()!.multiKillFlash = Math.max(0, deps.getState()!.multiKillFlash - dt * 1.4);
+    if (S.multiKillFlash > 0) S.multiKillFlash = Math.max(0, S.multiKillFlash - dt * 1.4);
 
     hudAcc += dt;
     if (hudAcc >= 0.08) {
       hudAcc = 0;
-      const duelNear = (deps.getState()!.enemyHeroes || [deps.getState()!.rival, deps.getState()!.rival2, deps.getState()!.rival3]).some((rv) => rv && rv.respawnTimer <= 0 && Math.hypot(rv.x - k.x, rv.y - k.y) < 520);
+      const duelNear = (S.enemyHeroes || [S.rival, S.rival2, S.rival3]).some((rv) => rv && rv.respawnTimer <= 0 && Math.hypot(rv.x - k.x, rv.y - k.y) < 520);
       AUDIO.setBgmIntensity(k.overdriveTimer > 0 ? 2 : (duelNear ? 1 : 0));
       syncHud();
     }

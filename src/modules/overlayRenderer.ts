@@ -1,3 +1,4 @@
+import { clearPooledArray } from "./combatPrimitives";
 import { drawOverheadStatusPills } from "./statusCardHud";
 import { drawChainLightningArcs } from "./chainLightning";
 import { drawLoadoutSkillsVfx } from "./loadoutSkills";
@@ -305,6 +306,9 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
     }
     ctx.restore();
   }
+
+  // v8.59.0 Phase 3: Reusable Y-sort drawList pool (zero per-frame array allocation)
+  const _pooledDrawList: Array<{ y: number; fn: () => void }> = [];
 
   function render() {
     const ctx = deps.getCtx();
@@ -717,7 +721,8 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
     }
 
     // Z=3 & Z=4: Contact Shadows + Y-Sorted Architectural Props & Entities
-    const drawList = [];
+    const drawList = _pooledDrawList;
+    clearPooledArray(drawList);
     drawList.push({ y: sz.y + 52, fn: () => {
       if (!citadelLayout && curMapForCitadel !== "royal_causeway_modular" && curMapForCitadel !== "sakura_shrine_modular") {
         drawShadow(sz.x, sz.y + 52, 96, 36);
@@ -2097,7 +2102,8 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
     }
     pushMapPropsToDrawList(drawList, ctx, deps.getSelectedMapId(), IMGS, deps.getState()!.time, inView, deps.getCalmMode());
     drawList.sort((a, b) => a.y - b.y);
-    drawList.forEach(item => item.fn());
+    for (let di = 0; di < drawList.length; di++) drawList[di].fn();
+    clearPooledArray(drawList);
 
     // Z=4.5: Always-on-top Canvas 2D Structure HP Bars & Tower Tier Labels (never occluded by towers/props/Pixi layer)
     const stStruct = deps.getState()!;

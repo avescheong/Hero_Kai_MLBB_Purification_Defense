@@ -810,7 +810,7 @@ test("bundleA: symmetric backdoor shield and no dead-rival or unassisted tower-k
 test("bundleA: engine wiring preserves sakura_shrine_modular tower atk/cd, c.shards scaling, Ironwood stunTimer, and rivalBuyCounterRelic(rv)", async () => {
   const fs = await import("node:fs");
   const path = await import("node:path");
-  const engSrc = fs.readFileSync(path.resolve("src/legacy/engine.ts"), "utf8");
+  const engSrc = ["src/legacy/engine.ts", "src/modules/duoAndSpells.ts"].map((p) => fs.readFileSync(path.resolve(p), "utf8")).join("\n");
   const simSrc = fs.readFileSync(path.resolve("src/modules/simTick.ts"), "utf8");
   assert.ok(engSrc.includes("function rivalBuyCounterRelic(targetRv?: any)"), "rivalBuyCounterRelic must accept targetRv");
   assert.ok(engSrc.includes("const baseShards = c.shards ?? c.gold ?? 45;") && engSrc.includes("shards: mShards"), "Neutral pack scaling must scale c.shards");
@@ -2666,7 +2666,7 @@ test("v8.51.0: Playable Bug King, MP-draining 0-DMG 5s Flicker, zero-waste Kingd
 test("v8.52.0 two-faction team play: choosing Bug King puts player on Bug King Team (Right Base, Void allies vs Sanctuary Heroes)", async () => {
   const fs = await import("node:fs");
   const path = await import("node:path");
-  const engSrc = fs.readFileSync(path.resolve("src/legacy/engine.ts"), "utf8");
+  const engSrc = ["src/legacy/engine.ts", "src/modules/worldFactory.ts"].map((p) => fs.readFileSync(path.resolve(p), "utf8")).join("\n");
   const sqSrc = fs.readFileSync(path.resolve("src/legacy/squad.ts"), "utf8");
   const ovSrc = fs.readFileSync(path.resolve("src/modules/overlayRenderer.ts"), "utf8");
   const hudSrc = fs.readFileSync(path.resolve("src/modules/hudSync.ts"), "utf8");
@@ -2691,7 +2691,7 @@ test("v8.53.0 revamped two-faction start menu & all 6 Parallel Bug Kings playabl
   const { getHeroSkillLabels } = await import("../src/modules/hudHelpers");
   const path = await import("node:path");
   const dataSrc = ["assets.ts", "heroes.ts", "mapsAndModes.ts", "itemsAndSkills.ts", "i18n.ts"].map((fn) => fs.readFileSync(path.resolve("src/data", fn), "utf8")).join("\n");
-  const engSrc = fs.readFileSync(path.resolve("src/legacy/engine.ts"), "utf8");
+  const engSrc = ["src/legacy/engine.ts", "src/modules/worldFactory.ts"].map((p) => fs.readFileSync(path.resolve(p), "utf8")).join("\n");
   const sqSrc = fs.readFileSync(path.resolve("src/legacy/squad.ts"), "utf8");
   const htmlSrc = fs.readFileSync(path.resolve("index.html"), "utf8");
   const cssSrc = fs.readFileSync(path.resolve("src/css/theme.css"), "utf8");
