@@ -632,7 +632,8 @@ export function getOrBakeTilemapCanvas(
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, cw, ch);
     const entry: CachedBake = { canvas, version: bakeVersionCounter++, complete: false };
-    bakedCache.set(mapId, entry);
+    evictTilemapCache(mapId);
+  bakedCache.set(mapId, entry);
     return entry;
   }
 
@@ -644,7 +645,8 @@ export function getOrBakeTilemapCanvas(
       ctx.imageSmoothingQuality = "high";
       ctx.drawImage(bgImg, 0, 0, cw, ch);
       const entry: CachedBake = { canvas, version: bakeVersionCounter++, complete: true };
-      bakedCache.set(mapId, entry);
+      evictTilemapCache(mapId);
+  bakedCache.set(mapId, entry);
       return entry;
     }
   }
@@ -1417,6 +1419,7 @@ export function getOrBakeTilemapCanvas(
     mCanvas.height = ch;
     const wCtx = wCanvas.getContext("2d");
     const mCtx = mCanvas.getContext("2d");
+    if (!wCtx || !mCtx) { wCanvas.width = 0; wCanvas.height = 0; mCanvas.width = 0; mCanvas.height = 0; }
     if (wCtx && mCtx) {
       const waterImg = (def.waterTileKey && IMGS[def.waterTileKey]) || IMGS.tileKoiWater;
       fillTiledRect(wCtx, waterImg, 0, 0, cw, ch, Math.round(tPx * 1.4));
@@ -1975,16 +1978,31 @@ export function getOrBakeTilemapCanvas(
       wCtx.globalCompositeOperation = "destination-in";
       wCtx.drawImage(mCanvas, 0, 0);
       ctx.drawImage(wCanvas, 0, 0);
+      // Release 9.44 MB water canvas immediately after compositing
+      wCanvas.width = 0; wCanvas.height = 0;
 
       // LAYER 3: ALGORITHMIC CONTINUOUS SHORELINE MICRO-ASSET DRESSING ALONG EVERY TRUE BANK EDGE
-      // Sample exact perimeter points of all 4 shapes, filter out interior water overlaps + bridges/weirs,
-      // and stamp compact upright 2.5D boulders, cattail reeds & mossy fern overhangs continuously!
-      const maskData = mCtx.getImageData(0, 0, cw, ch).data;
+      // Downscale mask to 1/4 resolution (~590 KB instead of 9.44 MB GPU->CPU readback) then release both canvases
+      const pw = Math.max(64, Math.round(cw * 0.25));
+      const ph = Math.max(36, Math.round(ch * 0.25));
+      const probeCanvas = document.createElement("canvas");
+      probeCanvas.width = pw;
+      probeCanvas.height = ph;
+      const pCtx = probeCanvas.getContext("2d");
+      let maskData: Uint8ClampedArray | null = null;
+      if (pCtx) {
+        pCtx.drawImage(mCanvas, 0, 0, pw, ph);
+        maskData = pCtx.getImageData(0, 0, pw, ph).data;
+      }
+      mCanvas.width = 0; mCanvas.height = 0;
+      probeCanvas.width = 0; probeCanvas.height = 0;
+
       const isWaterAt = (wx: number, wy: number) => {
-        const px = Math.round(wx * s);
-        const py = Math.round(wy * s);
-        if (px < 0 || py < 0 || px >= cw || py >= ch) return false;
-        return maskData[(py * cw + px) * 4 + 3] > 128;
+        if (!maskData) return false;
+        const px = Math.round(wx * s * 0.25);
+        const py = Math.round(wy * s * 0.25);
+        if (px < 0 || py < 0 || px >= pw || py >= ph) return false;
+        return maskData[(py * pw + px) * 4 + 3] > 128;
       };
       const isExcludedZone = (wx: number, wy: number) => {
         // Keep clear of all 3 bridges, 2 waterfall weirs, North Peninsula cliff rim, SE Willow Promontory & bottom rapids
@@ -2348,6 +2366,7 @@ export function getOrBakeTilemapCanvas(
   ctx.fillRect(Math.round(def.voidStartX * s), 0, cw - Math.round(def.voidStartX * s), ch);
 
   const entry: CachedBake = { canvas, version: bakeVersionCounter++, complete: true };
+  evictTilemapCache(mapId);
   bakedCache.set(mapId, entry);
   return entry;
 }

@@ -15,14 +15,6 @@ import { computeStereoPan, evaluateZJumpArc, renderAirborneFloorTelegraph, rende
 import { drawAiTelemetryCanvasBadge } from "./aiTelemetry";
 import { getPreBattleSecondsLeft, isPreBattleActive } from "./preBattle";
 import { isMouseTargetAlive } from "./mouseControls";
-import {
-  emitGpuGlow,
-  getBridge,
-  syncPixiBackdropTiles,
-  syncPixiOverlayTile,
-  tryDrawGpuHpBar,
-  tryDrawGpuSprite,
-} from "./pixiRenderAdapter";
 
 export interface OverlayRendererDeps {
   getCtx: () => CanvasRenderingContext2D | null;
@@ -156,7 +148,6 @@ function getUnitSoftShadowStamp(): HTMLCanvasElement | null {
 export function createOverlayRenderer(deps: OverlayRendererDeps) {
   const {
     t,
-    ASSETS,
     IMGS,
     PARALLEL_KINGS,
     TERRAIN,
@@ -168,7 +159,6 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
     renderMinimap,
   } = deps;
 
-  let pixiGpuFrameActive = false;
   let activeCamBounds: CameraBounds = { x: 0, y: 0, w: 1280, h: 720 };
   let miniAcc = 0;
 
@@ -209,9 +199,6 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
     const isLocalOrigin = dx === 0 && dy === 0;
     if (!isLocalOrigin) {
       if (!inView(dx, dy, Math.max(160, Math.max(dw, dh)))) return true;
-      if (pixiGpuFrameActive && tryDrawGpuSprite(img, col, row, dx, dy, dw, dh, flipX, alpha, activeCamBounds, rot)) {
-        return true;
-      }
     }
     const cw = img.naturalWidth / 4, ch = img.naturalHeight / 4;
     ctx.save();
@@ -235,9 +222,6 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
     const isLocalOrigin = dx === 0 && dy === 0;
     if (!isLocalOrigin) {
       if (!inView(dx, dy, Math.max(160, Math.max(dw, dh)))) return true;
-      if (pixiGpuFrameActive && tryDrawGpuSprite(img, colA, row, dx, dy, dw, dh, flipX, alpha, activeCamBounds)) {
-        return true;
-      }
     }
     const cw = img.naturalWidth / 4, ch = img.naturalHeight / 4;
     ctx.save();
@@ -260,9 +244,6 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
 
   function drawHpBar(x: number, y: number, w: number, h: number, ratio: number, color: string) {
     const ctx = deps.getCtx(); if (!ctx) return;
-    if (pixiGpuFrameActive && tryDrawGpuHpBar(x, y, w, h, ratio, color, activeCamBounds)) {
-      return;
-    }
     ctx.fillStyle = "rgba(10, 18, 14, 0.84)";
     ctx.fillRect(x - w / 2, y, w, h);
     ctx.fillStyle = color;
@@ -340,8 +321,6 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
     if (canvas.width !== targetBufW || canvas.height !== targetBufH) {
       canvas.width = targetBufW;
       canvas.height = targetBufH;
-      const pbSync = getBridge();
-      if (pbSync && pbSync.isActive()) pbSync.resize(vw, vh, targetDpr);
     }
     ctx.setTransform(targetDpr, 0, 0, targetDpr, 0, 0);
 
@@ -354,23 +333,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
     const camX = clamp(deps.getState()!.camera.x + sx, 0, Math.max(0, deps.getWorld().W - effW));
     const camY = clamp(deps.getState()!.camera.y + sy, 0, Math.max(0, deps.getWorld().H - effH));
     activeCamBounds.x = camX; activeCamBounds.y = camY; activeCamBounds.w = effW; activeCamBounds.h = effH;
-    const pixiBridge = getBridge();
-    pixiGpuFrameActive = Boolean(pixiBridge && pixiBridge.isActive());
-    let pixiBackdropReady = false;
-    if (pixiGpuFrameActive && pixiBridge) {
-      ctx.clearRect(0, 0, vw, vh);
-      pixiBridge.beginFrame(activeCamBounds, curZ);
-      pixiBackdropReady = syncPixiBackdropTiles(deps.getSelectedMapId(), deps.getWorld(), ASSETS, activeCamBounds, IMGS);
-      if (deps.getState()!.heart && deps.getState()!.heart.hp > 0) emitGpuGlow(deps.getState()!.heart.x, deps.getState()!.heart.y, 130, "#34d399", 0.36, activeCamBounds);
-      if (deps.getState()!.rift && deps.getState()!.rift.hp > 0) emitGpuGlow(deps.getState()!.rift.x, deps.getState()!.rift.y, 135, "#a855f7", 0.36, activeCamBounds);
-      if (deps.getState()!.kai && deps.getState()!.kai.respawnTimer <= 0) {
-        if (deps.getState()!.kai.ultActiveTimer > 0) emitGpuGlow(deps.getState()!.kai.x, deps.getState()!.kai.y, 185, "#fde047", 0.42, activeCamBounds);
-        else if (deps.getState()!.kai.overdriveTimer > 0) emitGpuGlow(deps.getState()!.kai.x, deps.getState()!.kai.y, 92, "#6ee7b7", 0.34, activeCamBounds);
-      }
-      (deps.getState()!.enemyHeroes || []).forEach((rv) => {
-        if (rv && rv.respawnTimer <= 0) emitGpuGlow(rv.x, rv.y, 68, rv.color || "#c084fc", 0.22, activeCamBounds);
-      });
-    }
+    // Pure Canvas 2D single-layer renderer (v8.57.0)
     ctx.save();
     if (Math.abs(curZ - 1) > 0.002) {
       ctx.scale(curZ, curZ);
@@ -382,13 +345,11 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
     const viewT = Math.max(0, Math.floor(camY - 2));
     const viewR = Math.min(deps.getWorld().W, Math.ceil(camX + effW + 4));
     const viewB = Math.min(deps.getWorld().H, Math.ceil(camY + effH + 4));
-    if (!pixiBackdropReady && (effW > deps.getWorld().W || effH > deps.getWorld().H)) {
+    if (effW > deps.getWorld().W || effH > deps.getWorld().H) {
       ctx.fillStyle = "#224a34";
       ctx.fillRect(camX - 2, camY - 2, effW + 6, effH + 6);
     }
-    if (pixiBackdropReady) {
-      // GPU PixiJS backdrop tiles rendered behind transparent Canvas 2D overlay
-    } else if ((deps.getWorld().tiles?.length || 0) > 0) {
+    if ((deps.getWorld().tiles?.length || 0) > 0) {
       const wTiles = deps.getWorld().tiles!;
       for (let ti = 0; ti < wTiles.length; ti++) {
         const tile = wTiles[ti];
@@ -520,22 +481,9 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
             : curMapForCitadel === "sakura_shrine_modular"
               ? { assetKey: "sakuraCitadelWhole", x: 55, y: 675, w: 840, h: 795, waterX: 280, waterY: 1040, courtyardX: 475, courtyardY: 1080 }
               : null;
-    let pixiCitadelReady = false;
     const citadelImg = citadelLayout ? IMGS[citadelLayout.assetKey] : undefined;
-    if (citadelLayout && pixiGpuFrameActive) {
-      pixiCitadelReady = syncPixiOverlayTile(
-        `citadel:${curMapForCitadel}`,
-        citadelImg,
-        citadelLayout.x,
-        citadelLayout.y,
-        citadelLayout.w,
-        citadelLayout.h,
-        activeCamBounds
-      );
-    }
     if (
       citadelLayout &&
-      !pixiCitadelReady &&
       citadelImg &&
       citadelImg.complete &&
       citadelImg.naturalWidth > 0 &&
@@ -562,22 +510,9 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
           : curMapForCitadel === "sakura_shrine_modular"
             ? { assetKey: "sakuraVoidCitadelWhole", x: 2925, y: 675, w: 845, h: 810 }
             : null;
-    let pixiEastCitadelReady = false;
     const eastCitadelImg = eastCitadelLayout ? IMGS[eastCitadelLayout.assetKey] : undefined;
-    if (eastCitadelLayout && pixiGpuFrameActive) {
-      pixiEastCitadelReady = syncPixiOverlayTile(
-        `eastCitadel:${curMapForCitadel}`,
-        eastCitadelImg,
-        eastCitadelLayout.x,
-        eastCitadelLayout.y,
-        eastCitadelLayout.w,
-        eastCitadelLayout.h,
-        activeCamBounds
-      );
-    }
     if (
       eastCitadelLayout &&
-      !pixiEastCitadelReady &&
       eastCitadelImg &&
       eastCitadelImg.complete &&
       eastCitadelImg.naturalWidth > 0 &&
@@ -1893,9 +1828,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         const heroDrawSz = useHeroAtk16 ? 96 : 88;
         const kHidden = k.inBush && k.stealthRevealT <= 0;
         const baseAlpha = kHidden ? 0.55 : (k.hitAnimT > 0 ? 0.72 : 1);
-        // v8.38.1 (H12): Keep Hero sprite on Canvas 2D during Ult/Overdrive so Canvas ground mandalas & halos stay strictly UNDER the hero
-        const _prevPixiHero = pixiGpuFrameActive;
-        if (k.ultTimer > 0 || k.overdriveTimer > 0) pixiGpuFrameActive = false;
+        // Pure Canvas 2D compositing keeps ground mandalas & halos strictly under Hero during Ult/Overdrive
 
         const kAny = k as any;
         const kTurnDt = Math.min(0.05, Math.max(0, (k.animT || 0) - (kAny._prevTurnAnimT ?? (k.animT || 0))));
@@ -2003,7 +1936,6 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
           else drawSmoothSpriteCell(heroImg, phase, row, 0, 0, 88, 88, walkFlip, baseAlpha, 4, 0);
           ctx.restore();
         }
-        pixiGpuFrameActive = _prevPixiHero;
         renderUnitStatuses(k, k.x, k.y - 4, 74);
         if (k.ultTimer <= 0 && k.shield > 0) {
           ctx.save();
@@ -3018,8 +2950,6 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
     }
     miniAcc += 1;
     if (miniAcc >= 5) { miniAcc = 0; renderMinimap(activeCamBounds); }
-    if (pixiGpuFrameActive && pixiBridge) pixiBridge.endFrame();
-    pixiGpuFrameActive = false;
   }
 
 

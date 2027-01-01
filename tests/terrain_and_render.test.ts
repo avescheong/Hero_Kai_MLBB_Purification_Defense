@@ -115,7 +115,7 @@ test("fogAndWards: guards NaN dt, transitions stealth at 90s, and expires cleanl
   assert.equal(S.wards.length, 0, "ward must expire and be removed after 300s");
 });
 
-test("terrain.ts & pixiRenderAdapter: Map 1-4 terrain effects, Void faction flip, and resetPixiAdapterState", async () => {
+test("terrain.ts & assetPipeline: Map 1-4 terrain effects, Void faction flip, and pipeline stats", async () => {
   const win: any = { KaiMLBB: {} };
   await withGlobalOverrides(
     {
@@ -148,9 +148,10 @@ test("terrain.ts & pixiRenderAdapter: Map 1-4 terrain effects, Void faction flip
       assert.ok(Object.keys(TERRAIN.TERRAIN_PROFILES).length >= 4, "All 4 map terrain profiles must remain registered");
       TERRAIN.setActiveFaction("sanctuary");
 
-      // pixiRenderAdapter lifecycle reset
-      const { resetPixiAdapterState } = await import("../src/modules/pixiRenderAdapter");
-      assert.doesNotThrow(() => resetPixiAdapterState());
+      // Pure Canvas 2D 3-stage asset pipeline stats
+      const { getAssetPipelineStats } = await import("../src/modules/assetPipeline");
+      const stats = getAssetPipelineStats();
+      assert.equal(stats.tier1.total, 21, "T1 critical boot pack must track 21 assets");
     }
   );
 });

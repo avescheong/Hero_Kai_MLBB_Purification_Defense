@@ -2,7 +2,7 @@ import { computeChainLightningHops } from "../modules/chainLightning";
 import { S1_LOADOUT_SKILLS, S2_LOADOUT_SKILLS, getS1LoadoutMeta, getS2LoadoutMeta, getOverallHeroLevel, getMinionLevelHpMult } from "../modules/loadoutSkills";
 import { resetStatusCardTrayCache } from "../modules/statusCardHud";
 import { getTilemapTelemetry, evictTilemapCache } from "../modules/tilemapEngine";
-import { isMapExclusiveKey, loadMapExclusiveAssets, getLazyLoaderStats, getMapAssetLoadProgress } from "../modules/mapLoader";
+import { loadMapExclusiveAssets, getLazyLoaderStats, getMapAssetLoadProgress } from "../modules/mapLoader";
 import { PRE_BATTLE_DURATION, getPreBattleSecondsLeft, isPreBattleActive } from "../modules/preBattle";
 import { getActiveMapProps } from "../modules/mapProps";
 import { clamp, escapeHtml, iconBgPos } from "../modules/hudHelpers";
@@ -23,12 +23,13 @@ import { cycleControlMode as nextControlMode, getControlModeBadgeLabel, getContr
 import { buildControlsHint, formatKeyCode, loadKeybinds, type KeybindMap } from "../modules/keybinds";
 import type { AllyPartner, DifficultyDef, GameState, MinionUnit, RivalHero, WorldDef } from "../modules/engineTypes";
 import {
-  registerImageKeys,
-  getBridge,
-  initAndMountPixi,
-  preloadPixiBiomeSheets,
-  resetPixiAdapterState,
-} from "../modules/pixiRenderAdapter";
+  preloadTier1Critical,
+  preloadTier2Match,
+  startTier3BackgroundPreload,
+  cancelTier3BackgroundPreload,
+  getAssetPipelineStats,
+  type MatchLoadSelection,
+} from "../modules/assetPipeline";
 
 window.KaiMLBB = window.KaiMLBB || {};
 
@@ -322,8 +323,6 @@ window.KaiMLBB.ENGINE = (function () {
     if (TERRAIN && typeof TERRAIN.setActiveMap === "function") TERRAIN.setActiveMap(mapId);
     if (TERRAIN && typeof TERRAIN.setActiveFaction === "function") TERRAIN.setActiveFaction(WORLD.PLAYER_FACTION || "hero", WORLD.ADV_DIR ?? 1);
     loadMapExclusiveAssets(mapId, IMGS, ASSETS as Record<string, string>);
-    registerImageKeys(IMGS);
-    preloadPixiBiomeSheets(mapId, ASSETS as Record<string, string>);
     ambientMotes.forEach((m, i) => {
       m.x = (i * 131) % WORLD.W;
       m.y = (i * 89) % WORLD.H;
@@ -401,15 +400,42 @@ window.KaiMLBB.ENGINE = (function () {
     return (UI[lang] && UI[lang][key]) || UI.en[key] || key;
   }
 
+  let _tier1ReadyResolve: (() => void) | null = null;
+  const readyPromise = new Promise<void>((resolve) => {
+    _tier1ReadyResolve = resolve;
+  });
+
+  function updateMatchLoaderUi(show: boolean, pct = 0, label = "") {
+    const el = document.getElementById("match-loader");
+    if (!el) return;
+    if (!show) {
+      el.classList.remove("open");
+      el.setAttribute("hidden", "");
+      return;
+    }
+    el.removeAttribute("hidden");
+    el.classList.add("open");
+    const fill = document.getElementById("match-loader-fill");
+    const text = document.getElementById("match-loader-status");
+    if (fill) fill.style.width = `${Math.max(0, Math.min(100, Math.round(pct)))}%`;
+    if (text && label) text.textContent = label;
+  }
+
   function loadImages() {
-    Object.entries(ASSETS as Record<string, string>).forEach(([k, src]) => {
-      if (isMapExclusiveKey(k)) return; // v7.2.0: Lazily loaded per active map!
-      const img = new Image();
-      img.src = src;
-      IMGS[k] = img;
+    // Stage 1 (v8.57.0): Preload & decode ONLY T1 Critical Boot Pack (21 WebP, ~1.48 MB)
+    const assetsMap = ASSETS as Record<string, string>;
+    void preloadTier1Critical(IMGS, assetsMap, (prog) => {
+      const fill = document.getElementById("boot-loader-fill");
+      const text = document.getElementById("boot-loader-status");
+      const pct = 58 + Math.round(prog.ratio * 42);
+      if (fill) fill.style.width = `${Math.min(100, pct)}%`;
+      if (text) text.textContent = `Caching critical assets (${prog.loaded}/${prog.total})…`;
+    }).finally(() => {
+      if (_tier1ReadyResolve) {
+        _tier1ReadyResolve();
+        _tier1ReadyResolve = null;
+      }
     });
-    loadMapExclusiveAssets(selectedMapId, IMGS, ASSETS as Record<string, string>);
-    registerImageKeys(IMGS);
   }
 
 
@@ -1758,7 +1784,7 @@ window.KaiMLBB.ENGINE = (function () {
     }
   }
 
-  /* === PIXI GPU + CANVAS 2D OVERLAY RENDERER (extracted to src/modules/overlayRenderer.ts) === */
+  /* === PURE CANVAS 2D OVERLAY RENDERER (extracted to src/modules/overlayRenderer.ts) === */
   const overlayRenderer = createOverlayRenderer({
     getCtx: () => ctx,
     getCanvas: () => canvas,
@@ -2733,6 +2759,37 @@ window.KaiMLBB.ENGINE = (function () {
       const d = document.getElementById(id) as HTMLDialogElement | null;
       if (d && d.open) d.close();
     });
+    // Stage 2 (Match-Enter + 10s Pre-Battle) -> Stage 3 (5-6s Lane-Walk Silent Background Preload)
+    cancelTier3BackgroundPreload();
+    const matchSel: MatchLoadSelection = {
+      mapId: selectedMapId,
+      heroKey: selectedHeroKey,
+      partnerKeys: (S.allyPartners || (S.allyPartner ? [S.allyPartner] : [])).map((p: any) => String(p?.archetypeKey || p?.variantKey || "sage")),
+      rivalKeys: (S.enemyHeroes || (S.rival ? [S.rival] : [])).map((r: any) => String(r?.variantKey || r?.archetypeKey || "bug_king")),
+    };
+    const assetsMap = ASSETS as Record<string, string>;
+    let loaderShown = false;
+    const showTimer = window.setTimeout(() => {
+      loaderShown = true;
+      updateMatchLoaderUi(true, 18, lang === "zh" ? "載入戰場關鍵資源…" : "Preparing arena & hero sprites…");
+    }, 110);
+    void preloadTier2Match(matchSel, IMGS, assetsMap, (prog) => {
+      if (loaderShown && !prog.done) {
+        const pct = Math.max(18, Math.round(prog.ratio * 100));
+        updateMatchLoaderUi(
+          true,
+          pct,
+          lang === "zh"
+            ? `載入戰場資源 (${prog.loaded}/${prog.total})…`
+            : `Caching arena & heroes (${prog.loaded}/${prog.total})…`
+        );
+      }
+    }, 2200).then(() => {
+      window.clearTimeout(showTimer);
+      updateMatchLoaderUi(false);
+      // Kick off Stage 3 background stream during 10s pre-battle + 5-6s lane walk
+      startTier3BackgroundPreload(matchSel, IMGS, assetsMap);
+    });
     lastTs = performance.now();
     updateLoadoutSkillIcons();
     updateStatusSkillIcon();
@@ -2883,8 +2940,6 @@ window.KaiMLBB.ENGINE = (function () {
     canvas.width = Math.max(1, Math.round(vw * dpr));
     canvas.height = Math.max(1, Math.round(vh * dpr));
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const pb = getBridge();
-    if (pb && pb.isActive()) pb.resize(vw, vh, dpr);
   }
 
   let _consecutiveLoopErrors = 0;
@@ -2912,12 +2967,8 @@ window.KaiMLBB.ENGINE = (function () {
       if (_consecutiveLoopErrors <= 3) {
         console.error("[KaiMLBB] Loop frame error recovered:", err);
       }
-      if (_consecutiveLoopErrors >= 2) {
-        const pb = getBridge();
-        if (pb && pb.isActive()) {
-          try { pb.destroy(); } catch (_) {}
-          resetPixiAdapterState();
-        }
+      if (_consecutiveLoopErrors >= 5) {
+        console.warn("[KaiMLBB] Sustained Canvas 2D loop errors detected:", _consecutiveLoopErrors);
       }
     } finally {
       rafId = requestAnimationFrame(loop);
@@ -2941,7 +2992,6 @@ window.KaiMLBB.ENGINE = (function () {
     loadImages();
     S = createInitialState();
     resize();
-    void initAndMountPixi(canvas, Math.max(1, Math.round(canvas.clientWidth || window.innerWidth)), Math.max(1, Math.round(canvas.clientHeight || window.innerHeight)), ASSETS, getEffectiveDpr()).then((ok) => { if (ok) preloadPixiBiomeSheets(selectedMapId, ASSETS as Record<string, string>); });
     window.addEventListener("resize", scheduleRotationResize);
     window.addEventListener("orientationchange", scheduleRotationResize);
     if (screen.orientation && typeof screen.orientation.addEventListener === "function") {
@@ -2982,11 +3032,19 @@ window.KaiMLBB.ENGINE = (function () {
     updateBattleSpellIcon();
     renderEquippedStrip();
 
-    const startDlg = (document.getElementById("start-dialog") as HTMLDialogElement | null);
-    if (startDlg && !startDlg.open) {
-      startDlg.showModal();
-      startDlg.scrollTop = 0;
-      requestAnimationFrame(() => { startDlg.scrollTop = 0; });
+    const openStartDialog = () => {
+      const startDlg = (document.getElementById("start-dialog") as HTMLDialogElement | null);
+      if (startDlg && !startDlg.open && !(S && S.running)) {
+        startDlg.showModal();
+        startDlg.scrollTop = 0;
+        requestAnimationFrame(() => { startDlg.scrollTop = 0; });
+      }
+    };
+    const bootEl = document.getElementById("boot-loader");
+    if (bootEl && !bootEl.hasAttribute("hidden") && !bootEl.classList.contains("boot-done")) {
+      void readyPromise.then(openStartDialog);
+    } else {
+      openStartDialog();
     }
 
     lastTs = performance.now();
@@ -3061,7 +3119,7 @@ window.KaiMLBB.ENGINE = (function () {
   }
 
   function castChainLightningSpell() {
-    if (!S || !S.kai || S.kai.hp <= 0 || S.kai.respawnTimer > 0 || S.gameOver) return;
+    if (!S || !S.running || S.paused || S.ended || isPreBattleActive(S) || !S.kai || S.kai.hp <= 0 || S.kai.respawnTimer > 0) return;
     if ((S.kai.stunTimer || 0) > 0 || (S.kai.statuses && (S.kai.statuses.freeze || S.kai.statuses.silence))) return;
     const stAny: any = S;
     if ((stAny.chainLightningCd || 0) > 0) return;
@@ -3214,7 +3272,7 @@ window.KaiMLBB.ENGINE = (function () {
             team: "ally", x: midX, y: midY,
             vx: Math.cos(ang) * 760, vy: Math.sin(ang) * 760,
             r: 14, dmg: 115, life: 0.95, color: "#fb7185",
-            hitIds: new Set(), fromHero: true
+            hitIds: new Set(), fromKai: true
           });
         }
       }
@@ -3274,7 +3332,7 @@ window.KaiMLBB.ENGINE = (function () {
     return true;
   }
 
-  return { init, startNewMatch, openShopDialog, closeShopDialog, openPauseDialog, openBattleSetupFromPause, resumeFromPause, toggleTerrainDebug, getState, castUltDebug, triggerClashDebug, triggerPartnerDuoCombo, tryDetonateLotusMark, setPartnerStance, upgradeAllyPartners, toggleAphorismMute, isAphorismMuted: () => aphorismMuted, selectMap, toggleCameraZoom, setCameraZoom, getKeybinds: () => ({ ...keybinds }), getAiHpPct, setAiHpPct, getAiProfile, setAiProfile, getShowAiTelemetry, setShowAiTelemetry, getControlMode, setControlMode, cycleControlMode: () => setControlMode(nextControlMode(controlMode), true), exportMatchTelemetry, getLazyLoaderStats: () => getLazyLoaderStats(selectedMapId, IMGS), getMapAssetLoadProgress: () => getMapAssetLoadProgress(selectedMapId, IMGS, ASSETS as Record<string, string>), getPreBattleState: () => ({ active: isPreBattleActive(S), secondsLeft: getPreBattleSecondsLeft(S), timer: S ? (S.preBattleTimer || 0) : 0 }), skipPreBattleDebug: () => { if (S && isPreBattleActive(S)) { S.preBattleTimer = 0.01; update(0.05, 0.05); } }, getActiveMapProps: () => getActiveMapProps(selectedMapId), getMapAiAdvantage: () => getMapAiAdv(), getTilemapTelemetry: () => getTilemapTelemetry(selectedMapId) };
+  return { init, readyPromise, getAssetPipelineStats, startNewMatch, openShopDialog, closeShopDialog, openPauseDialog, openBattleSetupFromPause, resumeFromPause, toggleTerrainDebug, getState, castUltDebug, triggerClashDebug, triggerPartnerDuoCombo, tryDetonateLotusMark, setPartnerStance, upgradeAllyPartners, toggleAphorismMute, isAphorismMuted: () => aphorismMuted, selectMap, toggleCameraZoom, setCameraZoom, getKeybinds: () => ({ ...keybinds }), getAiHpPct, setAiHpPct, getAiProfile, setAiProfile, getShowAiTelemetry, setShowAiTelemetry, getControlMode, setControlMode, cycleControlMode: () => setControlMode(nextControlMode(controlMode), true), exportMatchTelemetry, getLazyLoaderStats: () => getLazyLoaderStats(selectedMapId, IMGS), getMapAssetLoadProgress: () => getMapAssetLoadProgress(selectedMapId, IMGS, ASSETS as Record<string, string>), getPreBattleState: () => ({ active: isPreBattleActive(S), secondsLeft: getPreBattleSecondsLeft(S), timer: S ? (S.preBattleTimer || 0) : 0 }), skipPreBattleDebug: () => { if (S && isPreBattleActive(S)) { S.preBattleTimer = 0.01; update(0.05, 0.05); } }, getActiveMapProps: () => getActiveMapProps(selectedMapId), getMapAiAdvantage: () => getMapAiAdv(), getTilemapTelemetry: () => getTilemapTelemetry(selectedMapId) };
 })();
 
 export {};

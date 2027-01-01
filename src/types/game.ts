@@ -109,7 +109,7 @@ export interface AntiHangRuntime {
     droppedEventsTotal: number;
     cappedParticlesTotal: number;
     cappedProjectilesTotal: number;
-    pixiActive: boolean;
+    renderer: "canvas2d";
   };
 }
 
@@ -117,15 +117,7 @@ declare global {
   interface Window {
     KaiMLBB: Record<string, unknown> & {
       ANTI_HANG?: AntiHangRuntime;
-      PIXI_BRIDGE?: {
-      ready: boolean;
-      bridge?: unknown;
-      sliceSheet: (url: string, cols?: number, rows?: number, insetPx?: number) => Promise<unknown[]>;
-      isInCamera: (x: number, y: number, cam: CameraBounds, margin?: number) => boolean;
-      init?: (w: number, h: number, dpr?: number) => Promise<boolean>;
-      destroy?: () => void;
-      getStats?: () => { active: boolean; sprites: number; glows: number; culled: number; tiles: number };
-    };
+      ASSET_PIPELINE?: Record<string, any>;
     DATA?: Record<string, any>;
     AUDIO?: Record<string, any>;
     TERRAIN?: Record<string, any>;

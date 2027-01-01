@@ -12,9 +12,6 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (id.includes("node_modules/pixi.js") || id.includes("node_modules/@pixi")) {
-            return "pixi";
-          }
           if (
             id.includes("/src/modules/tilemapEngine") ||
             id.includes("/src/modules/sakuraEleganceBlueprint") ||

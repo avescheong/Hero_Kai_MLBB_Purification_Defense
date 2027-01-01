@@ -28,7 +28,7 @@ const REQUIRED_KAI_KEYS = [
   "COMBAT",
   "DATA",
   "ENGINE",
-  "PIXI_BRIDGE",
+  "ASSET_PIPELINE",
   "SQUAD",
   "TERRAIN",
 ];

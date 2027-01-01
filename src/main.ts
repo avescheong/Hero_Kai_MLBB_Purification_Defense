@@ -4,7 +4,6 @@ import { DeferredCombatQueue, MAX_CHAIN_DEPTH, MAX_EVENTS_PER_TICK } from "./eng
 import { SpatialHashGrid } from "./engine/spatialGrid";
 import { ENTITY_CAPS } from "./engine/pool";
 import { HudBridge } from "./engine/hudBridge";
-import type { CameraBounds } from "./types/game";
 
 window.KaiMLBB = window.KaiMLBB || {};
 
@@ -40,86 +39,89 @@ window.KaiMLBB.ANTI_HANG = {
     droppedEventsTotal: 0,
     cappedParticlesTotal: 0,
     cappedProjectilesTotal: 0,
-    pixiActive: false,
+    renderer: "canvas2d",
   },
 };
 
-function hasWebGLSupport(): boolean {
-  if (typeof document === "undefined") return false;
-  try {
-    const c = document.createElement("canvas");
-    return Boolean(c.getContext("webgl2") || c.getContext("webgl"));
-  } catch {
-    return false;
-  }
+
+
+function updateBootLoader(pct: number, label: string): void {
+  const fill = document.getElementById("boot-loader-fill");
+  const text = document.getElementById("boot-loader-status");
+  if (fill) fill.style.width = `${Math.max(0, Math.min(100, Math.round(pct)))}%`;
+  if (text) text.textContent = label;
 }
 
-let pixiModPromise: Promise<typeof import("./render/rendererPixi")> | null = null;
-function loadPixiModule() {
-  if (!pixiModPromise) {
-    pixiModPromise = import("./render/rendererPixi").catch((err) => {
-      pixiModPromise = null;
-      throw err;
-    });
-  }
-  return pixiModPromise;
+function dismissBootLoader(): void {
+  const el = document.getElementById("boot-loader");
+  if (!el || el.classList.contains("boot-done")) return;
+  el.classList.add("boot-done");
+  window.setTimeout(() => {
+    el.setAttribute("hidden", "");
+  }, 260);
 }
 
-window.KaiMLBB.PIXI_BRIDGE = {
-  ready: true,
-  bridge: null,
-  sliceSheet: async (url: string, cols?: number, rows?: number, insetPx?: number) => {
-    try {
-      const mod = await loadPixiModule();
-      return await mod.sliceWebpSheet(url, cols, rows, insetPx);
-    } catch (err) {
-      console.warn("PIXI_BRIDGE.sliceSheet fallback:", err);
-      return [];
-    }
-  },
-  isInCamera: (x: number, y: number, cam: CameraBounds, margin = 160) => (
-    x >= cam.x - margin && x <= cam.x + cam.w + margin && y >= cam.y - margin && y <= cam.y + cam.h + margin
-  ),
-  init: async (w: number, h: number, dpr?: number) => {
-    if (!hasWebGLSupport()) return false;
-    try {
-      const mod = await loadPixiModule();
-      if (window.KaiMLBB.PIXI_BRIDGE) window.KaiMLBB.PIXI_BRIDGE.bridge = mod.sharedPixiBridge;
-      const ok = await mod.sharedPixiBridge.init(w, h, dpr);
-      if (window.KaiMLBB.ANTI_HANG) window.KaiMLBB.ANTI_HANG.perf.pixiActive = ok;
-      return ok;
-    } catch (err) {
-      console.warn("PIXI_BRIDGE.init fallback to Canvas 2D:", err);
-      if (window.KaiMLBB.ANTI_HANG) window.KaiMLBB.ANTI_HANG.perf.pixiActive = false;
-      return false;
-    }
-  },
-  destroy: () => {
-    const b = window.KaiMLBB.PIXI_BRIDGE?.bridge as { destroy?: () => void } | null;
-    if (b && typeof b.destroy === "function") b.destroy();
-    void import("./modules/pixiRenderAdapter").then((m) => m.resetPixiAdapterState()).catch(() => {});
-    if (window.KaiMLBB.ANTI_HANG) window.KaiMLBB.ANTI_HANG.perf.pixiActive = false;
-  },
-  getStats: () => {
-    const b = window.KaiMLBB.PIXI_BRIDGE?.bridge as { getStats?: () => { active: boolean; sprites: number; glows: number; culled: number; tiles: number } } | null;
-    return b && typeof b.getStats === "function" ? b.getStats() : { active: false, sprites: 0, glows: 0, culled: 0, tiles: 0 };
-  },
-};
+// Register versioned Service Worker immediately on HTTP/HTTPS origins (skipped on file://)
+if (
+  typeof window !== "undefined" &&
+  typeof navigator !== "undefined" &&
+  "serviceWorker" in navigator &&
+  (window.location.protocol === "http:" || window.location.protocol === "https:")
+) {
+  void navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(() => {});
+}
 
-// Load game modules sequentially so window.KaiMLBB namespace initializes in exact order
+// Load game modules with parallel stage fetching (3 hops instead of 7 sequential hops)
 async function boot(): Promise<void> {
+  updateBootLoader(15, "Loading Sanctuary core data…");
   await import("./legacy/data");
-  await import("./legacy/audio");
-  await import("./legacy/terrain");
-  await import("./legacy/banners");
-  await import("./legacy/combat");
-  await import("./legacy/squad");
+
+  updateBootLoader(35, "Loading audio, terrain & combat systems…");
+  const [ap] = await Promise.all([
+    import("./modules/assetPipeline"),
+    import("./legacy/audio"),
+    import("./legacy/terrain"),
+    import("./legacy/banners"),
+    import("./legacy/combat"),
+    import("./legacy/squad"),
+  ]);
+  window.KaiMLBB.ASSET_PIPELINE = {
+    cacheVersion: ap.ASSET_CACHE_VERSION,
+    registerAssetServiceWorker: ap.registerAssetServiceWorker,
+    preloadTier1Critical: ap.preloadTier1Critical,
+    preloadTier2Match: ap.preloadTier2Match,
+    startTier3BackgroundPreload: ap.startTier3BackgroundPreload,
+    cancelTier3BackgroundPreload: ap.cancelTier3BackgroundPreload,
+    ensureAssetLoaded: ap.ensureAssetLoaded,
+    getStats: ap.getAssetPipelineStats,
+  };
+  void ap.registerAssetServiceWorker();
+
+  updateBootLoader(58, "Initializing Pure Canvas 2D engine…");
   await import("./legacy/engine");
-  // Trigger DOMContentLoaded-bound init if DOM is already ready
-  if (document.readyState === "complete") {
+
+  const initEngine = () => {
     const eng = window.KaiMLBB.ENGINE as { init?: () => void } | undefined;
     if (eng && typeof eng.init === "function") eng.init();
+  };
+
+  // Fix readyState race: fire immediately for both "interactive" and "complete"
+  if (document.readyState !== "loading") {
+    initEngine();
+  } else {
+    document.addEventListener("DOMContentLoaded", initEngine, { once: true });
   }
+
+  // Wait for Stage 1 Critical Boot assets (21 WebP, ~1.48 MB) to decode & cache
+  const eng = window.KaiMLBB.ENGINE as { readyPromise?: Promise<void> } | undefined;
+  if (eng && eng.readyPromise) {
+    await eng.readyPromise;
+  }
+  updateBootLoader(100, "Sanctuary ready!");
+  dismissBootLoader();
 }
 
-void boot().catch((err) => { console.error("Hero Kai MLBB boot failed:", err); });
+void boot().catch((err) => {
+  console.error("Hero Kai MLBB boot failed:", err);
+  dismissBootLoader();
+});

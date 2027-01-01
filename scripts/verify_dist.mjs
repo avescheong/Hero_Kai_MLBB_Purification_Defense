@@ -161,4 +161,16 @@ for (const dojoFile of ["kai_animation_dojo.html", "companion_animation_dojo.htm
   }
 }
 
-console.log(`DIST VERIFY PASS: ${webps.length} WebP (all headers valid) + ${mp3s.length} MP3, ${checkedRefs} dist/index.html refs resolved, Dojo SHA-256 parity confirmed, 0 CDN links.`);
+if (!fs.existsSync(path.join(distDir, "sw.js"))) {
+  throw new Error("Missing dist/sw.js Service Worker for browser asset caching");
+}
+const bundleDir = path.join(distDir, "bundle");
+const bundleFiles = fs.existsSync(bundleDir) ? fs.readdirSync(bundleDir) : [];
+const pixiBundle = bundleFiles.find((f) => /^pixi-/i.test(f));
+if (pixiBundle) {
+  throw new Error(`Unexpected PixiJS bundle found in Pure Canvas 2D build: ${pixiBundle}`);
+}
+if (!html.includes('id="boot-loader"') || !html.includes('id="match-loader"')) {
+  throw new Error("Missing #boot-loader or #match-loader in dist/index.html");
+}
+console.log(`DIST VERIFY PASS: ${webps.length} WebP (all headers valid) + ${mp3s.length} MP3, ${checkedRefs} dist/index.html refs resolved, sw.js + loaders verified, Pure Canvas 2D (0 Pixi chunks), Dojo SHA-256 parity confirmed, 0 CDN links.`);

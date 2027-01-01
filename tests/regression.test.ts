@@ -1381,7 +1381,7 @@ test("v8.39.1 (H1/H2/H4/H5/H6/H7/H8/H10/H11/H12): Static behavioral invariants f
   const wardIdx = ovSrc.indexOf("renderSpyWardsWorld(ctx");
   assert.ok(nbIdx > 0 && nbIdx < sortIdx, "H11: renderNeutralBoss must be pushed into drawList before sort");
   assert.ok(wardIdx > 0 && wardIdx < sortIdx, "H11: renderSpyWardsWorld must be pushed into drawList before sort");
-  assert.ok(ovSrc.includes("_prevPixiHero"), "H12: hero Ult/Overdrive Canvas 2D compositing guard required");
+  assert.ok(!ovSrc.includes("pixiRenderAdapter") && !ovSrc.includes("pixiGpuFrameActive"), "H12/v8.57.0: Pure Canvas 2D single-layer compositing keeps ground mandalas under Hero");
 
   const cssSrc = read("src/css/theme.css");
   assert.ok(/bottom:\s*calc\((?:25[4-9]|2[6-9]\d|[3-9]\d\d)px \+ env\(safe-area-inset-bottom, 0px\)\) !important;/.test(cssSrc), "H10: portrait Atelier FAB must clear utility-row (>=254px)");
