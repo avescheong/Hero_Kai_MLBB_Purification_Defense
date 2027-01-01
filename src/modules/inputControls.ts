@@ -360,11 +360,26 @@ export function createInputControls(deps: InputControlsDeps) {
       gameShellEl.addEventListener("dblclick", (ev: Event) => {
         if (!isInsideOpenDialog(ev.target)) ev.preventDefault();
       }, { passive: false });
+      // v8.62.0 iOS Safari Anti-Zoom Guard: block 2-finger pinch when holding joystick + tapping skills
+      gameShellEl.addEventListener("touchstart", (ev: TouchEvent) => {
+        if (isInsideOpenDialog(ev.target)) return;
+        if (ev.touches && ev.touches.length >= 2) ev.preventDefault();
+      }, { passive: false });
+      gameShellEl.addEventListener("touchmove", (ev: TouchEvent) => {
+        if (isInsideOpenDialog(ev.target)) return;
+        if (ev.touches && ev.touches.length >= 2) ev.preventDefault();
+      }, { passive: false });
       let lastTouchEndMs = 0;
       let lastTouchTarget: EventTarget | null = null;
       gameShellEl.addEventListener("touchend", (ev: TouchEvent) => {
         if (isInsideOpenDialog(ev.target)) return;
         const el = ev.target as HTMLElement | null;
+        // Combat buttons fire via pointerdown (not click), so always block Safari 300ms double-tap zoom on them
+        const isCombatControl = Boolean(el && el.closest && el.closest(".skill-btn, .util-btn, #joystick-zone"));
+        if (isCombatControl) {
+          ev.preventDefault();
+          return;
+        }
         const isInteractive = Boolean(el && el.closest && el.closest("button, a, input, select, [role='button']"));
         const now = performance.now();
         if (!isInteractive && ev.target === lastTouchTarget && now - lastTouchEndMs < 320) ev.preventDefault();

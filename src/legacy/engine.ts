@@ -7,6 +7,7 @@ import {
 import { createWaveSpawner } from "../modules/waveSpawner";
 import { createProgressionSystem } from "../modules/progression";
 import { createLobbyPickers } from "../modules/lobbyPickers";
+import { createLobbyWizard } from "../modules/lobbyWizard";
 import { createDuoAndSpells } from "../modules/duoAndSpells";
 import { resetStatusCardTrayCache } from "../modules/statusCardHud";
 import { resetCustomSkillPlugins } from "../modules/skills/skillCatalog";
@@ -124,7 +125,7 @@ window.KaiMLBB.ENGINE = (function () {
       victory: Boolean(S?.lastVictory),
       mapId: selectedMapId,
       modeKey: String((S as any)?.modeKey || selectedMatchMode || "2v4_squad"),
-      version: "8.61.4",
+      version: "8.62.0",
     });
     if (triggerDownload) downloadMatchTelemetryJson(report);
     return report;
@@ -227,6 +228,10 @@ window.KaiMLBB.ENGINE = (function () {
     if (savedS2 && S2_LOADOUT_SKILLS.some((s) => s.id === savedS2)) selectedS2SkillId = savedS2;
   } catch (_) {}
   let selectedSpellId = "flicker";
+  try {
+    const savedSp = localStorage.getItem("kai_mlbb_battle_spell");
+    if (savedSp && BATTLE_SPELLS?.some((s: any) => s.id === savedSp)) selectedSpellId = savedSp;
+  } catch (_) {}
   let selectedDiffId = "balanced";
   let selectedMatchMode = "2v4_squad";
   let selectedHeroKey = "kai";
@@ -1558,31 +1563,31 @@ window.KaiMLBB.ENGINE = (function () {
         el.setAttribute("title", lbl);
       }
     }
-    document.getElementById("start-pill")!.textContent = t("pill");
-    document.getElementById("start-title")!.textContent = t("title");
-    document.getElementById("start-sub")!.textContent = t("sub");
-    document.getElementById("start-pick-label")!.textContent = t("pickSpell");
-    document.getElementById("start-controls")!.textContent = t("controls");
+    { const _el = document.getElementById("start-pill"); if (_el) _el.textContent = t("pill"); }
+    { const _el = document.getElementById("start-title"); if (_el) _el.textContent = t("title"); }
+    { const _el = document.getElementById("start-sub"); if (_el) _el.textContent = t("sub"); }
+    { const _el = document.getElementById("start-pick-label"); if (_el) _el.textContent = t("pickSpell"); }
+    { const _el = document.getElementById("start-controls"); if (_el) _el.textContent = t("controls"); }
     syncStartButtonLabel();
-    document.getElementById("minimap-badge")!.textContent = (WORLD.minimapLabel && WORLD.minimapLabel[lang]) || t("minimapLabel");
-    document.getElementById("shop-btn-label")!.textContent = t("shopBtn");
-    document.getElementById("shop-title")!.textContent = t("shopTitle");
-    document.getElementById("tab-relics")!.textContent = t("shopTabRelics");
+    { const _el = document.getElementById("minimap-badge"); if (_el) _el.textContent = (WORLD.minimapLabel && WORLD.minimapLabel[lang]) || t("minimapLabel"); }
+    { const _el = document.getElementById("shop-btn-label"); if (_el) _el.textContent = t("shopBtn"); }
+    { const _el = document.getElementById("shop-title"); if (_el) _el.textContent = t("shopTitle"); }
+    { const _el = document.getElementById("tab-relics"); if (_el) _el.textContent = t("shopTabRelics"); }
     const tabCons = document.getElementById("tab-consumables"); if (tabCons) tabCons.textContent = t("tabConsumables");
     const tabCraft = document.getElementById("tab-craft"); if (tabCraft) tabCraft.textContent = t("tabCraft");
-    document.getElementById("tab-skills")!.textContent = t("shopTabSkills");
-    document.getElementById("tab-boosts")!.textContent = t("shopTabBoosts");
-    document.getElementById("btn-close-shop")!.textContent = t("closeBtn");
-    document.getElementById("cancel-cast-zone")!.textContent = t("cancelCast");
-    document.getElementById("btn-joy-mode")!.textContent = joyFloating ? t("joyFloat") : t("joyFixed");
-    document.getElementById("btn-calm")!.textContent = calmMode ? t("calmOn") : t("calmOff");
+    { const _el = document.getElementById("tab-skills"); if (_el) _el.textContent = t("shopTabSkills"); }
+    { const _el = document.getElementById("tab-boosts"); if (_el) _el.textContent = t("shopTabBoosts"); }
+    { const _el = document.getElementById("btn-close-shop"); if (_el) _el.textContent = t("closeBtn"); }
+    { const _el = document.getElementById("cancel-cast-zone"); if (_el) _el.textContent = t("cancelCast"); }
+    { const _el = document.getElementById("btn-joy-mode"); if (_el) _el.textContent = joyFloating ? t("joyFloat") : t("joyFixed"); }
+    { const _el = document.getElementById("btn-calm"); if (_el) _el.textContent = calmMode ? t("calmOn") : t("calmOff"); }
     const aiTelBtn = document.getElementById("btn-ai-telemetry");
     if (aiTelBtn) {
       aiTelBtn.textContent = showAiTelemetry ? t("aiTelemetryOn") : t("aiTelemetryOff");
       aiTelBtn.setAttribute("aria-pressed", String(showAiTelemetry));
     }
     syncAphorismMuteUi();
-    document.getElementById("btn-sfx")!.textContent = AUDIO.isMuted() ? t("soundOff") : t("soundOn");
+    { const _el = document.getElementById("btn-sfx"); if (_el) _el.textContent = AUDIO.isMuted() ? t("soundOff") : t("soundOn"); }
     const bgmBtn = document.getElementById("btn-bgm");
     if (bgmBtn) { bgmBtn.textContent = AUDIO.isBgmEnabled() ? t("musicOn") : t("musicOff"); bgmBtn.setAttribute("aria-pressed", String(AUDIO.isBgmEnabled())); }
     const bgmQuick = document.getElementById("btn-bgm-quick");
@@ -1595,10 +1600,10 @@ window.KaiMLBB.ENGINE = (function () {
     if (trkPause) { trkPause.textContent = trkLabel; trkPause.setAttribute("aria-label", trkLabel); trkPause.setAttribute("aria-pressed", String(trkIdx === 1)); }
     const calmBtn = document.getElementById("btn-calm");
     if (calmBtn) calmBtn.setAttribute("aria-pressed", String(calmMode));
-    document.getElementById("btn-pause")!.textContent = t("pause");
-    document.getElementById("btn-lore")!.textContent = t("lore");
+    { const _el = document.getElementById("btn-pause"); if (_el) _el.textContent = t("pause"); }
+    { const _el = document.getElementById("btn-lore"); if (_el) _el.textContent = t("lore"); }
     try { localStorage.setItem("kai_mlbb_lang", lang); } catch (_) {}
-    document.getElementById("btn-lang")!.textContent = lang === "en" ? "語言：繁體中文" : "Language: EN";
+    { const _el = document.getElementById("btn-lang"); if (_el) _el.textContent = lang === "en" ? "語言：繁體中文" : "Language: EN"; }
     const quickLang = document.getElementById("btn-lang-quick");
     if (quickLang) quickLang.textContent = lang === "en" ? "繁" : "EN";
     const skillsBtn = document.getElementById("btn-skills-guide");
@@ -1887,6 +1892,12 @@ window.KaiMLBB.ENGINE = (function () {
       });
     }
     syncStartButtonLabel();
+    if (typeof lobbyWizard !== "undefined") {
+      renderS1LoadoutPicker();
+      renderS2LoadoutPicker();
+      updateLoadoutSkillIcons();
+      lobbyWizard.syncAll();
+    }
   }
 
   const {
@@ -1928,6 +1939,26 @@ window.KaiMLBB.ENGINE = (function () {
     setSelectedS2SkillId: (id: string) => { selectedS2SkillId = id; },
     getSelectedSpellId: () => selectedSpellId,
     setSelectedSpellId: (id: string) => { selectedSpellId = id; },
+    PLAYABLE_HEROES: Object.fromEntries((((window.KaiMLBB.DATA && window.KaiMLBB.DATA.PLAYABLE_HEROES) || []) as any[]).map((h: any) => [h.key, h])),
+    onLoadoutChanged: () => { lobbyWizard?.syncAll(); },
+  });
+
+  const lobbyWizard = createLobbyWizard({
+    ASSETS,
+    PLAYABLE_HEROES: Object.fromEntries((((window.KaiMLBB.DATA && window.KaiMLBB.DATA.PLAYABLE_HEROES) || []) as any[]).map((h: any) => [h.key, h])),
+    STATUS_SKILLS,
+    BATTLE_SPELLS,
+    getLang: () => lang,
+    getSelectedHeroKey: () => selectedHeroKey,
+    getSelectedMatchMode: () => selectedMatchMode,
+    setSelectedMatchMode: (id: string) => { selectedMatchMode = id; },
+    getSelectedS1SkillId: () => selectedS1SkillId,
+    getSelectedS2SkillId: () => selectedS2SkillId,
+    getSelectedStatusSkillId: () => selectedStatusSkillId,
+    getSelectedSpellId: () => selectedSpellId,
+    renderModePicker,
+    renderHeroPartnerPickers,
+    escapeHtml,
   });
 
   function syncFullscreenUi() {
@@ -2416,16 +2447,8 @@ window.KaiMLBB.ENGINE = (function () {
     if (upgPartnerBtn) upgPartnerBtn.addEventListener("click", () => upgradeAllyPartners());
     const duoBtn = document.getElementById("btn-duo-combo");
     if (duoBtn) duoBtn.addEventListener("click", () => triggerPartnerDuoCombo());
-    const clBtn = document.getElementById("btn-chain-lightning");
-    if (clBtn) clBtn.addEventListener("click", () => castChainLightningSpell());
-    window.addEventListener("keydown", (ev: KeyboardEvent) => {
-      if (ev.code !== "Digit6" || ev.repeat) return;
-      const tag = (ev.target as HTMLElement | null)?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-      const dlg = document.getElementById("start-dialog") as HTMLDialogElement | null;
-      if (dlg && dlg.open) return;
-      castChainLightningSpell();
-    });
+    lobbyWizard.bindEvents();
+    lobbyWizard.syncAll();
     // v8.38.1 (H9): Duo Combo hotkey is now routed cleanly through keybinds.ts ("duoCombo") in inputControls.ts
     ["btn-aphorism-mute", "btn-aphorism-mute-start"].forEach((id) => {
       const btn = document.getElementById(id);
@@ -2488,7 +2511,7 @@ window.KaiMLBB.ENGINE = (function () {
 
   window.addEventListener("load", init);
   /* === DUO COMBOS, CHAIN LIGHTNING & PARTNER UPGRADES (extracted to src/modules/duoAndSpells.ts) === */
-  const { clearDuoStripTimers, castChainLightningSpell, triggerPartnerDuoCombo, upgradeAllyPartners } = createDuoAndSpells({
+  const { clearDuoStripTimers, triggerPartnerDuoCombo, upgradeAllyPartners } = createDuoAndSpells({
     getState: () => S,
     getLang: () => lang,
     getAssets: () => ASSETS as Record<string, string>,

@@ -289,13 +289,6 @@
         <button id="btn-up-s1" type="button" class="skill-up-btn" hidden aria-label="Upgrade S1">+</button>
         <button id="btn-up-s2" type="button" class="skill-up-btn" hidden aria-label="Upgrade S2">+</button>
         <button id="btn-up-ult" type="button" class="skill-up-btn" hidden aria-label="Upgrade Ult">+</button>
-        <button id="btn-chain-lightning" type="button" class="skill-btn chain-lightning-btn" title="Chain Lightning (6) — 5-jump diminishing arc (45 MP, +1 jump in water)" aria-label="Chain Lightning Spell (45 MP)">
-          <span class="cl-bolt-glyph" aria-hidden="true">⚡</span>
-          <span class="mp-badge">45</span>
-          <span class="key-badge">6</span>
-          <span class="btn-tag">Chain</span>
-          <span id="cd-chain-lightning" class="cd-overlay"></span>
-        </button>
         <button id="btn-s1" type="button" class="skill-btn" data-tier="1" data-skill-tip="s1" aria-label="S1 Lotus Ripple (40 MP)">
           <span id="icon-s1" class="sprite-icon"></span>
           <span id="mp-s1" class="mp-badge">40</span>
@@ -328,97 +321,144 @@
       </div>
     </section>
 
-    <dialog id="start-dialog" class="kai-dialog" role="dialog" aria-modal="true" aria-labelledby="start-title">
+    <dialog id="start-dialog" class="kai-dialog start-wizard-dialog" data-faction="hero" data-wizard-step="1" role="dialog" aria-modal="true" aria-labelledby="start-title">
       <div class="sanctuary-dialog-hero">
-        <span id="start-pill" class="dialog-pill">HERO KAI · 1-LANE BRAWL SHOWDOWN</span>
         <h1 id="start-title" class="dialog-title">Sanctuary of the Kind Heart</h1>
         <p id="start-sub" class="dialog-sub"></p>
       </div>
-      <div class="setup-section setup-section--faction">
-        <div id="sec-hero-partner-label" class="setup-section-label">1. Choose Faction, Hero &amp; Partner</div>
-        <div id="faction-switcher" class="faction-switcher" role="group" aria-label="Choose Team Faction"></div>
-        <div id="faction-matchup-strip" class="faction-matchup-strip" aria-live="polite"></div>
-        <div class="hero-partner-setup">
-          <div class="hp-col">
-            <div id="hero-pick-sub" class="hp-sub-label">Your Hero</div>
-            <div id="hero-picker-row" class="roster-grid" aria-label="Choose Playable Hero"></div>
-          </div>
-          <div class="hp-col">
-            <div id="partner-pick-sub" class="hp-sub-label">Primary Partner</div>
-            <div id="partner-picker-row" class="roster-grid roster-grid--partners" aria-label="Choose Partner"></div>
-          </div>
+
+      <nav id="lobby-stepper" class="lobby-stepper" role="tablist" aria-label="Battle Setup Steps">
+        <button type="button" class="wizard-step-btn is-active" data-step="1" role="tab" aria-selected="true" aria-current="step"><span class="step-num">1</span><span class="step-lbl">Faction</span></button>
+        <button type="button" class="wizard-step-btn" data-step="2" role="tab" aria-selected="false"><span class="step-num">2</span><span class="step-lbl">Champion</span></button>
+        <button type="button" class="wizard-step-btn" data-step="3" role="tab" aria-selected="false"><span class="step-num">3</span><span class="step-lbl">Skills</span></button>
+        <button type="button" class="wizard-step-btn" data-step="4" role="tab" aria-selected="false"><span class="step-num">4</span><span class="step-lbl">Arena</span></button>
+      </nav>
+
+      <!-- STEP 1: GRAND FACTION STAGE -->
+      <section class="wizard-step-panel wizard-step-panel--faction" data-step="1" aria-label="Step 1: Choose Faction">
+        <div class="setup-section setup-section--faction setup-section--grand">
+          <div id="sec-hero-partner-label" class="setup-section-label">Choose Your Side</div>
+          <div id="faction-switcher" class="faction-switcher faction-switcher--grand" role="group" aria-label="Choose Team Faction"></div>
+          <div id="faction-matchup-strip" class="faction-matchup-strip" aria-live="polite"></div>
         </div>
-      </div>
-      <div class="setup-section">
-        <div id="sec-map-label" class="setup-section-label">2. Arena Map</div>
-        <div id="map-row" class="seg-row map-row" aria-label="Arena Map"></div>
-      </div>
-      <div class="setup-section">
-        <div id="sec-mode-label" class="setup-section-label">3. Battle Mode &amp; Bug Count</div>
-        <div id="mode-row" class="seg-row mode-row" aria-label="Match Mode (1v1, 1v2, 1v3, 2v4, 2v5, 3v5, 4v5, 2v7, 4v7)"></div>
-      </div>
-      <div class="setup-section">
-        <div id="sec-diffview-label" class="setup-section-label">4. AI Difficulty &amp; Screen View</div>
-        <div class="setup-split-row">
-          <div id="diff-row" class="seg-row" aria-label="AI Rival Difficulty"></div>
-          <div id="orient-row" class="seg-row" aria-label="Screen Orientation Mode">
-            <button id="orient-auto" type="button" class="seg-btn" data-orient="auto" aria-pressed="true">View: Auto</button>
-            <button id="orient-portrait" type="button" class="seg-btn" data-orient="portrait" aria-pressed="false">Portrait</button>
-            <button id="orient-landscape" type="button" class="seg-btn" data-orient="landscape" aria-pressed="false">Landscape</button>
-          </div>
-        </div>
-        <div class="ai-hp-control compact">
-          <div class="ai-hp-head">
-            <label id="start-ai-hp-label" for="start-ai-hp-slider" class="ai-hp-title">AI Enemy HP</label>
-            <span id="start-ai-hp-val" class="ai-hp-val-pill">100%</span>
-          </div>
-          <div class="ai-hp-slider-row">
-            <span class="ai-hp-bound">70%</span>
-            <input id="start-ai-hp-slider" class="ai-hp-slider" type="range" min="70" max="300" step="5" value="100" aria-label="AI Enemy HP Percentage">
-            <span class="ai-hp-bound">300%</span>
-          </div>
-          <div class="ai-hp-presets" role="group" aria-label="AI HP Presets">
-            <button type="button" class="ai-hp-preset-btn" data-ai-hp="70" aria-pressed="false">70%</button>
-            <button type="button" class="ai-hp-preset-btn" data-ai-hp="100" aria-pressed="true">100%</button>
-            <button type="button" class="ai-hp-preset-btn" data-ai-hp="150" aria-pressed="false">150%</button>
-            <button type="button" class="ai-hp-preset-btn" data-ai-hp="200" aria-pressed="false">200%</button>
-            <button type="button" class="ai-hp-preset-btn" data-ai-hp="250" aria-pressed="false">250%</button>
-            <button type="button" class="ai-hp-preset-btn" data-ai-hp="300" aria-pressed="false">300%</button>
-          </div>
-          <div class="ai-profile-block">
-            <div id="start-ai-profile-label" class="ai-profile-title">AI Tactical Profile</div>
-            <div id="start-ai-profile-row" class="ai-profile-grid" role="group" aria-label="AI Tactical Profile">
-              <button type="button" class="ai-hp-preset-btn ai-profile-btn" data-ai-profile="balanced" aria-pressed="true">Balanced</button>
-              <button type="button" class="ai-hp-preset-btn ai-profile-btn" data-ai-profile="auto_hunt" aria-pressed="false">Auto-Hunt</button>
-              <button type="button" class="ai-hp-preset-btn ai-profile-btn" data-ai-profile="siege" aria-pressed="false">Siege</button>
-              <button type="button" class="ai-hp-preset-btn ai-profile-btn" data-ai-profile="objective_first" aria-pressed="false">Objective-First</button>
+      </section>
+
+      <!-- STEP 2: CHAMPION, SOLO / COMPANION & SIGNATURE ULT -->
+      <section class="wizard-step-panel" data-step="2" aria-label="Step 2: Champion and Squad" hidden>
+        <div class="setup-section">
+          <div class="squad-style-bar">
+            <div id="sec-mode-label" class="setup-section-label">Champion &amp; Squad Mode</div>
+            <div id="squad-style-toggle" class="squad-style-toggle" role="group" aria-label="Solo or With Companion">
+              <button type="button" class="squad-style-btn" data-squad-style="solo" aria-pressed="false">Solo Champion</button>
+              <button type="button" class="squad-style-btn" data-squad-style="companion" aria-pressed="true">With Companion</button>
             </div>
           </div>
+          <div id="mode-row" class="seg-row mode-row" aria-label="Match Mode (1v1, 1v2, 1v3, 2v4, 2v5, 3v5, 4v5, 2v7, 4v7)"></div>
+          <div class="hero-partner-setup">
+            <div class="hp-col">
+              <div id="hero-pick-sub" class="hp-sub-label">Your Champion</div>
+              <div id="hero-picker-row" class="roster-grid" aria-label="Choose Playable Hero"></div>
+            </div>
+            <div id="partner-col-wrap" class="hp-col hp-col--partner">
+              <div id="partner-pick-sub" class="hp-sub-label">Primary Companion</div>
+              <div id="partner-picker-row" class="roster-grid roster-grid--partners" aria-label="Choose Partner"></div>
+            </div>
+          </div>
+          <div id="champion-ult-preview" class="champion-ult-preview" aria-live="polite"></div>
         </div>
-      </div>
-      <div class="setup-section">
-        <div id="sec-s1-loadout-label" class="setup-section-label">5. Skill 1 Loadout (Slot 8 · Mana)</div>
-        <div id="s1-loadout-grid" class="spell-grid loadout-skill-grid"></div>
-      </div>
-      <div class="setup-section">
-        <div id="sec-s2-loadout-label" class="setup-section-label">6. Skill 2 Loadout (Slot 9 · Mana)</div>
-        <div id="s2-loadout-grid" class="spell-grid loadout-skill-grid"></div>
-      </div>
-      <div class="setup-section">
-        <div id="sec-status-skill-label" class="setup-section-label">7. Status Skill (Slot 1)</div>
-        <div id="status-skill-grid" class="status-skill-grid"></div>
-      </div>
-      <div class="setup-section">
-        <div id="start-pick-label" class="setup-section-label">8. Kindness Battle Spell (Slot 3 · All Use Mana)</div>
-        <div id="spell-grid" class="spell-grid"></div>
-      </div>
-      <div class="start-controls-row">
-        <div id="start-controls" class="controls-note"></div>
-        <button id="btn-keybinds-start" type="button" class="btn-secondary keybinds-launch-btn">Keyboard Shortcuts</button>
-        <button id="btn-aphorism-mute-start" type="button" class="btn-secondary keybinds-launch-btn" aria-pressed="false">Jing Si Toasts: On</button>
-      </div>
+      </section>
+
+      <!-- STEP 3: TIERED SKILL LOADOUT WORKBENCH -->
+      <section class="wizard-step-panel" data-step="3" aria-label="Step 3: Skill Loadout" hidden>
+        <div class="setup-section setup-section--skills">
+          <div id="skill-tier-tabs" class="skill-tier-tabs" role="tablist" aria-label="Skill Tiers">
+            <button type="button" class="skill-tier-tab is-active" data-tier-tab="t1" role="tab" aria-selected="true">Tier 1 · Active (8)</button>
+            <button type="button" class="skill-tier-tab" data-tier-tab="t2" role="tab" aria-selected="false">Tier 2 · Core (9)</button>
+            <button type="button" class="skill-tier-tab" data-tier-tab="t3" role="tab" aria-selected="false">Tier 3 · Spell &amp; Hex (3 / 1)</button>
+          </div>
+
+          <div class="skill-tier-pane" data-tier-pane="t1">
+            <div id="sec-s1-loadout-label" class="setup-section-label">Tier 1 · Fast Active Skill (Key 8 · Mana)</div>
+            <div id="s1-loadout-grid" class="spell-grid loadout-skill-grid showcase-skill-grid"></div>
+          </div>
+
+          <div class="skill-tier-pane" data-tier-pane="t2" hidden>
+            <div id="sec-s2-loadout-label" class="setup-section-label">Tier 2 · Core Control Skill (Key 9 · Mana)</div>
+            <div id="s2-loadout-grid" class="spell-grid loadout-skill-grid showcase-skill-grid"></div>
+          </div>
+
+          <div class="skill-tier-pane" data-tier-pane="t3" hidden>
+            <div id="start-pick-label" class="setup-section-label">Tier 3 · Kindness Battle Spell (Key 3 · Mana)</div>
+            <div id="spell-grid" class="spell-grid showcase-skill-grid"></div>
+            <div id="sec-status-skill-label" class="setup-section-label setup-section-label--spaced">Status Hex (Key 1 · Free)</div>
+            <div id="status-skill-grid" class="status-skill-grid showcase-skill-grid showcase-skill-grid--3"></div>
+          </div>
+
+          <div id="lobby-loadout-dock" class="lobby-loadout-dock" aria-label="Equipped Skill Loadout"></div>
+        </div>
+      </section>
+
+      <!-- STEP 4: ARENA & BATTLE RULES -->
+      <section class="wizard-step-panel" data-step="4" aria-label="Step 4: Arena and Rules" hidden>
+        <div class="setup-section">
+          <div id="sec-map-label" class="setup-section-label">Arena Map</div>
+          <div id="map-row" class="seg-row map-row" aria-label="Arena Map"></div>
+        </div>
+        <div class="setup-section">
+          <div id="sec-diffview-label" class="setup-section-label">AI Difficulty</div>
+          <div id="diff-row" class="seg-row" aria-label="AI Rival Difficulty"></div>
+        </div>
+        <details class="advanced-rules-drawer">
+          <summary class="advanced-rules-summary">Advanced Rules, Screen View &amp; Keyboard Shortcuts</summary>
+          <div class="advanced-rules-body">
+            <div class="setup-split-row">
+              <div id="orient-row" class="seg-row" aria-label="Screen Orientation Mode">
+                <button id="orient-auto" type="button" class="seg-btn" data-orient="auto" aria-pressed="true">View: Auto</button>
+                <button id="orient-portrait" type="button" class="seg-btn" data-orient="portrait" aria-pressed="false">Portrait</button>
+                <button id="orient-landscape" type="button" class="seg-btn" data-orient="landscape" aria-pressed="false">Landscape</button>
+              </div>
+            </div>
+            <div class="ai-hp-control compact">
+              <div class="ai-hp-head">
+                <label id="start-ai-hp-label" for="start-ai-hp-slider" class="ai-hp-title">AI Enemy HP</label>
+                <span id="start-ai-hp-val" class="ai-hp-val-pill">100%</span>
+              </div>
+              <div class="ai-hp-slider-row">
+                <span class="ai-hp-bound">70%</span>
+                <input id="start-ai-hp-slider" class="ai-hp-slider" type="range" min="70" max="300" step="5" value="100" aria-label="AI Enemy HP Percentage">
+                <span class="ai-hp-bound">300%</span>
+              </div>
+              <div class="ai-hp-presets" role="group" aria-label="AI HP Presets">
+                <button type="button" class="ai-hp-preset-btn" data-ai-hp="70" aria-pressed="false">70%</button>
+                <button type="button" class="ai-hp-preset-btn" data-ai-hp="100" aria-pressed="true">100%</button>
+                <button type="button" class="ai-hp-preset-btn" data-ai-hp="150" aria-pressed="false">150%</button>
+                <button type="button" class="ai-hp-preset-btn" data-ai-hp="200" aria-pressed="false">200%</button>
+                <button type="button" class="ai-hp-preset-btn" data-ai-hp="250" aria-pressed="false">250%</button>
+                <button type="button" class="ai-hp-preset-btn" data-ai-hp="300" aria-pressed="false">300%</button>
+              </div>
+              <div class="ai-profile-block">
+                <div id="start-ai-profile-label" class="ai-profile-title">AI Tactical Profile</div>
+                <div id="start-ai-profile-row" class="ai-profile-grid" role="group" aria-label="AI Tactical Profile">
+                  <button type="button" class="ai-hp-preset-btn ai-profile-btn" data-ai-profile="balanced" aria-pressed="true">Balanced</button>
+                  <button type="button" class="ai-hp-preset-btn ai-profile-btn" data-ai-profile="auto_hunt" aria-pressed="false">Auto-Hunt</button>
+                  <button type="button" class="ai-hp-preset-btn ai-profile-btn" data-ai-profile="siege" aria-pressed="false">Siege</button>
+                  <button type="button" class="ai-hp-preset-btn ai-profile-btn" data-ai-profile="objective_first" aria-pressed="false">Objective-First</button>
+                </div>
+              </div>
+            </div>
+            <div class="start-controls-row">
+              <div id="start-controls" class="controls-note"></div>
+              <button id="btn-keybinds-start" type="button" class="btn-secondary keybinds-launch-btn">Keyboard Shortcuts (Auto-Saved)</button>
+              <button id="btn-aphorism-mute-start" type="button" class="btn-secondary keybinds-launch-btn" aria-pressed="false">Jing Si Toasts: On</button>
+            </div>
+          </div>
+        </details>
+      </section>
+
       <div class="btn-row start-sticky-footer">
+        <button id="btn-wizard-prev" type="button" class="btn-secondary wizard-nav-btn" hidden>← Back</button>
         <button id="btn-resume-from-start" type="button" class="btn-secondary" hidden>Resume Current Match</button>
+        <button id="btn-wizard-next" type="button" class="btn-secondary wizard-nav-btn">Next: Champion →</button>
         <button id="btn-start-game" type="button" class="btn-primary">Enter the Royal Causeway</button>
       </div>
     </dialog>
@@ -539,7 +579,7 @@
     <dialog id="keybinds-dialog" class="kai-dialog" role="dialog" aria-modal="true" aria-labelledby="keybinds-title">
       <div class="sanctuary-dialog-hero compact">
         <h2 id="keybinds-title" class="dialog-title">Keyboard Shortcut Settings</h2>
-        <p id="keybinds-sub" class="dialog-sub"></p>
+        <p id="keybinds-sub" class="dialog-sub">Click any action to rebind. Changes save automatically in this browser.</p>
       </div>
       <div id="keybinds-status" class="keybinds-status" role="status" aria-live="polite" hidden></div>
       <div id="keybinds-list" class="keybinds-list"></div>

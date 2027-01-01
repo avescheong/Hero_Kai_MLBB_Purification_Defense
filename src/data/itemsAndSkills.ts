@@ -72,18 +72,21 @@ export const RIVAL_COUNTER_RELICS = [
 export const STATUS_SKILLS = [
   {
     id: "frost_slow", col: 0, row: 2, cd: 12, color: "#38bdf8",
+    iconUrl: "assets/webp/SKILL_HEX_Frost_Slow.webp",
     tag: { en: "Slow", zh: "緩速" },
     name: { en: "Frost Lotus Slow", zh: "極冰蓮華緩速" },
     desc: { en: "265px frost pulse: Heavy Slow (4s) + 2× Chill & light damage (12s CD).", zh: "265px 冰蓮脈衝：強力緩速 4 秒 + 2 層寒氣與傷害（冷卻12秒）。" }
   },
   {
     id: "venom_poison", col: 1, row: 2, cd: 12, color: "#84cc16",
+    iconUrl: "assets/webp/SKILL_HEX_Venom_Poison.webp",
     tag: { en: "Poison", zh: "劇毒" },
     name: { en: "Nightshade Poison", zh: "龍葵毒孢雲" },
     desc: { en: "265px spore cloud: 5s Poison DoT & -35% Enemy Heal (12s CD).", zh: "265px 毒孢雲霧：5 秒中毒持續傷害並降低敵方回復 35%（冷卻12秒）。" }
   },
   {
     id: "thorn_bleed", col: 2, row: 2, cd: 12, color: "#fb7185",
+    iconUrl: "assets/webp/SKILL_HEX_Thorn_Bleed.webp",
     tag: { en: "Bleed", zh: "流血" },
     name: { en: "Thorn Petal Bleed", zh: "荊棘花瓣流血" },
     desc: { en: "265px thorn ring: 5s Deep Bleed DoT + Armor Shred (+18% dmg taken, 12s CD).", zh: "265px 荊棘花環：5 秒重度流血 + 破甲（承傷 +18%，冷卻12秒）。" }
@@ -93,26 +96,31 @@ export const STATUS_SKILLS = [
 export const BATTLE_SPELLS = [
   {
     id: "flicker", col: 0, row: 3, cd: 5, mpCost: 45,
+    iconUrl: "assets/webp/SKILL_T3_Petal_Flicker.webp",
     name: { en: "Petal Flicker", zh: "花瓣瞬移" },
     desc: { en: "45 MP · 5s CD: Instant non-damaging blink dash.", zh: "消耗45魔力・5秒冷卻：瞬間無傷害位移。" }
   },
   {
     id: "aegis", col: 1, row: 3, cd: 18, mpCost: 35,
+    iconUrl: "assets/webp/SKILL_T3_Sanctuary_Aegis.webp",
     name: { en: "Sanctuary Aegis", zh: "蓮華護盾" },
     desc: { en: "35 MP · 18s CD: Golden lotus shield for Kai + nearest Tower.", zh: "消耗35魔力・18秒冷卻：為凱與最近蓮花塔施加金蓮護盾。" }
   },
   {
     id: "revitalize", col: 2, row: 3, cd: 20, mpCost: 40,
+    iconUrl: "assets/webp/SKILL_T3_Dewdrop_Revitalize.webp",
     name: { en: "Dewdrop Revitalize", zh: "甘露回春" },
     desc: { en: "40 MP · 20s CD: 5s healing lotus spring (+30% HP).", zh: "消耗40魔力・20秒冷卻：召喚5秒療癒蓮泉（+30%血量）。" }
   },
   {
     id: "push", col: 3, row: 3, cd: 14, mpCost: 35,
+    iconUrl: "assets/webp/SKILL_T3_Radiant_Push.webp",
     name: { en: "Radiant Push", zh: "慈光震退" },
     desc: { en: "35 MP · 14s CD: Long-range sunbeam knockback & damage.", zh: "消耗35魔力・14秒冷卻：遠距慈光束擊退並淨化敵軍。" }
   },
   {
     id: "portal_recall", col: 1, row: 1, cd: 16, mpCost: 35,
+    iconUrl: "assets/webp/SKILL_T3_Portal_Recall.webp",
     name: { en: "Portal Recall", zh: "傳送回城" },
     desc: { en: "35 MP · 16s CD: 2.2s Return Portal to Base Fountain (+30% HP / +25% MP).", zh: "消耗35魔力・16秒冷卻：2.2秒傳送門回基地並回復30%血量與25%魔力。" }
   }

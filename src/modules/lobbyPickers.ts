@@ -37,6 +37,8 @@ export interface LobbyPickersDeps {
   setSelectedS2SkillId: (id: string) => void;
   getSelectedSpellId: () => string;
   setSelectedSpellId: (id: string) => void;
+  PLAYABLE_HEROES?: Record<string, any>;
+  onLoadoutChanged?: () => void;
 }
 
 export function atlas3x2BgPos(col: number, row: number): string {
@@ -148,6 +150,7 @@ export function createLobbyPickers(deps: LobbyPickersDeps) {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "seg-btn";
+      btn.dataset.modeId = m.id;
       btn.textContent = m.label[lang];
       btn.setAttribute("aria-pressed", String(m.id === selectedMatchMode));
       btn.addEventListener("click", () => {
@@ -157,6 +160,7 @@ export function createLobbyPickers(deps: LobbyPickersDeps) {
           renderMapPicker();
         }
         renderModePicker();
+        deps.onLoadoutChanged?.();
       });
       row.appendChild(btn);
     });
@@ -173,12 +177,16 @@ export function createLobbyPickers(deps: LobbyPickersDeps) {
       card.type = "button";
       card.className = "spell-card";
       card.setAttribute("aria-pressed", String(sk.id === selectedStatusSkillId));
-      card.innerHTML = `<span class="s-icon" style="background-image:url('${ASSETS.skills}');background-position:${iconBgPos(sk.col, sk.row)}"></span><span><strong>${escapeHtml(sk.name[lang] || sk.name.en)}</strong><span>${escapeHtml(sk.desc[lang] || sk.desc.en)}</span></span>`;
+      const stIconStyle = sk.iconUrl
+        ? `background-image:url('${escapeHtml(sk.iconUrl)}');background-size:cover;background-position:center`
+        : `background-image:url('${ASSETS.skills}');background-position:${iconBgPos(sk.col, sk.row)}`;
+      card.innerHTML = `<span class="s-icon s-icon--art" style="${stIconStyle}"></span><span class="spell-card-body"><span class="spell-card-head"><strong>${escapeHtml(sk.name[lang] || sk.name.en)}</strong><span class="spell-meta-pill">0 MP · ${sk.cd}s</span></span><span class="spell-card-desc">${escapeHtml(sk.desc[lang] || sk.desc.en)}</span></span>`;
       card.addEventListener("click", () => {
         deps.setSelectedStatusSkillId(sk.id);
         try { localStorage.setItem("kai_mlbb_status_skill", sk.id); } catch (_) {}
         renderStatusSkillPicker();
         updateStatusSkillIcon();
+        deps.onLoadoutChanged?.();
       });
       grid.appendChild(card);
     });
@@ -191,8 +199,15 @@ export function createLobbyPickers(deps: LobbyPickersDeps) {
     const sk = STATUS_SKILLS.find((s: any) => s.id === selectedStatusSkillId) || STATUS_SKILLS[0];
     const el = document.getElementById("icon-recall");
     if (el) {
-      el.style.backgroundImage = `url('${ASSETS.skills}')`;
-      el.style.backgroundPosition = iconBgPos(sk.col, sk.row);
+      if (sk.iconUrl) {
+        el.style.backgroundImage = `url('${sk.iconUrl}')`;
+        el.style.backgroundSize = "cover";
+        el.style.backgroundPosition = "center";
+      } else {
+        el.style.backgroundImage = `url('${ASSETS.skills}')`;
+        el.style.backgroundSize = "";
+        el.style.backgroundPosition = iconBgPos(sk.col, sk.row);
+      }
     }
     const btn = document.getElementById("btn-recall");
     if (btn) {
@@ -215,17 +230,22 @@ export function createLobbyPickers(deps: LobbyPickersDeps) {
       card.type = "button";
       card.className = "spell-card";
       card.setAttribute("aria-pressed", String(sk.id === selectedS1SkillId));
-      const iconHtml = sk.iconUrl
-        ? `<span class="s-icon" style="background-image:url('${escapeHtml(sk.iconUrl)}');background-size:cover;background-position:center"></span>`
-        : typeof sk.atlasCol === "number" && typeof sk.atlasRow === "number"
-          ? `<span class="s-icon loadout-icon-3x2" style="background-image:url('${ASSETS.skillLabIconsAtlas}');background-position:${atlas3x2BgPos(sk.atlasCol, sk.atlasRow)}"></span>`
-          : `<span class="s-icon" style="background-image:url('${ASSETS.skills}');background-position:${iconBgPos(0, 0)}"></span>`;
-      card.innerHTML = `${iconHtml}<span><strong>${escapeHtml(sk.name[lang] || sk.name.en)}</strong><span>${escapeHtml(sk.desc[lang] || sk.desc.en)}</span></span>`;
+      const heroObj = deps.PLAYABLE_HEROES?.[deps.getSelectedHeroKey()];
+      const heroPortrait = (heroObj && ASSETS[heroObj.portraitKey]) || ASSETS.portraitKai;
+      const iconHtml = sk.id === "default" && heroPortrait
+        ? `<span class="s-icon s-icon--art s-icon--native" style="background-image:url('${escapeHtml(heroPortrait)}');background-size:cover;background-position:center"></span>`
+        : sk.iconUrl
+          ? `<span class="s-icon s-icon--art" style="background-image:url('${escapeHtml(sk.iconUrl)}');background-size:cover;background-position:center"></span>`
+          : typeof sk.atlasCol === "number" && typeof sk.atlasRow === "number"
+            ? `<span class="s-icon loadout-icon-3x2" style="background-image:url('${ASSETS.skillLabIconsAtlas}');background-position:${atlas3x2BgPos(sk.atlasCol, sk.atlasRow)}"></span>`
+            : `<span class="s-icon" style="background-image:url('${ASSETS.skills}');background-position:${iconBgPos(0, 0)}"></span>`;
+      card.innerHTML = `${iconHtml}<span class="spell-card-body"><span class="spell-card-head"><strong>${escapeHtml(sk.name[lang] || sk.name.en)}</strong><span class="spell-meta-pill">${sk.mpCost} MP · ${sk.cd}s</span></span><span class="spell-card-desc">${escapeHtml(sk.desc[lang] || sk.desc.en)}</span></span>`;
       card.addEventListener("click", () => {
         deps.setSelectedS1SkillId(sk.id);
         try { localStorage.setItem("kai_mlbb_s1_loadout", sk.id); } catch (_) {}
         renderS1LoadoutPicker();
         updateLoadoutSkillIcons();
+        deps.onLoadoutChanged?.();
       });
       grid.appendChild(card);
     });
@@ -242,17 +262,24 @@ export function createLobbyPickers(deps: LobbyPickersDeps) {
       card.type = "button";
       card.className = "spell-card";
       card.setAttribute("aria-pressed", String(sk.id === selectedS2SkillId));
-      const iconHtml = sk.iconUrl
-        ? `<span class="s-icon" style="background-image:url('${escapeHtml(sk.iconUrl)}');background-size:cover;background-position:center"></span>`
-        : typeof sk.atlasCol === "number" && typeof sk.atlasRow === "number"
-          ? `<span class="s-icon loadout-icon-3x2" style="background-image:url('${ASSETS.skillLabIconsAtlas}');background-position:${atlas3x2BgPos(sk.atlasCol, sk.atlasRow)}"></span>`
-          : `<span class="s-icon" style="background-image:url('${ASSETS.skills}');background-position:${iconBgPos(1, 0)}"></span>`;
-      card.innerHTML = `${iconHtml}<span><strong>${escapeHtml(sk.name[lang] || sk.name.en)}</strong><span>${escapeHtml(sk.desc[lang] || sk.desc.en)}</span></span>`;
+      const isVoidPick = isVoidFactionHero(deps.getSelectedHeroKey());
+      const heroObj = deps.PLAYABLE_HEROES?.[deps.getSelectedHeroKey()];
+      const heroPortrait = (heroObj && ASSETS[heroObj.portraitKey]) || ASSETS.portraitKai;
+      const resolvedIcon = isVoidPick && sk.voidIconUrl ? sk.voidIconUrl : sk.iconUrl;
+      const iconHtml = sk.id === "default" && heroPortrait
+        ? `<span class="s-icon s-icon--art s-icon--native" style="background-image:url('${escapeHtml(heroPortrait)}');background-size:cover;background-position:center"></span>`
+        : resolvedIcon
+          ? `<span class="s-icon s-icon--art" style="background-image:url('${escapeHtml(resolvedIcon)}');background-size:cover;background-position:center"></span>`
+          : typeof sk.atlasCol === "number" && typeof sk.atlasRow === "number"
+            ? `<span class="s-icon loadout-icon-3x2" style="background-image:url('${ASSETS.skillLabIconsAtlas}');background-position:${atlas3x2BgPos(sk.atlasCol, sk.atlasRow)}"></span>`
+            : `<span class="s-icon" style="background-image:url('${ASSETS.skills}');background-position:${iconBgPos(1, 0)}"></span>`;
+      card.innerHTML = `${iconHtml}<span class="spell-card-body"><span class="spell-card-head"><strong>${escapeHtml(sk.name[lang] || sk.name.en)}</strong><span class="spell-meta-pill">${sk.mpCost} MP · ${sk.cd}s</span></span><span class="spell-card-desc">${escapeHtml(sk.desc[lang] || sk.desc.en)}</span></span>`;
       card.addEventListener("click", () => {
         deps.setSelectedS2SkillId(sk.id);
         try { localStorage.setItem("kai_mlbb_s2_loadout", sk.id); } catch (_) {}
         renderS2LoadoutPicker();
         updateLoadoutSkillIcons();
+        deps.onLoadoutChanged?.();
       });
       grid.appendChild(card);
     });
@@ -293,9 +320,10 @@ export function createLobbyPickers(deps: LobbyPickersDeps) {
     const s2Icon = document.getElementById("icon-s2");
     const s2Btn = document.getElementById("btn-s2");
     if (s2Icon) {
-      if (s2.id !== "default" && s2.iconUrl) {
+      const s2HudIcon = isVoidFactionHero(deps.getSelectedHeroKey()) && s2.voidIconUrl ? s2.voidIconUrl : s2.iconUrl;
+      if (s2.id !== "default" && s2HudIcon) {
         s2Icon.classList.remove("loadout-icon-3x2");
-        s2Icon.style.backgroundImage = `url('${s2.iconUrl}')`;
+        s2Icon.style.backgroundImage = `url('${s2HudIcon}')`;
         s2Icon.style.backgroundSize = "cover";
         s2Icon.style.backgroundPosition = "center";
       } else if (s2.id !== "default" && typeof s2.atlasCol === "number" && typeof s2.atlasRow === "number") {
@@ -330,11 +358,16 @@ export function createLobbyPickers(deps: LobbyPickersDeps) {
       card.type = "button";
       card.className = "spell-card";
       card.setAttribute("aria-pressed", String(sp.id === selectedSpellId));
-      card.innerHTML = `<span class="s-icon" style="background-image:url('${ASSETS.skills}');background-position:${iconBgPos(sp.col, sp.row)}"></span><span><strong>${escapeHtml(sp.name[lang])}</strong><span>${escapeHtml(sp.desc[lang])}</span></span>`;
+      const spIconStyle = sp.iconUrl
+        ? `background-image:url('${escapeHtml(sp.iconUrl)}');background-size:cover;background-position:center`
+        : `background-image:url('${ASSETS.skills}');background-position:${iconBgPos(sp.col, sp.row)}`;
+      card.innerHTML = `<span class="s-icon s-icon--art" style="${spIconStyle}"></span><span class="spell-card-body"><span class="spell-card-head"><strong>${escapeHtml(sp.name[lang])}</strong><span class="spell-meta-pill">${sp.mpCost || 35} MP · ${sp.cd}s</span></span><span class="spell-card-desc">${escapeHtml(sp.desc[lang])}</span></span>`;
       card.addEventListener("click", () => {
         deps.setSelectedSpellId(sp.id);
+        try { localStorage.setItem("kai_mlbb_battle_spell", sp.id); } catch (_) {}
         renderSpellPicker();
         updateBattleSpellIcon();
+        deps.onLoadoutChanged?.();
       });
       grid.appendChild(card);
     });
@@ -346,8 +379,15 @@ export function createLobbyPickers(deps: LobbyPickersDeps) {
     const sp = BATTLE_SPELLS.find((s: any) => s.id === selectedSpellId) || BATTLE_SPELLS[0];
     const el = document.getElementById("icon-spell");
     if (el) {
-      el.style.backgroundImage = `url('${ASSETS.skills}')`;
-      el.style.backgroundPosition = iconBgPos(sp.col, sp.row);
+      if (sp.iconUrl) {
+        el.style.backgroundImage = `url('${sp.iconUrl}')`;
+        el.style.backgroundSize = "cover";
+        el.style.backgroundPosition = "center";
+      } else {
+        el.style.backgroundImage = `url('${ASSETS.skills}')`;
+        el.style.backgroundSize = "";
+        el.style.backgroundPosition = iconBgPos(sp.col, sp.row);
+      }
     }
     const mpEl = document.getElementById("mp-spell");
     if (mpEl) mpEl.textContent = String(typeof sp.mpCost === "number" ? sp.mpCost : 35);

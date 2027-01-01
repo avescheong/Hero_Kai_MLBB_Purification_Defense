@@ -17,6 +17,8 @@ export interface LoadoutSkillMeta {
   atlasRow?: number;
   /** Optional standalone icon image URL for Skill #7+ without repacking the 3x2 atlas */
   iconUrl?: string;
+  /** Optional Void-faction icon variant (e.g. Void Meteor for Tranquility/Meteor) */
+  voidIconUrl?: string;
   tag: Record<string, string>;
   name: Record<string, string>;
   desc: Record<string, string>;
@@ -29,7 +31,7 @@ export const S1_LOADOUT_SKILLS: LoadoutSkillMeta[] = [
     mpCost: 40,
     cd: 3.6,
     tag: { en: "Hero S1", zh: "原生一技" },
-    name: { en: "Hero Signature S1", zh: "英雄原生一技" },
+    name: { en: "Hero Native S1", zh: "英雄原生一技" },
     desc: { en: "Hero's default S1 (40 MP)", zh: "英雄預設一技能（40 魔力）" },
   },
   {
@@ -39,6 +41,7 @@ export const S1_LOADOUT_SKILLS: LoadoutSkillMeta[] = [
     cd: 7.2,
     atlasCol: 0,
     atlasRow: 0,
+    iconUrl: "assets/webp/SKILL_T1_Chain_Lightning.webp",
     tag: { en: "Chain", zh: "連鎖雷" },
     name: { en: "Chain Lightning", zh: "連鎖閃電" },
     desc: { en: "45 MP · 5 bounces + dense sparks (+1 in water)", zh: "45 魔力 · 5段彈跳＋細密殘餘火花（水面+1跳）" },
@@ -50,6 +53,7 @@ export const S1_LOADOUT_SKILLS: LoadoutSkillMeta[] = [
     cd: 8.5,
     atlasCol: 2,
     atlasRow: 0,
+    iconUrl: "assets/webp/SKILL_T1_Impale_Spikes.webp",
     tag: { en: "Impale", zh: "地刺" },
     name: { en: "Impale Spikes", zh: "熔岩地刺" },
     desc: { en: "50 MP · Obsidian spires knock-up + 1.6s Stun", zh: "50 魔力 · 黑曜地刺擊飛＋1.6秒暈眩" },
@@ -61,6 +65,7 @@ export const S1_LOADOUT_SKILLS: LoadoutSkillMeta[] = [
     cd: 9.2,
     atlasCol: 0,
     atlasRow: 1,
+    iconUrl: "assets/webp/SKILL_T1_Shadow_Zigzag.webp",
     tag: { en: "Zigzag", zh: "影閃" },
     name: { en: "Shadow Zigzag", zh: "影步連斬" },
     desc: { en: "55 MP · Untargetable 4-target spin-dash + Bleed", zh: "55 魔力 · 無敵四連瞬移旋斬＋流血" },
@@ -74,7 +79,7 @@ export const S2_LOADOUT_SKILLS: LoadoutSkillMeta[] = [
     mpCost: 50,
     cd: 6.8,
     tag: { en: "Hero S2", zh: "原生二技" },
-    name: { en: "Hero Signature S2", zh: "英雄原生二技" },
+    name: { en: "Hero Native S2", zh: "英雄原生二技" },
     desc: { en: "Hero's default S2 (50 MP)", zh: "英雄預設二技能（50 魔力）" },
   },
   {
@@ -84,6 +89,7 @@ export const S2_LOADOUT_SKILLS: LoadoutSkillMeta[] = [
     cd: 9.5,
     atlasCol: 1,
     atlasRow: 0,
+    iconUrl: "assets/webp/SKILL_T2_Bladestorm.webp",
     tag: { en: "Storm", zh: "劍刃風暴" },
     name: { en: "Bladestorm", zh: "碧金劍刃風暴" },
     desc: { en: "55 MP · 3s mobile cyclone, CC-Immune + Shred", zh: "55 魔力 · 3秒移動旋風・免疫控場＋破甲" },
@@ -95,6 +101,7 @@ export const S2_LOADOUT_SKILLS: LoadoutSkillMeta[] = [
     cd: 10.0,
     atlasCol: 1,
     atlasRow: 1,
+    iconUrl: "assets/webp/SKILL_T2_Crystal_Fissure.webp",
     tag: { en: "Fissure", zh: "冰裂" },
     name: { en: "Crystal Fissure", zh: "極寒冰裂" },
     desc: { en: "55 MP · Glacial wall + 2.2s Frozen ice & mist", zh: "55 魔力 · 冰晶裂壁＋2.2秒冰封與寒霧" },
@@ -106,6 +113,8 @@ export const S2_LOADOUT_SKILLS: LoadoutSkillMeta[] = [
     cd: 11.0,
     atlasCol: 2,
     atlasRow: 1,
+    iconUrl: "assets/webp/SKILL_T2_Tranquility.webp",
+    voidIconUrl: "assets/webp/SKILL_T2_Void_Meteor.webp",
     tag: { en: "Lotus", zh: "聖蓮隕星" },
     name: { en: "Tranquility / Meteor", zh: "靜心蓮陣／虛空隕星" },
     desc: { en: "60 MP · Sanctuary AoE Heal+Shield / Void Meteors", zh: "60 魔力 · 聖境群補護盾／虛空隕石轟炸" },

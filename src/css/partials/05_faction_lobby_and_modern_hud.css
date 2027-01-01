@@ -1578,3 +1578,605 @@ html[data-control-mode="touch"] #joystick-zone,
   pointer-events: none;
   z-index: 3;
 }
+
+/* ============================================================================
+   v8.62.0 — Guided 4-Step Battle Setup Wizard, Bespoke Painted Skill Showcase
+   & iOS Safari Combat Touch-Action Lock
+   ============================================================================ */
+
+/* iOS Safari Anti-Zoom Hard Lock on Combat Controls */
+.skill-btn,
+.util-btn,
+.skill-cluster,
+.utility-row,
+.bottom-hud,
+#joystick-zone,
+#joy-base,
+#joy-knob {
+  touch-action: none !important;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Faction-Reactive Theme Tokens on Guided Start Dialog */
+dialog.start-wizard-dialog {
+  --wiz-accent: #34d399;
+  --wiz-accent-2: #fbbf24;
+  --wiz-accent-soft: rgba(52, 211, 153, 0.16);
+  --wiz-border: rgba(52, 211, 153, 0.34);
+  --wiz-glow: rgba(52, 211, 153, 0.22);
+  width: min(860px, 94vw);
+  max-height: 92dvh;
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+dialog.start-wizard-dialog[data-faction="void"] {
+  --wiz-accent: #c084fc;
+  --wiz-accent-2: #f43f5e;
+  --wiz-accent-soft: rgba(192, 132, 252, 0.16);
+  --wiz-border: rgba(192, 132, 252, 0.42);
+  --wiz-glow: rgba(192, 132, 252, 0.24);
+  border-color: var(--wiz-border);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72), 0 0 0 1px var(--wiz-border), 0 0 38px var(--wiz-glow);
+}
+
+/* 4-Step Progress Stepper */
+.lobby-stepper {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 6px;
+  border-radius: 14px;
+  background: rgba(10, 15, 28, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+}
+.wizard-step-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: rgba(226, 232, 240, 0.68);
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+.wizard-step-btn:hover {
+  color: #f8fafc;
+  background: rgba(255, 255, 255, 0.05);
+}
+.wizard-step-btn .step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  background: rgba(148, 163, 184, 0.18);
+  color: #cbd5e1;
+}
+.wizard-step-btn.is-active {
+  background: var(--wiz-accent-soft);
+  border-color: var(--wiz-border);
+  color: #f8fafc;
+}
+.wizard-step-btn.is-active .step-num {
+  background: var(--wiz-accent);
+  color: #061018;
+}
+.wizard-step-btn.is-done .step-num {
+  background: rgba(52, 211, 153, 0.25);
+  color: #a7f3d0;
+}
+
+.wizard-step-panel[hidden] {
+  display: none !important;
+}
+
+/* Step 1: Grand Faction Stage */
+.setup-section--grand {
+  padding: 18px 16px;
+}
+.faction-switcher--grand {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.faction-switcher--grand .faction-card {
+  min-height: 156px;
+  padding: 18px 16px;
+  gap: 14px;
+  align-items: center;
+  border-radius: 16px;
+}
+.faction-switcher--grand .faction-portrait {
+  width: 82px;
+  height: 82px;
+  border-radius: 16px;
+  flex-shrink: 0;
+}
+.faction-switcher--grand .faction-title {
+  font-size: 1.12rem;
+}
+
+/* Step 2: Solo vs Companion Segmented Toggle & Locked Signature Ult Preview */
+.squad-style-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.squad-style-bar .setup-section-label {
+  margin-bottom: 0;
+}
+.squad-style-toggle {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 11px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  gap: 4px;
+}
+.squad-style-btn {
+  padding: 6px 13px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #cbd5e1;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+.squad-style-btn[aria-pressed="true"] {
+  background: var(--wiz-accent-soft);
+  border-color: var(--wiz-border);
+  color: #f8fafc;
+}
+.hp-col--partner[hidden] {
+  display: none !important;
+}
+.champion-ult-preview {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.88), rgba(15, 23, 42, 0.62));
+  border: 1px solid var(--wiz-border);
+}
+.ult-preview-portrait {
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  background-size: cover;
+  background-position: center;
+  border: 2px solid var(--wiz-accent-2);
+  flex-shrink: 0;
+}
+.ult-preview-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.ult-preview-meta {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--wiz-accent);
+}
+.ult-preview-title {
+  font-size: 0.98rem;
+  font-weight: 800;
+  color: #fef08a;
+}
+.ult-preview-sub {
+  font-size: 0.82rem;
+  color: rgba(226, 232, 240, 0.86);
+  line-height: 1.38;
+}
+
+/* Step 3: Tiered Skill Workbench + Painted Art Plates + Live Loadout Dock */
+.skill-tier-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.skill-tier-tab {
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(15, 23, 42, 0.68);
+  color: rgba(226, 232, 240, 0.78);
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+.skill-tier-tab.is-active {
+  background: var(--wiz-accent-soft);
+  border-color: var(--wiz-border);
+  color: #ffffff;
+}
+.skill-tier-pane[hidden] {
+  display: none !important;
+}
+.setup-section-label--spaced {
+  margin-top: 14px;
+}
+
+.showcase-skill-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+}
+.showcase-skill-grid--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+}
+.showcase-skill-grid .spell-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  text-align: left;
+  background: rgba(12, 18, 32, 0.82);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  transition: border-color 160ms ease, background-color 160ms ease, transform 160ms ease;
+}
+.showcase-skill-grid .spell-card:hover {
+  border-color: rgba(251, 191, 36, 0.5);
+  background: rgba(18, 28, 48, 0.92);
+}
+.showcase-skill-grid .spell-card[aria-pressed="true"] {
+  border-color: var(--wiz-accent);
+  background: linear-gradient(135deg, var(--wiz-accent-soft), rgba(12, 18, 32, 0.92));
+  box-shadow: 0 0 0 1px var(--wiz-border), 0 8px 22px rgba(0, 0, 0, 0.35);
+}
+.showcase-skill-grid .s-icon--art {
+  width: 62px !important;
+  height: 62px !important;
+  min-width: 62px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.48);
+  background-size: cover !important;
+  background-position: center !important;
+  flex-shrink: 0;
+}
+.showcase-skill-grid .s-icon--native {
+  border-color: var(--wiz-accent-2);
+}
+.spell-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+.spell-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.spell-card-head strong {
+  font-size: 0.9rem;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.spell-meta-pill {
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #fde68a;
+  background: rgba(251, 191, 36, 0.12);
+  border: 1px solid rgba(251, 191, 36, 0.28);
+  border-radius: 6px;
+  padding: 2px 6px;
+  white-space: nowrap;
+}
+.spell-card-desc {
+  font-size: 0.79rem;
+  line-height: 1.35;
+  color: rgba(203, 213, 225, 0.86);
+}
+
+/* Live 4-Slot Equipped Loadout Dock */
+.lobby-loadout-dock {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(148, 163, 184, 0.2);
+}
+.dock-slot-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 11px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  background: rgba(10, 15, 28, 0.78);
+  color: #e2e8f0;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+.dock-slot-btn.is-active {
+  border-color: var(--wiz-accent);
+  background: var(--wiz-accent-soft);
+}
+.dock-slot-icon {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  border-radius: 8px;
+  background-size: cover;
+  background-position: center;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+.dock-slot-key {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 3px;
+  border-radius: 5px;
+  background: #0f172a;
+  border: 1px solid rgba(251, 191, 36, 0.65);
+  color: #fef08a;
+  font-size: 0.66rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.dock-slot-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.dock-slot-tier {
+  font-size: 0.68rem;
+  color: rgba(148, 163, 184, 0.9);
+  font-weight: 700;
+}
+.dock-slot-name {
+  font-size: 0.78rem;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Step 4: Collapsible Advanced Rules Drawer */
+.advanced-rules-drawer {
+  margin-top: 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(10, 15, 28, 0.62);
+  overflow: hidden;
+}
+.advanced-rules-summary {
+  padding: 11px 14px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #e2e8f0;
+  cursor: pointer;
+  user-select: none;
+}
+.advanced-rules-body {
+  padding: 0 14px 14px;
+  border-top: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+/* Sticky Footer Navigation */
+.start-wizard-dialog .start-sticky-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.start-wizard-dialog .wizard-nav-btn {
+  margin-right: auto;
+}
+.start-wizard-dialog #btn-wizard-next {
+  margin-right: 0;
+}
+
+/* Responsive Mobile Portrait & Landscape */
+@media (max-width: 720px) {
+  .lobby-stepper {
+    gap: 4px;
+    padding: 4px;
+  }
+  .wizard-step-btn {
+    padding: 7px 6px;
+    gap: 5px;
+    font-size: 0.76rem;
+  }
+  .faction-switcher--grand {
+    grid-template-columns: 1fr;
+  }
+  .showcase-skill-grid,
+  .showcase-skill-grid--3 {
+    grid-template-columns: 1fr !important;
+  }
+  .lobby-loadout-dock {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .skill-tier-tabs {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+}
+
+@media (max-height: 460px) and (orientation: landscape) {
+  dialog.start-wizard-dialog {
+    max-height: 95dvh;
+    padding: 12px 14px;
+  }
+  .faction-switcher--grand .faction-card {
+    min-height: 112px;
+    padding: 12px;
+  }
+  .faction-switcher--grand .faction-portrait {
+    width: 60px;
+    height: 60px;
+  }
+  .showcase-skill-grid .s-icon--art {
+    width: 50px !important;
+    height: 50px !important;
+    min-width: 50px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.start-wizard-dialog,
+  .wizard-step-btn,
+  .squad-style-btn,
+  .skill-tier-tab,
+  .showcase-skill-grid .spell-card,
+  .dock-slot-btn {
+    transition: none !important;
+  }
+}
+
+
+/* v8.62.0 Cinema Visual Polish Gate — High-Contrast Skill Workbench, Mobile Text Safety & Round Stepper Pills */
+.start-wizard-dialog .step-num {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+}
+.start-wizard-dialog[data-faction="hero"] .skill-tier-tab.is-active,
+.start-wizard-dialog[data-faction="hero"] .dock-slot-btn.is-active {
+  background: linear-gradient(135deg, #0d6e4e 0%, #0b3d2e 100%);
+  border-color: #34d399;
+  color: #ffffff;
+  box-shadow: 0 4px 14px rgba(13, 110, 78, 0.35);
+}
+.start-wizard-dialog[data-faction="void"] .skill-tier-tab.is-active,
+.start-wizard-dialog[data-faction="void"] .dock-slot-btn.is-active {
+  background: linear-gradient(135deg, #6d28d9 0%, #2e1065 100%);
+  border-color: #c084fc;
+  color: #ffffff;
+  box-shadow: 0 4px 14px rgba(109, 40, 217, 0.35);
+}
+.dock-slot-btn.is-active .dock-slot-tier {
+  color: #fde68a;
+}
+.dock-slot-btn.is-active .dock-slot-name {
+  color: #ffffff;
+}
+
+.showcase-skill-grid .spell-card {
+  background: linear-gradient(145deg, #161f33 0%, #0f172a 100%) !important;
+  border: 1.5px solid rgba(148, 163, 184, 0.28) !important;
+  color: #f8fafc !important;
+}
+.start-wizard-dialog[data-faction="hero"] .showcase-skill-grid .spell-card[aria-pressed="true"] {
+  background: linear-gradient(135deg, #0c4f3b 0%, #0f1e2e 100%) !important;
+  border-color: #34d399 !important;
+  box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.45), 0 8px 22px rgba(6, 78, 59, 0.32) !important;
+}
+.start-wizard-dialog[data-faction="void"] .showcase-skill-grid .spell-card[aria-pressed="true"] {
+  background: linear-gradient(135deg, #4c1d95 0%, #1b1130 100%) !important;
+  border-color: #c084fc !important;
+  box-shadow: 0 0 0 1px rgba(192, 132, 252, 0.45), 0 8px 22px rgba(76, 29, 149, 0.35) !important;
+}
+.showcase-skill-grid .spell-card .spell-card-body {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 5px !important;
+  min-width: 0;
+  flex: 1;
+}
+.showcase-skill-grid .spell-card .spell-card-head {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 6px;
+}
+.showcase-skill-grid .spell-card .spell-card-head strong {
+  display: block !important;
+  font-size: 0.92rem !important;
+  color: #ffffff !important;
+  line-height: 1.2 !important;
+}
+.showcase-skill-grid .spell-card .spell-meta-pill {
+  display: inline-block !important;
+  font-size: 0.72rem !important;
+  font-weight: 800 !important;
+  color: #fef08a !important;
+  background: rgba(251, 191, 36, 0.18) !important;
+  border: 1px solid rgba(251, 191, 36, 0.42) !important;
+  border-radius: 6px;
+  padding: 2px 7px;
+  width: auto !important;
+}
+.showcase-skill-grid .spell-card .spell-card-desc {
+  display: block !important;
+  font-size: 0.79rem !important;
+  line-height: 1.38 !important;
+  color: #cbd5e1 !important;
+}
+.showcase-skill-grid .spell-card[aria-pressed="true"] .spell-card-desc {
+  color: #ecfdf5 !important;
+}
+.champion-ult-preview {
+  padding: 10px 12px;
+  margin-top: 8px;
+}
+@media (max-width: 720px) {
+  .start-wizard-dialog .wizard-step-btn {
+    padding: 6px 4px;
+    gap: 4px;
+    font-size: 0.72rem;
+  }
+  .start-wizard-dialog .step-num {
+    width: 18px;
+    height: 18px;
+    min-width: 18px;
+    font-size: 0.68rem;
+  }
+  .showcase-skill-grid .spell-card {
+    padding: 10px !important;
+    min-height: 76px !important;
+  }
+  .showcase-skill-grid .spell-card > span,
+  .showcase-skill-grid .spell-card > span > span {
+    display: flex !important;
+  }
+  .showcase-skill-grid .spell-card .spell-card-desc {
+    display: block !important;
+  }
+}
+
+.showcase-skill-grid--3 .spell-card-head {
+  flex-wrap: wrap !important;
+  gap: 4px !important;
+}
+.showcase-skill-grid--3 .spell-card-head strong {
+  white-space: normal !important;
+}

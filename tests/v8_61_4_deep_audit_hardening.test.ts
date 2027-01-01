@@ -12,7 +12,7 @@ import { updateSquadCoordination } from "../src/modules/squadCoordinator";
 import { applyShieldedDamage } from "../src/modules/combatPrimitives";
 import { castCustomS1Skill, castCustomS2Skill } from "../src/modules/loadoutSkills";
 import { S1_SKILL_REGISTRY, S2_SKILL_REGISTRY } from "../src/modules/skills/skillCatalog";
-import { preloadTier2Match } from "../src/modules/assetPipeline";
+import { ASSET_CACHE_VERSION, preloadTier2Match } from "../src/modules/assetPipeline";
 
 function makeReadyImg(): HTMLImageElement {
   return { complete: true, naturalWidth: 64, naturalHeight: 64, src: "ready.webp" } as unknown as HTMLImageElement;
@@ -63,7 +63,7 @@ test("H7: public/sw.js bypasses Range requests and assets/audio/ streaming", () 
   const sw = fs.readFileSync(path.resolve("public/sw.js"), "utf8");
   assert.ok(sw.includes('req.headers.has("range")'));
   assert.ok(sw.includes("assets\\/audio\\/"));
-  assert.ok(sw.includes("hero-kai-mlbb-assets-v8.61.4"));
+  assert.ok(sw.includes(`hero-kai-mlbb-assets-${ASSET_CACHE_VERSION}`));
   assert.ok(!sw.includes("assets/(?:webp|audio)/"));
 });
 

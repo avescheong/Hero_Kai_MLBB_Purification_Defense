@@ -338,14 +338,6 @@ export function createHudSync(deps: HudSyncDeps) {
     if (!deps.getState()) return;
     const k = deps.getState()!.kai;
     renderPlayerStatusCardTray(document.getElementById("status-card-tray"), k, deps.getLang());
-    const clBtn = document.getElementById("btn-chain-lightning") as HTMLButtonElement | null;
-    const clCdEl = document.getElementById("cd-chain-lightning");
-    if (clBtn && clCdEl) {
-      const clCd = Math.max(0, (deps.getState() as any).chainLightningCd || 0);
-      clCdEl.textContent = clCd > 0.05 ? `${clCd.toFixed(1)}s` : "";
-      clCdEl.style.opacity = clCd > 0.05 ? "1" : "0";
-      clBtn.disabled = clCd > 0.05 || k.mp < 45 || k.hp <= 0;
-    }
     const isVoidHud = deps.getState()!.playerFaction === "void";
     const activeHeroShort = (k.heroName && (k.heroName[deps.getLang()] || k.heroName.en)) || (deps.getLang() === "zh" ? "小凱" : "Kai");
     const rivalTeamShort = isVoidHud
