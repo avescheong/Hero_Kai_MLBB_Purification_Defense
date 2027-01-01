@@ -9,7 +9,7 @@ import { createProgressionSystem } from "../modules/progression";
 import { createLobbyPickers } from "../modules/lobbyPickers";
 import { createDuoAndSpells } from "../modules/duoAndSpells";
 import { resetStatusCardTrayCache } from "../modules/statusCardHud";
-import { getTilemapTelemetry, evictTilemapCache } from "../modules/tilemapEngine";
+import { getTilemapTelemetry, evictTilemapCache, getOrBakeTilemapCanvas } from "../modules/tilemapEngine";
 import { loadMapExclusiveAssets, getLazyLoaderStats, getMapAssetLoadProgress } from "../modules/mapLoader";
 import { PRE_BATTLE_DURATION, getPreBattleSecondsLeft, isPreBattleActive } from "../modules/preBattle";
 import { getActiveMapProps } from "../modules/mapProps";
@@ -123,7 +123,7 @@ window.KaiMLBB.ENGINE = (function () {
       victory: Boolean(S?.lastVictory),
       mapId: selectedMapId,
       modeKey: String((S as any)?.modeKey || selectedMatchMode || "2v4_squad"),
-      version: "8.61.2",
+      version: "8.61.3",
     });
     if (triggerDownload) downloadMatchTelemetryJson(report);
     return report;
@@ -286,6 +286,7 @@ window.KaiMLBB.ENGINE = (function () {
     if (TERRAIN && typeof TERRAIN.setActiveMap === "function") TERRAIN.setActiveMap(mapId);
     if (TERRAIN && typeof TERRAIN.setActiveFaction === "function") TERRAIN.setActiveFaction(WORLD.PLAYER_FACTION || "hero", WORLD.ADV_DIR ?? 1);
     loadMapExclusiveAssets(mapId, IMGS, ASSETS as Record<string, string>);
+    if (!S || !S.phase || S.phase === "start") warmLobbyMatchAssets();
     ambientMotes.forEach((m, i) => {
       m.x = (i * 131) % WORLD.W;
       m.y = (i * 89) % WORLD.H;
@@ -397,6 +398,26 @@ window.KaiMLBB.ENGINE = (function () {
       if (_tier1ReadyResolve) {
         _tier1ReadyResolve();
         _tier1ReadyResolve = null;
+      }
+      // Upfront Lobby Pre-Warm (v8.61.3): silently warm active map tiles, core combat, and selected hero/partner/rival
+      // right after Stage 1 finishes so entering battle renders the full baked map & heroes on Frame 1 with zero stall.
+      warmLobbyMatchAssets();
+    });
+  }
+
+  function warmLobbyMatchAssets() {
+    if (S && S.phase && S.phase !== "start") return;
+    const assetsMap = ASSETS as Record<string, string>;
+    const mapForWarm = selectedMapId;
+    const lobbySel: MatchLoadSelection = {
+      mapId: mapForWarm,
+      heroKey: selectedHeroKey,
+      partnerKeys: [selectedPartnerKey || "sage"],
+      rivalKeys: [isVoidFactionHero(selectedHeroKey) ? "kai" : "bug_king"],
+    };
+    void preloadTier2Match(lobbySel, IMGS, assetsMap, undefined, 8000, () => {
+      if (selectedMapId === mapForWarm) {
+        getOrBakeTilemapCanvas(mapForWarm, IMGS);
       }
     });
   }

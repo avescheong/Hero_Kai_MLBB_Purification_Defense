@@ -17,7 +17,7 @@
 import { BASE_REQUIRED_TILE_KEYS } from "./tilemapEngine";
 import { BIOME_BOSS_SHEET_KEYS, getMapScopedKeys, loadMapExclusiveAssets, resolveCanonicalMapId } from "./mapLoader";
 
-export const ASSET_CACHE_VERSION = "v8.61.2";
+export const ASSET_CACHE_VERSION = "v8.61.3";
 
 export const T1_CRITICAL_BOOT_KEYS: readonly string[] = [
   // 11 Hero & Rival Portraits (Start Dialog + HUD)
@@ -237,15 +237,15 @@ function loadAndDecodeImage(
     };
     const timer = window.setTimeout(() => finish(false), timeoutMs);
 
-    if (img.complete) {
-      if (img.naturalWidth > 0) onLoad();
-      else finish(false);
+    const hasSrc = Boolean(img.getAttribute("src"));
+    if (hasSrc && img.complete && img.naturalWidth > 0) {
+      onLoad();
       return;
     }
 
     img.addEventListener("load", onLoad, { once: true });
     img.addEventListener("error", onErr, { once: true });
-    if (!img.getAttribute("src")) {
+    if (!hasSrc || (img.complete && img.naturalWidth === 0)) {
       img.src = src;
     }
   });

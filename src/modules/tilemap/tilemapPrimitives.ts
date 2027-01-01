@@ -11,22 +11,18 @@ import { getLuminousMireEleganceAssembly } from "../luminousMireEleganceBlueprin
 import { getSakuraEleganceAssembly } from "../sakuraEleganceBlueprint";
 
 export const BASE_REQUIRED_TILE_KEYS = [
-  "tileEmeraldGrass",
+  "tileGrassMeadow",
+  "tileStoneRoad",
   "tileVoidGround",
-  "tileCobbleRoad",
   "tileKoiWater",
-  "decalFlowerClump",
-  "decalCobbleMoss",
   "decalVoidCracks",
-  "decalAutumnLeaves",
-  "decalWaterRipple",
-  "legoEmeraldIsland",
-  "legoVoidPlatform",
-  "legoRoadTile",
-  "legoMidBridge",
-  "legoRiverChannel",
-  "legoGoldBorder",
   "legoMedallionGoldLotus",
+  "decalCitadelVoidFissures",
+  "decalVoidRootsVein",
+  "legoRiverbankMossRockW",
+  "legoRiverbankBasaltRockE",
+  "legoRiverbankCoveCurveW",
+  "legoRiverbankCoveCurveE",
 ] as const;
 
 export function areTileAssetsReady(mapId: string, IMGS: Record<string, HTMLImageElement>): boolean {
