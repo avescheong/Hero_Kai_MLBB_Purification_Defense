@@ -4,20 +4,30 @@
  */
 import type { GameState } from "../engineTypes";
 
+function capArr(arr: unknown, max: number): void {
+  if (Array.isArray(arr) && arr.length > max) {
+    arr.splice(0, arr.length - max);
+  }
+}
+
 export function pruneVfxPools(S: GameState): void {
-  if (S.afterimages.length > 40) S.afterimages.splice(0, S.afterimages.length - 40);
-  if (S.slashes.length > 36) S.slashes.splice(0, S.slashes.length - 36);
-  if (S.statusBursts.length > 48) S.statusBursts.splice(0, S.statusBursts.length - 48);
-  if (S.elemBursts.length > 40) S.elemBursts.splice(0, S.elemBursts.length - 40);
-  if (S.voidBursts.length > 40) S.voidBursts.splice(0, S.voidBursts.length - 40);
-  if (S.vfxBursts.length > 48) S.vfxBursts.splice(0, S.vfxBursts.length - 48);
-  if (S.telegraphs.length > 32) S.telegraphs.splice(0, S.telegraphs.length - 32);
+  if (!S) return;
   const stAny = S as any;
-  if (Array.isArray(stAny.dojoMistClouds) && stAny.dojoMistClouds.length > 64) stAny.dojoMistClouds.splice(0, stAny.dojoMistClouds.length - 64);
-  if (Array.isArray(stAny.dojoSpikes) && stAny.dojoSpikes.length > 32) stAny.dojoSpikes.splice(0, stAny.dojoSpikes.length - 32);
-  if (Array.isArray(stAny.dojoFissures) && stAny.dojoFissures.length > 32) stAny.dojoFissures.splice(0, stAny.dojoFissures.length - 32);
-  if (Array.isArray(stAny.dojoSlashes) && stAny.dojoSlashes.length > 24) stAny.dojoSlashes.splice(0, stAny.dojoSlashes.length - 24);
-  if (Array.isArray(stAny.dojoKaiGhosts) && stAny.dojoKaiGhosts.length > 24) stAny.dojoKaiGhosts.splice(0, stAny.dojoKaiGhosts.length - 24);
-  if (Array.isArray(stAny.comicCallouts) && stAny.comicCallouts.length > 24) stAny.comicCallouts.splice(0, stAny.comicCallouts.length - 24);
-  if (Array.isArray(stAny.chainLightningArcs) && stAny.chainLightningArcs.length > 24) stAny.chainLightningArcs.splice(0, stAny.chainLightningArcs.length - 24);
+  capArr(stAny.afterimages, 40);
+  capArr(stAny.slashes, 36);
+  capArr(stAny.statusBursts, 48);
+  capArr(stAny.elemBursts, 40);
+  capArr(stAny.voidBursts, 40);
+  capArr(stAny.vfxBursts, 48);
+  // Note: S.telegraphs carries active boss/skill damage telegraphs and is intentionally NOT truncated here.
+  capArr(stAny.dojoMistClouds, 64);
+  capArr(stAny.dojoSpikes, 32);
+  capArr(stAny.dojoFissures, 32);
+  capArr(stAny.dojoSlashes, 24);
+  capArr(stAny.dojoKaiGhosts, 24);
+  capArr(stAny.dojoMeteors, 24);
+  capArr(stAny.dojoZigzagQueue, 8);
+  capArr(stAny.pickups, 48);
+  capArr(stAny.comicCallouts, 24);
+  capArr(stAny.chainLightningArcs, 24);
 }

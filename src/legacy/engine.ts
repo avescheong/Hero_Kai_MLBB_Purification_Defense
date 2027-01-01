@@ -123,7 +123,7 @@ window.KaiMLBB.ENGINE = (function () {
       victory: Boolean(S?.lastVictory),
       mapId: selectedMapId,
       modeKey: String((S as any)?.modeKey || selectedMatchMode || "2v4_squad"),
-      version: "8.61.0",
+      version: "8.61.1",
     });
     if (triggerDownload) downloadMatchTelemetryJson(report);
     return report;
@@ -2086,7 +2086,7 @@ window.KaiMLBB.ENGINE = (function () {
         const unlocked = S && S.unlockedAphorisms.includes(a.key);
         const card = document.createElement("div");
         card.className = "aphorism-card";
-        card.innerHTML = `<span class="zh">${unlocked ? "★ " : "○ "}${a.zh}</span><span class="en">${a.en}</span>`;
+        card.innerHTML = `<span class="zh">${unlocked ? "★ " : "○ "}${escapeHtml(String(a.zh || ""))}</span><span class="en">${escapeHtml(String(a.en || ""))}</span>`;
         list.appendChild(card);
       });
     }

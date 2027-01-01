@@ -86,13 +86,15 @@ export function castImpaleSpikesS1({ S, WORLD, k, ax, ay, ang, rk, deps }: Skill
       erupted: false,
     });
     deps.getEnemyTargetsInRange(sx, sy, 62).forEach((tObj: any) => {
-      if (!tObj || !tObj.ref || hitSet.has(tObj.ref)) return;
+      if (!tObj || !tObj.ref || (tObj.ref.hp || 0) <= 0 || hitSet.has(tObj.ref)) return;
       hitSet.add(tObj.ref);
       deps.damageTarget(tObj, dmg, true, "s1");
-      if (tObj.type === "rival" || tObj.type === "enemy") {
-        tObj.ref.stunTimer = Math.max(tObj.ref.stunTimer || 0, 1.55);
-        tObj.ref._dojoKnockZ = 34;
-        tObj.ref._dojoKnockT = 0.65;
+      if ((tObj.type === "rival" || tObj.type === "enemy") && (tObj.ref.hp || 0) > 0) {
+        if ((tObj.ref.ccImmuneTimer || 0) <= 0) {
+          tObj.ref.stunTimer = Math.max(tObj.ref.stunTimer || 0, 1.55);
+          tObj.ref._dojoKnockZ = 34;
+          tObj.ref._dojoKnockT = 0.65;
+        }
         deps.applyStatus(tObj.ref, "shred", 4.0, 0, true);
       }
     });

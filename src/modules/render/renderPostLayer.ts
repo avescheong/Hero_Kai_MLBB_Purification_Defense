@@ -20,7 +20,7 @@ export interface PostLayerRenderContext {
   citadelLayout: any;
   hasAllyMinionNear: (x: number, y: number, dist?: number) => boolean;
   inView: (x: number, y: number, pad?: number) => boolean;
-  drawSpriteCell: (img: HTMLImageElement | undefined, col: number, row: number, dx: number, dy: number, dw: number, dh: number, flipX?: boolean, cols?: number, rows?: number, alpha?: number, rot?: number) => void;
+  drawSpriteCell: (img: HTMLImageElement | undefined, col: number, row: number, dx: number, dy: number, dw: number, dh: number, flipX?: boolean, alpha?: number, insetPx?: number, rot?: number) => void;
   drawCanvasHpBar: (x: number, y: number, w: number, h: number, ratio: number, fill: string, border: string, r?: number) => void;
 }
 
@@ -119,7 +119,7 @@ export function renderPostDrawListLayer(rc: PostLayerRenderContext): void {
       }
     });
     deps.getState()!.statusBursts.forEach((sb: any) => {
-      if (IMGS.statusVfx && IMGS.statusVfx.complete) {
+      if (IMGS.statusVfx && IMGS.statusVfx.complete && IMGS.statusVfx.naturalWidth > 0) {
         const frame = Math.min(3, Math.floor((1 - sb.life / sb.maxLife) * 4));
         drawSpriteCell(IMGS.statusVfx, frame, sb.row, sb.x, sb.y - 6, sb.size, sb.size, false, Math.min(1, sb.life / sb.maxLife * 1.4));
       }
@@ -254,7 +254,9 @@ export function renderPostDrawListLayer(rc: PostLayerRenderContext): void {
           if (spec.spin) ctx.rotate(tP * 11.5);
           const pulse = 1 + Math.sin(tP * 24 + p.x * 0.05) * 0.045;
           ctx.scale(pulse, pulse);
-          ctx.drawImage(bkAtlas, spec.col * 512, spec.row * 512, 512, 512, -drawSz / 2, -drawSz / 2, drawSz, drawSz);
+          const cellW = Math.max(1, Math.floor(bkAtlas.naturalWidth / 2));
+          const cellH = Math.max(1, Math.floor(bkAtlas.naturalHeight / 2));
+          ctx.drawImage(bkAtlas, spec.col * cellW, spec.row * cellH, cellW, cellH, -drawSz / 2, -drawSz / 2, drawSz, drawSz);
           ctx.restore();
           return;
         }

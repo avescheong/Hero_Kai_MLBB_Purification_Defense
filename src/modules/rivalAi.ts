@@ -269,6 +269,7 @@ export function createRivalAi(deps: RivalAiDeps) {
   }
 
   function applyRivalDamageToAllyStructure(rv: RivalHero, structRef: any, kind: "tower" | "heart", rawDmg: number) {
+    if (!Number.isFinite(rawDmg) || rawDmg <= 0 || !structRef) return;
     const st = deps.getState()!;
     if (kind === "tower") {
       const locked = structRef.requires ? st.towers.some((t) => t.id === structRef.requires && t.hp > 0) : false;
@@ -989,7 +990,7 @@ export function createRivalAi(deps: RivalAiDeps) {
 
     // Option C Phase 3: Offensive S2 Void Dash (gap-close low-HP/recalling Kai or dodge incoming S1!)
     if (!rvVoidSilenced && rv.s2Cd <= 0 && rv.mp >= RIVAL_MANA_COST.s2 && kaiVisible && !underAllyTower) {
-      const incomingS1 = deps.getState()!.projectiles.find((p: { skillSlot?: string; x: number; y: number; vx: number; vy: number }) => p.skillSlot === "s1" && Math.hypot(p.x - rv.x, p.y - rv.y) < 165 && ((rv.x - p.x) * p.vx + (rv.y - p.y) * p.vy > 0));
+      const incomingS1 = deps.getState()!.projectiles.find((p: any) => p.skillSlot === "s1" && (p.fromKai || p.team === "ally") && Math.hypot(p.x - rv.x, p.y - rv.y) < 165 && ((rv.x - p.x) * p.vx + (rv.y - p.y) * p.vy > 0));
       if (incomingS1) {
         rv.mp -= RIVAL_MANA_COST.s2;
         rv.s2Cd = 7.5 * diff.cdMult * rv.cdMult;

@@ -1089,7 +1089,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
       }});
     });
   const resolveBugKingAttack16 = (baseKey: string, tier: number, unit: any) => _resolveBugKingAttack16(IMGS, baseKey, tier, unit);
-  const drawBugKingSignatureVfx = (variantKey: string, x: number, y: number, facing: number, tier: number, attackAnimT: number, castAnimT: number, ultAnimT: number, time: number) => _drawBugKingSignatureVfx(ctx, IMGS, variantKey, x, y, facing, tier, attackAnimT, castAnimT, ultAnimT, time);
+  const drawBugKingSignatureVfx = (variantKey: string, x: number, y: number, facing: number, tier: number, attackAnimT: number, castAnimT: number, ultAnimT: number, time: number, skipTouchdownGate = false) => _drawBugKingSignatureVfx(ctx, IMGS, variantKey, x, y, facing, tier, attackAnimT, castAnimT, ultAnimT, time, skipTouchdownGate);
 
     if (deps.getState()!.rival.respawnTimer <= 0 && isPointInAllyVision(deps.getState()!.rival.x, deps.getState()!.rival.y, deps.getState()!)) {
       drawList.push({ y: deps.getState()!.rival.y, fn: () => {
@@ -1517,7 +1517,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
             };
             const uSpec = bkUltMap[hKey] || bkUltMap.bug_king;
             const bkUltTier = (((k.items && k.items.length) || 0) >= 4 || (k.level || 1) >= 8) ? 3 : ((((k.items && k.items.length) || 0) >= 2 || (k.level || 1) >= 4) ? 2 : 1);
-            drawBugKingSignatureVfx(uSpec.sig, k.x, k.y, k.facing || 1, bkUltTier, 0, 0, 0.5, tU);
+            drawBugKingSignatureVfx(uSpec.sig, k.x, k.y, k.facing || 1, bkUltTier, 0, 0, 0.5, tU, true);
             ctx.save();
             ctx.translate(k.x, k.y);
             ctx.fillStyle = uSpec.fill;

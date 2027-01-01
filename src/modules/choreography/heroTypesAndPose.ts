@@ -148,6 +148,7 @@ export function tickChoreography(k: any, dt: number): { ascendedTo: HeroTier | n
   }
   k._lastChoreoTier = curTier;
 
+  if (!Number.isFinite(dt) || dt <= 0) return { ascendedTo };
   const ch: ChoreoState | null = k.choreo || null;
   if (ch) {
     ch.t += dt;

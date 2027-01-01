@@ -98,7 +98,7 @@ export function createAtelierShop(deps: AtelierShopDeps) {
     const m = MYTHIC_RELICS.find((x) => x.id === mythicId);
     if (!m || k.relics.includes(m.id) || k.shards < m.forgeFee) return;
     const idxA = k.inventory.findIndex((x) => x && x.kind === "relic" && x.id === m.recipe[0]);
-    const idxB = k.inventory.findIndex((x) => x && x.kind === "relic" && x.id === m.recipe[1]);
+    const idxB = k.inventory.findIndex((x, i) => i !== idxA && x && x.kind === "relic" && x.id === m.recipe[1]);
     if (idxA === -1 || idxB === -1) { addPopup(k.x, k.y - 44, t("needMats"), "#f87171"); AUDIO.sfx("warn"); return; }
     const rA = RELICS.find((x) => x.id === m.recipe[0]);
     const rB = RELICS.find((x) => x.id === m.recipe[1]);

@@ -105,7 +105,7 @@ test("v8.61.0 Phase 5: pruneVfxPools enforces hard caps across all 14 VFX/callou
   assert.equal(S.elemBursts.length, 40);
   assert.equal(S.voidBursts.length, 40);
   assert.equal(S.vfxBursts.length, 48);
-  assert.equal(S.telegraphs.length, 32);
+  assert.equal(S.telegraphs.length, 50); // v8.61.1: active gameplay telegraphs are preserved
   assert.equal(S.dojoMistClouds.length, 64);
   assert.equal(S.dojoSpikes.length, 32);
   assert.equal(S.dojoFissures.length, 32);

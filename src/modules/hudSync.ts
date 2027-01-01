@@ -215,18 +215,18 @@ export function createHudSync(deps: HudSyncDeps) {
       miniCtx.fillStyle = "#6ee7b7";
       miniCtx.beginPath(); miniCtx.arc(a.x * sx, a.y * sy, 2, 0, Math.PI * 2); miniCtx.fill();
     });
-    renderFogAndWardsMinimap(miniCtx, mw, mh, sx, sy, deps.getState()!);
+    renderFogAndWardsMinimap(miniCtx, mw, mh, sx, sy, deps.getState()!, deps.getWorld());
     deps.getState()!.enemies.forEach((e: any) => {
-      if (!isPointInAllyVision(e.x, e.y, deps.getState()!)) return;
+      if (!isPointInAllyVision(e.x, e.y, deps.getState()!, deps.getWorld())) return;
       miniCtx.fillStyle = e.isColossus ? "#fbbf24" : (e.tier === 2 ? "#c084fc" : "#f87171");
       miniCtx.beginPath(); miniCtx.arc(e.x * sx, e.y * sy, e.isColossus ? 4 : (e.tier === 2 ? 2.5 : 2), 0, Math.PI * 2); miniCtx.fill();
     });
-    if (deps.getState()!.rival.respawnTimer <= 0 && isPointInAllyVision(deps.getState()!.rival.x, deps.getState()!.rival.y, deps.getState()!)) {
+    if (deps.getState()!.rival.respawnTimer <= 0 && isPointInAllyVision(deps.getState()!.rival.x, deps.getState()!.rival.y, deps.getState()!, deps.getWorld())) {
       miniCtx.fillStyle = "#ec4899";
       miniCtx.beginPath(); miniCtx.arc(deps.getState()!.rival.x * sx, deps.getState()!.rival.y * sy, 4.2, 0, Math.PI * 2); miniCtx.fill();
     }
     (deps.getState()!.parallelRivals || [deps.getState()!.rival2, deps.getState()!.rival3]).forEach((rvx: any) => {
-      if (rvx && rvx.respawnTimer <= 0 && isPointInAllyVision(rvx.x, rvx.y, deps.getState()!)) {
+      if (rvx && rvx.respawnTimer <= 0 && isPointInAllyVision(rvx.x, rvx.y, deps.getState()!, deps.getWorld())) {
         miniCtx.fillStyle = rvx.color || "#38bdf8";
         miniCtx.beginPath(); miniCtx.arc(rvx.x * sx, rvx.y * sy, 4.2, 0, Math.PI * 2); miniCtx.fill();
       }

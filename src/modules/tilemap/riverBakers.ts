@@ -235,16 +235,19 @@ export function bakeYForkSlantedRiver({ ctx, def, IMGS, s, cw, ch, tPx }: RiverB
       const rimCanvas = document.createElement("canvas");
       rimCanvas.width = cw;
       rimCanvas.height = ch;
-      const rCtx = rimCanvas.getContext("2d");
-      if (rCtx) {
-        rCtx.fillStyle = "rgba(224, 255, 252, 0.42)";
-        fillAllWaterShapes(rCtx, 0, 0);
-        rCtx.globalCompositeOperation = "destination-out";
-        rCtx.fillStyle = "#000000";
-        fillAllWaterShapes(rCtx, -16, 0);
-        wCtx.drawImage(rimCanvas, 0, 0);
+      try {
+        const rCtx = rimCanvas.getContext("2d");
+        if (rCtx) {
+          rCtx.fillStyle = "rgba(224, 255, 252, 0.42)";
+          fillAllWaterShapes(rCtx, 0, 0);
+          rCtx.globalCompositeOperation = "destination-out";
+          rCtx.fillStyle = "#000000";
+          fillAllWaterShapes(rCtx, -16, 0);
+          wCtx.drawImage(rimCanvas, 0, 0);
+        }
+      } finally {
+        rimCanvas.width = 0; rimCanvas.height = 0;
       }
-      rimCanvas.width = 0; rimCanvas.height = 0;
 
       wCtx.globalCompositeOperation = "destination-in";
       wCtx.drawImage(mCanvas, 0, 0);
@@ -259,14 +262,17 @@ export function bakeYForkSlantedRiver({ ctx, def, IMGS, s, cw, ch, tPx }: RiverB
       const probeCanvas = document.createElement("canvas");
       probeCanvas.width = pw;
       probeCanvas.height = ph;
-      const pCtx = probeCanvas.getContext("2d");
       let maskData: Uint8ClampedArray | null = null;
-      if (pCtx) {
-        pCtx.drawImage(mCanvas, 0, 0, pw, ph);
-        maskData = pCtx.getImageData(0, 0, pw, ph).data;
+      try {
+        const pCtx = probeCanvas.getContext("2d");
+        if (pCtx) {
+          pCtx.drawImage(mCanvas, 0, 0, pw, ph);
+          maskData = pCtx.getImageData(0, 0, pw, ph).data;
+        }
+      } finally {
+        mCanvas.width = 0; mCanvas.height = 0;
+        probeCanvas.width = 0; probeCanvas.height = 0;
       }
-      mCanvas.width = 0; mCanvas.height = 0;
-      probeCanvas.width = 0; probeCanvas.height = 0;
 
       const isWaterAt = (wx: number, wy: number) => {
         if (!maskData) return false;
@@ -375,7 +381,7 @@ export function bakeCurvedLagoonRiver({ ctx, def, IMGS, s, cw, ch, tPx }: RiverB
     const isSakuraRiver = def.curvedStyle === "sakura";
     const ix = Math.round(def.centerIsland.x * s);
     const iy = Math.round(def.centerIsland.y * s);
-    const basinR = Math.round((isMireRiver ? (def.centerBasinR ?? 345) : (def.centerBasinR ?? 445)) * s);
+    const basinR = Math.max(1, Math.round((isMireRiver ? (def.centerBasinR ?? 345) : (def.centerBasinR ?? 445)) * s));
     const traceRiverShape = (c: CanvasRenderingContext2D, expandPx = 0) => {
       const baseHalfW = (isMireRiver || isSakuraRiver ? (def.riverX2 - def.riverX1) * 0.5 : 212) * s;
       const swellAmp = basinR - baseHalfW;

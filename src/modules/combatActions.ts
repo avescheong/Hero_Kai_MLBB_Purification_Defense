@@ -89,7 +89,7 @@ export function createCombatActions(deps: CombatActionsDeps) {
     const eHeroes = (st.enemyHeroes && st.enemyHeroes.length) ? st.enemyHeroes : [st.rival, st.rival2, st.rival3];
     for (let i = 0; i < eHeroes.length; i++) {
       const rv = eHeroes[i];
-      if (rv && rv.respawnTimer <= 0) {
+      if (rv && rv.respawnTimer <= 0 && (rv.hp || 0) > 0) {
         const dx = rv.x - x, dy = rv.y - y, dSq = dx * dx + dy * dy;
         if (dSq <= rSq) list.push({ type: "rival", ref: rv, dist: Math.sqrt(dSq) });
       }
@@ -653,6 +653,7 @@ export function createCombatActions(deps: CombatActionsDeps) {
       });
     }
     if (atkHero && atkHero.statuses && atkHero.statuses.blind) dmg = Math.round(dmg * 0.65);
+    if (!Number.isFinite(dmg) || dmg <= 0) return;
     if (k.statuses && k.statuses.shred) dmg = Math.round(dmg * 1.18);
     if (k.statuses && k.statuses.freeze) {
       dmg = Math.round(dmg * 1.35);
@@ -970,7 +971,8 @@ export function createCombatActions(deps: CombatActionsDeps) {
       if (mcOrder && mcOrder.type === "chase" && isMouseTargetAlive(mcOrder.target)) {
         const lockRef = mcOrder.target.ref;
         const lockDist = Math.hypot(lockRef.x - k.x, lockRef.y - k.y);
-        if (lockDist <= 520) tgt = { type: mcOrder.target.type, ref: lockRef, dist: lockDist };
+        const blocked = Boolean(TERRAIN && typeof TERRAIN.isBlockedByWall === "function" && TERRAIN.isBlockedByWall(k.x, k.y, lockRef.x, lockRef.y));
+        if (lockDist <= 520 && !blocked) tgt = { type: mcOrder.target.type, ref: lockRef, dist: lockDist };
       }
       if (tgt) {
         const d = Math.hypot(tgt.ref.x - k.x, tgt.ref.y - k.y) || 1;

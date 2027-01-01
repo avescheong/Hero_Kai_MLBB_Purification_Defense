@@ -317,8 +317,9 @@ export function createInputControls(deps: InputControlsDeps) {
       btn.addEventListener("lostpointercapture", finishAim);
     });
 
-    document.getElementById("btn-attack")!.addEventListener("pointerdown", e => { e.preventDefault(); AUDIO.arm(); castBasicAttack(); });
+    document.getElementById("btn-attack")!.addEventListener("pointerdown", e => { if (e.pointerType === "mouse" && e.button !== 0) return; e.preventDefault(); AUDIO.arm(); castBasicAttack(); });
     document.getElementById("btn-spell")!.addEventListener("pointerdown", e => {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
       e.preventDefault();
       AUDIO.arm();
       const stNow = deps.getState();
@@ -342,8 +343,8 @@ export function createInputControls(deps: InputControlsDeps) {
       }
       castSkill("spell", 0, 0);
     });
-    document.getElementById("btn-regen")!.addEventListener("pointerdown", e => { e.preventDefault(); AUDIO.arm(); castSkill("regen", 0, 0); });
-    document.getElementById("btn-recall")!.addEventListener("pointerdown", e => { e.preventDefault(); AUDIO.arm(); castSkill("status_hex", 0, 0); });
+    document.getElementById("btn-regen")!.addEventListener("pointerdown", e => { if (e.pointerType === "mouse" && e.button !== 0) return; e.preventDefault(); AUDIO.arm(); castSkill("regen", 0, 0); });
+    document.getElementById("btn-recall")!.addEventListener("pointerdown", e => { if (e.pointerType === "mouse" && e.button !== 0) return; e.preventDefault(); AUDIO.arm(); castSkill("status_hex", 0, 0); });
 
     // v6.9.1 Global Mobile Anti-Zoom Guard (blocks iOS Safari gesture pinch-zoom & rapid double-tap zoom while keeping dialogs scrollable)
     const gameShellEl = document.getElementById("game-shell");
@@ -1143,7 +1144,8 @@ export function createInputControls(deps: InputControlsDeps) {
       const io = new IntersectionObserver(entries => {
         if (entries[0] && !entries[0].isIntersecting && deps.getState()! && deps.getState()!.running && !deps.getState()!.paused && !deps.getState()!.ended) openPauseDialog();
       }, { threshold: 0.05 });
-      io.observe(deps.getCanvas()!);
+      const cv = deps.getCanvas();
+      if (cv) io.observe(cv);
     }
   }
 

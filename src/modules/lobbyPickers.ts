@@ -272,7 +272,7 @@ export function createLobbyPickers(deps: LobbyPickersDeps) {
     }
     if (s1Btn) {
       const tag = s1Btn.querySelector(".btn-tag");
-      if (tag && s1.id !== "default") tag.textContent = s1.tag[lang] || s1.tag.en;
+      if (tag) tag.textContent = s1.id !== "default" ? (s1.tag[lang] || s1.tag.en) : deps.t("tagS1");
       const mpEl = document.getElementById("mp-s1");
       if (mpEl) mpEl.textContent = String(s1.mpCost);
       s1Btn.setAttribute("aria-label", `${s1.name[lang] || s1.name.en} (${s1.mpCost} MP)`);
@@ -294,7 +294,7 @@ export function createLobbyPickers(deps: LobbyPickersDeps) {
     }
     if (s2Btn) {
       const tag = s2Btn.querySelector(".btn-tag");
-      if (tag && s2.id !== "default") tag.textContent = s2.tag[lang] || s2.tag.en;
+      if (tag) tag.textContent = s2.id !== "default" ? (s2.tag[lang] || s2.tag.en) : deps.t("tagS2");
       const mpEl = document.getElementById("mp-s2");
       if (mpEl) mpEl.textContent = String(s2.mpCost);
       s2Btn.setAttribute("aria-label", `${s2.name[lang] || s2.name.en} (${s2.mpCost} MP)`);

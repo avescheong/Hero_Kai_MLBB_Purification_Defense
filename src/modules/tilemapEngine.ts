@@ -115,22 +115,25 @@ export function getOrBakeTilemapCanvas(
     const vCanvas = document.createElement("canvas");
     vCanvas.width = cw;
     vCanvas.height = ch;
-    const vCtx = vCanvas.getContext("2d");
-    if (vCtx) {
-      fillTiledRect(vCtx, voidGroundImg, 0, 0, cw, ch, tPx);
-      vCtx.globalCompositeOperation = "destination-in";
-      const blendStart = Math.max(0, voidX - featherPx);
-      const blendEnd = Math.min(cw, voidX + featherPx);
-      const vMask = vCtx.createLinearGradient(blendStart, 0, blendEnd, 0);
-      vMask.addColorStop(0, "rgba(0, 0, 0, 0)");
-      vMask.addColorStop(0.35, "rgba(0, 0, 0, 0.25)");
-      vMask.addColorStop(0.65, "rgba(0, 0, 0, 0.78)");
-      vMask.addColorStop(1, "rgba(0, 0, 0, 1)");
-      vCtx.fillStyle = vMask;
-      vCtx.fillRect(0, 0, cw, ch);
-      ctx.drawImage(vCanvas, 0, 0);
+    try {
+      const vCtx = vCanvas.getContext("2d");
+      if (vCtx) {
+        fillTiledRect(vCtx, voidGroundImg, 0, 0, cw, ch, tPx);
+        vCtx.globalCompositeOperation = "destination-in";
+        const blendStart = Math.max(0, voidX - featherPx);
+        const blendEnd = Math.min(cw, voidX + featherPx);
+        const vMask = vCtx.createLinearGradient(blendStart, 0, blendEnd, 0);
+        vMask.addColorStop(0, "rgba(0, 0, 0, 0)");
+        vMask.addColorStop(0.35, "rgba(0, 0, 0, 0.25)");
+        vMask.addColorStop(0.65, "rgba(0, 0, 0, 0.78)");
+        vMask.addColorStop(1, "rgba(0, 0, 0, 1)");
+        vCtx.fillStyle = vMask;
+        vCtx.fillRect(0, 0, cw, ch);
+        ctx.drawImage(vCanvas, 0, 0);
+      }
+    } finally {
+      vCanvas.width = 0; vCanvas.height = 0;
     }
-    vCanvas.width = 0; vCanvas.height = 0;
   } else {
     fillTiledRect(ctx, baseGroundImg, 0, 0, voidX, ch, tPx);
     fillTiledRect(ctx, voidGroundImg, voidX, 0, cw - voidX, ch, tPx);
@@ -439,23 +442,27 @@ export function getOrBakeTilemapCanvas(
       const patTile = document.createElement("canvas");
       patTile.width = tPx;
       patTile.height = tPx;
-      const pctx = patTile.getContext("2d");
-      if (pctx) {
-        pctx.drawImage(texImg, 0, 0, tPx, tPx);
-        const pat = ctx.createPattern(patTile, "repeat");
-        if (pat) {
-          ctx.save();
-          ctx.lineCap = "butt";
-          ctx.lineJoin = "round";
-          traceFn(ctx);
-          ctx.strokeStyle = pat;
-          ctx.lineWidth = roadW;
-          ctx.stroke();
-          ctx.strokeStyle = tintStyle;
-          ctx.lineWidth = roadW;
-          ctx.stroke();
-          ctx.restore();
+      try {
+        const pctx = patTile.getContext("2d");
+        if (pctx) {
+          pctx.drawImage(texImg, 0, 0, tPx, tPx);
+          const pat = ctx.createPattern(patTile, "repeat");
+          if (pat) {
+            ctx.save();
+            ctx.lineCap = "butt";
+            ctx.lineJoin = "round";
+            traceFn(ctx);
+            ctx.strokeStyle = pat;
+            ctx.lineWidth = roadW;
+            ctx.stroke();
+            ctx.strokeStyle = tintStyle;
+            ctx.lineWidth = roadW;
+            ctx.stroke();
+            ctx.restore();
+          }
         }
+      } finally {
+        patTile.width = 0; patTile.height = 0;
       }
     };
 
@@ -540,17 +547,21 @@ export function getOrBakeTilemapCanvas(
       const patTileM = document.createElement("canvas");
       patTileM.width = tPx;
       patTileM.height = tPx;
-      const pctxM = patTileM.getContext("2d");
-      if (pctxM) {
-        pctxM.drawImage(roadImg, 0, 0, tPx, tPx);
-        const patM = ctx.createPattern(patTileM, "repeat");
-        if (patM) {
-          ctx.globalAlpha = 0.65;
-          ctx.strokeStyle = patM;
-          ctx.lineWidth = roadW;
-          ctx.stroke();
-          ctx.globalAlpha = 1.0;
+      try {
+        const pctxM = patTileM.getContext("2d");
+        if (pctxM) {
+          pctxM.drawImage(roadImg, 0, 0, tPx, tPx);
+          const patM = ctx.createPattern(patTileM, "repeat");
+          if (patM) {
+            ctx.globalAlpha = 0.65;
+            ctx.strokeStyle = patM;
+            ctx.lineWidth = roadW;
+            ctx.stroke();
+            ctx.globalAlpha = 1.0;
+          }
         }
+      } finally {
+        patTileM.width = 0; patTileM.height = 0;
       }
       ctx.restore();
 
@@ -668,26 +679,30 @@ export function getOrBakeTilemapCanvas(
         ctx.stroke();
         ctx.restore();
         const patTile = document.createElement("canvas");
-        const patSize = Math.round(tPx * 0.72);
+        const patSize = Math.max(1, Math.round(tPx * 0.72));
         patTile.width = patSize;
         patTile.height = patSize;
-        const pctx = patTile.getContext("2d");
-        if (pctx) {
-          pctx.drawImage(texImg, 0, 0, patSize, patSize);
-          const pat = ctx.createPattern(patTile, "repeat");
-          if (pat) {
-            ctx.save();
-            ctx.lineCap = "round";
-            ctx.lineJoin = "round";
-            traceFn(ctx);
-            ctx.strokeStyle = pat;
-            ctx.lineWidth = roadW;
-            ctx.stroke();
-            ctx.strokeStyle = washTint;
-            ctx.lineWidth = roadW;
-            ctx.stroke();
-            ctx.restore();
+        try {
+          const pctx = patTile.getContext("2d");
+          if (pctx) {
+            pctx.drawImage(texImg, 0, 0, patSize, patSize);
+            const pat = ctx.createPattern(patTile, "repeat");
+            if (pat) {
+              ctx.save();
+              ctx.lineCap = "round";
+              ctx.lineJoin = "round";
+              traceFn(ctx);
+              ctx.strokeStyle = pat;
+              ctx.lineWidth = roadW;
+              ctx.stroke();
+              ctx.strokeStyle = washTint;
+              ctx.lineWidth = roadW;
+              ctx.stroke();
+              ctx.restore();
+            }
           }
+        } finally {
+          patTile.width = 0; patTile.height = 0;
         }
       };
       strokeOrganicFlagstone(traceWestHalf, roadImg, "rgba(154, 168, 96, 0.34)", "rgba(196, 186, 134, 0.42)", "rgba(255, 246, 206, 0.12)");
@@ -871,24 +886,28 @@ export function getOrBakeTilemapCanvas(
     const mCanvas = document.createElement("canvas");
     mCanvas.width = cw;
     mCanvas.height = ch;
-    const wCtx = wCanvas.getContext("2d");
-    const mCtx = mCanvas.getContext("2d");
-    if (!wCtx || !mCtx) { wCanvas.width = 0; wCanvas.height = 0; mCanvas.width = 0; mCanvas.height = 0; }
-    if (wCtx && mCtx) {
-      const waterImg = (def.waterTileKey && IMGS[def.waterTileKey]) || IMGS.tileKoiWater;
-      fillTiledRect(wCtx, waterImg, 0, 0, cw, ch, Math.round(tPx * 1.4));
-      const rg = wCtx.createRadialGradient(1920 * s, 1080 * s, 70 * s, 1920 * s, 1080 * s, 820 * s);
-      rg.addColorStop(0, "rgba(136, 252, 240, 0.28)");
-      rg.addColorStop(0.55, "rgba(48, 200, 204, 0.12)");
-      rg.addColorStop(1, "rgba(32, 148, 176, 0.08)");
-      wCtx.fillStyle = rg;
-      wCtx.fillRect(0, 0, cw, ch);
-      mCtx.fillStyle = "#ffffff";
-      traceDiagRiver(mCtx, 6, 0);
-      mCtx.fill();
-      wCtx.globalCompositeOperation = "destination-in";
-      wCtx.drawImage(mCanvas, 0, 0);
-      ctx.drawImage(wCanvas, 0, 0);
+    try {
+      const wCtx = wCanvas.getContext("2d");
+      const mCtx = mCanvas.getContext("2d");
+      if (wCtx && mCtx) {
+        const waterImg = (def.waterTileKey && IMGS[def.waterTileKey]) || IMGS.tileKoiWater;
+        fillTiledRect(wCtx, waterImg, 0, 0, cw, ch, Math.round(tPx * 1.4));
+        const rg = wCtx.createRadialGradient(1920 * s, 1080 * s, 70 * s, 1920 * s, 1080 * s, 820 * s);
+        rg.addColorStop(0, "rgba(136, 252, 240, 0.28)");
+        rg.addColorStop(0.55, "rgba(48, 200, 204, 0.12)");
+        rg.addColorStop(1, "rgba(32, 148, 176, 0.08)");
+        wCtx.fillStyle = rg;
+        wCtx.fillRect(0, 0, cw, ch);
+        mCtx.fillStyle = "#ffffff";
+        traceDiagRiver(mCtx, 6, 0);
+        mCtx.fill();
+        wCtx.globalCompositeOperation = "destination-in";
+        wCtx.drawImage(mCanvas, 0, 0);
+        ctx.drawImage(wCanvas, 0, 0);
+      }
+    } finally {
+      wCanvas.width = 0; wCanvas.height = 0;
+      mCanvas.width = 0; mCanvas.height = 0;
     }
     wCanvas.width = 0; wCanvas.height = 0;
     mCanvas.width = 0; mCanvas.height = 0;
@@ -947,6 +966,7 @@ export function getOrBakeTilemapCanvas(
       const tile = document.createElement("canvas");
       tile.width = iw * 2;
       tile.height = ih;
+      try {
       const tCtx = tile.getContext("2d");
       if (!tCtx) return;
       tCtx.drawImage(img, 0, 0);
@@ -998,6 +1018,9 @@ export function getOrBakeTilemapCanvas(
         const [ix1, iy1] = innerPts[i + 1];
         drawAffineTri(ctx, tile, ox0, oy0, ox1, oy1, ix0, iy0, u0, 0, u1, 0, u0, ih);
         drawAffineTri(ctx, tile, ox1, oy1, ix1, iy1, ix0, iy0, u1, 0, u1, ih, u0, ih);
+      }
+      } finally {
+        tile.width = 0; tile.height = 0;
       }
     };
 

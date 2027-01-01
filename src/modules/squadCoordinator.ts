@@ -1,3 +1,6 @@
+const ARTILLERY_VARIANT_KEYS = new Set(["clockwork", "phantom", "sunpetal", "sage"]);
+const BRUISER_VARIANT_KEYS = new Set(["void", "frost", "solar", "kai", "ironwood"]);
+
 /**
  * v8.43.0 — Coordinated Squad AI Engine
  * Rate-limited (0.25s) tactical planner coordinating both the Allied Companion Squad
@@ -47,10 +50,11 @@ export function computeAllySquadPlan(state: any, world: any): AllySquadPlan {
   const aliveEnemies: any[] = (state.enemyHeroes && state.enemyHeroes.length ? state.enemyHeroes : (state.rival ? [state.rival] : []))
     .filter((rv: any) => rv && rv.respawnTimer <= 0 && rv.hp > 0);
 
-  // 1. Focus-Fire Target Calling (Kai's active target > diver on Kai < 240px > lowest-HP% enemy within 760px)
-  const kaiTarget = state.mouseControl && state.mouseControl.targetEnemy && state.mouseControl.targetEnemy.type === "rival"
-    ? state.mouseControl.targetEnemy.ref
-    : null;
+  // 1. Focus-Fire Target Calling (Kai's active chase target > diver on Kai < 240px > lowest-HP% enemy within 760px)
+  const mcOrder = state.mouseCtrl?.order;
+  const kaiTarget = (mcOrder && mcOrder.type === "chase" && mcOrder.target && mcOrder.target.type === "rival")
+    ? mcOrder.target.ref
+    : (state.mouseControl?.targetEnemy?.type === "rival" ? state.mouseControl.targetEnemy.ref : null);
   if (kaiTarget && kaiTarget.respawnTimer <= 0 && kaiTarget.hp > 0 && Math.hypot(kaiTarget.x - kai.x, kaiTarget.y - kai.y) <= 760) {
     plan.focusTarget = kaiTarget;
   } else if (aliveEnemies.length > 0) {
@@ -255,16 +259,14 @@ export function computeEnemySquadPlan(state: any, world: any, diffId?: string): 
   }
 
   // 5. Artillery Peel (nearest healthy bruiser peels for low-HP clockwork/phantom under melee pressure)
-  const artilleryKeys = new Set(["clockwork", "phantom", "sunpetal", "sage"]);
-  const bruiserKeys = new Set(["void", "frost", "solar", "kai", "ironwood"]);
   for (let i = 0; i < aliveRivals.length; i++) {
     const art = aliveRivals[i];
-    if (!artilleryKeys.has(art.variantKey || "")) continue;
+    if (!ARTILLERY_VARIANT_KEYS.has(art.variantKey || "")) continue;
     if (art.hp > art.maxHp * 0.45) continue;
     const threat = aliveAllies.find((a) => Math.hypot(a.ref.x - art.x, a.ref.y - art.y) < 280);
     if (!threat) continue;
     const helper = aliveRivals
-      .filter((rv: any) => rv !== art && !rv.retreating && rv.hp > rv.maxHp * 0.45 && bruiserKeys.has(rv.variantKey || "void"))
+      .filter((rv: any) => rv !== art && !rv.retreating && rv.hp > rv.maxHp * 0.45 && BRUISER_VARIANT_KEYS.has(rv.variantKey || "void"))
       .sort((a: any, b: any) => Math.hypot(a.x - art.x, a.y - art.y) - Math.hypot(b.x - art.x, b.y - art.y))[0];
     if (helper && Math.hypot(helper.x - art.x, helper.y - art.y) <= 520) {
       plan.peelBoostByRivalId[helper.id] = {

@@ -137,6 +137,7 @@ export function createSimTick(deps: SimTickDeps) {
   let hudAcc = 0;
 
   function update(dt: number, rawDt?: number) {
+    if (!Number.isFinite(dt) || dt <= 0) return;
     const st0 = deps.getState();
     if (!st0 || !st0.running || st0.ended) return;
     // v8.59.0 Phase 3: Hot-loop cached state reference (eliminates ~180 closure calls/tick)
@@ -1496,8 +1497,9 @@ export function createSimTick(deps: SimTickDeps) {
     const leadX = (k.vx || 0) * 0.14;
     const leadY = (k.vy || 0) * 0.10;
     const curZ = deps.getBaseZoom() * (deps.getCalmMode() ? 1.0 : (S.camera.zoom || 1.0));
-    const effW = Math.min(deps.getWorld().W, deps.getCanvas()!.clientWidth / Math.max(0.15, curZ));
-    const effH = Math.min(deps.getWorld().H, deps.getCanvas()!.clientHeight / Math.max(0.15, curZ));
+    const camCanvas = deps.getCanvas();
+    const effW = Math.min(deps.getWorld().W, (camCanvas?.clientWidth || 1280) / Math.max(0.15, curZ));
+    const effH = Math.min(deps.getWorld().H, (camCanvas?.clientHeight || 720) / Math.max(0.15, curZ));
     const targetCamX = Math.max(0, Math.min(deps.getWorld().W - effW, k.x + leadX - effW / 2));
     const targetCamY = Math.max(0, Math.min(deps.getWorld().H - effH, k.y + leadY - effH / 2));
     const camSmooth = 1 - Math.exp(-10.5 * dt);

@@ -97,12 +97,14 @@ export function createProgressionSystem(deps: ProgressionDeps) {
     rv.relics.push(pick.id);
     rv.relicsOwned = rv.relics.length;
     const preMax = rv.maxHp;
+    const preHp = rv.hp;
     pick.apply(rv);
     const hpDelta = rv.maxHp - preMax;
     if (hpDelta > 0) {
+      const scaledGain = Math.round(hpDelta * getAiHpMult());
       rv.baseMaxHp = (rv.baseMaxHp || preMax) + hpDelta;
       rv.maxHp = Math.max(100, Math.round(rv.baseMaxHp * getAiHpMult()));
-      rv.hp = Math.min(rv.maxHp, rv.hp - hpDelta + Math.round(hpDelta * getAiHpMult()));
+      rv.hp = Math.max(1, Math.min(rv.maxHp, preHp + scaledGain));
     }
     const rName = pick.name[lang] || pick.name.en;
     addPopup(rv.x, rv.y - 72, `${t("rivalForged")} ${rName}!`, "#d8b4fe");

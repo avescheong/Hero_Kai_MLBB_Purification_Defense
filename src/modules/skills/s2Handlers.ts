@@ -56,13 +56,15 @@ export function castCrystalFissureS2({ S, WORLD, k, ax, ay, ang, rk, deps }: Ski
       });
     }
     deps.getEnemyTargetsInRange(fx, fy, 74).forEach((tObj: any) => {
-      if (!tObj || !tObj.ref || hitSet.has(tObj.ref)) return;
+      if (!tObj || !tObj.ref || (tObj.ref.hp || 0) <= 0 || hitSet.has(tObj.ref)) return;
       hitSet.add(tObj.ref);
       deps.damageTarget(tObj, dmg, true, "s2");
-      if (tObj.type === "rival" || tObj.type === "enemy") {
-        deps.applyStatus(tObj.ref, "freeze", 2.2, 0, true);
-        deps.applyStatus(tObj.ref, "chill", 4.0, 0, true, 2);
-        tObj.ref.slowTimer = Math.max(tObj.ref.slowTimer || 0, 3.8);
+      if ((tObj.type === "rival" || tObj.type === "enemy") && (tObj.ref.hp || 0) > 0) {
+        if ((tObj.ref.ccImmuneTimer || 0) <= 0) {
+          deps.applyStatus(tObj.ref, "freeze", 2.2, 0, true);
+          deps.applyStatus(tObj.ref, "chill", 4.0, 0, true, 2);
+          tObj.ref.slowTimer = Math.max(tObj.ref.slowTimer || 0, 3.8);
+        }
         // Emit extra frost mist right around each frozen target
         for (let m = 0; m < 4; m++) {
           S.dojoMistClouds.push({

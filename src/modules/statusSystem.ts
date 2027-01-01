@@ -117,7 +117,7 @@ export function createStatusSystem(deps: StatusSystemDeps) {
     // Reaction: Chill + Water OR 3x Chill -> Deep Freeze
     if (type === "chill") {
       const inWater = deps.TERRAIN && deps.TERRAIN.isWaterZone(unit.terrainZone);
-      if ((unit.freezeImmuneTimer || 0) <= 0 && (stacks >= 3 || inWater)) {
+      if (!unit.statuses.freeze && (unit.freezeImmuneTimer || 0) <= 0 && (stacks >= 3 || inWater)) {
         applyStatus(unit, "freeze", 1.15, 0, fromKai, 1);
         return;
       }
@@ -153,7 +153,8 @@ export function createStatusSystem(deps: StatusSystemDeps) {
       unit.statuses.burn.stacks -= 1;
       if (unit.statuses.poison.stacks <= 0) delete unit.statuses.poison;
       if (unit.statuses.burn.stacks <= 0) delete unit.statuses.burn;
-      const boomDmg = Math.round((fromKai ? S.kai.atk : S.rival.atk) * 0.95);
+      const baseAtk = fromKai ? (S.kai?.atk || 65) : (S.rival?.atk || 65);
+      const boomDmg = Math.max(1, Math.round((Number.isFinite(baseAtk) ? baseAtk : 65) * 0.95));
       S.statusBursts.push({ x: unit.x, y: unit.y, row: 0, size: 145, life: 0.46, maxLife: 0.46 });
       S.vfxBursts.push({ x: unit.x, y: unit.y, row: 2, rot: 0, size: 155, life: 0.42, maxLife: 0.42 });
       deps.addShockwave(unit.x, unit.y, 135, "#a3e635");
@@ -163,7 +164,7 @@ export function createStatusSystem(deps: StatusSystemDeps) {
         deps.getEnemyTargetsInRange(unit.x, unit.y, 135).forEach((tObj: any) =>
           deps.damageTarget(tObj, boomDmg, true, "skill")
         );
-      } else if (Math.hypot(S.kai.x - unit.x, S.kai.y - unit.y) <= 135) {
+      } else if (S.kai && S.kai.hp > 0 && (S.kai.respawnTimer || 0) <= 0 && Math.hypot(S.kai.x - unit.x, S.kai.y - unit.y) <= 135 && !(deps.TERRAIN && typeof deps.TERRAIN.isBlockedByWall === "function" && deps.TERRAIN.isBlockedByWall(unit.x, unit.y, S.kai.x, S.kai.y))) {
         deps.applyDamageToKai(boomDmg, true);
       }
     }
@@ -181,7 +182,7 @@ export function createStatusSystem(deps: StatusSystemDeps) {
   }
 
   function updateUnitStatuses(unit: any, dt: number, unitKind: string): void {
-    if (!unit || !unit.statuses || unit.hp <= 0) return;
+    if (!Number.isFinite(dt) || dt <= 0 || !unit || !unit.statuses || unit.hp <= 0) return;
     unit.freezeImmuneTimer = Math.max(0, (unit.freezeImmuneTimer || 0) - dt);
     unit.reactionCd = Math.max(0, (unit.reactionCd || 0) - dt);
     for (const type in unit.statuses) {
@@ -201,7 +202,7 @@ export function createStatusSystem(deps: StatusSystemDeps) {
           }
           st.lastX = unit.x;
           st.lastY = unit.y;
-          const dmg = Math.max(4, Math.round(tickDmg));
+          const dmg = Math.max(4, Math.round(Number.isFinite(tickDmg) ? tickDmg : 4));
           const icon = type === "poison" ? "☠" : type === "burn" ? "🔥" : "🩸";
           const col = type === "poison" ? "#4ade80" : type === "burn" ? "#fb923c" : "#fb7185";
           if (unitKind === "kai") {

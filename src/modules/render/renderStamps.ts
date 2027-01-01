@@ -6,8 +6,19 @@ const _projGlowCache = new Map<string, HTMLCanvasElement>();
 export function getProjGlowStamp(color: string): HTMLCanvasElement | null {
   if (typeof document === "undefined") return null;
   const cached = _projGlowCache.get(color);
-  if (cached) return cached;
-  if (_projGlowCache.size >= 32) _projGlowCache.clear();
+  if (cached) {
+    _projGlowCache.delete(color);
+    _projGlowCache.set(color, cached);
+    return cached;
+  }
+  if (_projGlowCache.size >= 32) {
+    const oldestKey = _projGlowCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      const oldC = _projGlowCache.get(oldestKey);
+      if (oldC) { oldC.width = 0; oldC.height = 0; }
+      _projGlowCache.delete(oldestKey);
+    }
+  }
   const sz = 64;
   const c = document.createElement("canvas");
   c.width = sz;
@@ -30,8 +41,19 @@ const _softBloomCache = new Map<string, HTMLCanvasElement>();
 export function getSoftBloomStamp(color: string): HTMLCanvasElement | null {
   if (typeof document === "undefined") return null;
   let c = _softBloomCache.get(color);
-  if (c) return c;
-  if (_softBloomCache.size >= 32) _softBloomCache.clear();
+  if (c) {
+    _softBloomCache.delete(color);
+    _softBloomCache.set(color, c);
+    return c;
+  }
+  if (_softBloomCache.size >= 32) {
+    const oldestKey = _softBloomCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      const oldC = _softBloomCache.get(oldestKey);
+      if (oldC) { oldC.width = 0; oldC.height = 0; }
+      _softBloomCache.delete(oldestKey);
+    }
+  }
   c = document.createElement("canvas");
   c.width = 96; c.height = 96;
   const bctx = c.getContext("2d");

@@ -18,6 +18,7 @@ export interface NeutralCampsDeps {
 }
 
 export function tickNeutralCamps(S: GameState, dt: number, deps: NeutralCampsDeps): void {
+  if (!Number.isFinite(dt) || dt <= 0 || !S || !Array.isArray(S.neutrals)) return;
   const k = S.kai;
   const { TERRAIN, worldW, worldH, lang, updateUnitStatuses, applyDamageToKai, applyDamageToAllyPartner, spawnParticles, addPopup } = deps;
   S.neutrals.forEach((n) => {
@@ -30,6 +31,7 @@ export function tickNeutralCamps(S: GameState, dt: number, deps: NeutralCampsDep
       n.respawnTimer -= dt;
       if (n.respawnTimer <= 0) {
         n.hp = n.maxHp; n.x = n.homeX; n.y = n.homeY; n.aggro = null; n.statuses = {};
+        n.slowTimer = 0; n.stunTimer = 0; n.flashTimer = 0; n.atkCd = 0;
       }
       return;
     }
@@ -43,7 +45,7 @@ export function tickNeutralCamps(S: GameState, dt: number, deps: NeutralCampsDep
       (TERRAIN.isBlockedByWall(n.homeX, n.homeY, n.aggro.x, n.aggro.y) ||
         TERRAIN.isBlockedByWall(n.x, n.y, n.aggro.x, n.aggro.y))
     );
-    if (n.aggro && !aggroWallBlocked && n.aggro.hp > 0 && n.aggro.respawnTimer <= 0 && dHome < 280) {
+    if (n.aggro && !aggroWallBlocked && n.aggro.hp > 0 && (n.aggro.respawnTimer || 0) <= 0 && dHome < 280) {
       const habId = (n as any).habitatId;
       if (habId) {
         const allNeutrals = S.neutrals;
@@ -109,6 +111,8 @@ export function tickNeutralCamps(S: GameState, dt: number, deps: NeutralCampsDep
       if (dHome > 12) {
         n.x += ((n.homeX - n.x) / dHome) * n.spd * dt;
         n.y += ((n.homeY - n.y) / dHome) * n.spd * dt;
+      }
+      if (n.hp < n.maxHp) {
         n.hp = Math.min(n.maxHp, n.hp + 35 * dt);
       }
     }

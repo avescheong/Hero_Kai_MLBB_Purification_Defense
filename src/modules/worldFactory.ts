@@ -49,11 +49,11 @@ export function buildWorldForFaction(
     swappedRift.maxHp = baseMap.RIFT.maxHp;
     alliedTowers.forEach((tw: any) => {
       tw.maxHp = Math.round(tw.maxHp * 0.88);
-      tw.atk = Math.round(tw.atk * 0.94);
+      if (typeof tw.atk === "number") tw.atk = Math.round(tw.atk * 0.94);
     });
     enemyTowers.forEach((tw: any) => {
       tw.maxHp = Math.round(tw.maxHp * 1.15);
-      tw.atk = Math.round(tw.atk * 1.08);
+      if (typeof tw.atk === "number") tw.atk = Math.round(tw.atk * 1.08);
     });
   }
   const shopZone = {
@@ -146,7 +146,8 @@ export function createSanctuaryParallelRival(
   const spec = map[heroKey] || map.sage;
   const base = createParallelRival(ctx, spec.variantKey, diff, level, slotId, hpScale, laneSign);
   const mapAdv = ctx.getMapAiAdv();
-  const baseMaxHp = Math.round(1320 * spec.hpMult * diff.multHp * hpScale * mapAdv.hpMult);
+  const lvlScale = 1 + Math.max(0, (level || 1) - 1) * 0.08;
+  const baseMaxHp = Math.round(1320 * spec.hpMult * diff.multHp * hpScale * mapAdv.hpMult * lvlScale);
   const maxHp = Math.max(100, Math.round(baseMaxHp * ctx.getAiHpMult()));
   return {
     ...base,

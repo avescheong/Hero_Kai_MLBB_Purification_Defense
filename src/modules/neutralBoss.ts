@@ -1,4 +1,5 @@
 import { isPointInAllyVision } from "./fogAndWards";
+import { computeRespawnSeconds } from "./combatBalance";
 import { computeStereoPan, evaluateZJumpArc, renderAirborneFloorTelegraph, renderLandingImpactFlash, syncLeapAudioTriggers } from "./leapPhysics";
 export interface BossLackey {
   id: string;
@@ -639,6 +640,7 @@ export function updateNeutralBoss(
   }
 
   const dealBossHit = (target: any, dmg: number) => {
+    if (!Number.isFinite(dmg) || dmg <= 0) return;
     if (target === k) {
       deps.applyDamageToKai(dmg, false, null);
     } else if (target && target.hp > 0 && (target.respawnTimer || 0) <= 0) {
@@ -662,7 +664,12 @@ export function updateNeutralBoss(
       target.hitAnimT = 0.14;
       if (target.hp <= 0) {
         target.deaths = (target.deaths || 0) + 1;
-        target.respawnTimer = 10 + (target.deaths - 1) * 3;
+        target.respawnTimer = computeRespawnSeconds({
+          deaths: target.deaths,
+          victimLevel: target.level || 1,
+          avgOpponentLevel: k?.level || 1,
+          role: "rival",
+        });
         target.statuses = {};
         target.retreating = false;
         target.recallTimer = 0;
@@ -758,6 +765,7 @@ export function updateNeutralBoss(
     if ((nb.slamWindupT || 0) > 0) {
       nb.slamWindupT = Math.max(0, (nb.slamWindupT || 0) - dt);
       if (nb.slamWindupT <= 0) {
+        nb.slamCount = (nb.slamCount || 0) + 1;
         const sx = nb.slamTargetX ?? nb.x;
         const sy = nb.slamTargetY ?? (nb.y + 28);
         const isFin = Boolean(nb.finisherActive);
@@ -821,7 +829,6 @@ export function updateNeutralBoss(
         (nb as any).isMoving = true;
       } else if (nb.atkCd <= 0 && (nb.slamImpactT || 0) <= 0) {
         const isNextFinisher = ((nb.slamCount || 0) % 3) === 2;
-        nb.slamCount = (nb.slamCount || 0) + 1;
         nb.finisherActive = isNextFinisher;
         if (isNextFinisher) {
           nb.atkCd = 2.15;

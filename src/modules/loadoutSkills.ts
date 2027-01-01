@@ -145,7 +145,10 @@ export function tickLoadoutSkills(S: any, dt: number, deps: LoadoutCastDeps): vo
     }
   }
 
-  // 3. Shadow Zigzag multi-target choreographed dashes
+  // 3. Shadow Zigzag multi-target choreographed dashes (abort cleanly if caster dies)
+  if (k.respawnTimer > 0 || (k.hp || 0) <= 0) {
+    S.dojoZigzagQueue.length = 0;
+  }
   for (let i = S.dojoZigzagQueue.length - 1; i >= 0; i--) {
     const zq = S.dojoZigzagQueue[i];
     zq.stepT -= dt;
@@ -240,12 +243,14 @@ export function tickLoadoutSkills(S: any, dt: number, deps: LoadoutCastDeps): vo
     if (mc.age >= mc.dur) S.dojoMistClouds.splice(i, 1);
   }
 
-  // Decay Impale Z-knockup visual bounce on enemies
-  const allUnits = [...(S.enemies || []), ...(S.enemyHeroes || []), S.rival].filter(Boolean);
-  for (const u of allUnits) {
-    if ((u._dojoKnockT || 0) > 0) {
+  // Decay Impale Z-knockup visual bounce on enemies (zero-alloc hot loop)
+  const decayKnock = (u: any) => {
+    if (u && (u._dojoKnockT || 0) > 0) {
       u._dojoKnockT = Math.max(0, u._dojoKnockT - dt);
       if (u._dojoKnockT <= 0) u._dojoKnockZ = 0;
     }
-  }
+  };
+  if (Array.isArray(S.enemies)) for (let i = 0; i < S.enemies.length; i++) decayKnock(S.enemies[i]);
+  if (Array.isArray(S.enemyHeroes)) for (let i = 0; i < S.enemyHeroes.length; i++) decayKnock(S.enemyHeroes[i]);
+  decayKnock(S.rival);
 }

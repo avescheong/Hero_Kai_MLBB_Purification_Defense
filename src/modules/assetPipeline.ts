@@ -17,7 +17,7 @@
 import { BASE_REQUIRED_TILE_KEYS } from "./tilemapEngine";
 import { BIOME_BOSS_SHEET_KEYS, getMapScopedKeys, loadMapExclusiveAssets, resolveCanonicalMapId } from "./mapLoader";
 
-export const ASSET_CACHE_VERSION = "v8.61.0";
+export const ASSET_CACHE_VERSION = "v8.61.1";
 
 export const T1_CRITICAL_BOOT_KEYS: readonly string[] = [
   // 11 Hero & Rival Portraits (Start Dialog + HUD)
@@ -190,6 +190,7 @@ let _activeStage: AssetPipelineStats["activeStage"] = "idle";
 let _tier1Progress: TierProgress = { loaded: 0, total: T1_CRITICAL_BOOT_KEYS.length, ratio: 0, done: false };
 let _tier2Progress: TierProgress = { loaded: 0, total: 0, ratio: 0, done: false };
 let _tier3Progress: TierProgress = { loaded: 0, total: 0, ratio: 0, done: false };
+let _tier2RunToken = 0;
 let _tier3RunToken = 0;
 
 function isImageReady(img: HTMLImageElement | undefined): boolean {
@@ -415,6 +416,7 @@ export async function preloadTier2Match(
   maxWaitMs = 2600,
   onAllDone?: () => void
 ): Promise<TierProgress> {
+  const t2Token = ++_tier2RunToken;
   _activeStage = "tier2";
   // Unload inactive maps and queue active map scoped assets cleanly, deferring biome boss sheets to Tier 3
   const bossDefer = new Set<string>(BIOME_BOSS_SHEET_KEYS[resolveCanonicalMapId(sel.mapId)] || []);
@@ -457,6 +459,7 @@ export async function preloadTier2Match(
   const remaining = keys.filter((k) => !isImageReady(IMGS[k]));
   const loadPromise = runPool(remaining, 6, async (key) => {
     await loadAndDecodeImage(key, IMGS, ASSETS, 4500);
+    if (t2Token !== _tier2RunToken) return;
     loaded++;
     emit(loaded >= total);
   });
@@ -468,6 +471,7 @@ export async function preloadTier2Match(
   await Promise.race([loadPromise, capPromise]);
   // Continue finishing any remaining T2 assets silently during the 10s pre-battle window
   void loadPromise.then(() => {
+    if (t2Token !== _tier2RunToken) return;
     emit(true);
     if (_activeStage === "tier2") _activeStage = "ready";
     if (onAllDone) onAllDone();

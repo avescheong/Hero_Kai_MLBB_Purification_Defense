@@ -66,6 +66,7 @@ export function fillTiledRect(
   h: number,
   tilePx: number
 ) {
+  if (!Number.isFinite(tilePx) || tilePx <= 0 || !Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0 || !img) return;
   ctx.save();
   ctx.beginPath();
   ctx.rect(x, y, w, h);
@@ -88,7 +89,7 @@ export function fillTiledPoly(
   tilePx: number,
   borderStroke?: string
 ) {
-  if (!poly.length) return;
+  if (!poly.length || !Number.isFinite(tilePx) || tilePx <= 0 || !Number.isFinite(s) || s <= 0 || !img) return;
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   ctx.save();
   ctx.beginPath();
@@ -141,7 +142,10 @@ export function getLegoAssemblyForMap(mapId: string) {
 export const MAX_TILEMAP_BAKE_DIM = 2048;
 
 export function getEffectiveBakeScale(def: { W: number; H: number; bakeScale: number }): number {
-  const maxDim = Math.max(def.W, def.H, 1);
-  return Math.min(def.bakeScale, MAX_TILEMAP_BAKE_DIM / maxDim);
+  const w = Number.isFinite(def?.W) && def.W > 0 ? def.W : 1;
+  const h = Number.isFinite(def?.H) && def.H > 0 ? def.H : 1;
+  const rawScale = Number.isFinite(def?.bakeScale) && def.bakeScale > 0 ? def.bakeScale : 0.5;
+  const maxDim = Math.max(w, h, 1);
+  return Math.min(rawScale, MAX_TILEMAP_BAKE_DIM / maxDim);
 }
 

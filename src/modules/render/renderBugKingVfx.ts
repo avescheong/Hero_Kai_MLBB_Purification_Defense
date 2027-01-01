@@ -50,7 +50,8 @@ export function drawBugKingSignatureVfx(
   attackAnimT: number,
   castAnimT: number,
   ultAnimT: number,
-  time: number
+  time: number,
+  skipTouchdownGate = false
 ) {
   const isUlt = ultAnimT > 0;
   const isCast = castAnimT > 0;
@@ -58,15 +59,17 @@ export function drawBugKingSignatureVfx(
   if (!ctx || (!isUlt && !isCast && !isAtk)) return;
 
   const rawUltP = isUlt ? Math.max(0, Math.min(1, 1 - ultAnimT / 0.58)) : 0;
-  const bkUltJump = isUlt ? evaluateZJumpArc(rawUltP, 104, { touchdownAt: 0.72, gravityExp: 0.74, squashStrength: 0.22 }) : null;
+  const bkUltJump = (isUlt && !skipTouchdownGate) ? evaluateZJumpArc(rawUltP, 104, { touchdownAt: 0.72, gravityExp: 0.74, squashStrength: 0.22 }) : null;
   // v8.36.0: Strictly gate Bug King Dive-Ult floor explosion on touchdown (rawUltP >= 0.72)!
   if (isUlt && bkUltJump && bkUltJump.touchdownBurstAlpha <= 0) return;
   const p = isUlt && bkUltJump
     ? bkUltJump.landProgress
-    : isCast
-      ? Math.max(0, Math.min(1, 1 - castAnimT / 0.36))
-      : Math.max(0, Math.min(1, 1 - attackAnimT / 0.26));
-  const fade = isUlt && bkUltJump ? bkUltJump.touchdownBurstAlpha : Math.sin(p * Math.PI);
+    : isUlt && skipTouchdownGate
+      ? (0.5 + 0.35 * Math.sin(time * 5.2))
+      : isCast
+        ? Math.max(0, Math.min(1, 1 - castAnimT / 0.36))
+        : Math.max(0, Math.min(1, 1 - attackAnimT / 0.26));
+  const fade = isUlt && bkUltJump ? bkUltJump.touchdownBurstAlpha : (isUlt && skipTouchdownGate ? 0.85 : Math.sin(p * Math.PI));
   if (isUlt && bkUltJump && bkUltJump.landProgress > 0) {
     const pCol = variantKey === "frost" ? "#38bdf8"
       : variantKey === "clockwork" ? "#fbbf24"
@@ -125,7 +128,7 @@ export function drawBugKingSignatureVfx(
 
     // Secondary counter-rotating crown burst on Ult or Tier 3
     if (isUlt || tier >= 3) {
-      const subImg = (variantKey === "solar" && isUlt && IMGS.guardianHeavyFloorVfx && IMGS.guardianHeavyFloorVfx.complete)
+      const subImg = (variantKey === "solar" && isUlt && IMGS.guardianHeavyFloorVfx && IMGS.guardianHeavyFloorVfx.complete && IMGS.guardianHeavyFloorVfx.naturalWidth > 0)
         ? IMGS.guardianHeavyFloorVfx
         : img;
       const subCol = (subImg === IMGS.guardianHeavyFloorVfx) ? 0 : col;
