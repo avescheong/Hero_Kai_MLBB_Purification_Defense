@@ -77,6 +77,14 @@ function areTileAssetsReady(mapId: string, IMGS: Record<string, HTMLImageElement
       if (!img || !img.complete || img.naturalWidth <= 0) return false;
     }
   }
+  if (def?.roadTileKey) {
+    const rImg = IMGS[def.roadTileKey];
+    if (!rImg || !rImg.complete || rImg.naturalWidth <= 0) return false;
+  }
+  if (def?.eastRoadTileKey) {
+    const erImg = IMGS[def.eastRoadTileKey];
+    if (!erImg || !erImg.complete || erImg.naturalWidth <= 0) return false;
+  }
   return true;
 }
 
@@ -1506,6 +1514,7 @@ export function getOrBakeTilemapCanvas(
     const mCanvas = document.createElement("canvas");
     mCanvas.width = cw;
     mCanvas.height = ch;
+    try {
     const wCtx = wCanvas.getContext("2d");
     const mCtx = mCanvas.getContext("2d");
     if (wCtx && mCtx) {
@@ -1661,6 +1670,10 @@ export function getOrBakeTilemapCanvas(
         ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
         ctx.restore();
       }
+    }
+    } finally {
+      wCanvas.width = 0; wCanvas.height = 0;
+      mCanvas.width = 0; mCanvas.height = 0;
     }
   } else if (def.curvedLagoonRiver) {
     // Organic Curving River widening smoothly via Gaussian swell into the Central Lagoon (zero pinch/box seams!)

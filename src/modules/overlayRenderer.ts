@@ -2102,8 +2102,11 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
     }
     pushMapPropsToDrawList(drawList, ctx, deps.getSelectedMapId(), IMGS, deps.getState()!.time, inView, deps.getCalmMode());
     drawList.sort((a, b) => a.y - b.y);
-    for (let di = 0; di < drawList.length; di++) drawList[di].fn();
-    clearPooledArray(drawList);
+    try {
+      for (let di = 0; di < drawList.length; di++) drawList[di].fn();
+    } finally {
+      clearPooledArray(drawList);
+    }
 
     // Z=4.5: Always-on-top Canvas 2D Structure HP Bars & Tower Tier Labels (never occluded by towers/props/Pixi layer)
     const stStruct = deps.getState()!;

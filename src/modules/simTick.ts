@@ -6,7 +6,7 @@ import { updateNeutralBoss } from "./neutralBoss";
 import { getHeroTier, getTierPalette, startChoreography, tickChoreography } from "./heroChoreography";
 import { getCompanionActionTimings } from "./companionChoreography";
 import { isPreBattleActive, tickPreBattleCountdown } from "./preBattle";
-import { computeTowerDeficitAura } from "./combatBalance";
+import { computeRespawnSeconds, computeTowerDeficitAura } from "./combatBalance";
 import { updateSquadCoordination } from "./squadCoordinator";
 import { runSanctuaryCoopTick } from "./sanctuaryCoop";
 import { tickLoadoutSkills } from "./loadoutSkills";
@@ -87,6 +87,8 @@ export function triggerHitStop(state: any, duration: number, calmMode: boolean):
 }
 
 export function createSimTick(deps: SimTickDeps) {
+  const _allyBuckets = new Map<number, MinionUnit[]>();
+  const _enemyBuckets = new Map<number, MinionUnit[]>();
   const {
     t,
     AUDIO,
@@ -318,7 +320,7 @@ export function createSimTick(deps: SimTickDeps) {
     if (k.respawnTimer > 0) {
       k.respawnTimer -= dt;
       if (k.respawnTimer <= 0) {
-        k.hp = k.maxHp; k.mp = k.maxMp; k.shield = 0; k.statuses = {}; k.stunTimer = 0; k.hasteTimer = 0; k.wardTimer = 0; k.slowTimer = 0; k.dashTimer = 0; k.s2PendingBloom = null; (k as any)._pendingCompUlt = null; (k as any).ultAnimT = 0; k.ultTimer = 0; k.recallTimer = 0; k.revitalizeTimer = 0; k.bufferedAction = null; k.bufferTimer = 0; k.parryWindow = 0; k._parriedThisDash = false; k.ambushReady = 0; k.breezeTimer = 0; k.combatTimer = 0; k.x = deps.getWorld().HEART.x + 180 * (deps.getWorld().ADV_DIR ?? (deps.getWorld().HEART.x < deps.getWorld().RIFT.x ? 1 : -1)); k.y = deps.getWorld().LANE_Y;
+        k.hp = k.maxHp; k.mp = k.maxMp; k.shield = 0; k.statuses = {}; k.stunTimer = 0; k.hasteTimer = 0; k.wardTimer = 0; k.slowTimer = 0; k.dashTimer = 0; k.s2PendingBloom = null; (k as any)._pendingCompUlt = null; (k as any).ultAnimT = 0; k.ultTimer = 0; k.recallTimer = 0; (k as any).portalRecallTimer = 0; k.revitalizeTimer = 0; k.bufferedAction = null; k.bufferTimer = 0; k.parryWindow = 0; k._parriedThisDash = false; k.ambushReady = 0; k.breezeTimer = 0; k.combatTimer = 0; k.x = deps.getWorld().HEART.x + 180 * (deps.getWorld().ADV_DIR ?? (deps.getWorld().HEART.x < deps.getWorld().RIFT.x ? 1 : -1)); k.y = deps.getWorld().LANE_Y;
         resetMouseControlState(deps.getState());
         spawnParticles(k.x, k.y, "#6ee7b7", 18);
       }
@@ -368,6 +370,7 @@ export function createSimTick(deps: SimTickDeps) {
       let targetVx = 0, targetVy = 0;
       if (mlen > 0.05) {
         k.recallTimer = 0;
+        (k as any).portalRecallTimer = 0;
         const capSpd = (k.breezeTimer > 0) ? 480 : 460;
         const spd = Math.min(capSpd, k.speed * (k.blessingTimer > 0 ? 1.22 : 1.0) * (k.overdriveTimer > 0 ? 1.18 : 1.0) * (k.speedBuffT > 0 ? 1.22 : 1.0) * (k.hasteTimer > 0 ? 1.35 : 1.0) * ((k.slowTimer || 0) > 0 ? 0.68 : 1.0) * kChillMult * kChronoMult * (k.terrainSpeedMult || 1.0));
         targetVx = (mx / Math.max(1, mlen)) * spd;
@@ -420,8 +423,11 @@ export function createSimTick(deps: SimTickDeps) {
         const ba = k.bufferedAction;
         if (ba.type === "attack" && k.atkCd <= 0) {
           k.bufferedAction = null; k.bufferTimer = 0; castBasicAttack();
-        } else if (ba.type === "skill" && ba.slot && (k.cds[ba.slot] || 0) <= 0) {
-          k.bufferedAction = null; k.bufferTimer = 0; castSkill(ba.slot, ba.dx, ba.dy);
+        } else if (ba.type === "skill" && ba.slot) {
+          const cdKey = ba.slot === "status_hex" ? "statusHex" : ba.slot;
+          if ((k.cds[cdKey] || 0) <= 0) {
+            k.bufferedAction = null; k.bufferTimer = 0; castSkill(ba.slot, ba.dx, ba.dy);
+          }
         } else if (k.bufferTimer <= 0) {
           k.bufferedAction = null;
         }
@@ -738,7 +744,7 @@ export function createSimTick(deps: SimTickDeps) {
     if (SQUAD) SQUAD.assignEnemyEngagementSlots(S);
     updateSquadCoordination(S, deps.getWorld(), dt);
     const _stCoop: any = S;
-    runSanctuaryCoopTick(_stCoop, dt, { addPopup, addShockwave, addComicCallout, applyStatus, applyDamageToKai, spawnParticles, AUDIO });
+    runSanctuaryCoopTick(_stCoop, dt, { addPopup, addShockwave, addComicCallout, applyStatus, applyDamageToKai, spawnParticles, AUDIO, TERRAIN, isKaiHiddenFromRival: deps.isKaiHiddenFromRival });
     tickLoadoutSkills(_stCoop, dt, {
       getState: deps.getState, getWorld: deps.getWorld, TERRAIN, AUDIO: AUDIO as any,
       damageTarget, applyStatus, cleanseStatuses, getEnemyTargetsInRange,
@@ -1008,7 +1014,8 @@ export function createSimTick(deps: SimTickDeps) {
 
     // v8.54.0 Spatial-bucketed minion separation (uncapped — prevents clumping on 36-54 minion multi-lane waves)
     const allyList = S.allies;
-    const allyBuckets = new Map<number, MinionUnit[]>();
+    for (const b of _allyBuckets.values()) b.length = 0;
+    const allyBuckets = _allyBuckets;
     for (let i = 0; i < allyList.length; i++) {
       const m = allyList[i];
       const bKey = (Math.floor(m.x / 64) << 12) ^ Math.floor(m.y / 64);
@@ -1174,7 +1181,8 @@ export function createSimTick(deps: SimTickDeps) {
 
     // v8.54.0 Spatial-bucketed enemy minion separation (uncapped — prevents clumping on 36-54 minion waves)
     const enemyList = S.enemies;
-    const enemyBuckets = new Map<number, MinionUnit[]>();
+    for (const b of _enemyBuckets.values()) b.length = 0;
+    const enemyBuckets = _enemyBuckets;
     for (let i = 0; i < enemyList.length; i++) {
       const m = enemyList[i];
       if (!m || m.isColossus) continue;
@@ -1510,8 +1518,16 @@ export function createSimTick(deps: SimTickDeps) {
               n.aggro.hitAnimT = 0.12;
               if (n.aggro.recallTimer > 0) n.aggro.recallTimer = 0;
               if (n.aggro.hp <= 0) {
+                const prevDStreak = n.aggro.deathStreak || 0;
                 n.aggro.deaths = (n.aggro.deaths || 0) + 1;
-                n.aggro.respawnTimer = 10 + (n.aggro.deaths - 1) * 3;
+                n.aggro.killStreak = 0;
+                n.aggro.deathStreak = prevDStreak + 1;
+                n.aggro.respawnTimer = computeRespawnSeconds({
+                  deaths: n.aggro.deaths,
+                  victimLevel: n.aggro.level || 1,
+                  avgOpponentLevel: S.kai?.level || 1,
+                  role: "rival",
+                });
                 n.aggro.statuses = {};
                 n.aggro.retreating = false;
                 n.aggro.recallTimer = 0;
@@ -1662,6 +1678,14 @@ export function createSimTick(deps: SimTickDeps) {
     if (stCap.voidBursts.length > 40) stCap.voidBursts.splice(0, stCap.voidBursts.length - 40);
     if (stCap.vfxBursts.length > 48) stCap.vfxBursts.splice(0, stCap.vfxBursts.length - 48);
     if (stCap.telegraphs.length > 32) stCap.telegraphs.splice(0, stCap.telegraphs.length - 32);
+    const stAnyCap = stCap as any;
+    if (Array.isArray(stAnyCap.dojoMistClouds) && stAnyCap.dojoMistClouds.length > 64) stAnyCap.dojoMistClouds.splice(0, stAnyCap.dojoMistClouds.length - 64);
+    if (Array.isArray(stAnyCap.dojoSpikes) && stAnyCap.dojoSpikes.length > 32) stAnyCap.dojoSpikes.splice(0, stAnyCap.dojoSpikes.length - 32);
+    if (Array.isArray(stAnyCap.dojoFissures) && stAnyCap.dojoFissures.length > 32) stAnyCap.dojoFissures.splice(0, stAnyCap.dojoFissures.length - 32);
+    if (Array.isArray(stAnyCap.dojoSlashes) && stAnyCap.dojoSlashes.length > 24) stAnyCap.dojoSlashes.splice(0, stAnyCap.dojoSlashes.length - 24);
+    if (Array.isArray(stAnyCap.dojoKaiGhosts) && stAnyCap.dojoKaiGhosts.length > 24) stAnyCap.dojoKaiGhosts.splice(0, stAnyCap.dojoKaiGhosts.length - 24);
+    if (Array.isArray(stAnyCap.comicCallouts) && stAnyCap.comicCallouts.length > 24) stAnyCap.comicCallouts.splice(0, stAnyCap.comicCallouts.length - 24);
+    if (Array.isArray(stAnyCap.chainLightningArcs) && stAnyCap.chainLightningArcs.length > 24) stAnyCap.chainLightningArcs.splice(0, stAnyCap.chainLightningArcs.length - 24);
 
     const leadX = (k.vx || 0) * 0.14;
     const leadY = (k.vy || 0) * 0.10;

@@ -114,13 +114,14 @@ window.KaiMLBB.ENGINE = (function () {
     ? (WORLD as any).aiAdvantage
     : { enabled: false, hpMult: 1, atkMult: 1, spdMult: 1, xpMult: 1, waveCadenceMult: 1, enemyWardCdMult: 1, maxEnemyWards: 2, playerVisionMult: 1 };
   let calmMode = false;
+  let matchLoadGen = 0;
   let showAiTelemetry = loadAiTelemetryEnabled();
   function exportMatchTelemetry(triggerDownload = true) {
     const report = buildMatchTelemetryReport(S as any, {
       victory: Boolean(S?.lastVictory),
       mapId: selectedMapId,
       modeKey: String((S as any)?.modeKey || selectedMatchMode || "2v4_squad"),
-      version: "8.54.0",
+      version: "8.60.1",
     });
     if (triggerDownload) downloadMatchTelemetryJson(report);
     return report;
@@ -1125,9 +1126,10 @@ window.KaiMLBB.ENGINE = (function () {
       rv.speed += 2.2;
       rv.shards += 55;
       if (rv.respawnTimer <= 0) {
-        const rvName = (rv.isParallel && PARALLEL_KINGS[rv.variantKey])
-          ? (PARALLEL_KINGS[rv.variantKey].short[lang] || PARALLEL_KINGS[rv.variantKey].short.en)
-          : "Bug King";
+        const rvName = ((rv as any).name && ((rv as any).name[lang] || (rv as any).name.en))
+          || ((rv.isParallel && PARALLEL_KINGS[rv.variantKey])
+            ? (PARALLEL_KINGS[rv.variantKey].short[lang] || PARALLEL_KINGS[rv.variantKey].short.en)
+            : "Bug King");
         const rvCol = (rv.isParallel && rv.color) ? rv.color : "#f472b6";
         addPopup(rv.x, rv.y - 62, `${rvName} Lv.${rv.level} ↑`, rvCol);
         addShockwave(rv.x, rv.y, 105, rvCol);
@@ -2450,6 +2452,7 @@ window.KaiMLBB.ENGINE = (function () {
     });
     // Stage 2 (Match-Enter + 10s Pre-Battle) -> Stage 3 (5-6s Lane-Walk Silent Background Preload)
     cancelTier3BackgroundPreload();
+    const myLoadGen = ++matchLoadGen;
     const matchSel: MatchLoadSelection = {
       mapId: selectedMapId,
       heroKey: selectedHeroKey,
@@ -2459,25 +2462,37 @@ window.KaiMLBB.ENGINE = (function () {
     const assetsMap = ASSETS as Record<string, string>;
     let loaderShown = false;
     const showTimer = window.setTimeout(() => {
+      if (myLoadGen !== matchLoadGen) return;
       loaderShown = true;
       updateMatchLoaderUi(true, 18, lang === "zh" ? "載入戰場關鍵資源…" : "Preparing arena & hero sprites…");
     }, 110);
-    void preloadTier2Match(matchSel, IMGS, assetsMap, (prog) => {
-      if (loaderShown && !prog.done) {
-        const pct = Math.max(18, Math.round(prog.ratio * 100));
-        updateMatchLoaderUi(
-          true,
-          pct,
-          lang === "zh"
-            ? `載入戰場資源 (${prog.loaded}/${prog.total})…`
-            : `Caching arena & heroes (${prog.loaded}/${prog.total})…`
-        );
+    void preloadTier2Match(
+      matchSel,
+      IMGS,
+      assetsMap,
+      (prog) => {
+        if (myLoadGen !== matchLoadGen) return;
+        if (loaderShown && !prog.done) {
+          const pct = Math.max(18, Math.round(prog.ratio * 100));
+          updateMatchLoaderUi(
+            true,
+            pct,
+            lang === "zh"
+              ? `載入戰場資源 (${prog.loaded}/${prog.total})…`
+              : `Caching arena & heroes (${prog.loaded}/${prog.total})…`
+          );
+        }
+      },
+      2200,
+      () => {
+        if (myLoadGen !== matchLoadGen) return;
+        // Kick off Stage 3 background stream only after Stage 2 finishes so T3 never competes with T2
+        startTier3BackgroundPreload(matchSel, IMGS, assetsMap);
       }
-    }, 2200).then(() => {
+    ).then(() => {
       window.clearTimeout(showTimer);
+      if (myLoadGen !== matchLoadGen) return;
       updateMatchLoaderUi(false);
-      // Kick off Stage 3 background stream during 10s pre-battle + 5-6s lane walk
-      startTier3BackgroundPreload(matchSel, IMGS, assetsMap);
     });
     lastTs = performance.now();
     updateLoadoutSkillIcons();

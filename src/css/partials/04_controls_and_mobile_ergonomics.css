@@ -653,14 +653,14 @@
   .joy-base {
     width: 76px !important;
     height: 76px !important;
-    left: 8px !important;
-    top: 8px !important;
+    left: 8px;
+    top: 8px;
   }
   .joy-knob {
     width: 34px !important;
     height: 34px !important;
-    left: 29px !important;
-    top: 29px !important;
+    left: 29px;
+    top: 29px;
   }
   .hero-center-bar {
     flex-direction: row !important;
@@ -784,8 +784,8 @@
 #game-shell.force-landscape .enter-atelier-fab { top: 68px !important; bottom: auto !important; min-height: 26px !important; height: 26px !important; padding: 0 11px !important; font-size: 10.5px !important; }
 #game-shell.force-landscape .bottom-hud { padding: 0 max(8px, env(safe-area-inset-right, 8px)) max(4px, env(safe-area-inset-bottom, 4px)) max(8px, env(safe-area-inset-left, 8px)) !important; }
 #game-shell.force-landscape .joystick-zone { width: 92px !important; height: 92px !important; }
-#game-shell.force-landscape .joy-base { width: 76px !important; height: 76px !important; left: 8px !important; top: 8px !important; }
-#game-shell.force-landscape .joy-knob { width: 34px !important; height: 34px !important; left: 29px !important; top: 29px !important; }
+#game-shell.force-landscape .joy-base { width: 76px !important; height: 76px !important; left: 8px; top: 8px; }
+#game-shell.force-landscape .joy-knob { width: 34px !important; height: 34px !important; left: 29px; top: 29px; }
 #game-shell.force-landscape .hero-center-bar { flex-direction: row !important; align-items: flex-end !important; gap: 6px !important; margin-bottom: 0 !important; position: relative !important; }
 #game-shell.force-landscape .hero-center-bar #kai-status-tray,
 #game-shell.force-landscape .hero-center-bar #hud-keybind-prompt,

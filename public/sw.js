@@ -3,7 +3,7 @@
  * Caches T1 Critical Boot Pack on install and caches T2/T3 WebP & MP3 assets
  * on first fetch so repeat visits load near-instantly from browser storage.
  */
-const CACHE_NAME = "hero-kai-mlbb-assets-v8.60.0";
+const CACHE_NAME = "hero-kai-mlbb-assets-v8.60.1";
 
 const T1_PRECACHE_URLS = [
   "./assets/webp/PORTRAIT_01_Kai_Ult.webp",
@@ -36,7 +36,7 @@ self.addEventListener("install", (event) => {
       .then((cache) =>
         Promise.allSettled(
           T1_PRECACHE_URLS.map((url) =>
-            cache.add(new Request(url, { cache: "reload" })).catch(() => undefined)
+            cache.add(new Request(url)).catch(() => undefined)
           )
         )
       )
@@ -64,6 +64,22 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+
+  // Network-first with cache fallback for HTML navigation so offline repeat visits work
+  if (req.mode === "navigate") {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res && res.status === 200 && res.type === "basic") {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(req, copy).catch(() => undefined));
+          }
+          return res;
+        })
+        .catch(() => caches.open(CACHE_NAME).then((c) => c.match(req)).then((m) => m || Response.error()))
+    );
+    return;
+  }
 
   // Cache-first for immutable WebP sprites, MP3 audio, and hashed JS/CSS bundles
   const isCacheableAsset =

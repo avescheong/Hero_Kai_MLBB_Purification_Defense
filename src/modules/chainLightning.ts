@@ -148,11 +148,12 @@ export function drawChainLightningArcs(
     const jitter = Math.min(28, dist * 0.14);
 
     // Deterministic jagged polyline per arc + animated flicker
+    const seed = Number.isFinite(arc.seed) ? arc.seed : 0;
     const pts: Array<{ x: number; y: number }> = [{ x: arc.fromX, y: arc.fromY }];
     const flicker = Math.floor(age * 24);
     for (let i = 1; i < segs; i++) {
       const f = i / segs;
-      const hash = Math.sin((arc.seed + i * 19.7 + flicker * 7.3) * 12.9898) * 43758.5453;
+      const hash = Math.sin((seed + i * 19.7 + flicker * 7.3) * 12.9898) * 43758.5453;
       const rand = (hash - Math.floor(hash)) * 2 - 1;
       const env = Math.sin(f * Math.PI);
       pts.push({
@@ -199,7 +200,7 @@ export function drawChainLightningArcs(
     const sparkCount = arc.waterBoosted ? 16 : 12;
     const snap = Math.floor(age * 32);
     for (let sp = 0; sp < sparkCount; sp++) {
-      const spSeed = arc.seed * 3.7 + sp * 23.1;
+      const spSeed = seed * 3.7 + sp * 23.1;
       const ang = ((Math.sin(spSeed) * 43758.5453) % 1) * Math.PI * 2;
       const speed = 26 + (Math.abs(Math.cos(spSeed * 2.3)) * 54);
       const distOut = 8 + age * speed;

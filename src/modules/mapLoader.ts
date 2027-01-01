@@ -34,6 +34,7 @@ interface MapAssetRegistry {
 }
 
 let _registry: MapAssetRegistry | null = null;
+let _registryTilemapCount = -1;
 
 export function resolveCanonicalMapId(rawMapId: string): CanonicalMapId {
   const aliased = LEGACY_MAP_ID_ALIAS[rawMapId] || rawMapId;
@@ -44,7 +45,8 @@ export function resolveCanonicalMapId(rawMapId: string): CanonicalMapId {
 }
 
 function ensureRegistry(): MapAssetRegistry {
-  if (_registry) return _registry;
+  const curTilemapCount = Object.keys(MODULAR_TILEMAPS).length;
+  if (_registry && _registryTilemapCount === curTilemapCount) return _registry;
 
   const baseGlobal = new Set<string>(BASE_REQUIRED_TILE_KEYS as readonly string[]);
   const rawPerMap: Record<CanonicalMapId, Set<string>> = {
@@ -120,6 +122,7 @@ function ensureRegistry(): MapAssetRegistry {
   }
 
   _registry = { perMapRequired, allMapScoped };
+  _registryTilemapCount = curTilemapCount;
   return _registry;
 }
 
@@ -145,7 +148,8 @@ export function loadMapExclusiveAssets(
   mapId: string,
   IMGS: Record<string, HTMLImageElement>,
   ASSETS: Record<string, string>,
-  imageFactory?: () => HTMLImageElement
+  imageFactory?: () => HTMLImageElement,
+  excludeKeys?: Set<string>
 ): LazyLoadResult {
   const reg = ensureRegistry();
   const resolved = resolveCanonicalMapId(mapId);
@@ -165,6 +169,7 @@ export function loadMapExclusiveAssets(
   const loadedKeys: string[] = [];
   const makeImg = imageFactory || (() => new Image());
   for (const k of needed) {
+    if (excludeKeys && excludeKeys.has(k)) continue;
     const src = ASSETS[k];
     if (!src) continue;
     if (!IMGS[k]) {

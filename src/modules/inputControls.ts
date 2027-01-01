@@ -168,7 +168,7 @@ export function createInputControls(deps: InputControlsDeps) {
       spellBtn.classList.toggle("is-armed", spArmed);
       spellBtn.setAttribute("aria-pressed", String(spArmed));
     }
-    document.querySelectorAll<HTMLElement>(".hud-inv-slot").forEach((el) => {
+    document.querySelectorAll<HTMLElement>(".eq-slot").forEach((el) => {
       const idx = Number(el.dataset.slotIdx ?? el.dataset.invSlot ?? -1);
       const isArmed = armed === "spy_ward" && idx === armedSlot;
       el.classList.toggle("is-armed", isArmed);
@@ -210,7 +210,11 @@ export function createInputControls(deps: InputControlsDeps) {
       joy.active = true; joy.pointerId = e.pointerId;
       joy.originX = deps.getJoyFloating() ? loc.x : loc.w / 2;
       joy.originY = deps.getJoyFloating() ? loc.y : loc.h / 2;
-      if (deps.getJoyFloating()) { base.style.left = `${joy.originX - 60}px`; base.style.top = `${joy.originY - 60}px`; }
+      if (deps.getJoyFloating()) {
+        const halfBase = (base.offsetWidth || 120) / 2;
+        base.style.left = `${joy.originX - halfBase}px`;
+        base.style.top = `${joy.originY - halfBase}px`;
+      }
       updateJoy(loc.x, loc.y);
     });
     jz.addEventListener("pointermove", e => {
@@ -228,7 +232,8 @@ export function createInputControls(deps: InputControlsDeps) {
       } else {
         joy.coyote = 0.12;
       }
-      knob.style.left = `${joy.originX - 25}px`; knob.style.top = `${joy.originY - 25}px`;
+      const halfKnob = (knob.offsetWidth || 50) / 2;
+      knob.style.left = `${joy.originX - halfKnob}px`; knob.style.top = `${joy.originY - halfKnob}px`;
     };
     jz.addEventListener("pointerup", endJoy);
     jz.addEventListener("pointercancel", endJoy);
@@ -239,8 +244,9 @@ export function createInputControls(deps: InputControlsDeps) {
       const d = Math.hypot(dx, dy), clamped = Math.min(d, maxR), ang = Math.atan2(dy, dx);
       joy.vx = d > 6 ? (Math.cos(ang) * clamped) / maxR : 0;
       joy.vy = d > 6 ? (Math.sin(ang) * clamped) / maxR : 0;
-      knob.style.left = `${joy.originX + Math.cos(ang) * clamped - 25}px`;
-      knob.style.top = `${joy.originY + Math.sin(ang) * clamped - 25}px`;
+      const halfKnob = (knob.offsetWidth || 50) / 2;
+      knob.style.left = `${joy.originX + Math.cos(ang) * clamped - halfKnob}px`;
+      knob.style.top = `${joy.originY + Math.sin(ang) * clamped - halfKnob}px`;
     }
 
     syncArmedSkillUi();

@@ -332,6 +332,7 @@ export function createRivalAi(deps: RivalAiDeps) {
         const _atkAdv = (_rAdv && _rAdv.enabled) ? (_rAdv.atkMult || 1.0) : 1.0;
         if (isSanctuaryRv) {
           rv.nextVariantKey = null;
+          (rv as any)._voidModeSanctuaryBuffed = false;
           const sHpMult = rv.variantKey === "ironwood" ? 1.24 : rv.variantKey === "sunpetal" ? 0.92 : 1.0;
           const sAtkMult = rv.variantKey === "sunpetal" ? 1.14 : rv.variantKey === "ironwood" ? 0.94 : 1.04;
           rv.baseMaxHp = Math.round((1320 * sHpMult + lvlScale * 125) * diff.multHp * hpScale * _hpAdv);
@@ -965,7 +966,7 @@ export function createRivalAi(deps: RivalAiDeps) {
     if (rv.retreating) {
       evaluateRivalFsm(rv, dt, { forceRetreat: true, huntTarget: null, invader: null, objective: null });
       const nearAllyPartner = (deps.getState()!.allyPartners || []).some((ap: any) => ap && ap.respawnTimer <= 0 && Math.hypot(ap.x - rv.x, ap.y - rv.y) < 340);
-      if (!atRiftBase && distRift > 420 && distKai > 390 && !nearAllyPartner && !underAllyTower) {
+      if (!atRiftBase && distRift > 420 && distKai > 390 && !nearAllyPartner && !underAllyTower && (rv.hitAnimT || 0) <= 0) {
         rv.recallTimer = 3.2;
         addPopup(rv.x, rv.y - 68, t("rivalRecalling"), "#d8b4fe");
         deps.getState()!.voidBursts.push({ x: rv.x, y: rv.y, row: 3, rot: 0, size: 140, life: 0.5, maxLife: 0.5 });

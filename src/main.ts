@@ -61,16 +61,6 @@ function dismissBootLoader(): void {
   }, 260);
 }
 
-// Register versioned Service Worker immediately on HTTP/HTTPS origins (skipped on file://)
-if (
-  typeof window !== "undefined" &&
-  typeof navigator !== "undefined" &&
-  "serviceWorker" in navigator &&
-  (window.location.protocol === "http:" || window.location.protocol === "https:")
-) {
-  void navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(() => {});
-}
-
 // Load game modules with parallel stage fetching (3 hops instead of 7 sequential hops)
 async function boot(): Promise<void> {
   updateBootLoader(15, "Loading Sanctuary core data…");
@@ -95,8 +85,6 @@ async function boot(): Promise<void> {
     ensureAssetLoaded: ap.ensureAssetLoaded,
     getStats: ap.getAssetPipelineStats,
   };
-  void ap.registerAssetServiceWorker();
-
   updateBootLoader(58, "Initializing Pure Canvas 2D engine…");
   await import("./legacy/engine");
 
@@ -119,6 +107,8 @@ async function boot(): Promise<void> {
   }
   updateBootLoader(100, "Sanctuary ready!");
   dismissBootLoader();
+  // Register Service Worker after T1 critical boot completes so install never competes with T1 downloads
+  void ap.registerAssetServiceWorker();
 }
 
 void boot().catch((err) => {

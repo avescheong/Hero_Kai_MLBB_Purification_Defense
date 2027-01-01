@@ -492,8 +492,8 @@ export function createHudSync(deps: HudSyncDeps) {
         if (_hudCache._boss1NameSig !== b1Sig) {
           _hudCache._boss1NameSig = b1Sig;
           b1El.innerHTML = showAiTel
-            ? `${b1Base} <span class="boss-bar-ai-pill ${b1Spec.cssClass}">${b1Lbl}</span>`
-            : b1Base;
+            ? `${escapeHtml(b1Base)} <span class="boss-bar-ai-pill ${b1Spec.cssClass}">${escapeHtml(b1Lbl)}</span>`
+            : escapeHtml(b1Base);
         }
       }
       setHudText("boss-bar-hp", `${Math.ceil(deps.getState()!.rival.hp)}HP · ${Math.floor(deps.getState()!.rival.mp)}MP`);
@@ -521,8 +521,8 @@ export function createHudSync(deps: HudSyncDeps) {
           if (_hudCache._boss2NameSig !== b2Sig) {
             _hudCache._boss2NameSig = b2Sig;
             b2El.innerHTML = showAiTel2
-              ? `${b2Base} <span class="boss-bar-ai-pill ${b2Spec.cssClass}">${b2Lbl}</span>`
-              : b2Base;
+              ? `${escapeHtml(b2Base)} <span class="boss-bar-ai-pill ${b2Spec.cssClass}">${escapeHtml(b2Lbl)}</span>`
+              : escapeHtml(b2Base);
           }
         }
         setHudText("boss2-bar-hp", `${Math.ceil(deps.getState()!.rival2.hp)}HP`);
@@ -552,8 +552,8 @@ export function createHudSync(deps: HudSyncDeps) {
           if (_hudCache._boss3NameSig !== b3Sig) {
             _hudCache._boss3NameSig = b3Sig;
             b3El.innerHTML = showAiTel3
-              ? `${b3Base} <span class="boss-bar-ai-pill ${b3Spec.cssClass}">${b3Lbl}</span>`
-              : b3Base;
+              ? `${escapeHtml(b3Base)} <span class="boss-bar-ai-pill ${b3Spec.cssClass}">${escapeHtml(b3Lbl)}</span>`
+              : escapeHtml(b3Base);
           }
         }
         setHudText("boss3-bar-hp", `${Math.ceil(deps.getState()!.rival3.hp)}HP`);
@@ -813,11 +813,9 @@ export function createHudSync(deps: HudSyncDeps) {
         pbPill.hidden = false;
         pbPill.classList.remove("is-ready");
         pbPill.textContent = `⏳ ${t("preBattleShopBanner").replace("{s}", String(secs))}`;
-      } else if (!pbPill.hidden) {
+      } else if (!pbPill.hidden && !pbPill.classList.contains("is-ready")) {
         pbPill.classList.add("is-ready");
         pbPill.textContent = `⚔️ ${t("preBattleShopReady")}`;
-      }
-      if (!pbActive) {
         shopDlgEl.querySelectorAll(".shop-card.is-opener-rec").forEach((el) => {
           el.classList.remove("is-opener-rec");
           el.removeAttribute("data-recommended-opener");

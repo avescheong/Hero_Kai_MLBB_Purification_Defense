@@ -665,6 +665,7 @@ export function createCombatActions(deps: CombatActionsDeps) {
     k.combatTimer = 3.5;
     if (atkHero) atkHero.combatTimer = 3.5;
     if (k.recallTimer > 0) k.recallTimer = 0;
+    if ((k as any).portalRecallTimer > 0) (k as any).portalRecallTimer = 0;
     if (Array.isArray(st.towers)) {
       const allyAlive = st.towers.filter((tw: any) => tw && tw.team === "ally" && tw.hp > 0).length;
       const enemyAlive = st.towers.filter((tw: any) => tw && tw.team === "enemy" && tw.hp > 0).length;

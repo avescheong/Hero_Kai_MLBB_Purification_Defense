@@ -60,9 +60,13 @@ export function createWaveSpawner(deps: WaveSpawnerDeps) {
             { kind: "ally_t2_ranged", isRanged: true,  atkRange: 235, hpMult: 1.18, spd: 88, atkMult: 1.30, r: 16 },
             { kind: "ally_t2_ranged", isRanged: true,  atkRange: 235, hpMult: 1.18, spd: 88, atkMult: 1.30, r: 16 },
           ];
-          t2AllySpecs.forEach((sp, i) => {
+          let curLaneAllies = laneAllies;
+          for (let i = 0; i < t2AllySpecs.length; i++) {
+            if (curLaneAllies >= perLaneAllyCap || S.allies.length >= allyCap) break;
+            const sp = t2AllySpecs[i];
             const hpVal = Math.round(aHp * sp.hpMult);
             spawnedAllies++;
+            curLaneAllies++;
             S.allies.push({
               id: S.nextId++,
               laneY,
@@ -82,12 +86,15 @@ export function createWaveSpawner(deps: WaveSpawnerDeps) {
               atkCd: 0,
               animT: i + laneIdx,
             });
-          });
+          }
         } else {
           const allyCount = 3;
+          let curLaneAllies = laneAllies;
           for (let i = 0; i < allyCount; i++) {
+            if (curLaneAllies >= perLaneAllyCap || S.allies.length >= allyCap) break;
             const isSpirit = (i === 1 && (S.waveCount % 2 === 1 || empoweredAllies));
             spawnedAllies++;
+            curLaneAllies++;
             S.allies.push({
               id: S.nextId++,
               laneY,
@@ -132,8 +139,14 @@ export function createWaveSpawner(deps: WaveSpawnerDeps) {
           { kind: "shadow_wisp", isRanged: false, atkRange: 62, hp: 305 + S.rival.level * 26, atk: 20 + Math.floor(S.rival.level * 1.3), baseShards: 13, lastHitBonus: 17, r: 17 },
           { kind: "mite",        isRanged: false, atkRange: 62, hp: 265 + S.rival.level * 24, atk: 17 + Math.floor(S.rival.level * 1.1), baseShards: 9, lastHitBonus: 12, r: 17 },
         ]));
-        specs.forEach((sp, i) => {
+        let curLaneEnemies = laneEnemies;
+        let curTotalEnemies = S.enemies.filter((e: MinionUnit) => !e.isColossus).length;
+        for (let i = 0; i < specs.length; i++) {
+          if (curLaneEnemies >= 11 || curTotalEnemies >= enemyCap) break;
+          const sp = specs[i];
           const enemyMaxHp = Math.max(50, Math.round(sp.hp * minionLvHpMult * deps.getAiHpMult()));
+          curLaneEnemies++;
+          curTotalEnemies++;
           S.enemies.push({
             id: S.nextId++,
             laneY,
@@ -148,7 +161,7 @@ export function createWaveSpawner(deps: WaveSpawnerDeps) {
             spd: sp.isRanged ? 82 : 78, atk: sp.atk, shards: sp.baseShards, lastHitBonus: sp.lastHitBonus, row: sp.kind === "wasp" ? 1 : (sp.kind === "mite" ? 2 : 0),
             isColossus: false, atkCd: 0, slowTimer: 0, flashTimer: 0, animT: i + laneIdx, statuses: {},
           });
-        });
+        }
       }
     });
     return spawnedAllies;

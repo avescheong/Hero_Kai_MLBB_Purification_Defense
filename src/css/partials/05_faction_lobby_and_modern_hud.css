@@ -1465,9 +1465,9 @@ html[data-control-mode="touch"] #joystick-zone,
 @media (max-width: 720px) {
   .status-card-tray { bottom: 84px; gap: 4px; padding: 2px 5px; }
   .status-card-pill { padding: 2px 5px 2px 3px !important; gap: 4px !important; border-radius: 7px !important; }
-  .status-card-pill .sc-art { width: 20px !important; height: 20px !important; border-radius: 4px !important; }
-  .status-card-pill .sc-name { font-size: 8.5px !important; }
-  .status-card-pill .sc-time { font-size: 9px !important; }
+  .status-card-pill .sc-art { width: 20px; height: 20px; border-radius: 4px; }
+  .status-card-pill .sc-name { font-size: 8.5px; }
+  .status-card-pill .sc-time { font-size: 9px; }
 }
 .status-card-tray.has-cards {
   opacity: 1;

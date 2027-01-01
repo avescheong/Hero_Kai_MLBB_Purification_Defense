@@ -17,7 +17,7 @@
 import { BASE_REQUIRED_TILE_KEYS } from "./tilemapEngine";
 import { BIOME_BOSS_SHEET_KEYS, getMapScopedKeys, loadMapExclusiveAssets, resolveCanonicalMapId } from "./mapLoader";
 
-export const ASSET_CACHE_VERSION = "v8.60.0";
+export const ASSET_CACHE_VERSION = "v8.60.1";
 
 export const T1_CRITICAL_BOOT_KEYS: readonly string[] = [
   // 11 Hero & Rival Portraits (Start Dialog + HUD)
@@ -209,14 +209,6 @@ function loadAndDecodeImage(
 
   return new Promise<boolean>((resolve) => {
     let settled = false;
-    const finish = (ok: boolean) => {
-      if (settled) return;
-      settled = true;
-      window.clearTimeout(timer);
-      resolve(ok);
-    };
-    const timer = window.setTimeout(() => finish(false), timeoutMs);
-
     const img = existing || new Image();
     try {
       img.decoding = "async";
@@ -233,6 +225,16 @@ function loadAndDecodeImage(
       }
     };
     const onErr = () => finish(false);
+
+    const finish = (ok: boolean) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      img.removeEventListener("load", onLoad);
+      img.removeEventListener("error", onErr);
+      resolve(ok);
+    };
+    const timer = window.setTimeout(() => finish(false), timeoutMs);
 
     if (img.complete) {
       if (img.naturalWidth > 0) onLoad();
@@ -391,13 +393,15 @@ export async function preloadTier1Critical(
     window.setTimeout(resolve, 4500);
   });
 
+  let settled = false;
   const loadAll = runPool(keys, 6, async (key) => {
     await loadAndDecodeImage(key, IMGS, ASSETS, 3500);
     loaded++;
-    emit(loaded >= total);
+    if (!settled) emit(loaded >= total);
   });
 
   await Promise.race([loadAll, overallCap]);
+  settled = true;
   emit(true);
   if (_activeStage === "tier1") _activeStage = "ready";
   return { ..._tier1Progress };
@@ -408,11 +412,13 @@ export async function preloadTier2Match(
   IMGS: Record<string, HTMLImageElement>,
   ASSETS: Record<string, string>,
   onProgress?: (p: TierProgress) => void,
-  maxWaitMs = 2600
+  maxWaitMs = 2600,
+  onAllDone?: () => void
 ): Promise<TierProgress> {
   _activeStage = "tier2";
-  // Unload inactive maps and queue active map scoped assets cleanly
-  loadMapExclusiveAssets(sel.mapId, IMGS, ASSETS);
+  // Unload inactive maps and queue active map scoped assets cleanly, deferring biome boss sheets to Tier 3
+  const bossDefer = new Set<string>(BIOME_BOSS_SHEET_KEYS[resolveCanonicalMapId(sel.mapId)] || []);
+  loadMapExclusiveAssets(sel.mapId, IMGS, ASSETS, undefined, bossDefer);
   const keys = getTier2MatchKeys(sel, ASSETS);
   let loaded = 0;
   const total = keys.length;
@@ -434,6 +440,7 @@ export async function preloadTier2Match(
   if (loaded >= total) {
     emit(true);
     _activeStage = "ready";
+    if (onAllDone) onAllDone();
     return { ..._tier2Progress };
   }
   emit(false);
@@ -463,6 +470,7 @@ export async function preloadTier2Match(
   void loadPromise.then(() => {
     emit(true);
     if (_activeStage === "tier2") _activeStage = "ready";
+    if (onAllDone) onAllDone();
   });
   return { ..._tier2Progress };
 }

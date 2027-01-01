@@ -18,6 +18,8 @@ export interface SanctuaryCoopDeps {
   applyDamageToKai?: (dmg: number, fromRival?: boolean, attackerRef?: any) => void;
   spawnParticles?: (x: number, y: number, color: string, count: number, speed?: number) => void;
   AUDIO?: Record<string, any>;
+  TERRAIN?: Record<string, any> | null;
+  isKaiHiddenFromRival?: () => boolean;
 }
 
 const DEBUFF_CLEANSE_ORDER = ["freeze", "stun", "silence", "bleed", "poison", "burn", "chill", "shred", "chrono", "blind"];
@@ -88,7 +90,7 @@ function getSanctuaryRole(rv: any): "kai" | "sage" | "ironwood" | "sunpetal" | "
  * Safe to invoke every frame (internally throttled to 0.20s steps).
  */
 export function runSanctuaryCoopTick(S: any, dt: number, deps: SanctuaryCoopDeps): void {
-  if (!S || S.playerFaction !== "void" || !S.kai || S.kai.hp <= 0) return;
+  if (!S || S.playerFaction !== "void" || !S.kai || S.kai.hp <= 0 || (S.kai.respawnTimer || 0) > 0) return;
   if (!Number.isFinite(dt) || dt <= 0) return;
 
   const heroes: any[] = (S.enemyHeroes || [S.rival]).filter(
@@ -158,7 +160,8 @@ export function runSanctuaryCoopTick(S: any, dt: number, deps: SanctuaryCoopDeps
   }
 
   // 3. Staggered CC Chain Coordinator (Ironwood -> Kai -> Sage Lin)
-  if (canChainCcOnPlayer(S, nowT)) {
+  const playerHidden = Boolean(deps.isKaiHiddenFromRival && deps.isKaiHiddenFromRival());
+  if (!playerHidden && canChainCcOnPlayer(S, nowT)) {
     // Priority order: Ironwood (frontline stun) -> Kai (knock-up stun) -> Sage (binding chill/silence)
     const ccOrder: Array<{ role: "ironwood" | "kai" | "sage"; range: number; dur: number; status: string; label: string; color: string }> = [
       { role: "ironwood", range: 360, dur: 1.05, status: "stun", label: "TECTONIC STUN!", color: "#facc15" },
@@ -171,7 +174,9 @@ export function runSanctuaryCoopTick(S: any, dt: number, deps: SanctuaryCoopDeps
           getSanctuaryRole(h) === spec.role &&
           (h.coopCcCd || 0) <= 0 &&
           (h.stunTimer || 0) <= 0 &&
-          Math.hypot(h.x - player.x, h.y - player.y) <= spec.range
+          !(h.statuses && h.statuses.silence) &&
+          Math.hypot(h.x - player.x, h.y - player.y) <= spec.range &&
+          !(deps.TERRAIN && typeof deps.TERRAIN.isBlockedByWall === "function" && deps.TERRAIN.isBlockedByWall(h.x, h.y, player.x, player.y))
       );
       if (!caster) continue;
       caster.coopCcCd = 11.5;

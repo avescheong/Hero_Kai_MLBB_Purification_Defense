@@ -246,6 +246,7 @@ export function castCustomS1Skill(
         duration: 0.45,
         waterBoosted: casterInWater,
         damage: 0,
+        seed: Math.floor(S.time * 100) + 17,
       });
     } else {
       hops.forEach((h) => {
@@ -267,6 +268,7 @@ export function castCustomS1Skill(
           duration: 0.52,
           waterBoosted: h.waterBoosted,
           damage: h.damage,
+          seed: Math.floor(S.time * 100) + h.hopIndex * 37,
         });
       });
       deps.addPopup(k.x, k.y - 50, `⚡ CHAIN ×${hops.length}`, "#7dd3fc");

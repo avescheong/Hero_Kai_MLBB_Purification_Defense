@@ -108,7 +108,7 @@ export function createDuoAndSpells(deps: DuoAndSpellsDeps) {
     stAny.chainLightningCd = 10.0;
     if (!Array.isArray(stAny.chainLightningArcs)) stAny.chainLightningArcs = [];
     for (const h of hops) {
-      const tType = heroSet.has(h.target) ? "rival" : neutralSet.has(h.target) ? "neutral" : "minion";
+      const tType = heroSet.has(h.target) ? "rival" : neutralSet.has(h.target) ? "neutral" : "enemy";
       deps.damageTarget({ type: tType as any, ref: h.target, dist: 0 }, h.damage, true, "skill");
       deps.applyStatus(h.target, "chill", 1.2, 0, true, 1);
       deps.addPopup(h.target.x, h.target.y - 46, `⚡-${h.damage}${h.waterBoosted ? "💧" : ""}`, h.waterBoosted ? "#38bdf8" : "#fde047");
@@ -296,6 +296,11 @@ export function createDuoAndSpells(deps: DuoAndSpellsDeps) {
   function clearDuoStripTimers() {
     if (duoStripTimer) { window.clearTimeout(duoStripTimer); duoStripTimer = null; }
     if (duoHideTimer) { window.clearTimeout(duoHideTimer); duoHideTimer = null; }
+    const strip = typeof document !== "undefined" ? document.getElementById("duo-comic-strip") : null;
+    if (strip) {
+      strip.classList.remove("show");
+      strip.hidden = true;
+    }
   }
 
   return {
