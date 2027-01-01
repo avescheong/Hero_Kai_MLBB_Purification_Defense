@@ -1244,7 +1244,7 @@ test("v8.38.1 audit hardening: Fog/bush stealth pick gate, NaN resilience, locke
 
   // H3, H5, H6, M2, M4, M6, M7 static regression guards
   const htmlSrc = nodeFs.readFileSync(nodePath.join(process.cwd(), "index.html"), "utf8");
-  const cssSrc = nodeFs.readFileSync(nodePath.join(process.cwd(), "src/css/theme.css"), "utf8");
+  const cssSrc = ["01_tokens_and_core_hud.css", "02_dialogs_and_shop.css", "03_combat_banners_and_squad.css", "04_controls_and_mobile_ergonomics.css", "05_faction_lobby_and_modern_hud.css"].map((fn) => nodeFs.readFileSync(nodePath.join(process.cwd(), "src/css/partials", fn), "utf8")).join("\n");
   const simSrc = nodeFs.readFileSync(nodePath.join(process.cwd(), "src/modules/simTick.ts"), "utf8");
   const combatSrc = nodeFs.readFileSync(nodePath.join(process.cwd(), "src/modules/combatActions.ts"), "utf8");
   const dataSrc = ["assets.ts", "heroes.ts", "mapsAndModes.ts", "itemsAndSkills.ts", "i18n.ts"].map((fn) => nodeFs.readFileSync(nodePath.join(process.cwd(), "src/data", fn), "utf8")).join("\n");
@@ -1383,7 +1383,7 @@ test("v8.39.1 (H1/H2/H4/H5/H6/H7/H8/H10/H11/H12): Static behavioral invariants f
   assert.ok(wardIdx > 0 && wardIdx < sortIdx, "H11: renderSpyWardsWorld must be pushed into drawList before sort");
   assert.ok(!ovSrc.includes("pixiRenderAdapter") && !ovSrc.includes("pixiGpuFrameActive"), "H12/v8.57.0: Pure Canvas 2D single-layer compositing keeps ground mandalas under Hero");
 
-  const cssSrc = read("src/css/theme.css");
+  const cssSrc = ["01_tokens_and_core_hud.css", "02_dialogs_and_shop.css", "03_combat_banners_and_squad.css", "04_controls_and_mobile_ergonomics.css", "05_faction_lobby_and_modern_hud.css"].map((fn) => read("src/css/partials/" + fn)).join("\n");
   assert.ok(/bottom:\s*calc\((?:25[4-9]|2[6-9]\d|[3-9]\d\d)px \+ env\(safe-area-inset-bottom, 0px\)\) !important;/.test(cssSrc), "H10: portrait Atelier FAB must clear utility-row (>=254px)");
   assert.ok(cssSrc.includes(".icon-btn-row:not(.hud-tools-open) #btn-lore"), "M2: force-landscape must allow hud-tools-open expansion");
   assert.ok(cssSrc.includes("boss-bar-ai-pill"), "M7: color-coded AI telemetry pills on 1v1-1v3 boss bars required");
@@ -1789,7 +1789,7 @@ test("v8.44.0: Item 3 Ult painted VFX atlases wired for Hero Kai & Companions", 
 });
 
 test("v8.44.0: Item 4 Ult diagonal manga comic strip restored without v6.9.1 mobile crush", () => {
-  const cssSrc = fs.readFileSync(path.resolve("src/css/theme.css"), "utf8");
+  const cssSrc = ["01_tokens_and_core_hud.css", "02_dialogs_and_shop.css", "03_combat_banners_and_squad.css", "04_controls_and_mobile_ergonomics.css", "05_faction_lobby_and_modern_hud.css"].map((fn) => fs.readFileSync(path.resolve("src/css/partials", fn), "utf8")).join("\n");
   const bannerSrc = fs.readFileSync(path.resolve("src/legacy/banners.ts"), "utf8");
   assert.ok(!cssSrc.includes("max-height: 44px !important"), "v6.9.1 44px pill crush must be removed");
   assert.ok(!cssSrc.includes(".ult-comic-banner .ult-comic-portrait {\n    width: 30px !important"), "v6.9.1 30px portrait crush must be removed");
@@ -2188,7 +2188,7 @@ test("v8.49.5: Sage Lin Hit 3 extended bubble hold + Ironwood 3-beat Bastion Tan
   assert.equal(computeCompanionForwardFxPoint(1000, 1000, 1, "ironwood_bash3").clearanceX, 114);
 
   // 4. Sage Lin Hit 3 extended bubble hold (ruptureAt = 0.58) synced in both engine and Dojo
-  const compSrc = nodeFs.readFileSync(nodePath.resolve("src/modules/companionChoreography.ts"), "utf8");
+  const compSrc = ["src/modules/companionChoreography.ts", "src/modules/choreography/companionTypes.ts", "src/modules/choreography/companionSageFx.ts", "src/modules/choreography/companionIronwoodFx.ts", "src/modules/choreography/companionSunpetalFx.ts"].map((p) => nodeFs.readFileSync(nodePath.resolve(p), "utf8")).join("\n");
   const dojoSrc = nodeFs.readFileSync(nodePath.resolve("public/companion_animation_dojo.html"), "utf8");
   assert.ok(compSrc.includes("const ruptureAt = 0.58;"), "companionChoreography.ts must hold Sage Lin Hit 3 bubble until 0.58");
   assert.ok(dojoSrc.includes("const ruptureAt = 0.58;"), "companion_animation_dojo.html must hold Sage Lin Hit 3 bubble until 0.58");
@@ -2197,7 +2197,7 @@ test("v8.49.5: Sage Lin Hit 3 extended bubble hold + Ironwood 3-beat Bastion Tan
 test("v8.49.6: Ironwood Hit 3 earth-element polish (crater turf plates, soil mound, roots & cel boulders) synced 1:1 in Dojo", async () => {
   const nodeFs = await import("node:fs");
   const nodePath = await import("node:path");
-  const compSrc = nodeFs.readFileSync(nodePath.resolve("src/modules/companionChoreography.ts"), "utf8");
+  const compSrc = ["src/modules/companionChoreography.ts", "src/modules/choreography/companionTypes.ts", "src/modules/choreography/companionSageFx.ts", "src/modules/choreography/companionIronwoodFx.ts", "src/modules/choreography/companionSunpetalFx.ts"].map((p) => nodeFs.readFileSync(nodePath.resolve(p), "utf8")).join("\n");
   const dojoSrc = nodeFs.readFileSync(nodePath.resolve("public/companion_animation_dojo.html"), "utf8");
 
   for (const marker of [
@@ -2257,7 +2257,7 @@ test("v8.49.8 Sunpetal 3-beat Solar Marksman combo: Hit 1 360° vault paper-turn
   assert.equal(fwd3L.x, 882);
 
   // Verify 1:1 sync between engine and Companion Dojo for Grand Crimson Arrow-Rain & Red Thunder
-  const compSrc = nodeFs.readFileSync(nodePath.resolve("src/modules/companionChoreography.ts"), "utf8");
+  const compSrc = ["src/modules/companionChoreography.ts", "src/modules/choreography/companionTypes.ts", "src/modules/choreography/companionSageFx.ts", "src/modules/choreography/companionIronwoodFx.ts", "src/modules/choreography/companionSunpetalFx.ts"].map((p) => nodeFs.readFileSync(nodePath.resolve(p), "utf8")).join("\n");
   const dojoSrc = nodeFs.readFileSync(nodePath.resolve("public/companion_animation_dojo.html"), "utf8");
   for (const marker of [
     "function buildCrimsonLightningPath(",
@@ -2517,7 +2517,7 @@ test("v8.50.1 deep-audit hardening: 11 HIGH + top MED fixes (statusType, audio h
   assert.ok(cdSrc.includes("const gExp = 0.78;") && cdSrc.includes("flex-wrap: wrap; align-items: center;"), "Companion Dojo must match leapPhysics & wrap mobile topbar");
 
   // 9. Desktop .ult-vs-badge z-index >= 64
-  const cssSrc = nodeFs.readFileSync(nodePath.resolve("src/css/theme.css"), "utf8");
+  const cssSrc = ["01_tokens_and_core_hud.css", "02_dialogs_and_shop.css", "03_combat_banners_and_squad.css", "04_controls_and_mobile_ergonomics.css", "05_faction_lobby_and_modern_hud.css"].map((fn) => nodeFs.readFileSync(nodePath.join(process.cwd(), "src/css/partials", fn), "utf8")).join("\n");
   assert.ok(cssSrc.includes(".ult-vs-badge {\n  position: absolute;\n  top: 204px;\n  left: 50%;\n  transform: translate(-50%, -50%) rotate(-8deg);\n  z-index: 64;"));
 });
 
@@ -2694,7 +2694,7 @@ test("v8.53.0 revamped two-faction start menu & all 6 Parallel Bug Kings playabl
   const engSrc = ["src/legacy/engine.ts", "src/modules/worldFactory.ts"].map((p) => fs.readFileSync(path.resolve(p), "utf8")).join("\n");
   const sqSrc = fs.readFileSync(path.resolve("src/legacy/squad.ts"), "utf8");
   const htmlSrc = fs.readFileSync(path.resolve("index.html"), "utf8");
-  const cssSrc = fs.readFileSync(path.resolve("src/css/theme.css"), "utf8");
+  const cssSrc = ["01_tokens_and_core_hud.css", "02_dialogs_and_shop.css", "03_combat_banners_and_squad.css", "04_controls_and_mobile_ergonomics.css", "05_faction_lobby_and_modern_hud.css"].map((fn) => fs.readFileSync(path.resolve("src/css/partials", fn), "utf8")).join("\n");
   const ovSrc = fs.readFileSync(path.resolve("src/modules/overlayRenderer.ts"), "utf8");
   const banSrc = fs.readFileSync(path.resolve("src/legacy/banners.ts"), "utf8");
 
