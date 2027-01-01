@@ -16,7 +16,7 @@ const read = (rel: string) => fs.readFileSync(path.join(ROOT, rel), "utf8");
 
 test("v8.57.0 Phase 1: Pure Canvas 2D (zero PixiJS dependency or imports)", () => {
   const pkg = JSON.parse(read("package.json"));
-  assert.equal(pkg.version, "8.57.0");
+  assert.ok(/^8\.(5[7-9]|[6-9]\d)\.\d+$/.test(pkg.version), `Expected >=8.57.0, got ${pkg.version}`);
   assert.equal(pkg.dependencies?.["pixi.js"], undefined, "pixi.js must be removed from dependencies");
   assert.equal(fs.existsSync(path.join(ROOT, "src/render/rendererPixi.ts")), false);
   assert.equal(fs.existsSync(path.join(ROOT, "src/modules/pixiRenderAdapter.ts")), false);

@@ -175,8 +175,8 @@ test("v8.56.0: " + "channels Portal Recall to Base Fountain with HP/MP restore a
   });
 
 test("v8.56.0: " + "verifies every Kindness Spell in data.ts (including portal_recall) has a positive mpCost", () => {
-    const dataSrc = fs.readFileSync(path.resolve("src/legacy/data.ts"), "utf-8");
-    const blockMatch = dataSrc.match(/BATTLE_SPELLS:\s*\[([\s\S]*?)\n\s*\],/);
+    const dataSrc = fs.readFileSync(path.resolve("src/data/itemsAndSkills.ts"), "utf-8");
+    const blockMatch = dataSrc.match(/BATTLE_SPELLS\s*=\s*\[([\s\S]*?)\n\];/);
     assert.ok(blockMatch, "BATTLE_SPELLS block not found");
     const block = blockMatch![1];
     for (const id of ["flicker", "aegis", "revitalize", "push", "portal_recall"]) {

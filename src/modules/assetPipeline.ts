@@ -17,7 +17,7 @@
 import { BASE_REQUIRED_TILE_KEYS } from "./tilemapEngine";
 import { BIOME_BOSS_SHEET_KEYS, getMapScopedKeys, loadMapExclusiveAssets, resolveCanonicalMapId } from "./mapLoader";
 
-export const ASSET_CACHE_VERSION = "v8.57.0";
+export const ASSET_CACHE_VERSION = "v8.58.0";
 
 export const T1_CRITICAL_BOOT_KEYS: readonly string[] = [
   // 11 Hero & Rival Portraits (Start Dialog + HUD)

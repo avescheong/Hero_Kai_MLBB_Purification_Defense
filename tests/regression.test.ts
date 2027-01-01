@@ -670,7 +670,7 @@ test("heroChoreography: v8.33.0 uses dedicated 16-frame attack rows 0-3 for comb
 test("assets: v8.34.0 registers all 13 Companion 16F sheets, VFX atlas, and painted projectile atlas", async () => {
   const fs = await import("node:fs");
   const path = await import("node:path");
-  const dataSrc = fs.readFileSync(path.resolve("src/legacy/data.ts"), "utf8");
+  const dataSrc = ["assets.ts", "heroes.ts", "mapsAndModes.ts", "itemsAndSkills.ts", "i18n.ts"].map((fn) => fs.readFileSync(path.resolve("src/data", fn), "utf8")).join("\n");
   const expectedFiles = [
     "CUSTOM_22_Companion_VFX_2x2.webp",
     "CUSTOM_23_Kai_Painted_Slashes_2x2.webp",
@@ -695,7 +695,7 @@ test("assets: v8.34.0 registers all 13 Companion 16F sheets, VFX atlas, and pain
 test("rivals: v8.34.2 covers all 7 Bug Kings (Original 6-Limb Void + 6 Parallel Kings) with painted Signature VFX", async () => {
   const fs = await import("node:fs");
   const path = await import("node:path");
-  const dataSrc = fs.readFileSync(path.resolve("src/legacy/data.ts"), "utf8");
+  const dataSrc = ["assets.ts", "heroes.ts", "mapsAndModes.ts", "itemsAndSkills.ts", "i18n.ts"].map((fn) => fs.readFileSync(path.resolve("src/data", fn), "utf8")).join("\n");
   const ovSrc = fs.readFileSync(path.resolve("src/modules/overlayRenderer.ts"), "utf8");
   for (const key of ["bugKing:", "frost:", "clockwork:", "solar:", "phantom:", "venom:", "storm:"]) {
     assert.ok(dataSrc.includes(key), `Expected Bug King definition ${key} in data.ts`);
@@ -707,7 +707,7 @@ test("rivals: v8.34.2 covers all 7 Bug Kings (Original 6-Limb Void + 6 Parallel 
 test("rivals: v8.35.0 registers and wires painted signature projectiles for all 7 Bug Kings (CUSTOM_23B & CUSTOM_23C)", async () => {
   const fs = await import("node:fs");
   const path = await import("node:path");
-  const dataSrc = fs.readFileSync(path.resolve("src/legacy/data.ts"), "utf8");
+  const dataSrc = ["assets.ts", "heroes.ts", "mapsAndModes.ts", "itemsAndSkills.ts", "i18n.ts"].map((fn) => fs.readFileSync(path.resolve("src/data", fn), "utf8")).join("\n");
   const rivalSrc = fs.readFileSync(path.resolve("src/modules/rivalAi.ts"), "utf8");
   const simSrc = fs.readFileSync(path.resolve("src/modules/simTick.ts"), "utf8");
   const ovSrc = fs.readFileSync(path.resolve("src/modules/overlayRenderer.ts"), "utf8");
@@ -1247,7 +1247,7 @@ test("v8.38.1 audit hardening: Fog/bush stealth pick gate, NaN resilience, locke
   const cssSrc = nodeFs.readFileSync(nodePath.join(process.cwd(), "src/css/theme.css"), "utf8");
   const simSrc = nodeFs.readFileSync(nodePath.join(process.cwd(), "src/modules/simTick.ts"), "utf8");
   const combatSrc = nodeFs.readFileSync(nodePath.join(process.cwd(), "src/modules/combatActions.ts"), "utf8");
-  const dataSrc = nodeFs.readFileSync(nodePath.join(process.cwd(), "src/legacy/data.ts"), "utf8");
+  const dataSrc = ["assets.ts", "heroes.ts", "mapsAndModes.ts", "itemsAndSkills.ts", "i18n.ts"].map((fn) => nodeFs.readFileSync(nodePath.join(process.cwd(), "src/data", fn), "utf8")).join("\n");
   assert.ok(htmlSrc.includes('id="btn-orient-pause" type="button" class="btn-secondary span-2"'), "Pause menu btn-orient-pause must span 2 columns");
   assert.ok(cssSrc.includes(".skill-btn.is-armed"), "theme.css must define .skill-btn.is-armed");
   assert.ok(simSrc.includes("const kImmobilized = kFrozen || kStunned;"), "simTick.ts must gate Kai movement on stunTimer");
@@ -2530,7 +2530,7 @@ test("v8.51.0: Playable Bug King, MP-draining 0-DMG 5s Flicker, zero-waste Kingd
   const nodePath = await import("node:path");
 
   // 1. Playable Bug King metadata, HUD labels, opener & Attack16/flipX wiring
-  const dataSrc = nodeFs.readFileSync(nodePath.resolve("src/legacy/data.ts"), "utf8");
+  const dataSrc = ["assets.ts", "heroes.ts", "mapsAndModes.ts", "itemsAndSkills.ts", "i18n.ts"].map((fn) => nodeFs.readFileSync(nodePath.resolve("src/data", fn), "utf8")).join("\n");
   const ovSrc = nodeFs.readFileSync(nodePath.resolve("src/modules/overlayRenderer.ts"), "utf8");
   assert.ok(dataSrc.includes('key: "bug_king"') && dataSrc.includes('portraitKey: "portraitVoid"'), "data.ts must register Playable Bug King");
   assert.ok(ovSrc.includes('hBaseKey === "bugKing"'), "overlayRenderer.ts must wire bugKing Attack16 and native walk-flip");
@@ -2690,7 +2690,7 @@ test("v8.53.0 revamped two-faction start menu & all 6 Parallel Bug Kings playabl
   const fs = await import("node:fs");
   const { getHeroSkillLabels } = await import("../src/modules/hudHelpers");
   const path = await import("node:path");
-  const dataSrc = fs.readFileSync(path.resolve("src/legacy/data.ts"), "utf8");
+  const dataSrc = ["assets.ts", "heroes.ts", "mapsAndModes.ts", "itemsAndSkills.ts", "i18n.ts"].map((fn) => fs.readFileSync(path.resolve("src/data", fn), "utf8")).join("\n");
   const engSrc = fs.readFileSync(path.resolve("src/legacy/engine.ts"), "utf8");
   const sqSrc = fs.readFileSync(path.resolve("src/legacy/squad.ts"), "utf8");
   const htmlSrc = fs.readFileSync(path.resolve("index.html"), "utf8");
@@ -2798,7 +2798,7 @@ test("v8.54.0: buildMatchTelemetryReport includes playerFaction, heroKey, partne
 
 test("v8.54.0: All 7 Void Bug Kings have DUO_COMBOS entries and all 6 Parallel Bug Kings cast S1/S2/Ult cleanly", () => {
   installWindowShim();
-  const dataSrc = fs.readFileSync(path.resolve("src/legacy/data.ts"), "utf8");
+  const dataSrc = ["assets.ts", "heroes.ts", "mapsAndModes.ts", "itemsAndSkills.ts", "i18n.ts"].map((fn) => fs.readFileSync(path.resolve("src/data", fn), "utf8")).join("\n");
   for (const key of ["bug_king", "frost_king", "clockwork_king", "solar_king", "phantom_king", "venom_king", "storm_king"]) {
     assert.ok(dataSrc.includes(`${key}: {`), `DUO_COMBOS must define ${key}`);
   }

@@ -6,15 +6,9 @@
  */
 import { BASE_REQUIRED_TILE_KEYS, EXTRA_MAP_REQUIRED_KEYS, MODULAR_TILEMAPS } from "./tilemapEngine";
 import { MAP_PROP_LAYOUTS, PROP_CATALOG } from "./mapProps";
+import { CANONICAL_MAP_IDS, BIOME_BOSS_SHEET_KEYS, type CanonicalMapId } from "../maps";
 
-export const CANONICAL_MAP_IDS = [
-  "royal_causeway_modular",
-  "sanctuary_valley_modular",
-  "sakura_shrine_modular",
-  "luminous_mire_modular",
-] as const;
-
-export type CanonicalMapId = (typeof CANONICAL_MAP_IDS)[number];
+export { CANONICAL_MAP_IDS, BIOME_BOSS_SHEET_KEYS, type CanonicalMapId };
 
 const LEGACY_MAP_ID_ALIAS: Record<string, CanonicalMapId> = {
   royal_causeway: "royal_causeway_modular",
@@ -25,13 +19,6 @@ const LEGACY_MAP_ID_ALIAS: Record<string, CanonicalMapId> = {
   luminous_mire_elegance: "luminous_mire_modular",
   sakura_lotus_shrine: "sakura_shrine_modular",
   sakura_shrine_elegance: "sakura_shrine_modular",
-};
-
-export const BIOME_BOSS_SHEET_KEYS: Record<CanonicalMapId, readonly string[]> = {
-  royal_causeway_modular: ["obsidianWardenSheet", "colossusJadeSentinel"],
-  sanctuary_valley_modular: ["sylvanTreantSheet", "colossusCrystalHydra"],
-  sakura_shrine_modular: ["sakuraKomainuSheet", "colossusKitsuneSpirit"],
-  luminous_mire_modular: ["mireBehemothSheet", "colossusAnglerLeviathan"],
 };
 
 export const MAP_EXCLUSIVE_ASSETS: Record<string, string[]> = {
