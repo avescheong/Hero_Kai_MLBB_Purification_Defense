@@ -150,17 +150,34 @@ async function smokeCheckMainGame(browser, baseUrl) {
 
   // Click Start Battle to confirm live match launch & canvas activation
   await page.click("#btn-start-game");
-  await page.waitForTimeout(1200);
+  await page.waitForFunction(
+    () => {
+      const tel = window.KaiMLBB?.ENGINE?.getTilemapTelemetry?.();
+      return Boolean(tel && tel.bakedComplete === true);
+    },
+    null,
+    { timeout: 6000 }
+  ).catch(() => {});
+  await page.waitForTimeout(400);
 
   const matchState = await page.evaluate(() => {
     const canvas = document.getElementById("game-canvas") || document.querySelector("canvas");
     const overlay = document.getElementById("start-dialog");
+    const tel = window.KaiMLBB?.ENGINE?.getTilemapTelemetry?.() || {};
+    const stats = window.KaiMLBB?.ENGINE?.getAssetPipelineStats?.() || {};
+    const brokenImgs = Array.from(document.querySelectorAll("img"))
+      .filter((im) => im.complete && im.naturalWidth === 0 && im.getAttribute("src"))
+      .length;
     return {
       canvasW: canvas ? canvas.width : 0,
       canvasH: canvas ? canvas.height : 0,
       overlayOpen: Boolean(
         overlay && (overlay.classList.contains("open") || getComputedStyle(overlay).display !== "none")
       ),
+      bakedComplete: Boolean(tel.bakedComplete),
+      tier1Loaded: Number(stats.tier1?.loaded || 0),
+      tier2Loaded: Number(stats.tier2?.loaded || 0),
+      brokenImgs,
     };
   });
 
@@ -173,9 +190,18 @@ async function smokeCheckMainGame(browser, baseUrl) {
   if (matchState.canvasW <= 0 || matchState.canvasH <= 0) {
     throw new Error(`Game canvas failed to size (${matchState.canvasW}x${matchState.canvasH})`);
   }
+  if (!matchState.bakedComplete) {
+    throw new Error("dist/index.html tilemap bakedComplete remained false after 6s");
+  }
+  if (matchState.tier1Loaded <= 0) {
+    throw new Error(`dist/index.html tier1Loaded expected >0, got ${matchState.tier1Loaded}`);
+  }
+  if (matchState.brokenImgs > 0) {
+    throw new Error(`dist/index.html has ${matchState.brokenImgs} broken DOM <img> elements`);
+  }
 
   console.log(
-    `SMOKE PASS [dist/index.html]: ${bootState.keys.length} KaiMLBB modules loaded, start-dialog opened & launched ${matchState.canvasW}x${matchState.canvasH} canvas, 0 errors.`
+    `SMOKE PASS [dist/index.html]: ${bootState.keys.length} KaiMLBB modules loaded, start-dialog opened & launched ${matchState.canvasW}x${matchState.canvasH} canvas, bakedComplete=true, tier1Loaded=${matchState.tier1Loaded}, brokenImgs=0, 0 errors.`
   );
 }
 

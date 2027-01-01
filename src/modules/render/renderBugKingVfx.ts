@@ -2,6 +2,8 @@
  * Bug King & 6 Parallel Kings Attack16 Frame Resolver + Signature VFX (v8.61.0)
  */
 import { evaluateZJumpArc, renderLandingImpactFlash } from "../leapPhysics";
+import { ensureAssetLoaded } from "../assetPipeline";
+import { ASSETS } from "../../data/assets";
 
 export function resolveBugKingAttack16(
   IMGS: Record<string, HTMLImageElement>,
@@ -18,9 +20,12 @@ export function resolveBugKingAttack16(
   }
   const tierSuffix = tier === 3 ? "T3" : (tier === 2 ? "T2" : "");
   const key = `${baseKey}Attack16${tierSuffix}`;
-  const img = (IMGS[key] && IMGS[key].complete && IMGS[key].naturalWidth > 0)
-    ? IMGS[key]
-    : ((IMGS[`${baseKey}Attack16`] && IMGS[`${baseKey}Attack16`].complete && IMGS[`${baseKey}Attack16`].naturalWidth > 0) ? IMGS[`${baseKey}Attack16`] : null);
+  const baseAtkKey = `${baseKey}Attack16`;
+  const tierReady = Boolean(IMGS[key] && IMGS[key].complete && IMGS[key].naturalWidth > 0);
+  if (!tierReady) ensureAssetLoaded(key, IMGS, ASSETS);
+  const baseReady = Boolean(IMGS[baseAtkKey] && IMGS[baseAtkKey].complete && IMGS[baseAtkKey].naturalWidth > 0);
+  if (!tierReady && !baseReady) ensureAssetLoaded(baseAtkKey, IMGS, ASSETS);
+  const img = tierReady ? IMGS[key] : (baseReady ? IMGS[baseAtkKey] : null);
   if (!img) return null;
   if (isUlt) {
     const p = Math.max(0, Math.min(1, 1 - (unit.ultAnimT || 0) / 0.58));
@@ -79,6 +84,9 @@ export function drawBugKingSignatureVfx(
       : "#ec4899";
     renderLandingImpactFlash(ctx, x, y + 10, 128 * (tier === 3 ? 1.18 : 1.0), bkUltJump.landProgress, pCol, "#ffffff");
     const smImg = IMGS.kaiTier3ImpactVfx;
+    if (!smImg || !smImg.complete || smImg.naturalWidth <= 0) {
+      ensureAssetLoaded("kaiTier3ImpactVfx", IMGS, ASSETS);
+    }
     if (smImg && smImg.complete && smImg.naturalWidth > 0) {
       const smSz = (128 + bkUltJump.landProgress * 130) * (tier === 3 ? 1.18 : 1.0);
       ctx.save();

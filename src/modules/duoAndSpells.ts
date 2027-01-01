@@ -50,7 +50,7 @@ export function createDuoAndSpells(deps: DuoAndSpellsDeps) {
     const normKey = (PARALLEL_KINGS && PARALLEL_KINGS[comboKey] && !comboKey.endsWith("_king")) ? `${comboKey}_king` : comboKey;
     const def = combos[normKey] || combos[comboKey] || (isVoidDuo ? combos.bug_king : combos.sage);
     if (!def) return;
-    const srcUrl = ASSETS[def.imgKey] || (isVoidDuo ? ASSETS.comicUltBugKing : ASSETS.comicDuoSageLin);
+    const srcUrl = ASSETS[def.imgKey] || (isVoidDuo ? ASSETS.portraitVoid : ASSETS.comicDuoSageLin);
     if (imgEl.src !== srcUrl) imgEl.src = srcUrl;
     strip.style.borderColor = def.accent || "#fde047";
     if (tagEl) {

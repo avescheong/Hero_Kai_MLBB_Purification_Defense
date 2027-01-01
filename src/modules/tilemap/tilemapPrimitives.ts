@@ -42,13 +42,26 @@ export function areTileAssetsReady(mapId: string, IMGS: Record<string, HTMLImage
       if (!img || !img.complete || img.naturalWidth <= 0) return false;
     }
   }
-  if (def?.roadTileKey) {
-    const rImg = IMGS[def.roadTileKey];
-    if (!rImg || !rImg.complete || rImg.naturalWidth <= 0) return false;
+  const checkKey = (k?: string): boolean => {
+    if (!k) return true;
+    const img = IMGS[k];
+    return Boolean(img && img.complete && img.naturalWidth > 0);
+  };
+  if (!checkKey(def?.roadTileKey)) return false;
+  if (!checkKey(def?.eastRoadTileKey)) return false;
+  if (!checkKey(def?.baseGroundTileKey)) return false;
+  if (!checkKey(def?.voidGroundTileKey)) return false;
+  if (!checkKey(def?.waterTileKey)) return false;
+  if (def?.decals) {
+    for (const d of def.decals) {
+      if (!checkKey(d.assetKey)) return false;
+    }
   }
-  if (def?.eastRoadTileKey) {
-    const erImg = IMGS[def.eastRoadTileKey];
-    if (!erImg || !erImg.complete || erImg.naturalWidth <= 0) return false;
+  const legoAsm = getLegoAssemblyForMap(mapId);
+  if (legoAsm?.groundStamps) {
+    for (const st of legoAsm.groundStamps) {
+      if (!checkKey(st.imgKey)) return false;
+    }
   }
   return true;
 }

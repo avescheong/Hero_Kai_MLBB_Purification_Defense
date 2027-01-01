@@ -436,7 +436,9 @@ window.KaiMLBB.AUDIO = (function () {
 
   const onVisibilityChange = () => {
     if (document.hidden) {
-      if (!muted && ctx && ctx.state === "running") {
+      const el = getActiveEl();
+      const elPlaying = Boolean(el && !el.paused);
+      if (!muted && ((ctx && ctx.state === "running") || elPlaying)) {
         suspend();
         suspendedByVisibility = true;
       }

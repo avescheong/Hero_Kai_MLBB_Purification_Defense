@@ -9,6 +9,7 @@ import { createProgressionSystem } from "../modules/progression";
 import { createLobbyPickers } from "../modules/lobbyPickers";
 import { createDuoAndSpells } from "../modules/duoAndSpells";
 import { resetStatusCardTrayCache } from "../modules/statusCardHud";
+import { resetCustomSkillPlugins } from "../modules/skills/skillCatalog";
 import { getTilemapTelemetry, evictTilemapCache, getOrBakeTilemapCanvas } from "../modules/tilemapEngine";
 import { loadMapExclusiveAssets, getLazyLoaderStats, getMapAssetLoadProgress } from "../modules/mapLoader";
 import { PRE_BATTLE_DURATION, getPreBattleSecondsLeft, isPreBattleActive } from "../modules/preBattle";
@@ -123,7 +124,7 @@ window.KaiMLBB.ENGINE = (function () {
       victory: Boolean(S?.lastVictory),
       mapId: selectedMapId,
       modeKey: String((S as any)?.modeKey || selectedMatchMode || "2v4_squad"),
-      version: "8.61.3",
+      version: "8.61.4",
     });
     if (triggerDownload) downloadMatchTelemetryJson(report);
     return report;
@@ -286,7 +287,7 @@ window.KaiMLBB.ENGINE = (function () {
     if (TERRAIN && typeof TERRAIN.setActiveMap === "function") TERRAIN.setActiveMap(mapId);
     if (TERRAIN && typeof TERRAIN.setActiveFaction === "function") TERRAIN.setActiveFaction(WORLD.PLAYER_FACTION || "hero", WORLD.ADV_DIR ?? 1);
     loadMapExclusiveAssets(mapId, IMGS, ASSETS as Record<string, string>);
-    if (!S || !S.phase || S.phase === "start") warmLobbyMatchAssets();
+    if (!S || !S.running || S.ended) warmLobbyMatchAssets();
     ambientMotes.forEach((m, i) => {
       m.x = (i * 131) % WORLD.W;
       m.y = (i * 89) % WORLD.H;
@@ -406,7 +407,7 @@ window.KaiMLBB.ENGINE = (function () {
   }
 
   function warmLobbyMatchAssets() {
-    if (S && S.phase && S.phase !== "start") return;
+    if (S && S.running && !S.ended) return;
     const assetsMap = ASSETS as Record<string, string>;
     const mapForWarm = selectedMapId;
     const lobbySel: MatchLoadSelection = {
@@ -1753,6 +1754,7 @@ window.KaiMLBB.ENGINE = (function () {
             selectedPartnerKey = selectedHeroKey === "sage" ? "ironwood" : "sage";
             renderHeroPartnerPickers();
             syncStartButtonLabel();
+            if (!S || !S.running || S.ended) warmLobbyMatchAssets();
           }
         },
         {
@@ -1769,6 +1771,7 @@ window.KaiMLBB.ENGINE = (function () {
             selectedPartnerKey = excl === "frost" ? "bug_king" : "frost";
             renderHeroPartnerPickers();
             syncStartButtonLabel();
+            if (!S || !S.running || S.ended) warmLobbyMatchAssets();
           }
         }
       ];
@@ -1851,6 +1854,7 @@ window.KaiMLBB.ENGINE = (function () {
           selectedHeroKey = h.key;
           renderHeroPartnerPickers();
           syncStartButtonLabel();
+          if (!S || !S.running || S.ended) warmLobbyMatchAssets();
         });
         heroRow.appendChild(btn);
       });
@@ -1877,6 +1881,7 @@ window.KaiMLBB.ENGINE = (function () {
             renderModePicker();
           }
           renderHeroPartnerPickers();
+          if (!S || !S.running || S.ended) warmLobbyMatchAssets();
         });
         partnerRow.appendChild(btn);
       });
@@ -2118,6 +2123,7 @@ window.KaiMLBB.ENGINE = (function () {
   function startNewMatch() {
     _setupSnapshot = null;
     resetFogCache();
+    resetStatusCardTrayCache();
     Object.keys(_hudCache).forEach(k => delete _hudCache[k]);
     if (typeof invalidateMinimapCache === "function") invalidateMinimapCache();
     cancelInvKeyListen();
@@ -2129,6 +2135,7 @@ window.KaiMLBB.ENGINE = (function () {
     AUDIO.resume();
     AUDIO.setBgmIntensity(0);
     S = createInitialState();
+    resetCustomSkillPlugins(S);
     S.running = true;
     if (announcerTimer) { clearTimeout(announcerTimer); announcerTimer = null; }
     if (toastTimer) { clearTimeout(toastTimer); toastTimer = null; }

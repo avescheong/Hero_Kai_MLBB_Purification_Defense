@@ -15,7 +15,7 @@ export const SAKURA_SHRINE_MAP_PACK: MapPackDefinition = {
   "habitatToriiBellCourtyard", "habitatKoiTeastonePool", "habitatLanternOfferingShrine",
   "habitatVoidToriiCrystalPool", "legoIslandSunkenRing", "decalCitadelVoidFissures",
   "tileValleyGoldenMeadow", "decalSylvanWildflowers", "decalVoidRootsVein",
-  "legoSylvanFernStealthThicket"
+  "legoSylvanFernStealthThicket", "legoJunglePadStone"
 ],
   tilemapDef: {
   id: "sakura_shrine_modular",

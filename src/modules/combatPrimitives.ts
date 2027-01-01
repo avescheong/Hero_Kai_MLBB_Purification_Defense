@@ -61,18 +61,22 @@ export function applyShieldedDamage(
   unit: ShieldedUnitLike,
   rawDamage: number,
 ): ShieldedDamageResult {
+  const safeHp = Number.isFinite(unit.hp) ? Math.max(0, unit.hp) : 0;
+  if (!Number.isFinite(unit.hp)) unit.hp = safeHp;
   const dmg = Math.max(0, Number.isFinite(rawDamage) ? rawDamage : 0);
   if (dmg <= 0) {
     return { absorbed: 0, hpLoss: 0, remainingHp: unit.hp };
   }
-  const currentShield = Math.max(0, unit.shield ?? 0);
+  const rawShield = unit.shield ?? 0;
+  const currentShield = Number.isFinite(rawShield) ? Math.max(0, rawShield) : 0;
+  if (unit.shield !== undefined && !Number.isFinite(unit.shield)) unit.shield = 0;
   const absorbed = Math.min(currentShield, dmg);
   if (absorbed > 0) {
     unit.shield = currentShield - absorbed;
   }
   const hpLoss = dmg - absorbed;
   if (hpLoss > 0) {
-    unit.hp = Math.max(0, unit.hp - hpLoss);
+    unit.hp = Math.max(0, safeHp - hpLoss);
   }
   return { absorbed, hpLoss, remainingHp: unit.hp };
 }

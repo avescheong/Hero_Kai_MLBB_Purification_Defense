@@ -536,6 +536,11 @@ export function createCombatActions(deps: CombatActionsDeps) {
         updateShopUI();
       } else if (tObj.type === "tower") {
         ref.hp = 0;
+        const stTw = deps.getState() as any;
+        if (stTw) {
+          if (ref.team === "ally" && typeof stTw._allyTowersAlive === "number") stTw._allyTowersAlive = Math.max(0, stTw._allyTowersAlive - 1);
+          if (ref.team === "enemy" && typeof stTw._enemyTowersAlive === "number") stTw._enemyTowersAlive = Math.max(0, stTw._enemyTowersAlive - 1);
+        }
         const advDir = deps.getWorld().ADV_DIR ?? 1;
         const isVoidPlayer = deps.getState()!.playerFaction === "void";
         if (!fromEnemyTeam) {

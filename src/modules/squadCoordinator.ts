@@ -302,12 +302,12 @@ export function computeEnemySquadPlan(state: any, world: any, diffId?: string): 
   return plan;
 }
 
-export function updateSquadCoordination(state: any, world: any, dt: number): SquadCoordinationPlan | null {
+export function updateSquadCoordination(state: any, world: any, dt: number, diffId?: string): SquadCoordinationPlan | null {
   if (!state || !state.kai) return null;
   if (!state.squadPlan) {
     state.squadPlan = {
       ally: computeAllySquadPlan(state, world),
-      enemy: computeEnemySquadPlan(state, world),
+      enemy: computeEnemySquadPlan(state, world, diffId),
       refreshTimer: 0.25,
     };
     return state.squadPlan;
@@ -315,7 +315,7 @@ export function updateSquadCoordination(state: any, world: any, dt: number): Squ
   state.squadPlan.refreshTimer = (state.squadPlan.refreshTimer || 0) - dt;
   if (state.squadPlan.refreshTimer <= 0) {
     state.squadPlan.ally = computeAllySquadPlan(state, world);
-    state.squadPlan.enemy = computeEnemySquadPlan(state, world);
+    state.squadPlan.enemy = computeEnemySquadPlan(state, world, diffId);
     state.squadPlan.refreshTimer = 0.25;
   }
   return state.squadPlan;

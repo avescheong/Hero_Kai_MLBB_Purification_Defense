@@ -672,10 +672,10 @@ export function getOrBakeTilemapCanvas(
         ctx.lineJoin = "round";
         traceFn(ctx);
         ctx.strokeStyle = outerShoulder;
-        ctx.lineWidth = roadW + 24;
+        ctx.lineWidth = roadW + 24 * s;
         ctx.stroke();
         ctx.strokeStyle = innerShoulder;
-        ctx.lineWidth = roadW + 10;
+        ctx.lineWidth = roadW + 10 * s;
         ctx.stroke();
         ctx.restore();
         const patTile = document.createElement("canvas");

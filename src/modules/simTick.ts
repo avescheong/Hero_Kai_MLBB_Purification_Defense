@@ -758,7 +758,7 @@ export function createSimTick(deps: SimTickDeps) {
     }
 
     if (SQUAD) SQUAD.assignEnemyEngagementSlots(S);
-    updateSquadCoordination(S, deps.getWorld(), dt);
+    updateSquadCoordination(S, deps.getWorld(), dt, deps.getDiff ? deps.getDiff()?.id : undefined);
     const _stCoop: any = S;
     runSanctuaryCoopTick(_stCoop, dt, { addPopup, addShockwave, addComicCallout, applyStatus, applyDamageToKai, spawnParticles, AUDIO, TERRAIN, isKaiHiddenFromRival: deps.isKaiHiddenFromRival });
     tickLoadoutSkills(_stCoop, dt, {
@@ -1131,7 +1131,11 @@ export function createSimTick(deps: SimTickDeps) {
               let rem = e.atk;
               if (target.shield > 0) { const abs = Math.min(target.shield, rem); target.shield -= abs; rem -= abs; }
               target.hp = Math.max(0, target.hp - rem);
-              if (prevHp > 0 && target.hp <= 0) awardNearbyRivalsXp(target.x, target.y, 165);
+              if (prevHp > 0 && target.hp <= 0) {
+                if (target.team === "ally" && typeof (S as any)._allyTowersAlive === "number") (S as any)._allyTowersAlive = Math.max(0, (S as any)._allyTowersAlive - 1);
+                if (target.team === "enemy" && typeof (S as any)._enemyTowersAlive === "number") (S as any)._enemyTowersAlive = Math.max(0, (S as any)._enemyTowersAlive - 1);
+                awardNearbyRivalsXp(target.x, target.y, 165);
+              }
             }
           } else if (kind === "heart") {
             const heartLocked = S.towers.some((t: TowerUnit) => t.team === "ally" && t.hp > 0);

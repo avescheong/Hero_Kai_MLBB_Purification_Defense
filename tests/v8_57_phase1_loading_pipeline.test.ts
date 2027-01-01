@@ -36,7 +36,8 @@ test("v8.57.0 Phase 1: 2 orphaned WebPs removed & Service Worker precaches all 2
   const swSrc = read("public/sw.js");
   assert.ok(swSrc.includes(ASSET_CACHE_VERSION), "sw.js cache name must match ASSET_CACHE_VERSION");
   assert.ok(swSrc.includes("T1_PRECACHE_URLS"), "sw.js must precache T1 critical assets");
-  assert.ok(swSrc.includes("assets\\/(?:webp|audio)"), "sw.js must cache WebP & MP3 assets at runtime");
+  assert.ok(swSrc.includes("assets\\/webp\\/"), "sw.js must cache WebP assets at runtime");
+  assert.ok(swSrc.includes('req.headers.has("range")'), "sw.js must bypass Range/audio streaming requests");
 });
 
 test("v8.57.0 Phase 1: 3-Stage Asset Pipeline tiering (T1 Boot -> T2 Match/10s -> T3 5-6s Lane Walk)", async () => {

@@ -41,9 +41,12 @@ export function castCustomS1Skill(
 
   const meta = getS1LoadoutMeta(skillId);
   const ang = Math.atan2(ay, ax);
-  k.cds.s1 = meta.cd * (k.cdMult || 1) * odCd;
-  k.castAnimT = 0.28;
-  return handler({ S, WORLD, k, ax, ay, ang, rk, deps });
+  const didCast = handler({ S, WORLD, k, ax, ay, ang, rk, deps });
+  if (didCast) {
+    k.cds.s1 = meta.cd * (k.cdMult || 1) * odCd;
+    k.castAnimT = 0.28;
+  }
+  return didCast;
 }
 
 /**
@@ -68,9 +71,12 @@ export function castCustomS2Skill(
 
   const meta = getS2LoadoutMeta(skillId);
   const ang = Math.atan2(ay, ax);
-  k.cds.s2 = meta.cd * (k.cdMult || 1) * odCd;
-  k.castAnimT = 0.28;
-  return handler({ S, WORLD, k, ax, ay, ang, rk, deps });
+  const didCast = handler({ S, WORLD, k, ax, ay, ang, rk, deps });
+  if (didCast) {
+    k.cds.s2 = meta.cd * (k.cdMult || 1) * odCd;
+    k.castAnimT = 0.28;
+  }
+  return didCast;
 }
 
 /**

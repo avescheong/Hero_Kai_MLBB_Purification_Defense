@@ -1,4 +1,6 @@
 import { applyShieldedDamage } from "./combatPrimitives";
+import { ensureAssetLoaded } from "./assetPipeline";
+import { ASSETS } from "../data/assets";
 import { isPointInAllyVision } from "./fogAndWards";
 import { computeRespawnSeconds } from "./combatBalance";
 import { computeStereoPan, evaluateZJumpArc, renderAirborneFloorTelegraph, renderLandingImpactFlash, syncLeapAudioTriggers } from "./leapPhysics";
@@ -976,6 +978,9 @@ export function renderNeutralBoss(
         if (lk.flashTimer > 0) ctx.globalAlpha = 0.65;
         const lkSheet = IMGS.biomeLackeys;
         const lkImg = IMGS.obsidianLackey;
+        if (!lkSheet || !lkSheet.complete || lkSheet.naturalWidth <= 0) {
+          ensureAssetLoaded("biomeLackeys", IMGS, ASSETS);
+        }
         if (lkSheet && lkSheet.complete && lkSheet.naturalWidth > 0) {
           const lkRow = nb.sheetKey === "sylvanTreantSheet" ? 1
             : nb.sheetKey === "mireBehemothSheet" ? 2
@@ -1268,6 +1273,9 @@ export function renderNeutralBoss(
 
         const sheetKey = nb.sheetKey || "obsidianWardenSheet";
         const sheetImg = IMGS[sheetKey] || IMGS.obsidianWardenSheet;
+        if (!IMGS[sheetKey] || !IMGS[sheetKey].complete || IMGS[sheetKey].naturalWidth <= 0) {
+          ensureAssetLoaded(sheetKey, IMGS, ASSETS);
+        }
         if (sheetImg && sheetImg.complete && sheetImg.naturalWidth > 0) {
           ctx.translate(nb.x, nb.y - 12 + stepBounce + impactDrop + jumpLift);
           ctx.scale(squashX, squashY);

@@ -3,7 +3,7 @@
  * Caches T1 Critical Boot Pack on install and caches T2/T3 WebP & MP3 assets
  * on first fetch so repeat visits load near-instantly from browser storage.
  */
-const CACHE_NAME = "hero-kai-mlbb-assets-v8.61.3";
+const CACHE_NAME = "hero-kai-mlbb-assets-v8.61.4";
 
 const T1_PRECACHE_URLS = [
   "./assets/webp/PORTRAIT_01_Kai_Ult.webp",
@@ -81,9 +81,12 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Cache-first for immutable WebP sprites, MP3 audio, and hashed JS/CSS bundles
+  // Bypass Range requests and streaming MP3 audio so 206 Partial Content seeks never break
+  if (req.headers.has("range") || /(?:^|\/)assets\/audio\//.test(url.pathname)) return;
+
+  // Cache-first for immutable WebP sprites and hashed JS/CSS bundles
   const isCacheableAsset =
-    /(?:^|\/)assets\/(?:webp|audio)\//.test(url.pathname) ||
+    /(?:^|\/)assets\/webp\//.test(url.pathname) ||
     /(?:^|\/)bundle\//.test(url.pathname);
 
   if (!isCacheableAsset) return;

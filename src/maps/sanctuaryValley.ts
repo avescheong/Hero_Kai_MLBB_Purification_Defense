@@ -12,6 +12,7 @@ export const SANCTUARY_VALLEY_MAP_PACK: MapPackDefinition = {
   "tileSylvanVoidTransition",
   "legoSylvanLaneCurbH",
   "decalSylvanWildflowers",
+  "decalLilyPads",
   "decalVoidRootsVein",
   "legoSylvanRiverbankSteps",
   "legoSylvanBridgeArchWisteria",

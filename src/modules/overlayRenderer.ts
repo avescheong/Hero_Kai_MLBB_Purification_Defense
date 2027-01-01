@@ -1,6 +1,7 @@
 import { clearPooledArray } from "./combatPrimitives";
 import { drawOverheadStatusPills } from "./statusCardHud";
 import { drawBakedTilemap2D, isModularTilemap } from "./tilemapEngine";
+import { ensureAssetLoaded } from "./assetPipeline";
 import { pushMapPropsToDrawList } from "./mapProps";
 import { isPointInAllyVision, refreshAlliedVisionCircles, renderFogOfWarOverlay, renderSpyWardsWorld } from "./fogAndWards";
 import type { AllyPartner, GameState, LangCode, MinionUnit, TowerUnit, WorldDef } from "./engineTypes";
@@ -279,18 +280,6 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
       }
     } else if (isModularTilemap(deps.getSelectedMapId())) {
       drawBakedTilemap2D(ctx, deps.getSelectedMapId(), IMGS, viewL, viewT, viewR, viewB);
-    } else if (IMGS.backdrop && IMGS.backdrop.complete && IMGS.backdrop.naturalWidth > 0) {
-      const visX = viewL;
-      const visY = viewT;
-      const visW = Math.max(1, viewR - viewL);
-      const visH = Math.max(1, viewB - viewT);
-      const scaleX = IMGS.backdrop.naturalWidth / deps.getWorld().W;
-      const scaleY = IMGS.backdrop.naturalHeight / deps.getWorld().H;
-      ctx.drawImage(
-        IMGS.backdrop,
-        visX * scaleX, visY * scaleY, visW * scaleX, visH * scaleY,
-        visX, visY, visW, visH
-      );
     } else {
       ctx.fillStyle = "#224a34";
       ctx.fillRect(Math.max(0, camX), Math.max(0, camY), effW + 8, effH + 8);
@@ -1104,7 +1093,9 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         const rvBaseImgKey = rvIsSanctuary ? ((rv as any).imgKey || "kai") : "bugKing";
         const rvSheetKey = rvTier === 3 ? `${rvBaseImgKey}T3` : (rvTier === 2 ? `${rvBaseImgKey}T2` : rvBaseImgKey);
         const rvFallbackImg = IMGS[rvBaseImgKey] || (rvIsSanctuary ? IMGS.kai : IMGS.bugKing);
-        const rvSheetImg = (IMGS[rvSheetKey] && IMGS[rvSheetKey].complete && IMGS[rvSheetKey].naturalWidth > 0) ? IMGS[rvSheetKey] : rvFallbackImg;
+        const rvSheetReady = Boolean(IMGS[rvSheetKey] && IMGS[rvSheetKey].complete && IMGS[rvSheetKey].naturalWidth > 0);
+        if (!rvSheetReady) ensureAssetLoaded(rvSheetKey, IMGS, deps.ASSETS);
+        const rvSheetImg = rvSheetReady ? IMGS[rvSheetKey] : rvFallbackImg;
         const rvUpgraded = rvIsSanctuary || (rvSheetImg !== IMGS.bugKing);
         const rvAny = rv as any;
         const rvDt = Math.min(0.05, Math.max(0, (rv.animT || 0) - (rvAny._prevAnimT ?? (rv.animT || 0))));
@@ -1218,7 +1209,9 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         const rv2Relics = rv2.relics ? rv2.relics.length : 0;
         const rv2Tier = (rv2Relics >= 4 || rv2.level >= 8) ? 3 : ((rv2Relics >= 2 || rv2.level >= 4) ? 2 : 1);
         const rv2TierKey = rv2Tier === 3 ? `${rv2.imgKey}T3` : (rv2Tier === 2 ? `${rv2.imgKey}T2` : rv2.imgKey);
-        const rv2Img = (IMGS[rv2TierKey] && IMGS[rv2TierKey].complete && IMGS[rv2TierKey].naturalWidth > 0) ? IMGS[rv2TierKey] : IMGS[rv2.imgKey];
+        const rv2Ready = Boolean(IMGS[rv2TierKey] && IMGS[rv2TierKey].complete && IMGS[rv2TierKey].naturalWidth > 0);
+        if (!rv2Ready) ensureAssetLoaded(rv2TierKey, IMGS, deps.ASSETS);
+        const rv2Img = rv2Ready ? IMGS[rv2TierKey] : IMGS[rv2.imgKey];
         const rv2Upgraded = rv2Img !== IMGS[rv2.imgKey];
         const rv2Speed = Math.hypot(rv2.vx || 0, rv2.vy || 0);
         const rv2Moving = rv2Speed > 12;
@@ -1787,6 +1780,9 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
         if (!isAlpha) ctx.setLineDash([4, 4]);
         ctx.stroke();
         ctx.restore();
+        if (nAny.useBiomeHabitatSheet && (!IMGS.biomeHabitatMobs || !IMGS.biomeHabitatMobs.complete || IMGS.biomeHabitatMobs.naturalWidth <= 0)) {
+          ensureAssetLoaded("biomeHabitatMobs", IMGS, deps.ASSETS);
+        }
         const useBiomeMob = Boolean(nAny.useBiomeHabitatSheet) && IMGS.biomeHabitatMobs && IMGS.biomeHabitatMobs.complete && IMGS.biomeHabitatMobs.naturalWidth > 0;
         const nSheet = useBiomeMob ? IMGS.biomeHabitatMobs : IMGS.neutrals;
         const nRow = useBiomeMob ? (nAny.biomeRow || 0) : n.row;

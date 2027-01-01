@@ -189,18 +189,6 @@ export function createHudSync(deps: HudSyncDeps) {
         miniCtx.fillStyle = "#121826";
         miniCtx.fillRect(0, 0, mw, mh);
       }
-    } else if (IMGS.backdrop && IMGS.backdrop.complete && IMGS.backdrop.naturalWidth > 0) {
-      if (!miniBgCache || miniBgCache.width !== targetW || miniBgCache.height !== targetH || (miniBgCache as HTMLCanvasElement & { _mapId?: string })._mapId !== deps.getSelectedMapId()) {
-        miniBgCache = document.createElement("canvas");
-        miniBgCache.width = targetW; miniBgCache.height = targetH;
-        (miniBgCache as HTMLCanvasElement & { _mapId?: string })._mapId = deps.getSelectedMapId();
-        const mctx = miniBgCache.getContext("2d")!;
-        mctx.setTransform(miniDpr, 0, 0, miniDpr, 0, 0);
-        mctx.drawImage(IMGS.backdrop, 0, 0, mw, mh);
-        mctx.fillStyle = "rgba(8, 20, 14, 0.32)";
-        mctx.fillRect(0, 0, mw, mh);
-      }
-      miniCtx.drawImage(miniBgCache, 0, 0, mw, mh);
     } else {
       miniCtx.fillStyle = "#10281c";
       miniCtx.fillRect(0, 0, mw, mh);

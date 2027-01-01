@@ -14,10 +14,11 @@
  *   minions, and Duo Comic Cut-Ins at low concurrency (2) via requestIdleCallback
  *   so 60 FPS gameplay never drops a frame.
  */
-import { BASE_REQUIRED_TILE_KEYS } from "./tilemapEngine";
+import { BASE_REQUIRED_TILE_KEYS, getLegoAssemblyForMap } from "./tilemap/tilemapPrimitives";
+import { EXTRA_MAP_REQUIRED_KEYS, MODULAR_TILEMAPS } from "../maps";
 import { BIOME_BOSS_SHEET_KEYS, getMapScopedKeys, loadMapExclusiveAssets, resolveCanonicalMapId } from "./mapLoader";
 
-export const ASSET_CACHE_VERSION = "v8.61.3";
+export const ASSET_CACHE_VERSION = "v8.61.4";
 
 export const T1_CRITICAL_BOOT_KEYS: readonly string[] = [
   // 11 Hero & Rival Portraits (Start Dialog + HUD)
@@ -283,6 +284,22 @@ export function getTier2MatchKeys(
   for (const k of getMapScopedKeys(canonicalMap)) {
     if (!bossSet.has(k) && ASSETS[k]) keys.add(k);
   }
+  for (const k of EXTRA_MAP_REQUIRED_KEYS[canonicalMap] || []) {
+    if (!bossSet.has(k) && ASSETS[k]) keys.add(k);
+  }
+  const mapDef = MODULAR_TILEMAPS[canonicalMap];
+  if (mapDef) {
+    for (const k of [mapDef.roadTileKey, mapDef.eastRoadTileKey, mapDef.baseGroundTileKey, mapDef.voidGroundTileKey, mapDef.waterTileKey, mapDef.showcaseBackdropKey]) {
+      if (k && !bossSet.has(k) && ASSETS[k]) keys.add(k);
+    }
+    for (const d of mapDef.decals || []) {
+      if (d.assetKey && !bossSet.has(d.assetKey) && ASSETS[d.assetKey]) keys.add(d.assetKey);
+    }
+  }
+  const legoAsm = getLegoAssemblyForMap(canonicalMap);
+  for (const st of legoAsm?.groundStamps || []) {
+    if (st.imgKey && !bossSet.has(st.imgKey) && ASSETS[st.imgKey]) keys.add(st.imgKey);
+  }
   for (const k of CORE_MATCH_COMBAT_KEYS) {
     if (ASSETS[k]) keys.add(k);
   }
@@ -450,7 +467,7 @@ export async function preloadTier2Match(
   // Warm battle BGM metadata/buffer now that player entered a match
   try {
     const bgm2 = document.getElementById("bgm-audio-2") as HTMLAudioElement | null;
-    if (bgm2 && bgm2.preload === "none") {
+    if (bgm2 && bgm2.preload === "none" && bgm2.paused && bgm2.readyState === 0) {
       bgm2.preload = "auto";
       bgm2.load();
     }
@@ -462,7 +479,7 @@ export async function preloadTier2Match(
     if (t2Token !== _tier2RunToken) return;
     loaded++;
     emit(loaded >= total);
-  });
+  }, () => t2Token !== _tier2RunToken);
 
   const capPromise = new Promise<void>((resolve) => {
     window.setTimeout(resolve, maxWaitMs);

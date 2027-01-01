@@ -143,7 +143,7 @@ function sha256File(fp) {
 }
 
 // Standing Lock Guards: zero desynchronized: true, zero external URLs, both Dojos present & byte-identical to public/
-for (const dojoFile of ["kai_animation_dojo.html", "companion_animation_dojo.html"]) {
+for (const dojoFile of ["kai_animation_dojo.html", "companion_animation_dojo.html", "skill_lab_dojo.html"]) {
   const dp = path.join(distDir, dojoFile);
   const pp = path.join(publicDir, dojoFile);
   if (!fs.existsSync(dp)) {

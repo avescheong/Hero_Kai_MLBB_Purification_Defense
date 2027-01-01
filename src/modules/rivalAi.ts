@@ -279,7 +279,11 @@ export function createRivalAi(deps: RivalAiDeps) {
       const effDmg = Math.max(1, Math.round(rawDmg * (hasCover ? 1.0 : 0.35)));
       const prevHp = structRef.hp;
       applyShieldedDamage(structRef, effDmg);
-      if (prevHp > 0 && structRef.hp <= 0) awardNearbyRivalsXp(structRef.x, structRef.y, 165, rv, 110);
+      if (prevHp > 0 && structRef.hp <= 0) {
+        if (structRef.team === "ally" && typeof (st as any)._allyTowersAlive === "number") (st as any)._allyTowersAlive = Math.max(0, (st as any)._allyTowersAlive - 1);
+        if (structRef.team === "enemy" && typeof (st as any)._enemyTowersAlive === "number") (st as any)._enemyTowersAlive = Math.max(0, (st as any)._enemyTowersAlive - 1);
+        awardNearbyRivalsXp(structRef.x, structRef.y, 165, rv, 110);
+      }
     } else if (kind === "heart") {
       const heartLocked = st.towers.some((t) => t.team === "ally" && t.hp > 0);
       if (heartLocked) return;
