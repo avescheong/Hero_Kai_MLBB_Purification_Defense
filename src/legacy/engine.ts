@@ -123,7 +123,7 @@ window.KaiMLBB.ENGINE = (function () {
       victory: Boolean(S?.lastVictory),
       mapId: selectedMapId,
       modeKey: String((S as any)?.modeKey || selectedMatchMode || "2v4_squad"),
-      version: "8.61.1",
+      version: "8.61.2",
     });
     if (triggerDownload) downloadMatchTelemetryJson(report);
     return report;

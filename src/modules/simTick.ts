@@ -223,6 +223,18 @@ export function createSimTick(deps: SimTickDeps) {
     if (st0.hitStop > 0) { st0.hitStop = Math.max(0, st0.hitStop - realStep); return; }
 
     S.time += dt;
+    // v8.61.2: Cache living tower counts once per tick (eliminates per-hit .filter() scans)
+    let _allyTwAlive = 0, _enemyTwAlive = 0;
+    if (Array.isArray(S.towers)) {
+      for (let ti = 0; ti < S.towers.length; ti++) {
+        const tw = S.towers[ti];
+        if (!tw || tw.hp <= 0) continue;
+        if (tw.team === "ally") _allyTwAlive++;
+        else if (tw.team === "enemy") _enemyTwAlive++;
+      }
+    }
+    (S as any)._allyTowersAlive = _allyTwAlive;
+    (S as any)._enemyTowersAlive = _enemyTwAlive;
     const k = S.kai;
     k.animT += dt;
     const kChronoTick = (k.statuses && k.statuses.chrono) ? 0.7 : 1.0;

@@ -1,6 +1,8 @@
 /**
- * Loadout Skills Canvas 2D VFX Renderer (v8.61.0)
+ * Loadout Skills Canvas 2D VFX Renderer (v8.61.2)
  */
+import { getFrostMistStamp } from "../render/renderStamps";
+import { SKILL_PLUGIN_HOOKS } from "./skillCatalog";
 function drawVfxAtlasCell(
   ctx: CanvasRenderingContext2D,
   atlas: HTMLImageElement | undefined,
@@ -120,23 +122,32 @@ export function drawLoadoutSkillsVfx(
     }
   }
 
-  // 6. Drifting Cold Frost Mist Clouds (Crystal Fissure & Frozen after-effect)
-  if (Array.isArray(S.dojoMistClouds)) {
-    for (const mc of S.dojoMistClouds) {
+  // 6. Drifting Cold Frost Mist Clouds (Crystal Fissure & Frozen after-effect — pre-baked stamp)
+  if (Array.isArray(S.dojoMistClouds) && S.dojoMistClouds.length > 0) {
+    const mistStamp = getFrostMistStamp();
+    ctx.save();
+    for (let i = 0; i < S.dojoMistClouds.length; i++) {
+      const mc = S.dojoMistClouds[i];
       const p = mc.age / mc.dur;
       const alpha = (p < 0.2 ? p / 0.2 : Math.max(0, 1 - (p - 0.2) / 0.8)) * 0.42;
+      if (alpha <= 0.005) continue;
       const rad = mc.r * (0.85 + p * 0.55);
-      const grad = ctx.createRadialGradient(mc.x, mc.y, 2, mc.x, mc.y, rad);
-      grad.addColorStop(0, `rgba(224, 242, 254, ${alpha})`);
-      grad.addColorStop(0.55, `rgba(125, 211, 252, ${alpha * 0.55})`);
-      grad.addColorStop(1, "rgba(56, 189, 248, 0)");
-      ctx.save();
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.arc(mc.x, mc.y, rad, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      if (mistStamp) {
+        ctx.globalAlpha = alpha;
+        ctx.drawImage(mistStamp, mc.x - rad, mc.y - rad, rad * 2, rad * 2);
+      } else {
+        const grad = ctx.createRadialGradient(mc.x, mc.y, 2, mc.x, mc.y, rad);
+        grad.addColorStop(0, `rgba(224, 242, 254, ${alpha})`);
+        grad.addColorStop(0.55, `rgba(125, 211, 252, ${alpha * 0.55})`);
+        grad.addColorStop(1, "rgba(56, 189, 248, 0)");
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(mc.x, mc.y, rad, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
+    ctx.restore();
   }
 
   // 7. Portal Recall Kindness Spell Ring around Hero Kai
@@ -164,5 +175,11 @@ export function drawLoadoutSkillsVfx(
     ctx.lineWidth = 2;
     ctx.strokeRect(-26, -26, 52, 52);
     ctx.restore();
+  }
+
+  // 8. Plug-and-play Skill Registry v2 custom draw hooks
+  for (const id in SKILL_PLUGIN_HOOKS) {
+    const drawFn = SKILL_PLUGIN_HOOKS[id]?.draw;
+    if (drawFn) drawFn(ctx, S, IMGS);
   }
 }

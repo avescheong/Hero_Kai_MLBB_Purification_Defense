@@ -1361,7 +1361,7 @@ test("v8.39.1 (H1/H2/H4/H5/H6/H7/H8/H10/H11/H12): Static behavioral invariants f
 
   const simSrc = read("src/modules/simTick.ts") + "\n" + read("src/modules/sim/simNeutralCamps.ts");
   assert.ok(simSrc.includes("} else if (!p.cosmetic) {"), "H5: enemy cosmetic projectile guard required");
-  assert.ok(simSrc.includes("campHpDmg"), "H4: neutral camp shield absorption required");
+  assert.ok(simSrc.includes("applyShieldedDamage(n.aggro") || simSrc.includes("campHpDmg"), "H4: neutral camp shield absorption required");
 
   const rivalSrc = read("src/modules/rivalAi.ts");
   assert.ok(rivalSrc.includes("SPECIAL_BOSS_RELIC.apply(rv)"), "H2: Parallel rival respawn must restore Heart of Sanctuary");

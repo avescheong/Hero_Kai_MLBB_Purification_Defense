@@ -1,3 +1,4 @@
+import { applyShieldedDamage } from "./combatPrimitives";
 import { triggerHitStop } from "./simTick";
 import { isPointInPropBush } from "./mapProps";
 import { getPreBattleSecondsLeft, isPreBattleActive } from "./preBattle";
@@ -668,17 +669,21 @@ export function createCombatActions(deps: CombatActionsDeps) {
     if (k.recallTimer > 0) k.recallTimer = 0;
     if ((k as any).portalRecallTimer > 0) (k as any).portalRecallTimer = 0;
     if (Array.isArray(st.towers)) {
-      const allyAlive = st.towers.filter((tw: any) => tw && tw.team === "ally" && tw.hp > 0).length;
-      const enemyAlive = st.towers.filter((tw: any) => tw && tw.team === "enemy" && tw.hp > 0).length;
+      let allyAlive = (st as any)._allyTowersAlive;
+      let enemyAlive = (st as any)._enemyTowersAlive;
+      if (typeof allyAlive !== "number" || typeof enemyAlive !== "number") {
+        allyAlive = 0; enemyAlive = 0;
+        for (let ti = 0; ti < st.towers.length; ti++) {
+          const tw = st.towers[ti];
+          if (!tw || tw.hp <= 0) continue;
+          if (tw.team === "ally") allyAlive++;
+          else if (tw.team === "enemy") enemyAlive++;
+        }
+      }
       const aura = computeTowerDeficitAura(allyAlive, enemyAlive);
       if (aura.allyDamageReduction > 0) dmg = Math.max(1, Math.round(dmg * (1 - aura.allyDamageReduction)));
     }
-    let rem = dmg;
-    if (k.shield > 0) {
-      const abs = Math.min(k.shield, rem);
-      k.shield -= abs; rem -= abs;
-    }
-    k.hp = Math.max(0, k.hp - rem);
+    applyShieldedDamage(k, dmg);
     k.hitAnimT = 0.16;
     if (!deps.getCalmMode()) deps.getState()!.camera.shake = 5;
     if (k.hp <= 0) {

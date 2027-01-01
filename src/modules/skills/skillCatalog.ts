@@ -15,6 +15,8 @@ export interface LoadoutSkillMeta {
   /** Optional 3x2 cell in SKILL_LAB_ICONS_ATLAS.webp (omit for hero default icon) */
   atlasCol?: number;
   atlasRow?: number;
+  /** Optional standalone icon image URL for Skill #7+ without repacking the 3x2 atlas */
+  iconUrl?: string;
   tag: Record<string, string>;
   name: Record<string, string>;
   desc: Record<string, string>;
@@ -196,26 +198,73 @@ export interface SkillCastContext {
 }
 
 export type SkillHandler = (ctx: SkillCastContext) => boolean;
+export type SkillTickHook = (S: any, dt: number, deps: LoadoutCastDeps) => void;
+export type SkillDrawHook = (
+  ctx: CanvasRenderingContext2D,
+  S: any,
+  IMGS: Record<string, HTMLImageElement | undefined>
+) => void;
+export type SkillResetHook = (S: any) => void;
+
+export interface SkillPluginSpec {
+  cast: SkillHandler;
+  tick?: SkillTickHook;
+  draw?: SkillDrawHook;
+  reset?: SkillResetHook;
+}
 
 export const S1_SKILL_REGISTRY: Record<string, SkillHandler> = {};
 export const S2_SKILL_REGISTRY: Record<string, SkillHandler> = {};
+export const SKILL_PLUGIN_HOOKS: Record<string, Omit<SkillPluginSpec, "cast">> = {};
+
+function attachPluginHooks(id: string, handlerOrSpec: SkillHandler | SkillPluginSpec): SkillHandler {
+  if (typeof handlerOrSpec === "function") return handlerOrSpec;
+  const hooks: Omit<SkillPluginSpec, "cast"> = {};
+  if (handlerOrSpec.tick) hooks.tick = handlerOrSpec.tick;
+  if (handlerOrSpec.draw) hooks.draw = handlerOrSpec.draw;
+  if (handlerOrSpec.reset) hooks.reset = handlerOrSpec.reset;
+  if (hooks.tick || hooks.draw || hooks.reset) {
+    SKILL_PLUGIN_HOOKS[id] = hooks;
+  } else {
+    delete SKILL_PLUGIN_HOOKS[id];
+  }
+  return handlerOrSpec.cast;
+}
 
 /**
- * Registers a plug-and-play S1 skill handler (and appends its metadata to S1_LOADOUT_SKILLS if new).
+ * Registers a plug-and-play S1 skill handler or full SkillPluginSpec (and appends metadata if new).
  */
-export function registerS1Skill(id: string, handler: SkillHandler, meta?: LoadoutSkillMeta): void {
-  S1_SKILL_REGISTRY[id] = handler;
+export function registerS1Skill(
+  id: string,
+  handlerOrSpec: SkillHandler | SkillPluginSpec,
+  meta?: LoadoutSkillMeta
+): void {
+  S1_SKILL_REGISTRY[id] = attachPluginHooks(id, handlerOrSpec);
   if (meta && !S1_LOADOUT_SKILLS.some((s) => s.id === meta.id)) {
     S1_LOADOUT_SKILLS.push(meta);
   }
 }
 
 /**
- * Registers a plug-and-play S2 skill handler (and appends its metadata to S2_LOADOUT_SKILLS if new).
+ * Registers a plug-and-play S2 skill handler or full SkillPluginSpec (and appends metadata if new).
  */
-export function registerS2Skill(id: string, handler: SkillHandler, meta?: LoadoutSkillMeta): void {
-  S2_SKILL_REGISTRY[id] = handler;
+export function registerS2Skill(
+  id: string,
+  handlerOrSpec: SkillHandler | SkillPluginSpec,
+  meta?: LoadoutSkillMeta
+): void {
+  S2_SKILL_REGISTRY[id] = attachPluginHooks(id, handlerOrSpec);
   if (meta && !S2_LOADOUT_SKILLS.some((s) => s.id === meta.id)) {
     S2_LOADOUT_SKILLS.push(meta);
+  }
+}
+
+/**
+ * Invokes any registered custom skill plugin reset hooks cleanly on match restart.
+ */
+export function resetCustomSkillPlugins(S: any): void {
+  for (const id in SKILL_PLUGIN_HOOKS) {
+    const hook = SKILL_PLUGIN_HOOKS[id]?.reset;
+    if (hook) hook(S);
   }
 }

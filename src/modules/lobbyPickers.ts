@@ -215,9 +215,11 @@ export function createLobbyPickers(deps: LobbyPickersDeps) {
       card.type = "button";
       card.className = "spell-card";
       card.setAttribute("aria-pressed", String(sk.id === selectedS1SkillId));
-      const iconHtml = typeof sk.atlasCol === "number" && typeof sk.atlasRow === "number"
-        ? `<span class="s-icon loadout-icon-3x2" style="background-image:url('${ASSETS.skillLabIconsAtlas}');background-position:${atlas3x2BgPos(sk.atlasCol, sk.atlasRow)}"></span>`
-        : `<span class="s-icon" style="background-image:url('${ASSETS.skills}');background-position:${iconBgPos(0, 0)}"></span>`;
+      const iconHtml = sk.iconUrl
+        ? `<span class="s-icon" style="background-image:url('${escapeHtml(sk.iconUrl)}');background-size:cover;background-position:center"></span>`
+        : typeof sk.atlasCol === "number" && typeof sk.atlasRow === "number"
+          ? `<span class="s-icon loadout-icon-3x2" style="background-image:url('${ASSETS.skillLabIconsAtlas}');background-position:${atlas3x2BgPos(sk.atlasCol, sk.atlasRow)}"></span>`
+          : `<span class="s-icon" style="background-image:url('${ASSETS.skills}');background-position:${iconBgPos(0, 0)}"></span>`;
       card.innerHTML = `${iconHtml}<span><strong>${escapeHtml(sk.name[lang] || sk.name.en)}</strong><span>${escapeHtml(sk.desc[lang] || sk.desc.en)}</span></span>`;
       card.addEventListener("click", () => {
         deps.setSelectedS1SkillId(sk.id);
@@ -240,9 +242,11 @@ export function createLobbyPickers(deps: LobbyPickersDeps) {
       card.type = "button";
       card.className = "spell-card";
       card.setAttribute("aria-pressed", String(sk.id === selectedS2SkillId));
-      const iconHtml = typeof sk.atlasCol === "number" && typeof sk.atlasRow === "number"
-        ? `<span class="s-icon loadout-icon-3x2" style="background-image:url('${ASSETS.skillLabIconsAtlas}');background-position:${atlas3x2BgPos(sk.atlasCol, sk.atlasRow)}"></span>`
-        : `<span class="s-icon" style="background-image:url('${ASSETS.skills}');background-position:${iconBgPos(1, 0)}"></span>`;
+      const iconHtml = sk.iconUrl
+        ? `<span class="s-icon" style="background-image:url('${escapeHtml(sk.iconUrl)}');background-size:cover;background-position:center"></span>`
+        : typeof sk.atlasCol === "number" && typeof sk.atlasRow === "number"
+          ? `<span class="s-icon loadout-icon-3x2" style="background-image:url('${ASSETS.skillLabIconsAtlas}');background-position:${atlas3x2BgPos(sk.atlasCol, sk.atlasRow)}"></span>`
+          : `<span class="s-icon" style="background-image:url('${ASSETS.skills}');background-position:${iconBgPos(1, 0)}"></span>`;
       card.innerHTML = `${iconHtml}<span><strong>${escapeHtml(sk.name[lang] || sk.name.en)}</strong><span>${escapeHtml(sk.desc[lang] || sk.desc.en)}</span></span>`;
       card.addEventListener("click", () => {
         deps.setSelectedS2SkillId(sk.id);
@@ -260,13 +264,20 @@ export function createLobbyPickers(deps: LobbyPickersDeps) {
     const s1Icon = document.getElementById("icon-s1");
     const s1Btn = document.getElementById("btn-s1");
     if (s1Icon) {
-      if (s1.id !== "default" && typeof s1.atlasCol === "number" && typeof s1.atlasRow === "number") {
+      if (s1.id !== "default" && s1.iconUrl) {
+        s1Icon.classList.remove("loadout-icon-3x2");
+        s1Icon.style.backgroundImage = `url('${s1.iconUrl}')`;
+        s1Icon.style.backgroundSize = "cover";
+        s1Icon.style.backgroundPosition = "center";
+      } else if (s1.id !== "default" && typeof s1.atlasCol === "number" && typeof s1.atlasRow === "number") {
         s1Icon.classList.add("loadout-icon-3x2");
         s1Icon.style.backgroundImage = `url('${ASSETS.skillLabIconsAtlas}')`;
+        s1Icon.style.backgroundSize = "";
         s1Icon.style.backgroundPosition = atlas3x2BgPos(s1.atlasCol, s1.atlasRow);
       } else {
         s1Icon.classList.remove("loadout-icon-3x2");
         s1Icon.style.backgroundImage = `url('${ASSETS.skills}')`;
+        s1Icon.style.backgroundSize = "";
         s1Icon.style.backgroundPosition = iconBgPos(0, 0);
       }
     }
@@ -282,13 +293,20 @@ export function createLobbyPickers(deps: LobbyPickersDeps) {
     const s2Icon = document.getElementById("icon-s2");
     const s2Btn = document.getElementById("btn-s2");
     if (s2Icon) {
-      if (s2.id !== "default" && typeof s2.atlasCol === "number" && typeof s2.atlasRow === "number") {
+      if (s2.id !== "default" && s2.iconUrl) {
+        s2Icon.classList.remove("loadout-icon-3x2");
+        s2Icon.style.backgroundImage = `url('${s2.iconUrl}')`;
+        s2Icon.style.backgroundSize = "cover";
+        s2Icon.style.backgroundPosition = "center";
+      } else if (s2.id !== "default" && typeof s2.atlasCol === "number" && typeof s2.atlasRow === "number") {
         s2Icon.classList.add("loadout-icon-3x2");
         s2Icon.style.backgroundImage = `url('${ASSETS.skillLabIconsAtlas}')`;
+        s2Icon.style.backgroundSize = "";
         s2Icon.style.backgroundPosition = atlas3x2BgPos(s2.atlasCol, s2.atlasRow);
       } else {
         s2Icon.classList.remove("loadout-icon-3x2");
         s2Icon.style.backgroundImage = `url('${ASSETS.skills}')`;
+        s2Icon.style.backgroundSize = "";
         s2Icon.style.backgroundPosition = iconBgPos(1, 0);
       }
     }

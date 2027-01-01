@@ -1,3 +1,4 @@
+import { applyShieldedDamage } from "../combatPrimitives";
 /**
  * Neutral Jungle Camp Simulation Stepper (v8.61.0)
  * Handles respawn, wall-aware leashing, packmate rallying, combat, and rival camp KO.
@@ -75,13 +76,7 @@ export function tickNeutralCamps(S: GameState, dt: number, deps: NeutralCampsDep
           if (isPartner) {
             applyDamageToAllyPartner(n.aggro, n.atk);
           } else {
-            let campHpDmg = n.atk;
-            if (typeof n.aggro.shield === "number" && n.aggro.shield > 0) {
-              const absorbed = Math.min(n.aggro.shield, campHpDmg);
-              n.aggro.shield -= absorbed;
-              campHpDmg -= absorbed;
-            }
-            n.aggro.hp = Math.max(0, n.aggro.hp - campHpDmg);
+            applyShieldedDamage(n.aggro, n.atk);
             n.aggro.flashTimer = 0.12;
             n.aggro.hitAnimT = 0.12;
             if (n.aggro.recallTimer > 0) n.aggro.recallTimer = 0;

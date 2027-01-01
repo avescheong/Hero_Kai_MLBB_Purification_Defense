@@ -5,6 +5,7 @@
 import {
   S1_SKILL_REGISTRY,
   S2_SKILL_REGISTRY,
+  SKILL_PLUGIN_HOOKS,
   ensureLoadoutStateArrays,
   getS1LoadoutMeta,
   getS2LoadoutMeta,
@@ -253,4 +254,10 @@ export function tickLoadoutSkills(S: any, dt: number, deps: LoadoutCastDeps): vo
   if (Array.isArray(S.enemies)) for (let i = 0; i < S.enemies.length; i++) decayKnock(S.enemies[i]);
   if (Array.isArray(S.enemyHeroes)) for (let i = 0; i < S.enemyHeroes.length; i++) decayKnock(S.enemyHeroes[i]);
   decayKnock(S.rival);
+
+  // 5. Run any plug-and-play Skill Registry v2 tick hooks
+  for (const id in SKILL_PLUGIN_HOOKS) {
+    const tickFn = SKILL_PLUGIN_HOOKS[id]?.tick;
+    if (tickFn) tickFn(S, dt, deps);
+  }
 }

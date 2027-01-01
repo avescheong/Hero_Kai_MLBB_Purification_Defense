@@ -1,3 +1,4 @@
+import { applyShieldedDamage } from "./combatPrimitives";
 import { deploySpyWard } from "./fogAndWards";
 import { SPECIAL_BOSS_RELIC } from "./neutralBoss";
 import type { AiProfileKey, DifficultyDef, GameState, LangCode, RivalAiState, RivalHero, WorldDef } from "./engineTypes";
@@ -277,9 +278,7 @@ export function createRivalAi(deps: RivalAiDeps) {
       const hasCover = hasEnemyMinionCover(structRef.x, structRef.y, 315);
       const effDmg = Math.max(1, Math.round(rawDmg * (hasCover ? 1.0 : 0.35)));
       const prevHp = structRef.hp;
-      let rem = effDmg;
-      if (structRef.shield > 0) { const abs = Math.min(structRef.shield, rem); structRef.shield -= abs; rem -= abs; }
-      structRef.hp = Math.max(0, structRef.hp - rem);
+      applyShieldedDamage(structRef, effDmg);
       if (prevHp > 0 && structRef.hp <= 0) awardNearbyRivalsXp(structRef.x, structRef.y, 165, rv, 110);
     } else if (kind === "heart") {
       const heartLocked = st.towers.some((t) => t.team === "ally" && t.hp > 0);

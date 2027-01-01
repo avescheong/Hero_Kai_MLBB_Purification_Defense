@@ -1,3 +1,4 @@
+import { applyShieldedDamage } from "./combatPrimitives";
 import { isPointInAllyVision } from "./fogAndWards";
 import { computeRespawnSeconds } from "./combatBalance";
 import { computeStereoPan, evaluateZJumpArc, renderAirborneFloorTelegraph, renderLandingImpactFlash, syncLeapAudioTriggers } from "./leapPhysics";
@@ -653,13 +654,7 @@ export function updateNeutralBoss(
         }
         return;
       }
-      let bossHpDmg = dmg;
-      if (typeof target.shield === "number" && target.shield > 0) {
-        const absorbed = Math.min(target.shield, bossHpDmg);
-        target.shield -= absorbed;
-        bossHpDmg -= absorbed;
-      }
-      target.hp = Math.max(0, target.hp - bossHpDmg);
+      applyShieldedDamage(target, dmg);
       target.flashTimer = 0.14;
       target.hitAnimT = 0.14;
       if (target.hp <= 0) {
