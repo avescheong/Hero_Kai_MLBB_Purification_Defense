@@ -108,11 +108,26 @@ export function createLobbyWizard(deps: LobbyWizardDeps) {
       btn.setAttribute("aria-current", active ? "step" : "false");
       btn.classList.toggle("is-active", active);
       btn.classList.toggle("is-done", stepNum < currentStep);
+      const lblEl = btn.querySelector(".step-lbl");
+      if (lblEl) {
+        const stepLabels: Record<number, { en: string; zh: string }> = {
+          1: { en: "Faction", zh: "陣營" },
+          2: { en: "Champion", zh: "英雄" },
+          3: { en: "Skills", zh: "技能" },
+          4: { en: "Arena", zh: "戰場" },
+        };
+        const sl = stepLabels[stepNum];
+        if (sl) lblEl.textContent = deps.getLang() === "zh" ? sl.zh : sl.en;
+      }
     });
 
     const prevBtn = document.getElementById("btn-wizard-prev") as HTMLButtonElement | null;
     const nextBtn = document.getElementById("btn-wizard-next") as HTMLButtonElement | null;
+    const startBtn = document.getElementById("btn-start-game") as HTMLButtonElement | null;
     const lang = deps.getLang();
+    if (startBtn) {
+      startBtn.hidden = currentStep !== 4;
+    }
     if (prevBtn) {
       prevBtn.hidden = currentStep === 1;
       prevBtn.textContent = lang === "zh" ? "← 上一步" : "← Back";
@@ -135,6 +150,12 @@ export function createLobbyWizard(deps: LobbyWizardDeps) {
       const active = tab === currentSkillTab;
       btn.setAttribute("aria-selected", String(active));
       btn.classList.toggle("is-active", active);
+      const tabLabels: Record<SkillTierTab, { en: string; zh: string }> = {
+        t1: { en: "Tier 1 · Active (8)", zh: "一階 · 主動技 (8)" },
+        t2: { en: "Tier 2 · Core (9)", zh: "二階 · 核心技 (9)" },
+        t3: { en: "Tier 3 · Spell & Hex (3 / 1)", zh: "三階 · 戰技與狀態 (3 / 1)" },
+      };
+      if (tabLabels[tab]) btn.textContent = deps.getLang() === "zh" ? tabLabels[tab].zh : tabLabels[tab].en;
     });
     document.querySelectorAll<HTMLElement>(".skill-tier-pane").forEach((pane) => {
       pane.hidden = pane.dataset.tierPane !== currentSkillTab;
@@ -176,7 +197,8 @@ export function createLobbyWizard(deps: LobbyWizardDeps) {
     const lang = deps.getLang() === "zh" ? "zh" : "en";
     const heroKey = deps.getSelectedHeroKey();
     const hero = deps.PLAYABLE_HEROES[heroKey] || deps.PLAYABLE_HEROES.kai;
-    const ult = HERO_ULT_SIGNATURE_INFO[heroKey] || HERO_ULT_SIGNATURE_INFO.kai;
+    const ultKey = heroKey === "bug_king" ? "bug_king" : heroKey.replace(/_king$/, "");
+    const ult = HERO_ULT_SIGNATURE_INFO[heroKey] || HERO_ULT_SIGNATURE_INFO[ultKey] || HERO_ULT_SIGNATURE_INFO.kai;
     const portrait = (hero && deps.ASSETS[hero.portraitKey]) || deps.ASSETS.portraitKai || "";
     const heroName = (hero && hero.name && (hero.name[lang] || hero.name.en)) || "Hero Kai";
     const heroRole = (hero && hero.role && (hero.role[lang] || hero.role.en)) || "";
@@ -302,7 +324,7 @@ export function createLobbyWizard(deps: LobbyWizardDeps) {
         const style = btn.dataset.squadStyle;
         const curMode = deps.getSelectedMatchMode();
         if (style === "solo" && !curMode.startsWith("1v")) {
-          deps.setSelectedMatchMode("1v1_duel");
+          deps.setSelectedMatchMode("1v1");
           deps.renderModePicker();
         } else if (style === "companion" && curMode.startsWith("1v")) {
           deps.setSelectedMatchMode("2v4_squad");

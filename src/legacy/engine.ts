@@ -413,6 +413,7 @@ window.KaiMLBB.ENGINE = (function () {
 
   function warmLobbyMatchAssets() {
     if (S && S.running && !S.ended) return;
+    cancelTier3BackgroundPreload();
     const assetsMap = ASSETS as Record<string, string>;
     const mapForWarm = selectedMapId;
     const lobbySel: MatchLoadSelection = {
@@ -579,9 +580,9 @@ window.KaiMLBB.ENGINE = (function () {
         vx: 0, vy: 0,
         facing: advDir,
         r: chosenHero.key === "ironwood" ? 25 : 22,
-        level: 1, xp: 0, nextXp: 130,
+        level: 1, xp: 0, nextXp: 220,
         hp: chosenHero.hp || 1240, maxHp: chosenHero.hp || 1240,
-        mp: chosenHero.mp || 260, maxMp: chosenHero.mp || 260, mpRegen: chosenHero.mpRegen || 8,
+        mp: chosenHero.mp || 130, maxMp: chosenHero.mp || 130, mpRegen: chosenHero.mpRegen || 3.0,
         shield: 0,
         atk: chosenHero.atk || 54,
         atkCd: 0, atkCdMult: 1,
@@ -626,13 +627,13 @@ window.KaiMLBB.ENGINE = (function () {
         vx: 0, vy: 0,
         facing: -advDir,
         r: isVoidTeam ? 24 : 28,
-        level: 1, xp: 0, nextXp: 130, relicsOwned: 0,
+        level: 1, xp: 0, nextXp: 220, relicsOwned: 0,
         relics: [],
         shards: 60,
         hp: rivalMaxHp,
         maxHp: rivalMaxHp,
         baseMaxHp: rivalBaseMaxHp,
-        mp: 240, maxMp: 240, mpRegen: 7.5,
+        mp: 145, maxMp: 145, mpRegen: 3.2,
         atk: Math.round(46 * diff.multAtk * (rivalScale < 1 ? 0.90 : 1.0) * mapAdv.atkMult),
         speed: Math.round(196 * mapAdv.spdMult),
         cdMult: 1.0,
@@ -1687,6 +1688,7 @@ window.KaiMLBB.ENGINE = (function () {
     renderHeroPartnerPickers();
     renderMapPicker();
     renderModePicker();
+    lobbyWizard?.syncSquadStyleUI();
     renderS1LoadoutPicker();
     renderS2LoadoutPicker();
     renderStatusSkillPicker();
@@ -2077,6 +2079,8 @@ window.KaiMLBB.ENGINE = (function () {
     renderHeroPartnerPickers();
     renderMapPicker();
     renderModePicker();
+    lobbyWizard?.setStep(1);
+    lobbyWizard?.syncSquadStyleUI();
     renderDiffPicker();
     renderS1LoadoutPicker();
     renderS2LoadoutPicker();
@@ -2156,6 +2160,9 @@ window.KaiMLBB.ENGINE = (function () {
     resetFogCache();
     resetStatusCardTrayCache();
     Object.keys(_hudCache).forEach(k => delete _hudCache[k]);
+    if (window.KaiMLBB?.ANTI_HANG?.hudBridge && typeof (window.KaiMLBB.ANTI_HANG.hudBridge as any).reset === "function") {
+      (window.KaiMLBB.ANTI_HANG.hudBridge as any).reset();
+    }
     if (typeof invalidateMinimapCache === "function") invalidateMinimapCache();
     cancelInvKeyListen();
     clearDuoStripTimers();

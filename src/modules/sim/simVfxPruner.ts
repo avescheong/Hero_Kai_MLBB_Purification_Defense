@@ -30,4 +30,8 @@ export function pruneVfxPools(S: GameState): void {
   capArr(stAny.pickups, 48);
   capArr(stAny.comicCallouts, 24);
   capArr(stAny.chainLightningArcs, 24);
+  capArr(stAny.shockwaves, 40);
+  capArr(stAny.particles, 140);
+  capArr(stAny.butterflies, 48);
+  capArr(stAny.popups, 48);
 }

@@ -1,6 +1,7 @@
 import { getHeroSkillLabels } from "./hudHelpers";
 import type { GameState, LangCode, WorldDef } from "./engineTypes";
 import { isPreBattleActive } from "./preBattle";
+import { isSkillUnlocked } from "./combatBalance";
 import { cycleControlMode, isTouchJoystickEnabled, isWc3MouseEnabled, shouldArmSkillOnMouseClick, type ControlMode } from "./controlMode";
 import { escapeHtml, iconBgPos } from "./hudHelpers";
 import {
@@ -387,7 +388,22 @@ export function createInputControls(deps: InputControlsDeps) {
         lastTouchTarget = ev.target;
       }, { passive: false });
     }
-    document.getElementById("btn-overdrive")!.addEventListener("click", () => { AUDIO.arm(); triggerOverdrive(); });
+    const overdriveBtnEl = document.getElementById("btn-overdrive");
+    if (overdriveBtnEl) {
+      let lastOdPtrMs = 0;
+      overdriveBtnEl.addEventListener("pointerdown", (e: PointerEvent) => {
+        if (e.pointerType === "mouse" && e.button !== 0) return;
+        e.preventDefault();
+        lastOdPtrMs = performance.now();
+        AUDIO.arm();
+        triggerOverdrive();
+      });
+      overdriveBtnEl.addEventListener("click", () => {
+        if (performance.now() - lastOdPtrMs < 400) return;
+        AUDIO.arm();
+        triggerOverdrive();
+      });
+    }
     document.getElementById("btn-fullscreen-quick")?.addEventListener("click", () => deps.toggleFullscreen());
     document.getElementById("btn-fullscreen-pause")?.addEventListener("click", () => deps.toggleFullscreen());
     document.getElementById("btn-hud-inv-keys")?.addEventListener("click", () => deps.toggleHudInvEditMode());
@@ -1071,6 +1087,12 @@ export function createInputControls(deps: InputControlsDeps) {
       const toggleArmOrAimCast = (slot: "s1" | "s2" | "flicker", fireAimed: (dx: number, dy: number) => void, defaultDist: number) => {
         const stHk = deps.getState();
         if (!stHk) { clearArmedOnHotkey(); fireAimed(0, 0); return; }
+        const lockSlot = slot === "flicker" ? "spell" : slot;
+        if (!isSkillUnlocked(lockSlot, stHk.kai?.level || 1)) {
+          clearArmedOnHotkey();
+          fireAimed(0, 0);
+          return;
+        }
         const mcHk = ensureMouseControlState(stHk);
         if (mcHk.armedSkill === slot) {
           const { dx, dy } = resolveArmedAimDelta(stHk, mcHk, defaultDist);

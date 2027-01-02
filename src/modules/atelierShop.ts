@@ -619,7 +619,8 @@ export function createAtelierShop(deps: AtelierShopDeps) {
         : { ok: false, reasonEn: `Vanguard Cap (${curAllies}/${maxAllies})`, reasonZh: `先鋒已達上限 (${curAllies}/${maxAllies})`, metaText: `${curAllies}/${maxAllies}` };
     }
     if (boostId === "boost_elixir") {
-      const needsElixir = k.hp < k.maxHp || k.mp < k.maxMp || (st.resonance || 0) < 100;
+      const curRes = typeof st.resonance === "number" ? st.resonance : (k.resonance || 0);
+      const needsElixir = k.hp < k.maxHp || k.mp < k.maxMp || curRes < 100;
       return needsElixir
         ? { ok: true, reasonEn: "", reasonZh: "" }
         : { ok: false, reasonEn: "HP/MP/Resonance Full", reasonZh: "狀態已全滿" };

@@ -31,6 +31,9 @@ export function applyVoidModeSanctuaryBuff(rv: any): boolean {
   if (!rv || rv._voidModeSanctuaryBuffed) return false;
   rv._voidModeSanctuaryBuffed = true;
   const hpBoost = 1.32;
+  if (Number.isFinite(rv.baseMaxHp) && rv.baseMaxHp > 0) {
+    rv.baseMaxHp = Math.round(rv.baseMaxHp * hpBoost);
+  }
   rv.maxHp = Math.round((rv.maxHp || 1200) * hpBoost);
   rv.hp = Math.min(rv.maxHp, Math.round((rv.hp || rv.maxHp) * hpBoost));
   if (typeof rv.atk === "number") rv.atk = Math.round(rv.atk * 1.15);

@@ -103,6 +103,7 @@ export interface AntiHangRuntime {
     setText: (id: string, value: string) => void;
     setWidth: (id: string, pct: string) => void;
     setClass: (id: string, className: string, active: boolean) => void;
+    reset?: () => void;
   };
   perf: {
     tickCount: number;

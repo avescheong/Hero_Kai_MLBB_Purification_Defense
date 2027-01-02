@@ -42,6 +42,7 @@ export function createProgressionSystem(deps: ProgressionDeps) {
   const getMapAiAdv = () => deps.getMapAiAdv();
 
   function gainKaiXp(amount: number) {
+    if (!Number.isFinite(amount) || amount <= 0) return;
     const S = deps.getState(); const k = S.kai;
     if (k.level >= 15) return;
     const comebackMult = computeComebackXpMult(k.level || 1, getAverageRivalLevel(S));
@@ -49,15 +50,19 @@ export function createProgressionSystem(deps: ProgressionDeps) {
     let _kLvlGuard = 0; while (k.xp >= k.nextXp && k.level < 15 && ++_kLvlGuard <= 16) {
       k.xp -= k.nextXp;
       k.level++;
-      k.nextXp = Math.round(k.nextXp * 1.24);
+      k.nextXp = Math.round(k.nextXp * 1.28);
       k.maxHp += 125;
-      k.hp = Math.min(k.maxHp, k.hp + 165);
-      k.maxMp += 24;
-      k.mp = Math.min(k.maxMp, k.mp + 45);
-      k.mpRegen += 0.6;
+      k.hp = Math.min(k.maxHp, k.hp + 100);
+      k.maxMp += 32;
+      k.mp = Math.min(k.maxMp, k.mp + 15);
+      k.mpRegen += 0.25;
       k.atk += 9;
       k.speed += 2.5;
       addPopup(k.x, k.y - 58, `Lv.${k.level} ↑`, "#fde047");
+      const langNow = deps.getLang();
+      if (k.level === 2) addPopup(k.x, k.y - 84, langNow === "zh" ? "✨ 二技能已解鎖！" : "✨ S2 UNLOCKED!", "#34d399");
+      else if (k.level === 3) addPopup(k.x, k.y - 84, langNow === "zh" ? "✨ 戰場技能已解鎖！" : "✨ BATTLE SPELL UNLOCKED!", "#38bdf8");
+      else if (k.level === 4) addPopup(k.x, k.y - 84, langNow === "zh" ? "🌟 專屬大招已解鎖！" : "🌟 SIGNATURE ULT UNLOCKED!", "#fbbf24");
       addShockwave(k.x, k.y, 110, "#fde047");
       spawnParticles(k.x, k.y, "#fde047", 16);
       AUDIO.sfx("buy");
@@ -113,6 +118,7 @@ export function createProgressionSystem(deps: ProgressionDeps) {
   }
 
   function gainRivalXp(amount: number, targetRival?: any) {
+    if (!Number.isFinite(amount) || amount <= 0) return;
     const S = deps.getState(); const lang = deps.getLang(); const WORLD = deps.getWorld(); const rv = targetRival || S.rival;
     if (!rv || rv.level >= 15) return;
     const diff = getDiff();
@@ -122,14 +128,14 @@ export function createProgressionSystem(deps: ProgressionDeps) {
     let _rLvlGuard = 0; while (rv.xp >= rv.nextXp && rv.level < 15 && ++_rLvlGuard <= 16) {
       rv.xp -= rv.nextXp;
       rv.level++;
-      rv.nextXp = Math.round(rv.nextXp * 1.24);
+      rv.nextXp = Math.round(rv.nextXp * 1.28);
       const baseGain = Math.round(125 * diff.multHp);
       rv.baseMaxHp = (rv.baseMaxHp || rv.maxHp) + baseGain;
       rv.maxHp = Math.max(100, Math.round(rv.baseMaxHp * getAiHpMult()));
-      rv.hp = Math.min(rv.maxHp, rv.hp + Math.round(150 * diff.multHp * getAiHpMult()));
-      rv.maxMp += 28;
-      rv.mp = Math.min(rv.maxMp, rv.mp + 45);
-      rv.mpRegen += 0.85;
+      rv.hp = Math.min(rv.maxHp, rv.hp + Math.round(105 * diff.multHp * getAiHpMult()));
+      rv.maxMp += 32;
+      rv.mp = Math.min(rv.maxMp, rv.mp + 18);
+      rv.mpRegen += 0.35;
       rv.atk += Math.round(8 * diff.multAtk);
       rv.speed += 2.2;
       rv.shards += 55;

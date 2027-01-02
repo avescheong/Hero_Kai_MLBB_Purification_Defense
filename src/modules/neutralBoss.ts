@@ -433,6 +433,7 @@ export function updateNeutralBoss(
     worldH?: number;
   }
 ): void {
+  if (!Number.isFinite(dt) || dt <= 0) return;
   const nb: NeutralBossState | undefined = S.neutralBoss;
   if (!nb) return;
 
@@ -661,6 +662,8 @@ export function updateNeutralBoss(
       target.hitAnimT = 0.14;
       if (target.hp <= 0) {
         target.deaths = (target.deaths || 0) + 1;
+        target.killStreak = 0;
+        target.deathStreak = (target.deathStreak || 0) + 1;
         target.respawnTimer = computeRespawnSeconds({
           deaths: target.deaths,
           victimLevel: target.level || 1,

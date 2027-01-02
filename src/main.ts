@@ -33,6 +33,7 @@ window.KaiMLBB.ANTI_HANG = {
     setText: (id, val) => hudBridge.setText(id, val),
     setWidth: (id, pct) => hudBridge.setWidth(id, pct),
     setClass: (id, cls, on) => hudBridge.setClass(id, cls, on),
+    reset: () => hudBridge.reset(),
   },
   perf: {
     tickCount: 0,

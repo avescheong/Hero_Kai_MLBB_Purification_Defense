@@ -133,6 +133,7 @@ async function smokeCheckMainGame(browser, baseUrl) {
           getComputedStyle(overlay).visibility !== "hidden"
       ),
       hasStartBtn: Boolean(btn),
+      startBtnHiddenOnStep1: Boolean(btn && (btn.hidden || getComputedStyle(btn).display === "none")),
     };
   });
 
@@ -147,8 +148,13 @@ async function smokeCheckMainGame(browser, baseUrl) {
   if (!bootState.hasStartBtn) {
     throw new Error("#btn-start-game missing from #start-dialog");
   }
+  if (!bootState.startBtnHiddenOnStep1) {
+    throw new Error("#btn-start-game should be hidden on Step 1 of the lobby wizard (v8.62.1 final-step gate)");
+  }
 
-  // Click Start Battle to confirm live match launch & canvas activation
+  // Advance to Step 4 (Skills & Launch) before clicking Enter Sanctuary
+  await page.click('#lobby-stepper .wizard-step-btn[data-step="4"]');
+  await page.waitForSelector("#btn-start-game:not([hidden])", { state: "visible", timeout: 3000 });
   await page.click("#btn-start-game");
   await page.waitForFunction(
     () => {

@@ -1696,7 +1696,7 @@ dialog.start-wizard-dialog[data-faction="void"] {
   align-items: center;
   border-radius: 16px;
 }
-.faction-switcher--grand .faction-portrait {
+.faction-switcher--grand .faction-emblem {
   width: 82px;
   height: 82px;
   border-radius: 16px;
@@ -2039,9 +2039,13 @@ dialog.start-wizard-dialog[data-faction="void"] {
     min-height: 112px;
     padding: 12px;
   }
-  .faction-switcher--grand .faction-portrait {
+  .faction-switcher--grand .faction-emblem {
     width: 60px;
     height: 60px;
+  }
+  .wizard-sticky-footer {
+    margin: 10px -14px 0;
+    padding: 8px 14px 10px;
   }
   .showcase-skill-grid .s-icon--art {
     width: 50px !important;

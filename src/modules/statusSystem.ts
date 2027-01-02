@@ -214,6 +214,7 @@ export function createStatusSystem(deps: StatusSystemDeps) {
             deps.damageTarget({ type: unitKind, ref: unit }, dmg, st.fromKai, "skill");
             deps.addPopup(unit.x + (Math.random() - 0.5) * 18, unit.y - 38, `${dmg} ${icon}`, col);
           }
+          if (unit.hp <= 0) return;
         }
       }
       if (st.t <= 0) {

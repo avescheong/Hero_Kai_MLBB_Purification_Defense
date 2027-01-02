@@ -2,7 +2,7 @@ import { applyShieldedDamage } from "./combatPrimitives";
 import { triggerHitStop } from "./simTick";
 import { isPointInPropBush } from "./mapProps";
 import { getPreBattleSecondsLeft, isPreBattleActive } from "./preBattle";
-import { computeKillBounty, computeRespawnSeconds, computeTowerDeficitAura, getAverageRivalLevel } from "./combatBalance";
+import { computeKillBounty, computeRespawnSeconds, computeTowerDeficitAura, getAverageRivalLevel, computeBasicAtkCd, getSkillUnlockLevel, isSkillUnlocked } from "./combatBalance";
 import type { DifficultyDef, GameState, LangCode, MinionUnit, RivalHero, TowerUnit, WorldDef } from "./engineTypes";
 import type { EnemyTargetHit } from "./atelierShop";
 import { getBossDamageMultiplier, onNeutralBossDefeated } from "./neutralBoss";
@@ -802,7 +802,7 @@ export function createCombatActions(deps: CombatActionsDeps) {
     }
     const odSpeed = k.overdriveTimer > 0 ? 0.76 : 1.0;
     const chronoAtk = (k.statuses && k.statuses.chrono) ? 1.3 : 1.0;
-    k.atkCd = 0.62 * k.atkCdMult * odSpeed * chronoAtk;
+    k.atkCd = computeBasicAtkCd(k.level || 1, k.atkCdMult, odSpeed, chronoAtk);
     k.passiveStacks = (k.passiveStacks + 1) % 3;
     const comboStep = k.passiveStacks === 0 ? 3 : k.passiveStacks;
     const empowered = comboStep === 3 || k.overdriveTimer > 0;
@@ -812,10 +812,11 @@ export function createCombatActions(deps: CombatActionsDeps) {
     if (compRoleAtk) {
       const compAtkRow = comboStep - 1;
       const compT = getCompanionActionTimings(compRoleAtk, compAtkRow);
+      const scaledCompDur = Math.max(0.20, Math.min(compT.atkDur, k.atkCd * 0.96));
       (k as any)._atkRow = compAtkRow;
-      k.attackAnimT = compT.atkDur;
-      (k as any).attackAnimDur = compT.atkDur;
-      (k as any).attackAnimMax = compT.atkDur;
+      k.attackAnimT = scaledCompDur;
+      (k as any).attackAnimDur = scaledCompDur;
+      (k as any).attackAnimMax = scaledCompDur;
       (k as any).comboStepAnim = comboStep;
       k.swingAng = ang;
       k.spinAnimT = 0;
@@ -937,7 +938,7 @@ export function createCombatActions(deps: CombatActionsDeps) {
       }
     });
     if (landed > 0) {
-      const mpGain = empowered ? 18 : 8;
+      const mpGain = empowered ? 6 : 3;
       k.mp = Math.min(k.maxMp, k.mp + mpGain);
       addResonance(empowered ? 6 : 3);
       if (empowered) {
@@ -960,6 +961,13 @@ export function createCombatActions(deps: CombatActionsDeps) {
     if (k.respawnTimer > 0 || (k.stunTimer || 0) > 0 || (k.statuses && k.statuses.freeze)) return;
     if (k.statuses && k.statuses.silence && (slot === "s1" || slot === "s2" || slot === "ult" || slot === "spell" || slot === "status_hex")) {
       addPopup(k.x, k.y - 50, t("popSilenced"), "#e9d5ff");
+      AUDIO.sfx("warn");
+      return;
+    }
+    if ((slot === "s2" || slot === "spell" || slot === "ult") && !isSkillUnlocked(slot, k.level || 1)) {
+      const reqLv = getSkillUnlockLevel(slot);
+      const isZh = deps.getLang() === "zh";
+      addPopup(k.x, k.y - 50, isZh ? `🔒 需 Lv.${reqLv} 解鎖` : `🔒 Unlocks at Lv.${reqLv}`, "#fbbf24");
       AUDIO.sfx("warn");
       return;
     }
@@ -1361,9 +1369,9 @@ export function createCombatActions(deps: CombatActionsDeps) {
         addPopup(k.x, k.y - 36, `-${spellMp} MP`, "#38bdf8");
       }
     } else if (slot === "regen" && k.cds.regen <= 0) {
-      k.cds.regen = 24;
+      k.cds.regen = 38;
       const healMult = (k.statuses && k.statuses.poison) ? 0.65 : 1.0;
-      k.hp = Math.min(k.maxHp, k.hp + Math.round(k.maxHp * 0.28 * healMult));
+      k.hp = Math.min(k.maxHp, k.hp + Math.round(k.maxHp * 0.18 * healMult));
       cleanseStatuses(k);
       addPopup(k.x, k.y - 30, "+HP", "#34d399");
       AUDIO.sfx("purify");

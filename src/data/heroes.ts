@@ -10,7 +10,7 @@ export const PLAYABLE_HEROES = [
     name: { en: "Hero Kai", zh: "小凱英雄" },
     role: { en: "Lotus Striker", zh: "蓮華戰士" },
     tag: { en: "Balanced", zh: "均衡全能" },
-    hp: 1240, mp: 260, atk: 54, speed: 214, atkRange: 105, mpRegen: 8.0
+    hp: 1240, mp: 130, atk: 54, speed: 214, atkRange: 105, mpRegen: 3.0
   },
   {
     key: "sage",
@@ -21,7 +21,7 @@ export const PLAYABLE_HEROES = [
     name: { en: "Sage Lin", zh: "蓮竹行者·林" },
     role: { en: "Mystic Healer", zh: "蓮露療癒" },
     tag: { en: "+MP & Heal", zh: "魔力回春" },
-    hp: 1180, mp: 320, atk: 50, speed: 216, atkRange: 155, mpRegen: 10.2
+    hp: 1180, mp: 155, atk: 50, speed: 216, atkRange: 155, mpRegen: 3.4
   },
   {
     key: "ironwood",
@@ -32,7 +32,7 @@ export const PLAYABLE_HEROES = [
     name: { en: "Ironwood", zh: "鐵木先鋒" },
     role: { en: "Bastion Tank", zh: "蒼竹巨盾" },
     tag: { en: "+25% HP", zh: "高防護盾" },
-    hp: 1560, mp: 240, atk: 49, speed: 204, atkRange: 100, mpRegen: 7.5
+    hp: 1560, mp: 110, atk: 49, speed: 204, atkRange: 100, mpRegen: 2.8
   },
   {
     key: "sunpetal",
@@ -43,7 +43,7 @@ export const PLAYABLE_HEROES = [
     name: { en: "Sunpetal", zh: "日瓣射手" },
     role: { en: "Solar Archer", zh: "晨光神射" },
     tag: { en: "+Range & Spd", zh: "遠程疾風" },
-    hp: 1100, mp: 270, atk: 59, speed: 228, atkRange: 185, mpRegen: 8.4
+    hp: 1100, mp: 130, atk: 59, speed: 228, atkRange: 185, mpRegen: 3.1
   },
   {
     key: "bug_king",
@@ -55,7 +55,7 @@ export const PLAYABLE_HEROES = [
     name: { en: "Bug King", zh: "虛空蟲王" },
     role: { en: "Void Sovereign", zh: "六肢裂隙霸主" },
     tag: { en: "Poison & Rift", zh: "劇毒裂隙" },
-    hp: 1380, mp: 290, atk: 58, speed: 212, atkRange: 122, mpRegen: 8.6
+    hp: 1380, mp: 130, atk: 58, speed: 212, atkRange: 122, mpRegen: 3.0
   },
   {
     key: "frost_king",
@@ -67,7 +67,7 @@ export const PLAYABLE_HEROES = [
     name: { en: "Frost King", zh: "冰晶王" },
     role: { en: "Cryo Mantis", zh: "極冰螳螂" },
     tag: { en: "Chill & Freeze", zh: "冰結控場" },
-    hp: 1260, mp: 310, atk: 55, speed: 218, atkRange: 150, mpRegen: 9.4
+    hp: 1260, mp: 155, atk: 55, speed: 218, atkRange: 150, mpRegen: 3.3
   },
   {
     key: "clockwork_king",
@@ -79,7 +79,7 @@ export const PLAYABLE_HEROES = [
     name: { en: "Brass Emperor", zh: "青銅帝" },
     role: { en: "Chrono Tank", zh: "齒輪重裝" },
     tag: { en: "Armor & Siege", zh: "鋼甲衝擊" },
-    hp: 1580, mp: 260, atk: 53, speed: 202, atkRange: 118, mpRegen: 8.0
+    hp: 1580, mp: 110, atk: 53, speed: 202, atkRange: 118, mpRegen: 2.8
   },
   {
     key: "solar_king",
@@ -91,7 +91,7 @@ export const PLAYABLE_HEROES = [
     name: { en: "Solar Sovereign", zh: "熾日皇" },
     role: { en: "Ember Striker", zh: "赤焰強攻" },
     tag: { en: "Burn & Burst", zh: "烈焰爆發" },
-    hp: 1300, mp: 280, atk: 62, speed: 216, atkRange: 145, mpRegen: 8.6
+    hp: 1300, mp: 130, atk: 62, speed: 216, atkRange: 145, mpRegen: 3.0
   },
   {
     key: "phantom_king",
@@ -103,7 +103,7 @@ export const PLAYABLE_HEROES = [
     name: { en: "Phantom Lord", zh: "幻影王" },
     role: { en: "Rift Assassin", zh: "紫晶刺客" },
     tag: { en: "Blink & Hex", zh: "幻影閃襲" },
-    hp: 1180, mp: 300, atk: 61, speed: 228, atkRange: 155, mpRegen: 9.2
+    hp: 1180, mp: 155, atk: 61, speed: 228, atkRange: 155, mpRegen: 3.2
   },
   {
     key: "venom_king",
@@ -115,7 +115,7 @@ export const PLAYABLE_HEROES = [
     name: { en: "Venom Lord", zh: "毒荊王" },
     role: { en: "Blight Bruiser", zh: "毒藤鬥士" },
     tag: { en: "Venom DoT", zh: "劇毒腐蝕" },
-    hp: 1340, mp: 295, atk: 56, speed: 215, atkRange: 138, mpRegen: 8.8
+    hp: 1340, mp: 130, atk: 56, speed: 215, atkRange: 138, mpRegen: 3.0
   },
   {
     key: "storm_king",
@@ -127,7 +127,7 @@ export const PLAYABLE_HEROES = [
     name: { en: "Storm King", zh: "雷翼皇" },
     role: { en: "Tempest Flyer", zh: "雷翼突襲" },
     tag: { en: "Bolt & Haste", zh: "疾雷連鎖" },
-    hp: 1240, mp: 300, atk: 60, speed: 230, atkRange: 160, mpRegen: 9.0
+    hp: 1240, mp: 155, atk: 60, speed: 230, atkRange: 160, mpRegen: 3.3
   }
 ];
 

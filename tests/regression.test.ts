@@ -2548,7 +2548,7 @@ test("v8.51.0: Playable Bug King, MP-draining 0-DMG 5s Flicker, zero-waste Kingd
   const state: any = {
     time: 20, running: true, paused: false, ended: false, resonance: 100,
     kai: {
-      heroKey: "bug_king", x: 1000, y: 1000, r: 24, hp: 1380, maxHp: 1380, mp: 30, maxMp: 290,
+      heroKey: "bug_king", level: 4, x: 1000, y: 1000, r: 24, hp: 1380, maxHp: 1380, mp: 30, maxMp: 290,
       atk: 60, atkCd: 0, atkCdMult: 1, cdMult: 1, facing: 1, shield: 0, shards: 1000,
       passiveStacks: 0, respawnTimer: 0, overdriveTimer: 0, dashTimer: 0, dashVx: 0, dashVy: 0,
       skillRanks: { s1: 1, s2: 1, ult: 1 }, cds: { s1: 0, s2: 0, ult: 0, spell: 0, regen: 0, statusHex: 0 },
@@ -2725,7 +2725,7 @@ test("v8.53.0 revamped two-faction start menu & all 6 Parallel Bug Kings playabl
     const state: any = {
       time: 20, running: true, paused: false, ended: false, resonance: 100,
       kai: {
-        heroKey: hKey, x: 1000, y: 1000, r: 24, hp: 1260, maxHp: 1260, mp: 300, maxMp: 300,
+        heroKey: hKey, level: 4, x: 1000, y: 1000, r: 24, hp: 1260, maxHp: 1260, mp: 300, maxMp: 300,
         atk: 58, atkCd: 0, atkCdMult: 1, cdMult: 1, facing: -1, shield: 0, shards: 1000,
         passiveStacks: 0, respawnTimer: 0, overdriveTimer: 0, dashTimer: 0, dashVx: 0, dashVy: 0,
         skillRanks: { s1: 1, s2: 1, ult: 1 }, cds: { s1: 0, s2: 0, ult: 0, spell: 0, regen: 0, statusHex: 0 },
@@ -2811,7 +2811,7 @@ test("v8.54.0: All 7 Void Bug Kings have DUO_COMBOS entries and all 6 Parallel B
     const state: any = {
       time: 20, running: true, paused: false, ended: false, resonance: 100, playerFaction: "void",
       kai: {
-        heroKey: hKey, x: 2800, y: 1080, r: 24, hp: 1260, maxHp: 1260, mp: 300, maxMp: 300,
+        heroKey: hKey, level: 4, x: 2800, y: 1080, r: 24, hp: 1260, maxHp: 1260, mp: 300, maxMp: 300,
         atk: 58, atkCd: 0, atkCdMult: 1, cdMult: 1, facing: -1, shield: 0, shards: 1000,
         passiveStacks: 0, respawnTimer: 0, overdriveTimer: 0, dashTimer: 0, dashVx: 0, dashVy: 0,
         skillRanks: { s1: 1, s2: 1, ult: 1 }, cds: { s1: 0, s2: 0, ult: 0, spell: 0, regen: 0, statusHex: 0 },

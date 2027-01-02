@@ -1000,6 +1000,16 @@
   border-color: #c084fc !important;
   box-shadow: 0 0 0 2px rgba(192, 132, 252, 0.55) !important;
 }
+.skill-btn.level-locked {
+  filter: grayscale(0.85) brightness(0.58);
+  opacity: 0.76;
+}
+.cd-overlay.is-lvl-lock {
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  color: #fde68a;
+  background: rgba(15, 23, 42, 0.76);
+}
 [data-calm-mode="true"] .clash-prompt-pill { animation: none; }
 @media (prefers-reduced-motion: reduce) {
   .clash-prompt-pill { animation: none; }

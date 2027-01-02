@@ -9,20 +9,26 @@ export function castChainLightningS1({ S, WORLD, k, ax, ay, ang, rk, deps }: Ski
   deps.startChoreography(k, "magic", { dur: 0.34, ang, skillSlot: "s1" });
   const allTargets = deps.getEnemyTargetsInRange(k.x, k.y, 440)
     .filter((tObj: any) => tObj && tObj.ref && (tObj.ref.hp || 0) > 0);
+  const isAtWater = (px: number, py: number): boolean => {
+    if (!deps.TERRAIN || typeof deps.TERRAIN.getZone !== "function" || typeof deps.TERRAIN.isWaterZone !== "function") return false;
+    return Boolean(deps.TERRAIN.isWaterZone(deps.TERRAIN.getZone(px, py, S.sunlitFrontX)));
+  };
   const pool = allTargets.map((tObj: any, idx: number) => ({
     id: `${tObj.type}_${idx}`,
     x: tObj.ref.x,
     y: tObj.ref.y,
     hp: tObj.ref.hp,
-    terrainZone: (deps.TERRAIN && typeof deps.TERRAIN.isInWater === "function" && deps.TERRAIN.isInWater(tObj.ref.x, tObj.ref.y)) ? "water" : undefined,
+    terrainZone: isAtWater(tObj.ref.x, tObj.ref.y) ? "water" : undefined,
     _tObj: tObj,
   }));
-  const casterInWater = Boolean(deps.TERRAIN && typeof deps.TERRAIN.isInWater === "function" && deps.TERRAIN.isInWater(k.x, k.y));
+  const casterInWater = isAtWater(k.x, k.y);
   const baseDmg = k.atk * (1.85 + (rk - 1) * 0.38);
   const hops = computeChainLightningHops(k.x, k.y, pool, {
     baseDamage: baseDmg,
     maxJumps: 5,
     hopRadius: 320,
+    waterBonus: true,
+    isWaterZone: (z) => z === "water",
   });
   if (!hops.length) {
     S.chainLightningArcs.push({

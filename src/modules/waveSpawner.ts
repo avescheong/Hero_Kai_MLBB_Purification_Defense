@@ -131,13 +131,13 @@ export function createWaveSpawner(deps: WaveSpawnerDeps) {
           { kind: "enemy_t2_ranged", isRanged: true,  atkRange: 235, hp: 390 + S.rival.level * 32, atk: 26 + Math.floor(S.rival.level * 1.6), baseShards: 18, lastHitBonus: 22, r: 17 },
           { kind: "enemy_t2_ranged", isRanged: true,  atkRange: 235, hp: 390 + S.rival.level * 32, atk: 26 + Math.floor(S.rival.level * 1.6), baseShards: 18, lastHitBonus: 22, r: 17 },
         ] : (isEliteWave ? [
-          { kind: "void_lancer", isRanged: false, atkRange: 62, hp: 440 + S.rival.level * 38, atk: 23 + Math.floor(S.rival.level * 1.6), baseShards: 16, lastHitBonus: 20, r: 17 },
-          { kind: "shadow_wisp", isRanged: false, atkRange: 62, hp: 315 + S.rival.level * 28, atk: 21 + Math.floor(S.rival.level * 1.4), baseShards: 14, lastHitBonus: 18, r: 17 },
-          { kind: "wasp",        isRanged: false, atkRange: 62, hp: 295 + S.rival.level * 26, atk: 18 + Math.floor(S.rival.level * 1.2), baseShards: 10, lastHitBonus: 14, r: 17 },
+          { kind: "void_lancer", isRanged: false, atkRange: 62, hp: 440 + S.rival.level * 38, atk: 29 + Math.floor(S.rival.level * 1.9), baseShards: 16, lastHitBonus: 20, r: 17 },
+          { kind: "shadow_wisp", isRanged: false, atkRange: 62, hp: 315 + S.rival.level * 28, atk: 26 + Math.floor(S.rival.level * 1.7), baseShards: 14, lastHitBonus: 18, r: 17 },
+          { kind: "wasp",        isRanged: false, atkRange: 62, hp: 295 + S.rival.level * 26, atk: 23 + Math.floor(S.rival.level * 1.5), baseShards: 10, lastHitBonus: 14, r: 17 },
         ] : [
-          { kind: "beetle",      isRanged: false, atkRange: 62, hp: 380 + S.rival.level * 34, atk: 20 + Math.floor(S.rival.level * 1.4), baseShards: 12, lastHitBonus: 16, r: 17 },
-          { kind: "shadow_wisp", isRanged: false, atkRange: 62, hp: 305 + S.rival.level * 26, atk: 20 + Math.floor(S.rival.level * 1.3), baseShards: 13, lastHitBonus: 17, r: 17 },
-          { kind: "mite",        isRanged: false, atkRange: 62, hp: 265 + S.rival.level * 24, atk: 17 + Math.floor(S.rival.level * 1.1), baseShards: 9, lastHitBonus: 12, r: 17 },
+          { kind: "beetle",      isRanged: false, atkRange: 62, hp: 380 + S.rival.level * 34, atk: 25 + Math.floor(S.rival.level * 1.7), baseShards: 12, lastHitBonus: 16, r: 17 },
+          { kind: "shadow_wisp", isRanged: false, atkRange: 62, hp: 305 + S.rival.level * 26, atk: 25 + Math.floor(S.rival.level * 1.6), baseShards: 13, lastHitBonus: 17, r: 17 },
+          { kind: "mite",        isRanged: false, atkRange: 62, hp: 265 + S.rival.level * 24, atk: 22 + Math.floor(S.rival.level * 1.4), baseShards: 9, lastHitBonus: 12, r: 17 },
         ]));
         let curLaneEnemies = laneEnemies;
         let curTotalEnemies = S.enemies.filter((e: MinionUnit) => !e.isColossus).length;
@@ -153,6 +153,7 @@ export function createWaveSpawner(deps: WaveSpawnerDeps) {
             laneIdx,
             kind: sp.kind,
             tier: enemyApexWave ? 3 : (allyTowerDown ? 2 : 1),
+            level: Math.max(1, Math.round(S.rival.level || 1)),
             isRanged: sp.isRanged,
             atkRange: sp.atkRange,
             x: WORLD.RIFT.x - (115 - i * 34) * (WORLD.ADV_DIR ?? 1),

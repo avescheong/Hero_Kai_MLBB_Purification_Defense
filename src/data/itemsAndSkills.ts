@@ -130,9 +130,9 @@ export const RELICS = [
   {
     id: "lotus_dew", cost: 220, col: 0, row: 0,
     name: { en: "Lotus Dew Vial", zh: "蓮露淨瓶" },
-    stat: { en: "+18 Power, +55 Max MP", zh: "+18 淨化力，+55 魔力" },
+    stat: { en: "+18 Power, +55 Max MP, +2.5 MP/s", zh: "+18 淨化力，+55 魔力，+2.5 回魔/秒" },
     apply: (k: RelicHeroStats) => { k.atk += 18; k.maxMp += 55; k.mp = Math.min(k.maxMp, k.mp + 55); k.mpRegen += 2.5; },
-    unapply: (k: RelicHeroStats) => { k.atk = Math.max(20, k.atk - 18); k.maxMp = Math.max(120, k.maxMp - 55); k.mp = Math.min(k.mp, k.maxMp); k.mpRegen = Math.max(4, k.mpRegen - 2.5); }
+    unapply: (k: RelicHeroStats) => { k.atk = Math.max(20, k.atk - 18); k.maxMp = Math.max(80, k.maxMp - 55); k.mp = Math.min(k.mp, k.maxMp); k.mpRegen = Math.max(2.0, k.mpRegen - 2.5); }
   },
   {
     id: "bamboo_staff", cost: 290, col: 1, row: 0,
@@ -158,9 +158,9 @@ export const RELICS = [
   {
     id: "bodhi_emblem", cost: 440, col: 0, row: 1,
     name: { en: "Bodhi Leaf Emblem", zh: "菩提葉徽章" },
-    stat: { en: "+30 Power, +90 MP, -15% CD", zh: "+30 淨化力，+90 魔力，-15% 冷卻" },
+    stat: { en: "+30 Power, +90 MP, +4 MP/s, -15% CD", zh: "+30 淨化力，+90 魔力，+4 回魔/秒，-15% 冷卻" },
     apply: (k: RelicHeroStats) => { k.atk += 30; k.cdMult *= 0.85; k.maxMp += 90; k.mp = Math.min(k.maxMp, k.mp + 90); k.mpRegen += 4; },
-    unapply: (k: RelicHeroStats) => { k.atk = Math.max(20, k.atk - 30); k.cdMult /= 0.85; k.maxMp = Math.max(120, k.maxMp - 90); k.mp = Math.min(k.mp, k.maxMp); k.mpRegen = Math.max(4, k.mpRegen - 4); }
+    unapply: (k: RelicHeroStats) => { k.atk = Math.max(20, k.atk - 30); k.cdMult /= 0.85; k.maxMp = Math.max(80, k.maxMp - 90); k.mp = Math.min(k.mp, k.maxMp); k.mpRegen = Math.max(2.0, k.mpRegen - 4); }
   },
   {
     id: "nightshade_vial", cost: 270, col: 2, row: 2,
@@ -189,7 +189,7 @@ export const MYTHIC_RELICS = [
     name: { en: "Celestial Lotus Scepter", zh: "天蓮淨世權杖" },
     stat: { en: "+32 Power, +90 MP, +28% Cast Spd · Active (18s): 290px Lotus Nova (210 Dmg +180 MP)", zh: "+32 淨化力、+90 魔力、+28% 攻速 · 主動(18秒)：290px 蓮華新星（210 傷害 +180 魔力）" } ,
     apply: (k: RelicHeroStats) => { k.atk += 32; k.maxMp += 90; k.mp = Math.min(k.maxMp, k.mp + 90); k.mpRegen += 4; k.atkCdMult *= 0.78; },
-    unapply: (k: RelicHeroStats) => { k.atk = Math.max(20, k.atk - 32); k.maxMp = Math.max(120, k.maxMp - 90); k.mp = Math.min(k.mp, k.maxMp); k.mpRegen = Math.max(4, k.mpRegen - 4); k.atkCdMult /= 0.78; }
+    unapply: (k: RelicHeroStats) => { k.atk = Math.max(20, k.atk - 32); k.maxMp = Math.max(80, k.maxMp - 90); k.mp = Math.min(k.mp, k.maxMp); k.mpRegen = Math.max(2.0, k.mpRegen - 4); k.atkCdMult /= 0.78; }
   },
   {
     id: "radiant_aegis_mantle",
@@ -213,7 +213,7 @@ export const MYTHIC_RELICS = [
     name: { en: "Sovereign Bodhi Halo", zh: "無上菩提光環" },
     stat: { en: "+85 Power, +380 HP, +130 MP, -22% CD · Active (24s): 270px 2s Stun Pulse (240 Dmg)", zh: "+85 淨化力、+380 生命、+130 魔力、-22% 冷卻 · 主動(24秒)：270px 2秒暈眩光波（240 傷害）" },
     apply: (k: RelicHeroStats) => { k.atk += 85; k.maxHp += 380; k.hp += 380; k.maxMp += 130; k.mp = Math.min(k.maxMp, k.mp + 130); k.mpRegen += 6; k.cdMult *= 0.78; },
-    unapply: (k: RelicHeroStats) => { k.atk = Math.max(20, k.atk - 85); k.maxHp = Math.max(400, k.maxHp - 380); k.hp = Math.min(k.hp, k.maxHp); k.maxMp = Math.max(120, k.maxMp - 130); k.mp = Math.min(k.mp, k.maxMp); k.mpRegen = Math.max(4, k.mpRegen - 6); k.cdMult /= 0.78; }
+    unapply: (k: RelicHeroStats) => { k.atk = Math.max(20, k.atk - 85); k.maxHp = Math.max(400, k.maxHp - 380); k.hp = Math.min(k.hp, k.maxHp); k.maxMp = Math.max(80, k.maxMp - 130); k.mp = Math.min(k.mp, k.maxMp); k.mpRegen = Math.max(2.0, k.mpRegen - 6); k.cdMult /= 0.78; }
   }
 ];
 

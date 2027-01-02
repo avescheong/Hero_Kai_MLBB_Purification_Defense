@@ -138,6 +138,61 @@ export function computeTowerDeficitAura(allyTowersAlive: number, enemyTowersAliv
 /**
  * Helper to compute average enemy hero level for comeback XP & respawn math.
  */
+/**
+ * v8.62.1 — Progressive Skill Unlocks, Level-Paced Attack Speed & Minion Level-Gap Threat
+ */
+export const SKILL_UNLOCK_LEVELS: Record<string, number> = {
+  s1: 1,
+  s2: 2,
+  spell: 3,
+  ult: 4,
+};
+
+export function getSkillUnlockLevel(slot: string): number {
+  return Object.prototype.hasOwnProperty.call(SKILL_UNLOCK_LEVELS, slot) ? SKILL_UNLOCK_LEVELS[slot] : 1;
+}
+
+export function isSkillUnlocked(slot: string, heroLevel: number): boolean {
+  const lv = Number.isFinite(heroLevel) ? Math.max(1, Math.floor(heroLevel)) : 1;
+  return lv >= getSkillUnlockLevel(slot);
+}
+
+/**
+ * Level-paced basic attack cooldown: deliberate at Lv. 1 (0.86s), snappy at Lv. 15 (0.48s).
+ */
+export function computeBasicAtkCd(
+  heroLevel: number,
+  atkCdMult = 1,
+  odSpeed = 1,
+  chronoAtk = 1
+): number {
+  const lv = clamp(Number.isFinite(heroLevel) ? heroLevel : 1, 1, 15);
+  const baseCd = 0.86 - ((lv - 1) / 14) * (0.86 - 0.48);
+  const mult = (Number.isFinite(atkCdMult) && atkCdMult > 0 ? atkCdMult : 1)
+    * (Number.isFinite(odSpeed) && odSpeed > 0 ? odSpeed : 1)
+    * (Number.isFinite(chronoAtk) && chronoAtk > 0 ? chronoAtk : 1);
+  return Number(Math.max(0.24, baseCd * mult).toFixed(3));
+}
+
+/**
+ * Minion level-difference damage multiplier:
+ * When enemy wave level exceeds hero level, minions hit +25% harder per level ahead (capped at 2.0x)
+ * so overstaying under-leveled forces Base Fountain recalls.
+ */
+export function computeMinionLevelDiffDamage(
+  baseAtk: number,
+  minionLevel: number,
+  heroLevel: number
+): number {
+  const atk = Math.max(0, Number.isFinite(baseAtk) ? baseAtk : 0);
+  const mLv = Number.isFinite(minionLevel) ? Math.max(1, Math.floor(minionLevel)) : 1;
+  const hLv = Number.isFinite(heroLevel) ? Math.max(1, Math.floor(heroLevel)) : 1;
+  const diff = mLv - hLv;
+  if (diff <= 0) return Math.round(atk);
+  const mult = 1 + Math.min(1.0, 0.25 * diff);
+  return Math.round(atk * mult);
+}
+
 export function getAverageRivalLevel(state: any): number {
   if (!state) return 1;
   const list: any[] = (Array.isArray(state.enemyHeroes) && state.enemyHeroes.length)

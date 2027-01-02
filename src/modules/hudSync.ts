@@ -6,6 +6,7 @@ import { escapeHtml, getHeroSkillLabels } from "./hudHelpers";
 import type { GameState, LangCode, WorldDef } from "./engineTypes";
 import { formatKeyCode, type KeybindMap } from "./keybinds";
 import { getAiTelemetryBadge, summarizeAiStateTelemetry } from "./aiTelemetry";
+import { getSkillUnlockLevel, isSkillUnlocked } from "./combatBalance";
 import { getPreBattleSecondsLeft, isPreBattleActive, PRE_BATTLE_DURATION } from "./preBattle";
 
 export interface HudSyncDeps {
@@ -398,7 +399,8 @@ export function createHudSync(deps: HudSyncDeps) {
         if (s2Id && s2Id !== "default") baseMp = getS2LoadoutMeta(s2Id).mpCost;
       }
       const needMp = Math.round(baseMp * mpMult);
-      setHudClass(String(id), "no-mana", k.mp < needMp);
+      const isLvlLockedSlot = (s === "s2" || s === "ult") && !isSkillUnlocked(s, k.level || 1);
+      setHudClass(String(id), "no-mana", !isLvlLockedSlot && k.mp < needMp);
       setHudText(`mp-${s}`, String(needMp));
       const btnEl = getEl(String(id));
       if (btnEl && btnEl.dataset.tier !== kTierNum) btnEl.dataset.tier = kTierNum;
@@ -441,10 +443,20 @@ export function createHudSync(deps: HudSyncDeps) {
     }
     else setHudText("btn-overdrive", `${t("overdriveLabel")} ${Math.floor(k.resonance)}%`);
 
-    [["s1", "cd-s1"], ["s2", "cd-s2"], ["ult", "cd-ult"], ["spell", "cd-spell"], ["regen", "cd-regen"], ["statusHex", "cd-recall"]].forEach(([key, id]) => {
+    [["s1", "cd-s1", "btn-s1"], ["s2", "cd-s2", "btn-s2"], ["ult", "cd-ult", "btn-ult"], ["spell", "cd-spell", "btn-spell"], ["regen", "cd-regen", "btn-regen"], ["statusHex", "cd-recall", "btn-recall"]].forEach(([key, id, btnId]) => {
+      const isLvlSlot = key === "s2" || key === "spell" || key === "ult";
+      const lockedByLevel = isLvlSlot && !isSkillUnlocked(key, k.level || 1);
+      if (isLvlSlot) setHudClass(btnId, "level-locked", lockedByLevel);
+      if (lockedByLevel) {
+        setHudText(id, `Lv.${getSkillUnlockLevel(key)}`);
+        setHudClass(id, "active", true);
+        setHudClass(id, "is-lvl-lock", true);
+        return;
+      }
+      setHudClass(id, "is-lvl-lock", false);
       const v = key === "statusHex" ? Math.max((k.cds as any).statusHex || 0, k.cds.recall || 0) : k.cds[key];
       if (v > 0.05) { setHudText(id, String(Math.ceil(v))); setHudClass(id, "active", true); }
-      else { setHudClass(id, "active", false); }
+      else { setHudText(id, ""); setHudClass(id, "active", false); }
     });
 
     const eHeroesAll = (deps.getState()!.enemyHeroes && deps.getState()!.enemyHeroes.length) ? deps.getState()!.enemyHeroes : [deps.getState()!.rival];
@@ -735,8 +747,8 @@ export function createHudSync(deps: HudSyncDeps) {
       const spellMp = spObj && typeof spObj.mpCost === "number" ? spObj.mpCost : 35;
       const effSpellMp = Math.round(spellMp * mpMult);
       setHudText("mp-spell", String(effSpellMp));
-      spellBtnEl.classList.toggle("is-oom", k.mp < effSpellMp);
-      spellBtnEl.classList.toggle("no-mana", k.mp < effSpellMp);
+      const spellLvlLocked = !isSkillUnlocked("spell", k.level || 1);
+      setHudClass("btn-spell", "no-mana", !spellLvlLocked && k.mp < effSpellMp);
     }
     const stTray = document.getElementById("kai-status-tray");
     if (stTray) {

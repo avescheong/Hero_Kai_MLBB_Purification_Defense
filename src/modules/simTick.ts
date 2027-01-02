@@ -9,7 +9,7 @@ import { updateNeutralBoss } from "./neutralBoss";
 import { getHeroTier, getTierPalette, startChoreography, tickChoreography } from "./heroChoreography";
 import { getCompanionActionTimings } from "./companionChoreography";
 import { isPreBattleActive, tickPreBattleCountdown } from "./preBattle";
-import { computeTowerDeficitAura } from "./combatBalance";
+import { computeTowerDeficitAura, computeMinionLevelDiffDamage } from "./combatBalance";
 import { updateSquadCoordination } from "./squadCoordinator";
 import { runSanctuaryCoopTick } from "./sanctuaryCoop";
 import { tickLoadoutSkills } from "./loadoutSkills";
@@ -218,7 +218,7 @@ export function createSimTick(deps: SimTickDeps) {
     if (st0.paused) return;
     const ah = window.KaiMLBB.ANTI_HANG;
     if (ah) { ah.eventQueue.beginTick(); ah.perf.tickCount++; }
-    const realStep = Math.max(dt, Math.min(0.25, typeof rawDt === "number" ? rawDt : dt));
+    const realStep = Math.max(dt, Math.min(0.25, typeof rawDt === "number" && Number.isFinite(rawDt) ? rawDt : dt));
     if ((st0 as any).hitStopCd > 0) { (st0 as any).hitStopCd = Math.max(0, (st0 as any).hitStopCd - realStep); }
     if (st0.hitStop > 0) { st0.hitStop = Math.max(0, st0.hitStop - realStep); return; }
 
@@ -1114,7 +1114,10 @@ export function createSimTick(deps: SimTickDeps) {
               r: 6, dmg: 0, color: "#c084fc", life: 0.65, fromRival: true, cosmetic: true
             });
           }
-          if (kind === "kai") applyDamageToKai(e.atk);
+          if (kind === "kai") {
+            const mLv = Number.isFinite((e as any).level) ? (e as any).level : Math.max(1, Math.round(S.rival?.level || 1));
+            applyDamageToKai(computeMinionLevelDiffDamage(e.atk, mLv, k.level || 1));
+          }
           else if (kind === "partner") applyDamageToAllyPartner(target, e.atk);
           else if (kind === "ally") {
             target.hp -= e.atk;
@@ -1283,7 +1286,7 @@ export function createSimTick(deps: SimTickDeps) {
             if (p.fromKai && p.isBasic) {
               if (!p._basicMpGranted) {
                 p._basicMpGranted = true;
-                const mpGain = p.empowered ? 18 : 8;
+                const mpGain = p.empowered ? 6 : 3;
                 k.mp = Math.min(k.maxMp, k.mp + mpGain);
                 addResonance(p.empowered ? 6 : 3);
                 if (p.empowered) addPopup(k.x, k.y - 46, `+${mpGain} MP`, "#38bdf8");

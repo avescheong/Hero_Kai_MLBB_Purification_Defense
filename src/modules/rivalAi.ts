@@ -429,8 +429,9 @@ export function createRivalAi(deps: RivalAiDeps) {
 
     const profP = getActiveProfileConfig();
     const hpPct = rv.hp / Math.max(1, rv.maxHp);
-    if (hpPct < profP.retreatHp) rv.retreating = true;
-    else if (hpPct > 0.72) rv.retreating = false;
+    const mpPct = rv.mp / Math.max(1, rv.maxMp || 145);
+    if (hpPct < profP.retreatHp || (mpPct < 0.16 && hpPct < 0.65)) rv.retreating = true;
+    else if (hpPct > 0.72 && mpPct > 0.55) rv.retreating = false;
 
     if (rv.retreating) {
       evaluateRivalFsm(rv, dt, { forceRetreat: true, huntTarget: null, invader: null, objective: null });

@@ -231,7 +231,11 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
     const sx = deps.getState()!.camera.shake > 0 ? (Math.random() - 0.5) * deps.getState()!.camera.shake : 0;
     const sy = deps.getState()!.camera.shake > 0 ? (Math.random() - 0.5) * deps.getState()!.camera.shake : 0;
     const coverFloor = Math.max(vw / Math.max(1, deps.getWorld().W), vh / Math.max(1, deps.getWorld().H));
-    const curZ = Math.max(coverFloor, deps.getBaseZoom() * (deps.getCalmMode() ? 1.0 : (deps.getState()!.camera.zoom || 1.0)));
+    const rawBaseZ = deps.getBaseZoom();
+    const safeBaseZ = Number.isFinite(rawBaseZ) && rawBaseZ > 0 ? rawBaseZ : 1.0;
+    const rawCamZ = deps.getCalmMode() ? 1.0 : deps.getState()!.camera.zoom;
+    const safeCamZ = Number.isFinite(rawCamZ) && rawCamZ > 0 ? rawCamZ : 1.0;
+    const curZ = clamp(safeBaseZ * safeCamZ, coverFloor, 2.5);
     const effW = vw / Math.max(0.15, curZ);
     const effH = vh / Math.max(0.15, curZ);
     const camX = clamp(deps.getState()!.camera.x + sx, 0, Math.max(0, deps.getWorld().W - effW));
@@ -765,6 +769,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
       }});
     });
     const drawMinionStrip4 = (img: HTMLImageElement, frameIdx: number, dx: number, dy: number, dw: number, dh: number) => {
+      if (!img || !img.complete || img.naturalWidth <= 0) return;
       if (img.naturalWidth >= img.naturalHeight * 3.5) {
         const cw = img.naturalWidth / 4;
         const ch = img.naturalHeight;
