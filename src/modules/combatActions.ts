@@ -775,6 +775,7 @@ export function createCombatActions(deps: CombatActionsDeps) {
       return;
     }
     k.recallTimer = 0;
+    if ((k as any).portalRecallTimer > 0) (k as any).portalRecallTimer = 0;
     const hKeyAtk = (k as any).heroKey || "kai";
     const isRangedBasicHero = hKeyAtk === "sunpetal" || hKeyAtk === "sage";
     const basicSearchRange = isRangedBasicHero
@@ -978,6 +979,7 @@ export function createCombatActions(deps: CombatActionsDeps) {
       return;
     }
     if (slot !== "recall") k.recallTimer = 0;
+    if (slot !== "spell" && (k as any).portalRecallTimer > 0) (k as any).portalRecallTimer = 0;
     const dxIn = dirX ?? 0;
     const dyIn = dirY ?? 0;
     const len = Math.hypot(dxIn, dyIn);

@@ -3,7 +3,7 @@
  * Caches T1 Critical Boot Pack on install and caches T2/T3 WebP & MP3 assets
  * on first fetch so repeat visits load near-instantly from browser storage.
  */
-const CACHE_NAME = "hero-kai-mlbb-assets-v8.62.1";
+const CACHE_NAME = "hero-kai-mlbb-assets-v8.62.2";
 
 const T1_PRECACHE_URLS = [
   "./assets/webp/PORTRAIT_01_Kai_Ult.webp",

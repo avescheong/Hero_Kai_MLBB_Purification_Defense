@@ -300,6 +300,12 @@ export function createInputControls(deps: InputControlsDeps) {
           if (stNow && stNow.running && !stNow.paused && !stNow.ended) {
             const mc = ensureMouseControlState(stNow);
             mc.armedInvSlot = null;
+            if (!isSkillUnlocked(activeSlot, stNow.kai?.level || 1)) {
+              mc.armedSkill = null;
+              syncArmedSkillUi();
+              castSkill(activeSlot, 0, 0);
+              return;
+            }
             if (mc.armedSkill === activeSlot) {
               mc.armedSkill = null;
               syncArmedSkillUi();
@@ -328,6 +334,12 @@ export function createInputControls(deps: InputControlsDeps) {
       if (e.pointerType === "mouse" && deps.getSelectedSpellId?.() === "flicker" && shouldArmSkillOnMouseClick(curMode) && stNow && stNow.running && !stNow.paused && !stNow.ended) {
         const mc = ensureMouseControlState(stNow);
         mc.armedInvSlot = null;
+        if (!isSkillUnlocked("spell", stNow.kai?.level || 1)) {
+          mc.armedSkill = null;
+          syncArmedSkillUi();
+          castSkill("spell", 0, 0);
+          return;
+        }
         if (mc.armedSkill === "flicker") {
           mc.armedSkill = null;
           syncArmedSkillUi();

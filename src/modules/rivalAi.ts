@@ -960,10 +960,10 @@ export function createRivalAi(deps: RivalAiDeps) {
     const enemyMinionsNear = deps.getState()!.enemies.some((e) => !e.isColossus && Math.hypot(e.x - rv.x, e.y - rv.y) < 180);
     const profM = getActiveProfileConfig();
     const lowHp = rv.hp < rv.maxHp * profM.retreatHp;
-    const lowMp = rv.mp < rv.maxMp * 0.16;
+    const lowMp = rv.mp < rv.maxMp * 0.16 && rv.hp < rv.maxHp * 0.65;
     const canFinishKai = kaiVisible && k.hp < k.maxHp * 0.16 && distKai < 240;
     if ((lowHp || lowMp || (underAllyTower && !enemyMinionsNear)) && !canFinishKai) rv.retreating = true;
-    else if (!underAllyTower && rv.hp > rv.maxHp * 0.72 && rv.mp > rv.maxMp * 0.50) rv.retreating = false;
+    else if (!atRiftBase && !underAllyTower && rv.hp > rv.maxHp * 0.72 && rv.mp > rv.maxMp * 0.55) rv.retreating = false;
 
     const rvChillMult = (rv.statuses && rv.statuses.chill) ? Math.max(0.45, 1 - 0.18 * (rv.statuses.chill.stacks || 1)) : 1.0;
     const rvChronoMult = (rv.statuses && rv.statuses.chrono) ? 0.78 : 1.0;

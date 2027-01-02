@@ -125,7 +125,7 @@ window.KaiMLBB.ENGINE = (function () {
       victory: Boolean(S?.lastVictory),
       mapId: selectedMapId,
       modeKey: String((S as any)?.modeKey || selectedMatchMode || "2v4_squad"),
-      version: "8.62.0",
+      version: "8.62.2",
     });
     if (triggerDownload) downloadMatchTelemetryJson(report);
     return report;
@@ -1688,7 +1688,13 @@ window.KaiMLBB.ENGINE = (function () {
     renderHeroPartnerPickers();
     renderMapPicker();
     renderModePicker();
-    lobbyWizard?.syncSquadStyleUI();
+    const s1Lbl = document.getElementById("sec-s1-loadout-label");
+    if (s1Lbl) s1Lbl.textContent = lang === "zh" ? "一階 · 快速主動技能（鍵 8 · 魔力）" : "Tier 1 · Fast Active Skill (Key 8 · Mana)";
+    const s2Lbl = document.getElementById("sec-s2-loadout-label");
+    if (s2Lbl) s2Lbl.textContent = lang === "zh" ? "二階 · 核心控制技能（鍵 9 · 魔力）" : "Tier 2 · Core Control Skill (Key 9 · Mana)";
+    const advSum = document.querySelector(".advanced-rules-summary");
+    if (advSum) advSum.textContent = lang === "zh" ? "進階規則、視角與鍵盤快捷鍵" : "Advanced Rules, Screen View & Keyboard Shortcuts";
+    lobbyWizard?.syncAll();
     renderS1LoadoutPicker();
     renderS2LoadoutPicker();
     renderStatusSkillPicker();

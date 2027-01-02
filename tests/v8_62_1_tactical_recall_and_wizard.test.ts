@@ -176,3 +176,30 @@ test("v8.62.1: audit hardening checks (H4 overdrive pointerdown, H5 water conduc
   const engine = fs.readFileSync(path.join(REPO_ROOT, "src/legacy/engine.ts"), "utf8");
   assert.ok(engine.includes(".reset()"));
 });
+
+test("v8.62.2: 10-subagent regression fixes (Tier-1 hero-only +25%, partner level-diff, mouse lock guard, portalRecall cancel, rival lowMp, coop buff)", () => {
+  const wave = fs.readFileSync(path.join(REPO_ROOT, "src/modules/waveSpawner.ts"), "utf8");
+  assert.ok(wave.includes('kind: "void_lancer"') && wave.includes("atk: 23 + Math.floor(S.rival.level * 1.6)"));
+
+  const sim = fs.readFileSync(path.join(REPO_ROOT, "src/modules/simTick.ts"), "utf8");
+  assert.ok(sim.includes('if (kind === "kai" || kind === "partner")'));
+  assert.ok(sim.includes("isTier1Minion ? Math.round(e.atk * 1.25) : e.atk"));
+
+  const input = fs.readFileSync(path.join(REPO_ROOT, "src/modules/inputControls.ts"), "utf8");
+  assert.ok(input.includes('!isSkillUnlocked(activeSlot, stNow.kai?.level || 1)'));
+  assert.ok(input.includes('!isSkillUnlocked("spell", stNow.kai?.level || 1)'));
+
+  const combat = fs.readFileSync(path.join(REPO_ROOT, "src/modules/combatActions.ts"), "utf8");
+  assert.ok(combat.includes("portalRecallTimer = 0"));
+
+  const rival = fs.readFileSync(path.join(REPO_ROOT, "src/modules/rivalAi.ts"), "utf8");
+  assert.ok(rival.includes("const lowMp = rv.mp < rv.maxMp * 0.16 && rv.hp < rv.maxHp * 0.65;"));
+
+  const coop = fs.readFileSync(path.join(REPO_ROOT, "src/modules/sanctuaryCoop.ts"), "utf8");
+  const buffIdx = coop.indexOf("applyVoidModeSanctuaryBuff(rv);");
+  const kaiDeadIdx = coop.indexOf("if (!S.kai || S.kai.hp <= 0");
+  assert.ok(buffIdx > 0 && kaiDeadIdx > buffIdx, "Void-mode Sanctuary buff must run before player-dead early return");
+
+  const css = fs.readFileSync(path.join(REPO_ROOT, "src/css/partials/05_faction_lobby_and_modern_hud.css"), "utf8");
+  assert.ok(!css.includes("#btn-chain-lightning"));
+});

@@ -93,7 +93,7 @@ function getSanctuaryRole(rv: any): "kai" | "sage" | "ironwood" | "sunpetal" | "
  * Safe to invoke every frame (internally throttled to 0.20s steps).
  */
 export function runSanctuaryCoopTick(S: any, dt: number, deps: SanctuaryCoopDeps): void {
-  if (!S || S.playerFaction !== "void" || !S.kai || S.kai.hp <= 0 || (S.kai.respawnTimer || 0) > 0) return;
+  if (!S || S.playerFaction !== "void") return;
   if (!Number.isFinite(dt) || dt <= 0) return;
 
   const heroes: any[] = (S.enemyHeroes || [S.rival]).filter(
@@ -102,11 +102,14 @@ export function runSanctuaryCoopTick(S: any, dt: number, deps: SanctuaryCoopDeps
   if (heroes.length === 0) return;
 
   // Ensure every opposing Sanctuary hero has Void-mode stat buffs + decrement cooldowns
+  // (runs even while player is respawning so respawned Sanctuary heroes never miss their buff)
   for (const rv of heroes) {
     applyVoidModeSanctuaryBuff(rv);
     rv.coopHealCd = Math.max(0, (rv.coopHealCd || 0) - dt);
     rv.coopCcCd = Math.max(0, (rv.coopCcCd || 0) - dt);
   }
+
+  if (!S.kai || S.kai.hp <= 0 || (S.kai.respawnTimer || 0) > 0) return;
 
   S._sanctuaryCoopTimer = (S._sanctuaryCoopTimer || 0) - dt;
   if (S._sanctuaryCoopTimer > 0) return;

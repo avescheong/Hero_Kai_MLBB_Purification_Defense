@@ -1114,11 +1114,13 @@ export function createSimTick(deps: SimTickDeps) {
               r: 6, dmg: 0, color: "#c084fc", life: 0.65, fromRival: true, cosmetic: true
             });
           }
-          if (kind === "kai") {
+          if (kind === "kai" || kind === "partner") {
             const mLv = Number.isFinite((e as any).level) ? (e as any).level : Math.max(1, Math.round(S.rival?.level || 1));
-            applyDamageToKai(computeMinionLevelDiffDamage(e.atk, mLv, k.level || 1));
+            const isTier1Minion = !e.isColossus && e.kind !== "enemy_t2_melee" && e.kind !== "enemy_t2_ranged" && e.kind !== "enemy_t3_melee" && e.kind !== "enemy_t3_ranged";
+            const heroBaseAtk = isTier1Minion ? Math.round(e.atk * 1.25) : e.atk;
+            if (kind === "kai") applyDamageToKai(computeMinionLevelDiffDamage(heroBaseAtk, mLv, k.level || 1));
+            else applyDamageToAllyPartner(target, computeMinionLevelDiffDamage(heroBaseAtk, mLv, target.level || 1));
           }
-          else if (kind === "partner") applyDamageToAllyPartner(target, e.atk);
           else if (kind === "ally") {
             target.hp -= e.atk;
             if (target.hp <= 0) {
