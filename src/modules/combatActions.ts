@@ -152,16 +152,22 @@ export function createCombatActions(deps: CombatActionsDeps) {
     candidates.sort((a, b) => {
       let sa = a.dist, sb = b.dist;
       if (deps.getTargetLock() === "boss") {
-        if (a.type === "rival" || (a.ref && a.ref.isColossus)) sa -= 550;
-        if (b.type === "rival" || (b.ref && b.ref.isColossus)) sb -= 550;
+        if (a.type === "rival" || a.type === "neutral_boss" || (a.ref && a.ref.isColossus)) sa -= 550;
+        if (b.type === "rival" || b.type === "neutral_boss" || (b.ref && b.ref.isColossus)) sb -= 550;
       } else if (deps.getTargetLock() === "swarm") {
-        if (a.type === "enemy" && !a.ref.isColossus) sa -= 450;
-        if (b.type === "enemy" && !b.ref.isColossus) sb -= 450;
+        if ((a.type === "enemy" && !a.ref.isColossus) || a.type === "boss_lackey") sa -= 450;
+        if ((b.type === "enemy" && !b.ref.isColossus) || b.type === "boss_lackey") sb -= 450;
       } else {
         if (a.type === "rival") sa -= 95;
+        else if (a.type === "neutral_boss") sa -= 55;
+        else if (a.type === "boss_lackey") sa -= 35;
+        else if (a.type === "tower" || a.type === "rift") sa -= 15;
         if (b.type === "rival") sb -= 95;
+        else if (b.type === "neutral_boss") sb -= 55;
+        else if (b.type === "boss_lackey") sb -= 35;
+        else if (b.type === "tower" || b.type === "rift") sb -= 15;
       }
-      if (range <= 180 && TERRAIN && typeof TERRAIN.isBlockedByWall === "function") {
+      if (TERRAIN && typeof TERRAIN.isBlockedByWall === "function") {
         if (TERRAIN.isBlockedByWall(k.x, k.y, a.ref.x, a.ref.y)) sa += 10000;
         if (TERRAIN.isBlockedByWall(k.x, k.y, b.ref.x, b.ref.y)) sb += 10000;
       }
@@ -771,16 +777,15 @@ export function createCombatActions(deps: CombatActionsDeps) {
     if (isPreBattleActive(stNow)) { notifyPreBattleLock(k); return; }
     if (k.respawnTimer > 0 || (k.stunTimer || 0) > 0 || (k.statuses && k.statuses.freeze)) return;
     if (k.atkCd > 0) {
-      if (k.atkCd <= 0.12) { k.bufferedAction = { type: "attack" }; k.bufferTimer = 0.12; }
+      if (k.atkCd <= 0.18 && (!k.bufferedAction || k.bufferedAction.type !== "skill")) { k.bufferedAction = { type: "attack" }; k.bufferTimer = 0.18; }
       return;
     }
+    if (k.recallTimer > 2.8) k.cds.recall = Math.min(k.cds.recall || 0, 2.0);
     k.recallTimer = 0;
     if ((k as any).portalRecallTimer > 0) (k as any).portalRecallTimer = 0;
     const hKeyAtk = (k as any).heroKey || "kai";
     const isRangedBasicHero = hKeyAtk === "sunpetal" || hKeyAtk === "sage";
-    const basicSearchRange = isRangedBasicHero
-      ? getHeroBasicEngageRange(hKeyAtk, 24, k.r || 20) + 30
-      : 165;
+    const basicSearchRange = Math.max(165, getHeroBasicEngageRange(hKeyAtk, 24, k.r || 20) + 30);
     const mcOrder = deps.getState()?.mouseCtrl?.order;
     let tgt = findKaiTarget(basicSearchRange);
     if (mcOrder && mcOrder.type === "chase" && isMouseTargetAlive(mcOrder.target)) {
@@ -872,7 +877,8 @@ export function createCombatActions(deps: CombatActionsDeps) {
     }
 
     const isVoidAtk = hKeyAtk === "bug_king" || hKeyAtk.endsWith("_king");
-    const reach = isVoidAtk ? (empowered ? 156 : 126) : (hKeyAtk === "ironwood" ? (empowered ? 148 : 118) : (empowered ? 138 : 112));
+    const voidEngageReach = isVoidAtk ? getHeroBasicEngageRange(hKeyAtk, 18, k.r || 20) : 126;
+    const reach = isVoidAtk ? Math.max(empowered ? 156 : 126, voidEngageReach + (empowered ? 24 : 4)) : (hKeyAtk === "ironwood" ? (empowered ? 148 : 118) : (empowered ? 138 : 112));
     const coneHalf = isVoidAtk ? (empowered ? Math.PI * 0.35 : Math.PI * 0.25) : (hKeyAtk === "ironwood" ? (empowered ? Math.PI * 0.34 : Math.PI * 0.24) : (empowered ? Math.PI * 0.29 : Math.PI * 0.19));
 
     // Visual 3-Hit Tier-Scaled Crescent Slash (Hero Kai gold/jade; Void Bug Kings amethyst/elemental; Ironwood uses locked bastion VFX)
@@ -973,13 +979,17 @@ export function createCombatActions(deps: CombatActionsDeps) {
       return;
     }
     const cdKey = slot === "status_hex" ? "statusHex" : slot;
-    if (k.cds[cdKey] > 0 && k.cds[cdKey] <= 0.12) {
+    if (k.cds[cdKey] > 0 && k.cds[cdKey] <= 0.18) {
       k.bufferedAction = { type: "skill", slot, dx: dirX, dy: dirY };
-      k.bufferTimer = 0.12;
+      k.bufferTimer = 0.18;
       return;
     }
-    if (slot !== "recall") k.recallTimer = 0;
-    if (slot !== "spell" && (k as any).portalRecallTimer > 0) (k as any).portalRecallTimer = 0;
+    if (slot === "recall" && (k as any).portalRecallTimer > 0) return;
+    if (slot !== "recall") {
+      if (k.recallTimer > 2.8) k.cds.recall = Math.min(k.cds.recall || 0, 2.0);
+      k.recallTimer = 0;
+    }
+    if (slot !== "spell" && slot !== "recall" && (k as any).portalRecallTimer > 0) (k as any).portalRecallTimer = 0;
     const dxIn = dirX ?? 0;
     const dyIn = dirY ?? 0;
     const len = Math.hypot(dxIn, dyIn);

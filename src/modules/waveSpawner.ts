@@ -105,7 +105,7 @@ export function createWaveSpawner(deps: WaveSpawnerDeps) {
               hp: isSpirit ? Math.round(aHp * 1.15) : aHp,
               maxHp: isSpirit ? Math.round(aHp * 1.15) : aHp,
               spd: empoweredAllies ? 96 : (isSpirit ? 88 : 80),
-              atk: empoweredAllies ? 32 : (isSpirit ? (22 + Math.floor(S.kai.level * 1.3)) : (19 + Math.floor(S.kai.level * 1.2))),
+              atk: empoweredAllies ? Math.round(32 + S.kai.level * 1.5) : (isSpirit ? (22 + Math.floor(S.kai.level * 1.3)) : (19 + Math.floor(S.kai.level * 1.2))),
               golden: empoweredAllies,
               summonKind: isSpirit ? "lotus_spirit" : "bot",
               atkCd: 0,

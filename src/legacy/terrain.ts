@@ -525,8 +525,8 @@ window.KaiMLBB.TERRAIN = (function () {
   let activeMapId = "royal_causeway_modular";
   let active = TERRAIN_PROFILES.royal_causeway;
   const RAPIDS_CURRENT: Record<string, { vx: number; vy: number }> = {
-    rapids_n: { vx: 34, vy: 28 },
-    rapids_s: { vx: 30, vy: 28 }
+    rapids_n: { vx: 0, vy: 28 },
+    rapids_s: { vx: 0, vy: 28 }
   };
 
   let activeFaction: "hero" | "void" = "hero";
@@ -885,7 +885,7 @@ window.KaiMLBB.TERRAIN = (function () {
     unit.x = clamp(unit.x, 60, worldW - 60);
     unit.y = clamp(unit.y, 85, worldH - 85);
     const fw = active.fountainWall;
-    if (fw && unit.y > fw.y1 && unit.y < fw.y2 && unit.x < fw.minX) {
+    if (fw && activeFaction !== "void" && unit.y > fw.y1 && unit.y < fw.y2 && unit.x < fw.minX) {
       unit.x = fw.minX;
     }
     if (fw && activeFaction === "void" && unit.y > fw.y1 && unit.y < fw.y2) {

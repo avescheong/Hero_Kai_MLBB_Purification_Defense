@@ -369,7 +369,8 @@ export function createHudSync(deps: HudSyncDeps) {
     setHudWidth("bar-mp", `${Math.max(0, Math.round((k.mp / Math.max(1, k.maxMp)) * 1000) / 10)}%`);
     setHudWidth("bar-xp", `${k.level >= 15 ? 100 : Math.min(100, Math.round((k.xp / Math.max(1, k.nextXp)) * 1000) / 10)}%`);
     setHudWidth("bar-resonance", `${Math.round((k.overdriveTimer > 0 ? (k.overdriveTimer / 10) * 100 : k.resonance) * 10) / 10}%`);
-    setHudText("vital-hp-text", k.respawnTimer > 0 ? `${t("respawning")} ${Math.ceil(k.respawnTimer)}s` : `${Math.ceil(k.hp)} · ${Math.floor(k.mp)}MP`);
+    const shTxt = (k.shield || 0) > 1 ? ` +${Math.ceil(k.shield)}` : "";
+    setHudText("vital-hp-text", k.respawnTimer > 0 ? `${t("respawning")} ${Math.ceil(k.respawnTimer)}s` : `${Math.ceil(k.hp)}${shTxt} · ${Math.floor(k.mp)}MP`);
 
     // Show floating Enter Atelier FAB & sync #btn-shop .at-base live whenever hero enters/leaves base shop
     const st0 = deps.getState()!;
@@ -734,7 +735,7 @@ export function createHudSync(deps: HudSyncDeps) {
       clashPill.hidden = !cOn;
       if (cOn) setHudText("clash-prompt-pill", t("clashTapHint"));
     }
-    const kLocked = Boolean(k.statuses && (k.statuses.freeze || k.statuses.silence));
+    const kLocked = Boolean((k.stunTimer || 0) > 0 || (k.statuses && (k.statuses.freeze || k.statuses.silence || k.statuses.stun)));
     ["btn-s1", "btn-s2", "btn-ult", "btn-spell"].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.classList.toggle("status-locked", kLocked);

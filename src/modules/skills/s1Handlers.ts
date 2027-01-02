@@ -48,8 +48,11 @@ export function castChainLightningS1({ S, WORLD, k, ax, ay, ang, rk, deps }: Ski
       const tgt = h.target;
       if (tgt && tgt._tObj) {
         deps.damageTarget(tgt._tObj, h.damage, true, "s1");
-        if (h.hopIndex === 0 && tgt._tObj.ref && (tgt._tObj.ref.freezeImmuneTimer || 0) <= 0) {
+        if (h.hopIndex === 0 && tgt._tObj.ref && (tgt._tObj.ref.ccImmuneTimer || 0) <= 0) {
           tgt._tObj.ref.stunTimer = Math.max(tgt._tObj.ref.stunTimer || 0, 0.55);
+          if (tgt._tObj.type === "rival" || tgt._tObj.type === "neutral_boss") {
+            tgt._tObj.ref.ccImmuneTimer = Math.max(tgt._tObj.ref.ccImmuneTimer || 0, 2.2);
+          }
         }
         deps.spawnParticles(tgt.x, tgt.y, h.waterBoosted ? "#67e8f9" : "#93c5fd", 7);
       }
@@ -98,6 +101,9 @@ export function castImpaleSpikesS1({ S, WORLD, k, ax, ay, ang, rk, deps }: Skill
       if ((tObj.type === "rival" || tObj.type === "enemy") && (tObj.ref.hp || 0) > 0) {
         if ((tObj.ref.ccImmuneTimer || 0) <= 0) {
           tObj.ref.stunTimer = Math.max(tObj.ref.stunTimer || 0, 1.55);
+          if (tObj.type === "rival" || tObj.type === "neutral_boss") {
+            tObj.ref.ccImmuneTimer = Math.max(tObj.ref.ccImmuneTimer || 0, 3.0);
+          }
           tObj.ref._dojoKnockZ = 34;
           tObj.ref._dojoKnockT = 0.65;
         }

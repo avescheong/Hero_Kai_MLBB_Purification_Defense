@@ -865,7 +865,10 @@ export function createAtelierShop(deps: AtelierShopDeps) {
       chipShards.textContent = `${k.shards}✨`;
     }
     const hasFreeSlot = k.inventory.some((x) => x === null);
-    const affordable = hasFreeSlot ? RELICS.filter((r) => !k.relics.includes(r.id) && !isRelicCoveredByMythic(k, r.id) && k.shards >= r.cost).slice(0, 1) : [];
+    const craftableMythic = MYTHIC_RELICS.find((m) => !k.relics.includes(m.id) && m.recipe.every((rid) => k.relics.includes(rid)) && k.shards >= m.forgeFee) || null;
+    const affordable = craftableMythic
+      ? [{ ...craftableMythic, _isMythicCraft: true, _quickCost: craftableMythic.forgeFee }]
+      : (hasFreeSlot ? RELICS.filter((r) => !k.relics.includes(r.id) && !isRelicCoveredByMythic(k, r.id) && k.shards >= r.cost).slice(0, 1).map((r) => ({ ...r, _isMythicCraft: false, _quickCost: r.cost })) : []);
     if (chip) {
       chip.classList.toggle("has-buy", atBase && (affordable.length > 0 || k.shards >= 210));
       chip.classList.toggle("at-base", atBase);
@@ -897,16 +900,20 @@ export function createAtelierShop(deps: AtelierShopDeps) {
     _lastShopRailSig = sig;
     rail.innerHTML = "";
     if (!affordable.length) return;
-    affordable.forEach((r) => {
+    affordable.forEach((r: any) => {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = atBase ? "shop-btn quick-buy-live" : "shop-btn quick-buy-lane";
+      const qCost = r._quickCost ?? r.cost;
       const subTxt = atBase
-        ? `${escapeHtml(r.stat[deps.getLang()])} · ${r.cost}✨`
-        : `${deps.getLang() === "zh" ? "點擊回城快購" : "Tap to Recall & Buy"} · ${r.cost}✨`;
-      btn.innerHTML = `<span class="shop-icon" style="background-image:url('${ASSETS.relics}');background-position:${iconBgPos(r.col, r.row)}"></span><span><strong>${atBase ? "⚡ " : "↺ "}${escapeHtml(r.name[deps.getLang()])}</strong><br>${subTxt}</span>`;
+        ? `${escapeHtml(r.stat[deps.getLang()])} · ${qCost}✨`
+        : `${deps.getLang() === "zh" ? "點擊回城快購" : "Tap to Recall & Buy"} · ${qCost}✨`;
+      btn.innerHTML = `<span class="shop-icon" style="background-image:url('${ASSETS.relics}');background-position:${iconBgPos(r.col, r.row)}"></span><span><strong>${atBase ? (r._isMythicCraft ? "✦ " : "⚡ ") : "↺ "}${escapeHtml(r.name[deps.getLang()])}</strong><br>${subTxt}</span>`;
       btn.addEventListener("click", () => {
-        if (isKaiAtBaseShop()) buyRelic(r.id);
+        if (isKaiAtBaseShop()) {
+          if (r._isMythicCraft) craftMythicRelic(r.id);
+          else buyRelic(r.id);
+        }
         else if (deps.castSkill) {
           deps.castSkill("recall", 0, 0);
         }

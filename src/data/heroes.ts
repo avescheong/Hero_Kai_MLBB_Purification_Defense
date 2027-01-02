@@ -10,7 +10,7 @@ export const PLAYABLE_HEROES = [
     name: { en: "Hero Kai", zh: "小凱英雄" },
     role: { en: "Lotus Striker", zh: "蓮華戰士" },
     tag: { en: "Balanced", zh: "均衡全能" },
-    hp: 1240, mp: 130, atk: 54, speed: 214, atkRange: 105, mpRegen: 3.0
+    hp: 1280, mp: 130, atk: 57, speed: 214, atkRange: 105, mpRegen: 3.0
   },
   {
     key: "sage",
@@ -21,7 +21,7 @@ export const PLAYABLE_HEROES = [
     name: { en: "Sage Lin", zh: "蓮竹行者·林" },
     role: { en: "Mystic Healer", zh: "蓮露療癒" },
     tag: { en: "+MP & Heal", zh: "魔力回春" },
-    hp: 1180, mp: 155, atk: 50, speed: 216, atkRange: 155, mpRegen: 3.4
+    hp: 1220, mp: 155, atk: 53, speed: 216, atkRange: 155, mpRegen: 3.4
   },
   {
     key: "ironwood",
@@ -32,7 +32,7 @@ export const PLAYABLE_HEROES = [
     name: { en: "Ironwood", zh: "鐵木先鋒" },
     role: { en: "Bastion Tank", zh: "蒼竹巨盾" },
     tag: { en: "+25% HP", zh: "高防護盾" },
-    hp: 1560, mp: 110, atk: 49, speed: 204, atkRange: 100, mpRegen: 2.8
+    hp: 1600, mp: 110, atk: 52, speed: 204, atkRange: 100, mpRegen: 2.8
   },
   {
     key: "sunpetal",
@@ -43,7 +43,7 @@ export const PLAYABLE_HEROES = [
     name: { en: "Sunpetal", zh: "日瓣射手" },
     role: { en: "Solar Archer", zh: "晨光神射" },
     tag: { en: "+Range & Spd", zh: "遠程疾風" },
-    hp: 1100, mp: 130, atk: 59, speed: 228, atkRange: 185, mpRegen: 3.1
+    hp: 1140, mp: 130, atk: 62, speed: 228, atkRange: 185, mpRegen: 3.1
   },
   {
     key: "bug_king",

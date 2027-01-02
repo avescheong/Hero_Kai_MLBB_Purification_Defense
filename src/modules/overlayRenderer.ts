@@ -1704,7 +1704,7 @@ export function createOverlayRenderer(deps: OverlayRendererDeps) {
           ctx.restore();
         }
         renderUnitStatuses(k, k.x, k.y - 4, 74);
-        if (k.ultTimer <= 0 && k.shield > 0) {
+        if (k.shield > 0) {
           ctx.save();
           ctx.beginPath(); ctx.arc(k.x, k.y, 46, 0, Math.PI * 2);
           ctx.strokeStyle = "rgba(52, 211, 153, 0.84)";

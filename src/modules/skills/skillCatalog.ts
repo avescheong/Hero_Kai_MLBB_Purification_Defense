@@ -29,7 +29,7 @@ export const S1_LOADOUT_SKILLS: LoadoutSkillMeta[] = [
     id: "default",
     slot: "s1",
     mpCost: 40,
-    cd: 3.6,
+    cd: 5.0,
     tag: { en: "Hero S1", zh: "原生一技" },
     name: { en: "Hero Native S1", zh: "英雄原生一技" },
     desc: { en: "Hero's default S1 (40 MP)", zh: "英雄預設一技能（40 魔力）" },
@@ -49,7 +49,7 @@ export const S1_LOADOUT_SKILLS: LoadoutSkillMeta[] = [
   {
     id: "impale_spikes",
     slot: "s1",
-    mpCost: 50,
+    mpCost: 45,
     cd: 8.5,
     atlasCol: 2,
     atlasRow: 0,
@@ -61,7 +61,7 @@ export const S1_LOADOUT_SKILLS: LoadoutSkillMeta[] = [
   {
     id: "shadow_zigzag",
     slot: "s1",
-    mpCost: 55,
+    mpCost: 45,
     cd: 9.2,
     atlasCol: 0,
     atlasRow: 1,
@@ -85,8 +85,8 @@ export const S2_LOADOUT_SKILLS: LoadoutSkillMeta[] = [
   {
     id: "bladestorm",
     slot: "s2",
-    mpCost: 55,
-    cd: 9.5,
+    mpCost: 48,
+    cd: 12.0,
     atlasCol: 1,
     atlasRow: 0,
     iconUrl: "assets/webp/SKILL_T2_Bladestorm.webp",
@@ -109,7 +109,7 @@ export const S2_LOADOUT_SKILLS: LoadoutSkillMeta[] = [
   {
     id: "tranquility_meteor",
     slot: "s2",
-    mpCost: 60,
+    mpCost: 50,
     cd: 11.0,
     atlasCol: 2,
     atlasRow: 1,
@@ -163,7 +163,7 @@ export function getOverallHeroLevel(S: any): number {
  */
 export function getMinionLevelHpMult(avgHeroLevel: number): number {
   const lv = Math.max(1, Number(avgHeroLevel) || 1);
-  const mult = 1 + (lv - 1) * 0.24 + Math.max(0, lv - 5) * 0.14;
+  const mult = Math.min(2.8, 1 + (lv - 1) * 0.12 + Math.max(0, lv - 5) * 0.06);
   return Math.round(mult * 1000) / 1000;
 }
 

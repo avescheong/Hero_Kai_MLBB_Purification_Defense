@@ -18,7 +18,7 @@ import { BASE_REQUIRED_TILE_KEYS, getLegoAssemblyForMap } from "./tilemap/tilema
 import { EXTRA_MAP_REQUIRED_KEYS, MODULAR_TILEMAPS } from "../maps";
 import { BIOME_BOSS_SHEET_KEYS, getMapScopedKeys, loadMapExclusiveAssets, resolveCanonicalMapId } from "./mapLoader";
 
-export const ASSET_CACHE_VERSION = "v8.62.2";
+export const ASSET_CACHE_VERSION = "v8.63.0";
 
 export const T1_CRITICAL_BOOT_KEYS: readonly string[] = [
   // 11 Hero & Rival Portraits (Start Dialog + HUD)

@@ -557,11 +557,11 @@
     flex-wrap: nowrap !important;
     gap: 3px !important;
   }
-  #btn-lore,
-  #btn-lang-quick,
-  #btn-bgm-quick,
-  #btn-track-quick,
-  #btn-orient-quick,
+  .icon-btn-row:not(.hud-tools-open) #btn-lore,
+  .icon-btn-row:not(.hud-tools-open) #btn-lang-quick,
+  .icon-btn-row:not(.hud-tools-open) #btn-bgm-quick,
+  .icon-btn-row:not(.hud-tools-open) #btn-track-quick,
+  .icon-btn-row:not(.hud-tools-open) #btn-orient-quick,
   #shop-rail {
     display: none !important;
   }
@@ -737,8 +737,8 @@
   #btn-s2 {
     width: 38px !important;
     height: 38px !important;
-    right: 48px !important;
-    bottom: 50px !important;
+    right: 56px !important;
+    bottom: 56px !important;
   }
   #btn-ult {
     width: 42px !important;
@@ -799,7 +799,7 @@
 #game-shell.force-landscape .skill-cluster { width: 132px !important; height: 138px !important; }
 #game-shell.force-landscape #btn-attack { width: 52px !important; height: 52px !important; right: 2px !important; bottom: 2px !important; }
 #game-shell.force-landscape #btn-s1 { width: 38px !important; height: 38px !important; right: 60px !important; bottom: 4px !important; }
-#game-shell.force-landscape #btn-s2 { width: 38px !important; height: 38px !important; right: 48px !important; bottom: 50px !important; }
+#game-shell.force-landscape #btn-s2 { width: 38px !important; height: 38px !important; right: 56px !important; bottom: 56px !important; }
 #game-shell.force-landscape #btn-ult { width: 42px !important; height: 42px !important; right: 4px !important; bottom: 62px !important; }
 
 /* Immersive HUD mode (iPhone Safari fullscreen fallback & desktop toggle) */

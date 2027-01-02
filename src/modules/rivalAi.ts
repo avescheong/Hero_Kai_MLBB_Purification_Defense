@@ -307,6 +307,7 @@ export function createRivalAi(deps: RivalAiDeps) {
     rv.s2Cd = Math.max(0, rv.s2Cd - dt * pChronoTick);
     rv.ultCd = Math.max(0, rv.ultCd - dt * pChronoTick);
     rv.freezeImmuneTimer = Math.max(0, (rv.freezeImmuneTimer || 0) - dt);
+    rv.ccImmuneTimer = Math.max(0, (rv.ccImmuneTimer || 0) - dt);
     rv.reactionCd = Math.max(0, (rv.reactionCd || 0) - dt);
     rv.flashTimer = Math.max(0, rv.flashTimer - dt);
     rv.slowTimer = Math.max(0, rv.slowTimer - dt);
@@ -402,8 +403,8 @@ export function createRivalAi(deps: RivalAiDeps) {
       rivalBuyCounterRelic(rv);
     }
 
-    rv.inBush = (deps.getWorld().BUSHES || []).some((b) => Math.hypot(rv.x - b.x, rv.y - b.y) <= b.r);
-    if (rv.stunTimer > 0 || (rv.statuses && rv.statuses.freeze)) { rv.vx = 0; rv.vy = 0; rv.dashTimer = 0; return; }
+    rv.inBush = isPointInBush(rv.x, rv.y);
+    if (rv.stunTimer > 0 || (rv.statuses && rv.statuses.freeze)) { rv.vx = 0; rv.vy = 0; rv.dashTimer = 0; rv.recallTimer = 0; return; }
     const rvSilenced = Boolean(rv.statuses && rv.statuses.silence);
 
     if (rv.dashTimer > 0) {
@@ -567,7 +568,8 @@ export function createRivalAi(deps: RivalAiDeps) {
       const prevPx = rv.x, prevPy = rv.y;
       let mvX = dx / dist, mvY = dy / dist;
       if ((rv._stuckT || 0) > 0.35) {
-        const sgn = ((rv.id || 1) % 2 === 0) ? 1 : -1;
+        const flipPhase = Math.floor((deps.getState()!.time || 0) / 0.9) % 2 === 0 ? 1 : -1;
+        const sgn = (((rv.id || 1) % 2 === 0) ? 1 : -1) * flipPhase;
         mvX = -dy / dist * sgn;
         mvY = dx / dist * sgn;
       }
@@ -876,6 +878,7 @@ export function createRivalAi(deps: RivalAiDeps) {
     rv.s2Cd = Math.max(0, rv.s2Cd - dt * pChronoTick);
     rv.ultCd = Math.max(0, rv.ultCd - dt * pChronoTick);
     rv.freezeImmuneTimer = Math.max(0, (rv.freezeImmuneTimer || 0) - dt);
+    rv.ccImmuneTimer = Math.max(0, (rv.ccImmuneTimer || 0) - dt);
     rv.reactionCd = Math.max(0, (rv.reactionCd || 0) - dt);
     rv.slowTimer = Math.max(0, rv.slowTimer - dt);
     rv.stunTimer = Math.max(0, (rv.stunTimer || 0) - dt);
@@ -961,9 +964,10 @@ export function createRivalAi(deps: RivalAiDeps) {
     const profM = getActiveProfileConfig();
     const lowHp = rv.hp < rv.maxHp * profM.retreatHp;
     const lowMp = rv.mp < rv.maxMp * 0.16 && rv.hp < rv.maxHp * 0.65;
-    const canFinishKai = kaiVisible && k.hp < k.maxHp * 0.16 && distKai < 240;
-    if ((lowHp || lowMp || (underAllyTower && !enemyMinionsNear)) && !canFinishKai) rv.retreating = true;
-    else if (!atRiftBase && !underAllyTower && rv.hp > rv.maxHp * 0.72 && rv.mp > rv.maxMp * 0.55) rv.retreating = false;
+    const canFinishKai = kaiVisible && k.hp < k.maxHp * 0.16 && distKai < 240 && rv.hp > rv.maxHp * 0.25;
+    if ((lowHp || lowMp) && !canFinishKai) rv.retreating = true;
+    else if (underAllyTower && !enemyMinionsNear && !canFinishKai) rv.retreating = true;
+    else if (!atRiftBase && !underAllyTower && !lowHp && !lowMp && rv.hp > rv.maxHp * 0.55 && rv.mp > rv.maxMp * 0.35) rv.retreating = false;
 
     const rvChillMult = (rv.statuses && rv.statuses.chill) ? Math.max(0.45, 1 - 0.18 * (rv.statuses.chill.stacks || 1)) : 1.0;
     const rvChronoMult = (rv.statuses && rv.statuses.chrono) ? 0.78 : 1.0;
@@ -994,10 +998,12 @@ export function createRivalAi(deps: RivalAiDeps) {
 
     // Option C Phase 3: Offensive S2 Void Dash (gap-close low-HP/recalling Kai or dodge incoming S1!)
     if (!rvVoidSilenced && rv.s2Cd <= 0 && rv.mp >= RIVAL_MANA_COST.s2 && kaiVisible && !underAllyTower) {
-      const incomingS1 = deps.getState()!.projectiles.find((p: any) => p.skillSlot === "s1" && (p.fromKai || p.team === "ally") && Math.hypot(p.x - rv.x, p.y - rv.y) < 165 && ((rv.x - p.x) * p.vx + (rv.y - p.y) * p.vy > 0));
+      const canReactDodge = (rv.reactionCd || 0) <= 0 && (diff.cdMult || 1) <= 1.05;
+      const incomingS1 = canReactDodge ? deps.getState()!.projectiles.find((p: any) => p.skillSlot === "s1" && (p.fromKai || p.team === "ally") && Math.hypot(p.x - rv.x, p.y - rv.y) < 165 && ((rv.x - p.x) * p.vx + (rv.y - p.y) * p.vy > 0)) : null;
       if (incomingS1) {
         rv.mp -= RIVAL_MANA_COST.s2;
         rv.s2Cd = 7.5 * diff.cdMult * rv.cdMult;
+        rv.reactionCd = (diff.cdMult || 1) < 0.9 ? 2.2 : 4.5;
         const pAng = Math.atan2(incomingS1.vy, incomingS1.vx) + (Math.random() < 0.5 ? Math.PI / 2 : -Math.PI / 2);
         rv.dashTimer = 0.20; rv.dashVx = Math.cos(pAng) * 620; rv.dashVy = Math.sin(pAng) * 620;
         deps.getState()!.voidBursts.push({ x: rv.x, y: rv.y, row: 1, rot: pAng, size: 140, life: 0.28, maxLife: 0.28 });
@@ -1190,7 +1196,7 @@ export function createRivalAi(deps: RivalAiDeps) {
           const lsMult = (rv.statuses && rv.statuses.poison) ? 0.65 : 1.0;
           if (rv.lifesteal > 0) rv.hp = Math.min(rv.maxHp, rv.hp + Math.round(rv.atk * rv.lifesteal * lsMult));
           spawnParticles(ref.x, ref.y, "#c084fc", 7);
-        } else if (rv.mp >= RIVAL_MANA_COST.bolt) {
+        } else if (rv.mp >= RIVAL_MANA_COST.bolt && dRef < 420 && !(TERRAIN && typeof TERRAIN.isBlockedByWall === "function" && TERRAIN.isBlockedByWall(rv.x, rv.y, ref.x, ref.y))) {
           rv.castAnimT = 0.24;
           rv.mp -= RIVAL_MANA_COST.bolt;
           if (deps.getState()!.projectiles.length >= 250) { deps.getState()!.projectiles.shift(); if (window.KaiMLBB.ANTI_HANG) window.KaiMLBB.ANTI_HANG.perf.cappedProjectilesTotal++; }
@@ -1201,7 +1207,8 @@ export function createRivalAi(deps: RivalAiDeps) {
           });
         }
       }
-      if (!rvVoidSilenced && rv.s1Cd <= 0 && rv.mp >= RIVAL_MANA_COST.s1 && (combatTarget.type === "kai" || combatTarget.type === "partner")) {
+      const aimWallBlocked = Boolean(TERRAIN && typeof TERRAIN.isBlockedByWall === "function" && TERRAIN.isBlockedByWall(rv.x, rv.y, ref.x, ref.y));
+      if (!rvVoidSilenced && !aimWallBlocked && rv.s1Cd <= 0 && rv.mp >= RIVAL_MANA_COST.s1 && (combatTarget.type === "kai" || combatTarget.type === "partner") && dRef < 460) {
         rv.castAnimT = 0.36;
         rv.mp -= RIVAL_MANA_COST.s1;
         rv.s1Cd = 6.8 * diff.cdMult * rv.cdMult;
@@ -1214,7 +1221,7 @@ export function createRivalAi(deps: RivalAiDeps) {
           });
         });
       }
-      if (!rvVoidSilenced && rv.ultCd <= 0 && rv.mp >= RIVAL_MANA_COST.ult && (combatTarget.type === "kai" || combatTarget.type === "partner") && dRef < 340) {
+      if (!rvVoidSilenced && !aimWallBlocked && rv.ultCd <= 0 && rv.mp >= RIVAL_MANA_COST.ult && (combatTarget.type === "kai" || combatTarget.type === "partner") && dRef < 340) {
         rv.ultAnimT = 0.55;
         rv.mp -= RIVAL_MANA_COST.ult;
         rv.ultCd = 16.5 * diff.cdMult * rv.cdMult;

@@ -125,7 +125,7 @@ window.KaiMLBB.ENGINE = (function () {
       victory: Boolean(S?.lastVictory),
       mapId: selectedMapId,
       modeKey: String((S as any)?.modeKey || selectedMatchMode || "2v4_squad"),
-      version: "8.62.2",
+      version: "8.63.0",
     });
     if (triggerDownload) downloadMatchTelemetryJson(report);
     return report;
@@ -588,7 +588,7 @@ window.KaiMLBB.ENGINE = (function () {
         atkCd: 0, atkCdMult: 1,
         cdMult: 1,
         speed: chosenHero.speed || 214,
-        shards: 60,
+        shards: 220,
         relics: [],
         itemCds: {},
         inventory: [null, null, null, null, null, null],
@@ -629,7 +629,7 @@ window.KaiMLBB.ENGINE = (function () {
         r: isVoidTeam ? 24 : 28,
         level: 1, xp: 0, nextXp: 220, relicsOwned: 0,
         relics: [],
-        shards: 60,
+        shards: 220,
         hp: rivalMaxHp,
         maxHp: rivalMaxHp,
         baseMaxHp: rivalBaseMaxHp,
@@ -776,8 +776,8 @@ window.KaiMLBB.ENGINE = (function () {
     joy.vx = 0; joy.vy = 0; joy.coyote = 0;
     const knob = document.getElementById("joy-knob")!;
     const base = document.getElementById("joy-base")!;
-    if (knob) { knob.style.left = "47px"; knob.style.top = "47px"; }
-    if (base) { base.style.left = "12px"; base.style.top = "12px"; }
+    if (knob) { knob.style.left = ""; knob.style.top = ""; }
+    if (base) { base.style.left = ""; base.style.top = ""; }
   }
 
   function clearInputs() {

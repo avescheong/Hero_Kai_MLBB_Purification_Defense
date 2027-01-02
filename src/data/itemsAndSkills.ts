@@ -95,10 +95,10 @@ export const STATUS_SKILLS = [
 
 export const BATTLE_SPELLS = [
   {
-    id: "flicker", col: 0, row: 3, cd: 5, mpCost: 45,
+    id: "flicker", col: 0, row: 3, cd: 8, mpCost: 35,
     iconUrl: "assets/webp/SKILL_T3_Petal_Flicker.webp",
     name: { en: "Petal Flicker", zh: "花瓣瞬移" },
-    desc: { en: "45 MP · 5s CD: Instant non-damaging blink dash.", zh: "消耗45魔力・5秒冷卻：瞬間無傷害位移。" }
+    desc: { en: "35 MP · 8s CD: Instant non-damaging blink dash.", zh: "消耗35魔力・8秒冷卻：瞬間無傷害位移。" }
   },
   {
     id: "aegis", col: 1, row: 3, cd: 18, mpCost: 35,

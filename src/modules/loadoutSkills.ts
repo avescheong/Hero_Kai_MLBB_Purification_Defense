@@ -137,7 +137,7 @@ export function tickLoadoutSkills(S: any, dt: number, deps: LoadoutCastDeps): vo
     bs.spin = (bs.spin || 0) + dt * 13.5;
     bs.tickCd -= dt;
     if (bs.tickCd <= 0) {
-      bs.tickCd = 0.36;
+      bs.tickCd = 0.50;
       deps.getEnemyTargetsInRange(k.x, k.y, bs.radius).forEach((tObj: any) => {
         if (!tObj || !tObj.ref || (tObj.ref.hp || 0) <= 0) return;
         deps.damageTarget(tObj, bs.dmgPerTick, true, "s2");

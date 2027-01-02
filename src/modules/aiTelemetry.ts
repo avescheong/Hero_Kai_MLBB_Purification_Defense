@@ -265,7 +265,7 @@ export function buildMatchTelemetryReport(
   return {
     schema: "kai-mlbb-telemetry/v1",
     exportedAt: new Date().toISOString(),
-    version: opts.version || "8.54.0",
+    version: opts.version || "8.63.0",
     mapId: opts.mapId || "royal_causeway_modular",
     modeKey: opts.modeKey || String(st.modeKey || "1v1_duel"),
     playerFaction,

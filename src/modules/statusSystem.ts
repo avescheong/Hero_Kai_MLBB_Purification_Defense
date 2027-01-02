@@ -60,8 +60,8 @@ export function createStatusSystem(deps: StatusSystemDeps) {
       if (!unit._steamNextT || nowT >= unit._steamNextT) {
         unit._steamNextT = nowT + 4.5;
         deps.triggerSteamReaction(unit);
+        return;
       }
-      return;
     }
     if (type === "freeze") {
       if ((unit.freezeImmuneTimer || 0) > 0) return;

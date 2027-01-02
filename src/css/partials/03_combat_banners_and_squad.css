@@ -920,15 +920,15 @@
   .stance-btn { font-size: 7px; padding: 1.5px 1px; }
 }
 @media (max-height: 500px) and (orientation: landscape) {
-  .enemy-squad-strip { gap: 3px; margin-top: 1px; flex-wrap: nowrap; justify-content: flex-end; }
-  .squad-chip { width: 46px; padding: 2px 2px 3px; }
-  .squad-chip-portrait { width: 38px; height: 20px; }
+  .enemy-squad-strip { gap: 2px; margin-top: 1px; flex-wrap: nowrap; justify-content: flex-end; max-width: 100%; }
+  .squad-chip { width: 40px; padding: 2px 1px 2px; }
+  .squad-chip-portrait { width: 34px; height: 18px; }
   .partner-hud-card { width: 136px; padding: 3px 5px; }
   .stance-btn { font-size: 7.5px; }
 }
-#game-shell.force-landscape .enemy-squad-strip { gap: 3px; margin-top: 1px; flex-wrap: nowrap; justify-content: flex-end; }
-#game-shell.force-landscape .squad-chip { width: 46px; padding: 2px 2px 3px; }
-#game-shell.force-landscape .squad-chip-portrait { width: 38px; height: 20px; }
+#game-shell.force-landscape .enemy-squad-strip { gap: 2px; margin-top: 1px; flex-wrap: nowrap; justify-content: flex-end; max-width: 100%; }
+#game-shell.force-landscape .squad-chip { width: 40px; padding: 2px 1px 2px; }
+#game-shell.force-landscape .squad-chip-portrait { width: 34px; height: 18px; }
 #game-shell.force-landscape .partner-hud-card { width: 136px; padding: 3px 5px; }
 
 /* === v6.0 CO-OP TWIN-ULT BADGE, CLASH PROMPT & LIVE STATUS TRAY === */

@@ -128,7 +128,7 @@ test("v8.56.0: " + "casts Chain Lightning, Impale Spikes, and Shadow Zigzag clea
 test("v8.56.0: " + "casts Bladestorm, Crystal Fissure (Frozen + Mist), and Faction-Adaptive Tranquility/Meteor as S2 loadouts", () => {
     const e1 = makeMockEnv();
     assert.equal(castCustomS2Skill("bladestorm", e1.S.kai, 1, 0, 1, 1, e1.deps), true);
-    assert.ok(e1.S.kai.ccImmuneTimer >= 2.9);
+    assert.ok(e1.S.kai.ccImmuneTimer >= 1.75);
     assert.ok(e1.S.dojoBladestorm);
     tickLoadoutSkills(e1.S, 0.05, e1.deps);
     assert.ok(e1.damaged.length >= 1);
@@ -191,7 +191,7 @@ test("v8.56.0: " + "scales minion HP smoothly with overall average hero level", 
     const { S } = makeMockEnv();
     assert.ok(Math.abs(getOverallHeroLevel(S) - 6.0) < 1e-4);
     assert.equal(getMinionLevelHpMult(1), 1);
-    assert.ok(getMinionLevelHpMult(6) > 2.2);
-    assert.ok(getMinionLevelHpMult(12) > 4.5);
+    assert.ok(getMinionLevelHpMult(6) > 1.6);
+    assert.ok(getMinionLevelHpMult(12) > 2.5 && getMinionLevelHpMult(12) <= 2.8);
     assert.ok(getMinionLevelHpMult(12) > getMinionLevelHpMult(6));
   });

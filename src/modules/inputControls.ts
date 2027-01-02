@@ -241,10 +241,12 @@ export function createInputControls(deps: InputControlsDeps) {
     jz.addEventListener("lostpointercapture", endJoy);
 
     function updateJoy(lx: number, ly: number) {
-      const dx = lx - joy.originX, dy = ly - joy.originY, maxR = 46;
+      const dx = lx - joy.originX, dy = ly - joy.originY;
+      const maxR = Math.max(28, Math.round((jz.clientWidth || 120) * 0.36));
+      const deadR = Math.max(5, Math.round(maxR * 0.14));
       const d = Math.hypot(dx, dy), clamped = Math.min(d, maxR), ang = Math.atan2(dy, dx);
-      joy.vx = d > 6 ? (Math.cos(ang) * clamped) / maxR : 0;
-      joy.vy = d > 6 ? (Math.sin(ang) * clamped) / maxR : 0;
+      joy.vx = d > deadR ? (Math.cos(ang) * clamped) / maxR : 0;
+      joy.vy = d > deadR ? (Math.sin(ang) * clamped) / maxR : 0;
       const halfKnob = (knob.offsetWidth || 50) / 2;
       knob.style.left = `${joy.originX + Math.cos(ang) * clamped - halfKnob}px`;
       knob.style.top = `${joy.originY + Math.sin(ang) * clamped - halfKnob}px`;
@@ -275,8 +277,8 @@ export function createInputControls(deps: InputControlsDeps) {
         }
         const loc = clientToLocal(btn, e.clientX, e.clientY);
         const dx = loc.x - loc.w / 2, dy = loc.y - loc.h / 2;
-        const d = Math.hypot(dx, dy) || 1;
-        aim.dx = dx / d; aim.dy = dy / d;
+        const d = Math.hypot(dx, dy);
+        if (d >= 6) { aim.dx = dx / d; aim.dy = dy / d; } else { aim.dx = 0; aim.dy = 0; }
         const czr = cz.getBoundingClientRect();
         const overCancel = e.clientX >= czr.left - 16 && e.clientX <= czr.right + 16 && e.clientY >= czr.top - 16 && e.clientY <= czr.bottom + 16;
         aim.canceled = overCancel;

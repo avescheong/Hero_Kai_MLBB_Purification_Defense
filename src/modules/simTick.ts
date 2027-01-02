@@ -329,8 +329,9 @@ export function createSimTick(deps: SimTickDeps) {
     if (k.respawnTimer <= 0) {
       const atBaseRegen = Math.hypot(k.x - deps.getWorld().HEART.x, k.y - deps.getWorld().HEART.y) < 250 || isKaiAtBaseShop();
       const laneMpMult = atBaseRegen ? 1.0 : (k.terrainMpRegenMult || 1.0);
-      k.mp = Math.min(k.maxMp, k.mp + (atBaseRegen ? 85 : k.mpRegen * laneMpMult) * dt);
-      if (atBaseRegen) k.hp = Math.min(k.maxHp, k.hp + 185 * dt);
+      const baseMpRate = Math.max(85, k.maxMp * 0.28);
+      k.mp = Math.min(k.maxMp, k.mp + (atBaseRegen ? baseMpRate : k.mpRegen * laneMpMult) * dt);
+      if (atBaseRegen) k.hp = Math.min(k.maxHp, k.hp + Math.max(185, k.maxHp * 0.22) * dt);
     }
 
     if (k.respawnTimer > 0) {
@@ -385,6 +386,7 @@ export function createSimTick(deps: SimTickDeps) {
       const mlen = kImmobilized ? 0 : Math.hypot(mx, my);
       let targetVx = 0, targetVy = 0;
       if (mlen > 0.05) {
+        if (k.recallTimer > 2.8) k.cds.recall = Math.min(k.cds.recall || 0, 2.0);
         k.recallTimer = 0;
         (k as any).portalRecallTimer = 0;
         const capSpd = (k.breezeTimer > 0) ? 480 : 460;
@@ -433,18 +435,21 @@ export function createSimTick(deps: SimTickDeps) {
         addPopup(k.x, k.y - 62, ascendedTo === 3 ? "✦ TIER III CELESTIAL!" : "✦ TIER II AWAKENED!", ascPal.primary);
         AUDIO.sfx("purify");
       }
-      // 120ms Input Buffer flush
+      // 180ms Input Buffer flush (held cleanly across brief immobilize/dash)
       if (k.bufferTimer > 0 && k.bufferedAction) {
         k.bufferTimer -= dt;
         const ba = k.bufferedAction;
-        if (ba.type === "attack" && k.atkCd <= 0) {
-          k.bufferedAction = null; k.bufferTimer = 0; castBasicAttack();
-        } else if (ba.type === "skill" && ba.slot) {
-          const cdKey = ba.slot === "status_hex" ? "statusHex" : ba.slot;
-          if ((k.cds[cdKey] || 0) <= 0) {
-            k.bufferedAction = null; k.bufferTimer = 0; castSkill(ba.slot, ba.dx, ba.dy);
+        if (!kImmobilized && k.dashTimer <= 0) {
+          if (ba.type === "attack" && k.atkCd <= 0) {
+            k.bufferedAction = null; k.bufferTimer = 0; castBasicAttack();
+          } else if (ba.type === "skill" && ba.slot) {
+            const cdKey = ba.slot === "status_hex" ? "statusHex" : ba.slot;
+            if ((k.cds[cdKey] || 0) <= 0) {
+              k.bufferedAction = null; k.bufferTimer = 0; castSkill(ba.slot, ba.dx, ba.dy);
+            }
           }
-        } else if (k.bufferTimer <= 0) {
+        }
+        if (k.bufferTimer <= 0) {
           k.bufferedAction = null;
         }
       }
@@ -804,8 +809,9 @@ export function createSimTick(deps: SimTickDeps) {
           }
         }
       } else {
-        if (tw.heroAggroTarget === k && k.respawnTimer <= 0 && !kaiHidden && Math.hypot(k.x - tw.x, k.y - tw.y) <= tw.range) {
-          tgt = k;
+        const aggAlly = tw.heroAggroTarget;
+        if (aggAlly && aggAlly.respawnTimer <= 0 && (aggAlly === k ? !kaiHidden : Boolean(S.allyPartners && S.allyPartners.includes(aggAlly))) && Math.hypot(aggAlly.x - tw.x, aggAlly.y - tw.y) <= tw.range) {
+          tgt = aggAlly;
         } else {
           tgt = S.allies.find((a) => Math.hypot(a.x - tw.x, a.y - tw.y) <= tw.range);
           if (!tgt && S.allyPartners) tgt = S.allyPartners.find((ap) => ap && ap.respawnTimer <= 0 && Math.hypot(ap.x - tw.x, ap.y - tw.y) <= tw.range) || null;
@@ -816,13 +822,14 @@ export function createSimTick(deps: SimTickDeps) {
       if (!tgt) { tw.ramp = 0; return; }
       if (tw.cd > 0) return;
       const isHeroTgt = (tgt === k || (S.allyPartners && S.allyPartners.includes(tgt)) || eHeroes.includes(tgt));
-      tw.ramp = isHeroTgt ? Math.min(4, tw.ramp + 1) : 0;
+      const curRamp = isHeroTgt ? Math.min(4, tw.ramp || 0) : 0;
       const customAtk = typeof (tw as any).baseAtk === "number" && (tw as any).baseAtk > 0 ? (tw as any).baseAtk : null;
       const customCd = typeof (tw as any).baseCd === "number" && (tw as any).baseCd > 0 ? (tw as any).baseCd : null;
       const tgtLevel = (tgt && typeof (tgt as any).level === "number") ? (tgt as any).level : (k.level || 1);
-      const heroScaleDmg = (customAtk ? Math.round(customAtk * 1.45) : (tw.team === "ally" ? 185 : 180)) + Math.min(70, Math.max(0, tgtLevel - 1) * 14);
+      const heroScaleDmg = (customAtk ? Math.round(customAtk * 1.45) : 180) + Math.min(70, Math.max(0, tgtLevel - 1) * 14);
       const baseDmg = isHeroTgt ? heroScaleDmg : (customAtk || 115);
-      const dmg = Math.round(baseDmg * (1 + tw.ramp * 0.40));
+      const dmg = Math.round(baseDmg * (1 + curRamp * 0.40));
+      tw.ramp = isHeroTgt ? Math.min(4, curRamp + 1) : 0;
       const stT = S;
       const reqOuterFallen = tw.requires ? stT.towers.some((ot: TowerUnit) => ot.id === tw.requires && ot.hp <= 0) : false;
       const twLv = (tw as any).tier === 3 || (Boolean(tw.requires) && reqOuterFallen) ? 3 : (tw.requires ? 2 : 1);
@@ -893,17 +900,17 @@ export function createSimTick(deps: SimTickDeps) {
       } else if (allyBase.cd <= 0) {
         const isHero = eHeroesBase.includes(hTgt);
         allyBase.ramp = isHero ? Math.min(4, (allyBase.ramp || 0) + 1) : 0;
-        const baseDmg = isHero ? (heartProtected ? 420 : 290) : (heartProtected ? 240 : 155);
+        const baseDmg = isHero ? (heartProtected ? 430 : 290) : (heartProtected ? 250 : 155);
         const dmg = Math.round(baseDmg * (1 + allyBase.ramp * 0.45));
         allyBase.cd = heartProtected ? 0.68 : 0.80;
         allyBase.beamTimer = 0.20; allyBase.beamX = hTgt.x; allyBase.beamY = hTgt.y;
         const bAng = Math.atan2(hTgt.y - (allyBase.y - 68), hTgt.x - allyBase.x);
         if (baseState.projectiles.length >= 250) { baseState.projectiles.shift(); if (window.KaiMLBB.ANTI_HANG) window.KaiMLBB.ANTI_HANG.perf.cappedProjectilesTotal++; }
         baseState.projectiles.push({
-          x: allyBase.x, y: allyBase.y - 68, vx: Math.cos(bAng) * 520, vy: Math.sin(bAng) * 520,
+          x: allyBase.x, y: allyBase.y - 68, vx: Math.cos(bAng) * 530, vy: Math.sin(bAng) * 530,
           r: 13, dmg, pierce: false, hitIds: new Set(), life: 0.95,
           color: "#fde047", team: "ally", fromKai: false,
-          isBaseShot: true, originX: allyBase.x, originY: allyBase.y, baseKnockback: heartProtected ? 95 : 0
+          isBaseShot: true, originX: allyBase.x, originY: allyBase.y, baseKnockback: heartProtected ? 100 : 0
         });
         if (heartProtected && isHero && (!allyBase._warnT || baseState.time - allyBase._warnT > 2.2)) {
           allyBase._warnT = baseState.time;
@@ -934,17 +941,17 @@ export function createSimTick(deps: SimTickDeps) {
       } else if (enemyBase.cd <= 0) {
         const isHero = (rTgt === k || Boolean(baseState.allyPartners && baseState.allyPartners.includes(rTgt)));
         enemyBase.ramp = isHero ? Math.min(4, (enemyBase.ramp || 0) + 1) : 0;
-        const baseDmg = isHero ? (riftProtected ? 460 : 290) : (riftProtected ? 280 : 155);
-        const dmg = Math.round(baseDmg * (1 + enemyBase.ramp * (riftProtected ? 0.50 : 0.45)));
-        enemyBase.cd = riftProtected ? 0.65 : 0.82;
-        enemyBase.beamTimer = 0.22; enemyBase.beamX = rTgt.x; enemyBase.beamY = rTgt.y;
+        const baseDmg = isHero ? (riftProtected ? 430 : 290) : (riftProtected ? 250 : 155);
+        const dmg = Math.round(baseDmg * (1 + enemyBase.ramp * 0.45));
+        enemyBase.cd = riftProtected ? 0.68 : 0.80;
+        enemyBase.beamTimer = 0.20; enemyBase.beamX = rTgt.x; enemyBase.beamY = rTgt.y;
         const bAng = Math.atan2(rTgt.y - (enemyBase.y - 68), rTgt.x - enemyBase.x);
         if (baseState.projectiles.length >= 250) { baseState.projectiles.shift(); if (window.KaiMLBB.ANTI_HANG) window.KaiMLBB.ANTI_HANG.perf.cappedProjectilesTotal++; }
         baseState.projectiles.push({
-          x: enemyBase.x, y: enemyBase.y - 68, vx: Math.cos(bAng) * 540, vy: Math.sin(bAng) * 540,
-          r: 14, dmg, pierce: false, hitIds: new Set(), life: 0.95,
+          x: enemyBase.x, y: enemyBase.y - 68, vx: Math.cos(bAng) * 530, vy: Math.sin(bAng) * 530,
+          r: 13, dmg, pierce: false, hitIds: new Set(), life: 0.95,
           color: riftProtected ? "#f43f5e" : "#c084fc", team: "enemy", fromKai: false,
-          isBaseShot: true, originX: enemyBase.x, originY: enemyBase.y, baseKnockback: riftProtected ? 120 : 0
+          isBaseShot: true, originX: enemyBase.x, originY: enemyBase.y, baseKnockback: riftProtected ? 100 : 0
         });
         if (riftProtected && rTgt === k && (!enemyBase._warnT || baseState.time - enemyBase._warnT > 1.8)) {
           enemyBase._warnT = baseState.time;

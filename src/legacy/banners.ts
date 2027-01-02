@@ -336,6 +336,8 @@ window.KaiMLBB.BANNERS = (function () {
     }
     if (isCompactMobileViewport() && ultBannerQueue.length >= 1) {
       ultBannerQueue.splice(0, ultBannerQueue.length);
+    } else if (ultBannerQueue.length >= 2) {
+      ultBannerQueue.shift();
     }
     ultBannerQueue.push(profileKey);
     if (!ultBannerActive) flushUltComicBanner(ctx);

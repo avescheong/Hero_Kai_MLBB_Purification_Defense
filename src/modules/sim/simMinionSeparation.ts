@@ -49,9 +49,11 @@ export function separateMinionWave(
             m1.y -= Math.sin(angle) * nudge;
             m2.x += Math.cos(angle) * nudge;
             m2.y += Math.sin(angle) * nudge;
-          } else if (sdSq < 784) {
+          } else {
+            const minDist = Math.max(28, (m1.r || 15) + (m2.r || 15) - 4);
+            if (sdSq >= minDist * minDist) continue;
             const sd = Math.sqrt(sdSq);
-            const push = (28 - sd) * 0.25;
+            const push = (minDist - sd) * 0.25;
             const nx = sdx / sd;
             const ny = sdy / sd;
             m1.x -= nx * push;

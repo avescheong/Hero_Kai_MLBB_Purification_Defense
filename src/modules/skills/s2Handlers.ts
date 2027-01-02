@@ -5,7 +5,7 @@
 import { registerS2Skill, type SkillCastContext } from "./skillCatalog";
 
 export function castBladestormS2({ S, k, ang, rk, deps }: SkillCastContext): boolean {
-  k.ccImmuneTimer = Math.max(k.ccImmuneTimer || 0, 3.0);
+  k.ccImmuneTimer = Math.max(k.ccImmuneTimer || 0, 1.8);
   k.hasteTimer = Math.max(k.hasteTimer || 0, 3.0);
   k.shield = Math.max(k.shield || 0, 120 + rk * 45);
   deps.cleanseStatuses(k);

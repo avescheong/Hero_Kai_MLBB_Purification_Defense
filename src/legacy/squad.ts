@@ -1,6 +1,7 @@
 import { computeStereoPan, evaluateZJumpArc, renderLandingImpactFlash, syncLeapAudioTriggers } from "../modules/leapPhysics";
 import { evaluateCompanionMotion, getCompanionActionTimings, renderCompanionActionFlourish } from "../modules/companionChoreography";
 import { computeSpinGhostPose, stepDampedWalkTurn, syncWalkTurnFacing, thinEdgeTurnScaleX } from "../modules/turnSmoothing";
+import { isPointInPropBush } from "../modules/mapProps";
 
 window.KaiMLBB = window.KaiMLBB || {};
 
@@ -404,7 +405,9 @@ window.KaiMLBB.SQUAD = (function () {
       }
     } else if (!pSilenced && p.role === "tank") {
       // Ironwood S2 — Living Bark Bulwark (self + nearby ally shield)
-      if (p.cds.s2 <= 0 && p.mp >= 42 && (p.hp < p.maxHp * 0.72 || nearEnemyHeroes.length >= 1)) {
+      const ironCloseThreat = nearEnemyHeroes.some((eh: any) => Math.hypot(eh.x - p.x, eh.y - p.y) < 220);
+      const kaiNeedsShield = k.respawnTimer <= 0 && k.hp < k.maxHp * 0.80 && Math.hypot(k.x - p.x, k.y - p.y) < 320;
+      if (p.cds.s2 <= 0 && p.mp >= 42 && (p.hp < p.maxHp * 0.85 || kaiNeedsShield || ironCloseThreat || (p.hitAnimT || 0) > 0)) {
         const _iT = getCompanionActionTimings("tank");
         p.cds.s2 = 10.0;
         p.mp -= 42;
@@ -470,7 +473,8 @@ window.KaiMLBB.SQUAD = (function () {
       // Allied Striker Partner (Bug King in Void mode or Hero Kai when player plays a Sanctuary companion)
       const strikerTgt = nearEnemyHeroes[0] || null;
       const strikerCol = p.isVoidKing ? (p.color || "#c084fc") : "#fde047";
-      if (p.cds.s2 <= 0 && p.mp >= 40 && (strikerTgt || p.hp < p.maxHp * 0.72)) {
+      const strikerInDashRange = Boolean(strikerTgt && Math.hypot(strikerTgt.x - p.x, strikerTgt.y - p.y) <= 260);
+      if (p.cds.s2 <= 0 && p.mp >= 40 && (strikerInDashRange || p.hp < p.maxHp * 0.72)) {
         p.cds.s2 = 7.5;
         p.mp -= 40;
         p.castAnimDur = 0.32;
@@ -688,9 +692,10 @@ window.KaiMLBB.SQUAD = (function () {
     const dangerTower = (S.towers || []).find((tw: any) => tw.team === "enemy" && tw.hp > 0 && Math.hypot(p.x - tw.x, p.y - tw.y) < tw.range + 35);
     const hasWave = (S.allies || []).some((a: any) => dangerTower && Math.hypot(a.x - dangerTower.x, a.y - dangerTower.y) < dangerTower.range);
     if (dangerTower && !hasWave && !p.retreating) {
-      goalX = _sqAdv > 0
-        ? Math.min(goalX, dangerTower.x - dangerTower.range - 95)
-        : Math.max(goalX, dangerTower.x + dangerTower.range + 95);
+      const awayAng = Math.atan2(p.y - dangerTower.y, p.x - dangerTower.x);
+      const safeR = dangerTower.range + 65;
+      goalX = clamp(dangerTower.x + Math.cos(awayAng) * safeR, 140, WORLD.W - 140);
+      goalY = clamp(dangerTower.y + Math.sin(awayAng) * safeR, 140, WORLD.H - 140);
     }
 
     if (!p.retreating && !wardSweepTarget && nearestExposedWard && Math.hypot(nearestExposedWard.x - p.x, nearestExposedWard.y - p.y) <= 340) {
@@ -772,7 +777,7 @@ window.KaiMLBB.SQUAD = (function () {
       if (spawnParticles) spawnParticles(p.x, p.y, "#6ee7b7", 8);
     }
 
-    p.inBush = (WORLD.BUSHES || []).some((b: any) => Math.hypot(p.x - b.x, p.y - b.y) <= b.r);
+    p.inBush = isPointInPropBush(p.x, p.y, (WORLD as any).id || "royal_causeway") || (WORLD.BUSHES || []).some((b: any) => Math.hypot(p.x - b.x, p.y - b.y) <= b.r);
 
     // === COMBAT: S1 & Basic Attack by Role ===
     if (!p.retreating && targetObj && targetObj.ref && targetObj.ref.hp > 0) {

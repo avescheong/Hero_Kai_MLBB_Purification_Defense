@@ -126,6 +126,9 @@ export function runSanctuaryCoopTick(S: any, dt: number, deps: SanctuaryCoopDeps
       rv.aiState = "RETREAT";
       rv.aiStateTimer = 2.6;
       rv.retreating = true;
+    } else if (hpPct > 0.65 && rv.retreating) {
+      rv.retreating = false;
+      if (rv.aiState === "RETREAT") rv.aiState = "PUSH";
     } else if (hpPct > 0.65 && rv.aiState === "PUSH") {
       // If 2+ Sanctuary heroes are within 520px of the player, rally into HUNT together
       const nearPlayer = heroes.filter((h) => Math.hypot(h.x - player.x, h.y - player.y) < 560);
@@ -187,8 +190,9 @@ export function runSanctuaryCoopTick(S: any, dt: number, deps: SanctuaryCoopDeps
       if (!caster) continue;
       caster.coopCcCd = 11.5;
       registerSanctuaryCcOnPlayer(S, spec.dur, nowT);
-      if (spec.status === "stun") {
+      if (spec.status === "stun" && (player.ccImmuneTimer || 0) <= 0) {
         player.stunTimer = Math.max(player.stunTimer || 0, spec.dur);
+        player.ccImmuneTimer = Math.max(player.ccImmuneTimer || 0, spec.dur + 1.8);
       }
       if (deps.applyStatus) {
         deps.applyStatus(player, spec.status, spec.dur, 0, false, 1);
